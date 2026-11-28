@@ -3,6 +3,7 @@ import { apiRequest } from '@/lib/httpClient'
 import { toWav16kMono } from '@/features/practice/speaking/wavEncoder'
 
 const MAX_RECORDING_BYTES = 5 * 1024 * 1024
+const UPLOAD_TIMEOUT_MS = 120_000
 const MIME_TYPES = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav'])
 const EXTENSIONS: Record<string, string> = {
   'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav',
@@ -15,6 +16,14 @@ const uploadResponseSchema = z.object({
 })
 
 export type SpeakingRecordingUpload = z.infer<typeof uploadResponseSchema>
+
+const recordingUrlSchema = z.object({ url: z.string().min(1) })
+
+/** A short-lived link to the learner's own recording, so it is asked for only when they want to listen. */
+export async function getSpeakingRecordingUrl(submissionId: string): Promise<string> {
+  const response = await apiRequest<unknown>(`/api/assessments/submissions/${encodeURIComponent(submissionId)}/recording-url`, { auth: true })
+  return recordingUrlSchema.parse(response).url
+}
 
 function canonicalContentType(declared: string) {
   return declared.split(';', 1)[0]?.trim().toLowerCase() ?? ''
@@ -38,5 +47,7 @@ export async function uploadSpeakingRecording(recording: Blob): Promise<Speaking
     auth: true,
     method: 'POST',
     body: form,
+    // A two-minute answer is about 4 MB, which a slow uplink does not send within the default 30 seconds.
+    timeoutMs: UPLOAD_TIMEOUT_MS,
   }))
 }

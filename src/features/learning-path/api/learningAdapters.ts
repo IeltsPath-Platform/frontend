@@ -987,6 +987,7 @@ export function mapAttemptStructure(raw: {
       questionSnapshot: unknown
       answerSnapshot?: unknown
       knowledgeSnapshot?: unknown
+      answerSeconds?: number | null
     }>
   }>
 }): AttemptStructure {
@@ -1007,6 +1008,7 @@ export function mapAttemptStructure(raw: {
         ),
         answerSnapshot: item.answerSnapshot == null ? null : stringifySnapshot(item.answerSnapshot),
         knowledgeSnapshot: item.knowledgeSnapshot == null ? null : stringifySnapshot(item.knowledgeSnapshot),
+        ...(item.answerSeconds ? { answerSeconds: item.answerSeconds } : {}),
       })),
     })),
   }

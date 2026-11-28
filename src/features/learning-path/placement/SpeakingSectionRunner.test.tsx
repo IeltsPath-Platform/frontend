@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SectionRunnerProps } from './PlacementExamShell'
 import { SpeakingSectionRunner } from './SpeakingSectionRunner'
+import { readSpeakingTakes } from './speakingTakes'
 
 const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
@@ -74,20 +75,62 @@ describe('SpeakingSectionRunner', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
     await new Promise((resolve) => window.setTimeout(resolve, 3100))
     await waitFor(() => expect(mocks.start).toHaveBeenCalled())
     act(() => { mocks.stop() })
     await screen.findByRole('heading', { name: 'Nghe lại bài nói của bạn' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp phần Speaking' }))
     await screen.findByRole('alert')
     expect(mocks.submit).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp phần Speaking' }))
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
       audioReference: 'speaking/user/recording.webm', skill: 'SPEAKING',
     })))
     expect(mocks.upload).toHaveBeenCalledTimes(2)
     expect(props.onComplete).toHaveBeenCalledTimes(1)
+    expect(readSpeakingTakes('attempt-1')).toEqual({ 'item-1': 'submission-1' })
   }, 10000)
+
+  it('opens each part on its own, gives the long turn a minute and records for as long as the question allows', async () => {
+    vi.useFakeTimers()
+    mocks.recorderState = 'idle'
+    const part = (id: string, partNo: number, seconds: number, instructions: string) => ({
+      id, sortOrder: partNo, partNo, startedAt: null, completedAt: null,
+      snapshot: { skill: 'SPEAKING', title: `Part ${partNo}`, instructions, partNo },
+      items: [{ id: `item-${partNo}`, sortOrder: 1, answerSeconds: seconds,
+        question: { number: partNo, prompt: `Question of part ${partNo}` } }],
+    })
+    render(<SpeakingSectionRunner {...({
+      ...props,
+      answers: {},
+      group: { id: 's', skill: 'SPEAKING', sections: [
+        part('p1', 1, 45, 'Answer in a few sentences.'),
+        part('p2', 2, 120, 'You have one minute to prepare, then speak.'),
+      ] },
+    } as unknown as SectionRunnerProps)} />)
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
+    click('Tiếp tục')
+    click('Bỏ qua')
+    click('Bắt đầu')
+    await wait(3000)
+    expect(mocks.start).toHaveBeenLastCalledWith(45, expect.any(Function))
+
+    act(() => { mocks.stop() })
+    expect(screen.getByRole('heading', { name: 'Part 2' })).toBeInTheDocument()
+    click('Bắt đầu')
+    await wait(59_000)
+    expect(screen.getByRole('timer')).toHaveTextContent('Còn 00:01')
+    expect(mocks.start).toHaveBeenCalledTimes(1)
+
+    mocks.recorderState = 'idle'
+    await wait(1000)
+    await wait(3000)
+    expect(mocks.start).toHaveBeenLastCalledWith(120, expect.any(Function))
+    vi.useRealTimers()
+  })
 })

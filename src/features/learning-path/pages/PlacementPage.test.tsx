@@ -6,11 +6,17 @@ import { PlacementPage } from './PlacementPage'
 const api = vi.hoisted(() => ({
   getCurrentPlacementAttempt: vi.fn(), getPlacementOptions: vi.fn(), assignPlacementTest: vi.fn(),
   releasePlacementAssignment: vi.fn(), createAttempt: vi.fn(), cancelAttempt: vi.fn(),
-  getPlacementResult: vi.fn(),
+  getPlacementResult: vi.fn(), getAttemptStructure: vi.fn(), listAttemptResponses: vi.fn(),
+  startAttemptSection: vi.fn(), completeAttemptSection: vi.fn(), submitAttempt: vi.fn(),
 }))
 vi.mock('../api', () => ({ learningApi: api, toApiError: (error: unknown) => error }))
 vi.mock('../placement/PlacementSurvey', () => ({ PlacementSurvey: ({ onContinue }: { onContinue: () => void }) => <button onClick={onContinue} type="button">Finish survey</button> }))
 vi.mock('../placement/PlacementResultView', () => ({ PlacementResultView: ({ onRetake }: { onRetake: () => void }) => <button onClick={onRetake} type="button">Retake</button> }))
+
+vi.mock('@/features/study-time/StudyActivityTracker', () => ({ StudyActivityTracker: () => null }))
+vi.mock('../placement/ObjectiveSectionRunner', () => ({
+  ObjectiveSectionRunner: ({ onComplete }: { onComplete: () => Promise<void> }) => <button onClick={() => void onComplete()} type="button">Finish part</button>,
+}))
 
 const options = {
   pools: [{ pool: 'BAND_0_3', examCount: 1 }, { pool: 'BAND_3_5', examCount: 2 }, { pool: 'BAND_5_9', examCount: 1 }],
@@ -153,5 +159,29 @@ describe('PlacementPage', () => {
     show()
     expect(await screen.findByRole('heading', { name: 'Chọn kho đề đầu vào' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Finish survey' })).not.toBeInTheDocument()
+  })
+
+  it('opens the review after the last part and hands the test in only when asked', async () => {
+    api.getCurrentPlacementAttempt.mockResolvedValue(attempt)
+    api.getAttemptStructure.mockResolvedValue({ sections: [{
+      id: 'section-1', sortOrder: 1, snapshot: JSON.stringify({ title: 'Passage 1', skill: 'READING' }),
+      items: [{ id: 'item-1', sortOrder: 1, questionSnapshot: JSON.stringify({ stem: 'Where is it?', options: null }) }],
+    }] })
+    api.listAttemptResponses.mockResolvedValue([])
+    api.startAttemptSection.mockResolvedValue(undefined)
+    api.completeAttemptSection.mockResolvedValue(undefined)
+    api.submitAttempt.mockResolvedValue({ ...attempt, status: 'SUBMITTED' })
+    show()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Làm bài' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Finish part' }))
+
+    expect(await screen.findByRole('heading', { name: 'Xem lại bài làm trước khi nộp' })).toBeInTheDocument()
+    expect(screen.getByText('Chưa trả lời')).toBeInTheDocument()
+    expect(api.submitAttempt).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+    await waitFor(() => expect(api.submitAttempt).toHaveBeenCalledWith('attempt-1'))
   })
 })

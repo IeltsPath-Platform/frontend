@@ -18,6 +18,11 @@ export function useMicRecorder() {
   const onStopped = useRef<((length: number, recording: Blob) => void) | null>(null)
   const urlRef = useRef<string | null>(null)
   const recordingId = useRef(crypto.randomUUID())
+  /**
+   * Counts every start and reset. A start that waited for the microphone while another start or a reset came is stale:
+   * it gives the microphone back instead of recording, so no second clock is left running to cut a later answer short.
+   */
+  const generation = useRef(0)
 
   useEffect(() => {
     const id = recordingId.current
@@ -52,12 +57,21 @@ export function useMicRecorder() {
       setState('unavailable')
       return false
     }
+    const mine = ++generation.current
+    let granted: MediaStream
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true })
+      granted = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch {
-      setState('unavailable')
+      if (mine === generation.current) setState('unavailable')
       return false
     }
+    if (mine !== generation.current) {
+      granted.getTracks().forEach((track) => track.stop())
+      return false
+    }
+    // A take still running is dropped, with its clock, before this one starts.
+    discardActive()
+    stream.current = granted
     releaseUrl()
     setAudioUrl(null)
     chunks.current = []
@@ -78,11 +92,17 @@ export function useMicRecorder() {
     recorder.current = next
     startedAt.current = Date.now()
     setSeconds(0)
-    timer.current = window.setInterval(() => {
+    const clock = window.setInterval(() => {
+      // Only the clock of the take on air may stop it.
+      if (recorder.current !== next) {
+        window.clearInterval(clock)
+        return
+      }
       const elapsed = Math.floor((Date.now() - startedAt.current) / 1000)
       setSeconds(elapsed)
       if (elapsed >= maxSeconds) stop()
     }, 250)
+    timer.current = clock
     next.start()
     setState('recording')
     return true
@@ -93,14 +113,21 @@ export function useMicRecorder() {
     if (recorder.current?.state === 'recording') recorder.current.stop()
   }
 
-  function reset() {
+  /** Stops the take on air without turning it into a recording, and gives the microphone back. */
+  function discardActive() {
     clearTimer()
     const active = recorder.current
     if (active?.state === 'recording') {
-      // Discard: release the microphone without turning this take into a recording.
-      active.onstop = () => stream.current?.getTracks().forEach((track) => track.stop())
+      const held = stream.current
+      active.onstop = () => held?.getTracks().forEach((track) => track.stop())
       active.stop()
     }
+  }
+
+  function reset() {
+    // A start still waiting for the microphone must not record once it gets it.
+    generation.current += 1
+    discardActive()
     releaseUrl()
     setAudioUrl(null)
     setSeconds(0)

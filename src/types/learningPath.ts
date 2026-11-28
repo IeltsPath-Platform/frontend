@@ -1048,6 +1048,8 @@ export interface AttemptItem {
   questionSnapshot: string
   answerSnapshot: string | null
   knowledgeSnapshot: string | null
+  /** How long a spoken answer may last; sent for Speaking questions only. */
+  answerSeconds?: number | null
 }
 
 export interface SectionSnapshot {

@@ -5,24 +5,38 @@ import { learningApi, toApiError } from '../api'
 import { reportApiError } from '../lib/reviewGate'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { partLabel } from './placementGroups'
+import type { TestSection } from '../lib/attemptSnapshot'
 import { questionItems, readSpokenSeconds, spokenAnswer } from './placementSkills'
 import { uploadSpeakingRecording } from './speakingRecordingApi'
+import { rememberSpeakingTake } from './speakingTakes'
 import { useMicRecorder } from './useMicRecorder'
 
 const MIC_TEST_SECONDS = 20
-const ANSWER_SECONDS = 60
 const COUNTDOWN_MS = 3000
+const PREPARE_SECONDS = 60
+/** Used only when the server sends no length for a question: a long turn (the part with preparation) or any other. */
+const LONG_TURN_SECONDS = 120
+const ANSWER_SECONDS = 60
+const ENDING_SECONDS = 10
 
 type Phase =
   | { kind: 'guide' }
   | { kind: 'mic' }
+  /** The opening screen of a part, {@code index} being the first question to ask in it. */
+  | { kind: 'part'; index: number }
+  | { kind: 'prepare'; index: number }
   | { kind: 'question'; index: number; stage: 'countdown' | 'recording' }
   | { kind: 'review' }
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 
+/** Part 2 of the test is the long turn: the speaker gets time to prepare, as the exam's own instructions promise. */
+const needsPreparation = (section: TestSection) =>
+  section.snapshot?.partNo === 2 || /to prepare/i.test(section.snapshot?.instructions ?? '')
+
 /**
- * Speaking: guidance, a microphone check, each question records on its own after a short countdown, then the learner
+ * Speaking: guidance, a microphone check, then the parts one by one. Each part opens on its own screen, the long turn
+ * gives a minute to prepare, and every question records on its own for at most as long as the exam allows. The learner
  * listens back to every take before handing the section in.
  */
 export function SpeakingSectionRunner(props: SectionRunnerProps) {
@@ -33,6 +47,9 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   const partOf = (itemId: string) => parts.find((part) => part.items.some((item) => item.id === itemId)) ?? parts[0]
   const recorder = useMicRecorder()
   const [phase, setPhase] = useState<Phase>({ kind: 'guide' })
+  const [prepareLeft, setPrepareLeft] = useState(PREPARE_SECONDS)
+  const answerLimit = (item: (typeof items)[number]) =>
+    item.answerSeconds ?? (needsPreparation(partOf(item.id).section) ? LONG_TURN_SECONDS : ANSWER_SECONDS)
   const [error, setError] = useState<string | null>(null)
   const [finishing, setFinishing] = useState(false)
   // Playback URLs and blobs stay in memory for this visit so failed uploads can be retried without another recording.
@@ -43,9 +60,9 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
 
   useEffect(() => () => { takeUrls.current.forEach((url) => URL.revokeObjectURL(url)) }, [])
 
-  // A part's clock starts when its first question comes up.
+  // A part's clock starts when its first question comes up, preparation included.
   const openPart = useEffectEvent(onOpenPart)
-  const activeItemId = phase.kind === 'question' ? items[phase.index]?.id : undefined
+  const activeItemId = phase.kind === 'question' || phase.kind === 'prepare' ? items[phase.index]?.id : undefined
   const activeSectionId = activeItemId ? partOf(activeItemId).section.id : undefined
   useEffect(() => {
     if (activeSectionId) openPart(activeSectionId)
@@ -61,6 +78,25 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   // Recorded lengths live in the answer map, so a resumed section knows which questions are done.
   const isRecorded = (itemId: string) => readSpokenSeconds(answers[itemId]) > 0
   const firstOpen = Math.max(0, items.findIndex((item) => !isRecorded(item.id)))
+
+  /** Asks one question, after its preparation time when it has one. */
+  function ask(index: number) {
+    const item = items[index]
+    if (item && needsPreparation(partOf(item.id).section)) {
+      setPrepareLeft(PREPARE_SECONDS)
+      setPhase({ kind: 'prepare', index })
+      return
+    }
+    setPhase({ kind: 'question', index, stage: 'countdown' })
+  }
+
+  /** After a question: the next one of the same part, the opening of the next part, or the review. */
+  function moveOn(index: number) {
+    const next = items[index + 1]
+    if (!next) setPhase({ kind: 'review' })
+    else if (partOf(next.id) !== partOf(items[index]!.id)) setPhase({ kind: 'part', index: index + 1 })
+    else setPhase({ kind: 'question', index: index + 1, stage: 'countdown' })
+  }
 
   /** Each recording's length is saved as the item's response, so a resumed section knows what was recorded. */
   async function record(itemId: string, length: number): Promise<boolean> {
@@ -80,7 +116,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     if (missingIndex >= 0) {
       setError('Một số bản ghi không còn trên thiết bị. Hãy ghi lại câu được mở để có thể nộp bài.')
       setFinishing(false)
-      setPhase({ kind: 'question', index: missingIndex, stage: 'countdown' })
+      ask(missingIndex)
       return
     }
     try {
@@ -93,13 +129,14 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
           mediaReference = (await uploadSpeakingRecording(recording)).mediaReference
           uploadedReferences.current[item.id] = mediaReference
         }
-        await learningApi.submitLearnerSubmission({
+        const submission = await learningApi.submitLearnerSubmission({
           attemptItemId: item.id,
           promptSnapshot: JSON.stringify({ stem: item.question?.prompt ?? '' }),
           skill: 'SPEAKING',
           audioReference: mediaReference,
           submissionKey: `placement-speaking-${attemptId}-${item.id}`,
         })
+        rememberSpeakingTake(attemptId, item.id, submission.id)
       }
       await onComplete()
     } catch (reason) {
@@ -116,13 +153,11 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     const item = items[phase.index]
     if (!item) return
     const timer = window.setTimeout(() => {
-      void recorder.start(ANSWER_SECONDS, (length, recording) => {
+      void recorder.start(answerLimit(item), (length, recording) => {
         keepTake(item.id, recording)
         void record(item.id, length)
         // The last answer leads to the review, not straight to the hand-in.
-        setPhase(phase.index + 1 < items.length
-          ? { kind: 'question', index: phase.index + 1, stage: 'countdown' }
-          : { kind: 'review' })
+        moveOn(phase.index)
       }).then((started) => {
         if (started) setPhase({ kind: 'question', index: phase.index, stage: 'recording' })
       })
@@ -132,8 +167,24 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase])
 
-  const current = phase.kind === 'question' ? items[phase.index] : undefined
-  const shownPart = partOf((current ?? items[firstOpen])?.id ?? '')
+  // The preparation time runs down on its own, then the answer starts.
+  useEffect(() => {
+    if (phase.kind !== 'prepare') return
+    const started = Date.now()
+    const timer = window.setInterval(() => {
+      const left = PREPARE_SECONDS - Math.floor((Date.now() - started) / 1000)
+      if (left <= 0) setPhase({ kind: 'question', index: phase.index, stage: 'countdown' })
+      else setPrepareLeft(left)
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [phase])
+
+  const current = phase.kind === 'question' || phase.kind === 'prepare' ? items[phase.index] : undefined
+  const opening = phase.kind === 'part' ? items[phase.index] : undefined
+  const shownPart = partOf((current ?? opening ?? items[firstOpen])?.id ?? '')
+  const nextInOtherPart = phase.kind === 'question' && items[phase.index + 1]
+    ? partOf(items[phase.index + 1]!.id) !== shownPart
+    : false
 
   const footer = (
     <>
@@ -187,9 +238,9 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
             <ul className="pl-speaking__tips">
               <li><strong>Kiểm tra loa/tai nghe và micro đã kết nối.</strong> Bạn sẽ được nói thử trước khi vào câu hỏi.</li>
               <li><strong>Làm bài ở nơi yên tĩnh.</strong> Nói gần micro để bản ghi rõ ràng.</li>
-              <li><strong>Mỗi câu ghi âm tối đa {ANSWER_SECONDS} giây.</strong> Ghi âm tự bắt đầu sau khi hiện câu hỏi; trả lời xong hãy bấm dừng để sang câu tiếp.</li>
+              <li><strong>Mỗi câu có thời gian nói tối đa riêng.</strong> Ghi âm tự bắt đầu sau khi hiện câu hỏi và tự dừng khi hết giờ; nói xong sớm hãy bấm dừng. Part 2 có 1 phút chuẩn bị.</li>
             </ul>
-            <p className="lp-hint">Phần Speaking hiện chưa được chấm riêng; bản ghi sẽ được gửi lên khi bạn nộp bài.</p>
+            <p className="lp-hint">Bản ghi được gửi lên khi bạn nộp bài và được chấm tự động. Nếu hệ thống không chấm được, kết quả sẽ ghi rõ.</p>
             <Button className="pl-btn pl-btn--accent" onClick={() => setPhase({ kind: 'mic' })} type="button">Tiếp tục<ArrowRight aria-hidden="true" /></Button>
           </section>
         ) : null}
@@ -217,7 +268,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
                   <Button className="pl-btn" onClick={() => { recorder.reset(); void recorder.start(MIC_TEST_SECONDS) }} type="button" variant="outline">
                     <RotateCcw aria-hidden="true" />Thử lại
                   </Button>
-                  <Button className="pl-btn pl-btn--accent" onClick={() => { recorder.reset(); setPhase({ kind: 'question', index: firstOpen, stage: 'countdown' }) }} type="button">
+                  <Button className="pl-btn pl-btn--accent" onClick={() => { recorder.reset(); setPhase({ kind: 'part', index: firstOpen }) }} type="button">
                     Bắt đầu phần thi<ArrowRight aria-hidden="true" />
                   </Button>
                 </>
@@ -227,7 +278,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
                 </Button>
               ) : null}
               {recorder.state !== 'recording' ? (
-                <button className="pl-link" onClick={() => { recorder.reset(); setPhase({ kind: 'question', index: firstOpen, stage: 'countdown' }) }} type="button">
+                <button className="pl-link" onClick={() => { recorder.reset(); setPhase({ kind: 'part', index: firstOpen }) }} type="button">
                   <SkipForward aria-hidden="true" size={16} />Bỏ qua
                 </button>
               ) : null}
@@ -252,7 +303,30 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
               ))}
             </ol>
             <Button className="pl-btn pl-btn--accent" disabled={finishing} onClick={() => void finish()} type="button">
-              <Check aria-hidden="true" />Nộp bài
+              <Check aria-hidden="true" />Nộp phần Speaking
+            </Button>
+          </section>
+        ) : null}
+
+        {phase.kind === 'part' && opening ? (
+          <section className="pl-speaking__card" aria-labelledby="pl-speaking-part">
+            <h2 id="pl-speaking-part">{shownPart.label}</h2>
+            {shownPart.section.snapshot?.instructions ? <p>{shownPart.section.snapshot.instructions}</p> : null}
+            <p className="lp-hint">
+              {shownPart.items.length} câu · mỗi câu nói tối đa {clock(answerLimit(opening))}
+              {needsPreparation(shownPart.section) ? ' · có 1 phút chuẩn bị' : ''}
+            </p>
+            <Button className="pl-btn pl-btn--accent" onClick={() => ask(phase.index)} type="button">Bắt đầu<ArrowRight aria-hidden="true" /></Button>
+          </section>
+        ) : null}
+
+        {phase.kind === 'prepare' && current ? (
+          <section className="pl-speaking__stage" aria-labelledby="pl-speaking-prepare">
+            <p className="pl-speaking__count">{shownPart.label} · Chuẩn bị</p>
+            <h2 className="pl-speaking__question" id="pl-speaking-prepare">{current.question?.prompt}</h2>
+            <div className="pl-speaking__rec" role="timer">Còn {clock(prepareLeft)} để chuẩn bị</div>
+            <Button className="pl-btn pl-btn--accent" onClick={() => setPhase({ kind: 'question', index: phase.index, stage: 'countdown' })} type="button">
+              Tôi sẵn sàng, bắt đầu nói<ArrowRight aria-hidden="true" />
             </Button>
           </section>
         ) : null}
@@ -269,11 +343,11 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
             ) : recorder.state !== 'recording' ? (
               <p className="pl-speaking__count" role="status">Đã ghi xong câu này.</p>
             ) : (
-              <div className="pl-speaking__rec" role="status">
-                <span className="pl-rec-dot" aria-hidden="true" />Đang ghi âm {clock(recorder.seconds)} / {clock(ANSWER_SECONDS)}
+              <div className="pl-speaking__rec" data-ending={answerLimit(current) - recorder.seconds <= ENDING_SECONDS} role="status">
+                <span className="pl-rec-dot" aria-hidden="true" />Đang ghi âm {clock(recorder.seconds)} / {clock(answerLimit(current))}
                 <Button className="pl-btn pl-btn--accent" onClick={recorder.stop} type="button">
                   {phase.index + 1 < items.length ? <ArrowRight aria-hidden="true" /> : <Check aria-hidden="true" />}
-                  {phase.index + 1 < items.length ? 'Dừng & sang câu tiếp' : 'Dừng & hoàn thành'}
+                  {phase.index + 1 >= items.length ? 'Dừng & hoàn thành' : nextInOtherPart ? 'Dừng & sang phần tiếp' : 'Dừng & sang câu tiếp'}
                 </Button>
               </div>
             )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CircleCheckBig, Loader2, RotateCcw } from 'lucide-react'
+import { CircleCheckBig, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { AnswerMap } from '~types/learningPath'
 import { groupAnsweredCount, groupQuestionCount, isGroupDone, type TestGroup } from './placementGroups'
@@ -14,12 +14,7 @@ interface PlacementDashboardProps {
   /** Per section: when it was opened and handed in, for the time noted beside a finished one. */
   timings: Record<string, SectionTiming>
   startedAt: string
-  /** The attempt is being submitted after the last section was completed. */
-  submitting: boolean
-  error: string | null
   onOpenGroup: (groupId: string) => void
-  /** Retries the automatic submit when it failed. */
-  onRetrySubmit: () => void
   onRedoSurvey: () => void
 }
 
@@ -46,11 +41,10 @@ const pad = (value: number) => String(value).padStart(2, '0')
 
 /** The test hub: time since the learner started and every section with its own entry point. */
 export function PlacementDashboard({
-  groups, answers, completedIds, timings, startedAt, submitting, error, onOpenGroup, onRetrySubmit, onRedoSurvey,
+  groups, answers, completedIds, timings, startedAt, onOpenGroup, onRedoSurvey,
 }: PlacementDashboardProps) {
   const elapsed = useElapsedSeconds(startedAt)
   const done = groups.filter((group) => isGroupDone(group, completedIds)).length
-  const allDone = groups.length > 0 && done === groups.length
   const clock = [Math.floor(elapsed / 3600), Math.floor((elapsed % 3600) / 60), elapsed % 60]
 
   return (
@@ -99,7 +93,7 @@ export function PlacementDashboard({
                 ) : (
                   <span className="pl-parts__qty">{total} câu</span>
                 )}
-                <Button className="pl-btn pl-btn--accent pl-btn--sm" disabled={isDone || submitting}
+                <Button className="pl-btn pl-btn--accent pl-btn--sm" disabled={isDone}
                   onClick={() => onOpenGroup(group.id)} type="button">
                   {answered > 0 && !isDone ? 'Làm tiếp' : 'Làm bài'}
                 </Button>
@@ -108,27 +102,12 @@ export function PlacementDashboard({
           })}
         </ol>
         <footer className="pl-parts__foot">
-          {submitting ? (
-            <p className="pl-parts__status" role="status"><Loader2 aria-hidden="true" className="lp-spin" size={16} />Đang nộp bài…</p>
-          ) : error ? (
-            <>
-              <p className="lp-error" role="alert">{error}</p>
-              <Button className="pl-btn pl-btn--accent" onClick={onRetrySubmit} type="button">Thử nộp lại</Button>
-            </>
-          ) : allDone ? (
-            // Reached only when the automatic submit did not go through, e.g. the page was closed meanwhile.
-            <>
-              <p>Bạn đã hoàn thành tất cả các phần nhưng bài chưa được nộp.</p>
-              <Button className="pl-btn pl-btn--accent" onClick={onRetrySubmit} type="button">Nộp bài</Button>
-            </>
-          ) : (
-            <p>Làm lần lượt từng phần. Bài được nộp tự động khi bạn hoàn thành phần cuối cùng.</p>
-          )}
+          <p>Làm lần lượt từng phần. Xong phần cuối, bạn xem lại cả bài rồi mới bấm nộp.</p>
         </footer>
       </section>
 
       <div className="pl-dashboard__redo">
-        <Button className="pl-btn" disabled={submitting} onClick={onRedoSurvey} type="button" variant="outline">
+        <Button className="pl-btn" onClick={onRedoSurvey} type="button" variant="outline">
           <RotateCcw aria-hidden="true" />Làm lại khảo sát
         </Button>
       </div>
