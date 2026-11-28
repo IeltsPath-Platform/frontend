@@ -89,7 +89,7 @@ export interface ReportTask {
 }
 
 /** Writing: the skill's band in the header, then each task with its own band and the examiner's feedback. */
-export function WritingReport({ band, tasks }: { band: number | null; tasks: ReportTask[] }) {
+export function WritingReport({ band, tasks, partial = false }: { band: number | null; tasks: ReportTask[]; partial?: boolean }) {
   // A detailed result is long and marks up its essay, so only one task is on screen at a time.
   const [open, setOpen] = useState(0)
   const detailed = tasks.some((task) => task.detail)
@@ -110,21 +110,24 @@ export function WritingReport({ band, tasks }: { band: number | null; tasks: Rep
           <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
           {detail ? (
             <div className="wr-page wr-embedded"><div className="wr-main"><WritingResultDetail submission={detail} /></div></div>
-          ) : <EssayBody essay={essay} />}
+          ) : <EssayBody essay={essay} partial={partial} />}
         </section>
       ))}
     </ReportPanel>
   )
 }
 
-function EssayBody({ essay }: { essay: PlacementReportEssay }) {
+/** `partial` is the result's flag: a submitted essay without a band then failed to grade, it is not still being graded. */
+function EssayBody({ essay, partial }: { essay: PlacementReportEssay; partial: boolean }) {
   const feedback = essay.feedback
   return (
     <>
       {!essay.submitted ? (
         <p className="pl-report-summary">Bạn đã nộp phần này mà chưa viết bài nên phần này được tính 0 điểm.</p>
       ) : essay.band === null ? (
-        <p className="pl-report-summary">Bài viết đang được chấm, nhận xét sẽ có trong ít phút nữa.</p>
+        <p className="pl-report-summary">{partial
+          ? 'Hệ thống chưa chấm được bài viết này nên bài không được tính vào band.'
+          : 'Bài viết đang được chấm, nhận xét sẽ có trong ít phút nữa.'}</p>
       ) : !feedback ? (
         <p className="pl-report-summary">Bài viết đã có band nhưng chưa có nhận xét chi tiết (hệ thống chấm tự động chưa trả nhận xét cho bài này).</p>
       ) : (

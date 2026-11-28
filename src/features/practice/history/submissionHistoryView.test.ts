@@ -135,3 +135,16 @@ describe('a line of the free practice history', () => {
     expect(listening.href).toBe(`/practice/listening/attempts/${id(8)}/result`)
   })
 })
+
+describe('free speaking lines', () => {
+  it('names a practice by its test title and the parts recorded, and keeps its own label without them', () => {
+    const named = freeRow(item({ kind: 'SPEAKING', promptPreview: 'Speaking Test 1', partNos: [1, 2], band: 6.5, status: 'GRADED' }))
+    const old = freeRow(item({ kind: 'SPEAKING', status: 'QUEUED' }))
+
+    expect(named.title).toBe('Speaking Test 1')
+    expect(named.meta).toBe('Luyện tập tự do · Speaking · Part 1, 2')
+    expect(named.mark).toEqual({ label: 'Band', value: '6.5' })
+    expect(old.title).toBe('Bài Speaking')
+    expect(old.meta).toBe('Luyện tập tự do · Speaking')
+  })
+})

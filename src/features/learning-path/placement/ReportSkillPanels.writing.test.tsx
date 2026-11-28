@@ -25,4 +25,15 @@ describe('WritingReport', () => {
     expect(screen.getByText('Detail of the opinion essay')).toBeInTheDocument()
     expect(screen.queryByText('Detail of the chart essay')).not.toBeInTheDocument()
   })
+
+  it('says an essay without a band was not graded when the result is partial, and is still grading otherwise', () => {
+    const ungraded = [{ title: 'Task 2', essay: { task: 'TASK_2', band: null, submitted: true, feedback: null } }] as ReportTask[]
+
+    const { unmount } = render(<MemoryRouter><WritingReport band={null} partial tasks={ungraded} /></MemoryRouter>)
+
+    expect(screen.getByText('Hệ thống chưa chấm được bài viết này nên bài không được tính vào band.')).toBeInTheDocument()
+    unmount()
+    render(<MemoryRouter><WritingReport band={null} tasks={ungraded} /></MemoryRouter>)
+    expect(screen.getByText(/Bài viết đang được chấm/)).toBeInTheDocument()
+  })
 })
