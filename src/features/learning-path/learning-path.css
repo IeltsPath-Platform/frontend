@@ -4771,3 +4771,10 @@ a.lp-step__row:hover {
 /* The Speaking result shown inside the lesson: the page chrome of the result screen is dropped, its cards stay. */
 .sres-page.sres-embedded { min-height: 0; background: transparent; }
 .sres-page.sres-embedded .sres-main { max-width: none; padding: 0; }
+
+/* The practice Writing result of an essay question, opened under the question. */
+.lp-result-essay { margin-top: .6rem; }
+.lp-result-essay > summary { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; font-weight: 700; color: var(--lp-primary, #1d4ed8); list-style: none; }
+.lp-result-essay > summary::-webkit-details-marker { display: none; }
+.lp-result-essay[open] > summary svg { transform: rotate(180deg); }
+.lp-result-essay .wr-page { margin-top: .75rem; }

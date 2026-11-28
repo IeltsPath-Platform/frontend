@@ -1,8 +1,11 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Check, RotateCcw, Trophy, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, RotateCcw, Trophy, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { AttemptItemResult, AttemptResult } from '~types/learningPath'
+import type { WritingSubmission } from '@/features/practice/writing/writingApi'
+import { WritingResultDetail } from '@/features/practice/writing/WritingResultPage'
+import { getTestGrades } from '../placement/testGradesApi'
 import { learningApi } from '../api'
 import { ApiErrorState, LoadingState } from '../components/PageState'
 import { topicPagePath } from '../lib/routes'
@@ -64,6 +67,25 @@ export function TopicTestResultPage() {
   return <ResultView result={resource.data} />
 }
 
+/**
+ * Essays of the attempt that Learning's grader marked, by attempt item. A course test is left out: its AI grade is only
+ * a preview, and the examiner's grade is the one that counts.
+ */
+function useEssayDetails(attemptId: string, enabled: boolean): ReadonlyMap<string, WritingSubmission> {
+  const [details, setDetails] = useState<ReadonlyMap<string, WritingSubmission>>(new Map())
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    // The detail is an extra: without it each question still shows whether it passed.
+    getTestGrades(attemptId).then(
+      (grades) => { if (active) setDetails(new Map(grades.writing.map((essay) => [essay.attemptItemId, essay.submission]))) },
+      () => undefined,
+    )
+    return () => { active = false }
+  }, [attemptId, enabled])
+  return details
+}
+
 type ResultViewModel = AttemptResult & {
   courseId?: string | null
   coursePassed?: boolean
@@ -71,8 +93,9 @@ type ResultViewModel = AttemptResult & {
 }
 
 function ResultView({ result }: { result: ResultViewModel }) {
-  if (result.practice) return <PracticeResultView result={result} />
-  const isCourse = Boolean(result.courseId)
+  const isCourse = Boolean(result.courseId) && !result.practice
+  const essays = useEssayDetails(result.attemptId, !isCourse)
+  if (result.practice) return <PracticeResultView essays={essays} result={result} />
   const retryPath = result.topicId
     ? topicPagePath(result.topicId)
     : result.courseId
@@ -139,7 +162,7 @@ function ResultView({ result }: { result: ResultViewModel }) {
       <section aria-labelledby="lp-result-items">
         <h2 className="lp-section-title" id="lp-result-items">Từng câu</h2>
         <ol className="lp-result-items">
-          {[...result.items].sort((a, b) => a.number - b.number).map((item) => <ResultItem item={item} key={item.itemId} />)}
+          {[...result.items].sort((a, b) => a.number - b.number).map((item) => <ResultItem essay={essays.get(item.itemId)} item={item} key={item.itemId} />)}
         </ol>
       </section>
     </article>
@@ -147,7 +170,7 @@ function ResultView({ result }: { result: ResultViewModel }) {
 }
 
 /** The result of a course's practice-test milestone: a score for the process part, with no pass mark. */
-function PracticeResultView({ result }: { result: ResultViewModel }) {
+function PracticeResultView({ result, essays }: { result: ResultViewModel; essays: ReadonlyMap<string, WritingSubmission> }) {
   const coursePath = result.courseId ? `/learn/courses/${result.courseId}` : '/learn'
   return (
     <article className="lp-page lp-result-page" aria-labelledby="lp-result-title">
@@ -171,14 +194,14 @@ function PracticeResultView({ result }: { result: ResultViewModel }) {
       <section aria-labelledby="lp-result-items">
         <h2 className="lp-section-title" id="lp-result-items">Từng câu</h2>
         <ol className="lp-result-items">
-          {[...result.items].sort((a, b) => a.number - b.number).map((item) => <ResultItem item={item} key={item.itemId} />)}
+          {[...result.items].sort((a, b) => a.number - b.number).map((item) => <ResultItem essay={essays.get(item.itemId)} item={item} key={item.itemId} />)}
         </ol>
       </section>
     </article>
   )
 }
 
-function ResultItem({ item }: { item: AttemptItemResult }) {
+function ResultItem({ item, essay }: { item: AttemptItemResult; essay?: WritingSubmission }) {
   return (
     <li className={`lp-result-item${item.correct ? ' is-correct' : ' is-wrong'}`}>
       <span aria-hidden="true">{item.correct ? <Check size={16} /> : <X size={16} />}</span>
@@ -186,6 +209,15 @@ function ResultItem({ item }: { item: AttemptItemResult }) {
         <p><strong>Câu {item.number}</strong>{item.prompt ? ` · ${item.prompt}` : ''}</p>
         {item.correctAnswer ? <p>Đáp án: {item.correctAnswer}</p> : null}
         {item.explanation ? <p>{item.explanation}</p> : null}
+        {essay ? (
+          <details className="lp-result-essay">
+            <summary>
+              Xem nhận xét chi tiết bài viết{essay.overallBand !== undefined ? ` · band ${essay.overallBand.toFixed(1)}` : ''}
+              <ChevronDown aria-hidden="true" size={16} />
+            </summary>
+            <div className="wr-page wr-embedded"><div className="wr-main"><WritingResultDetail submission={essay} /></div></div>
+          </details>
+        ) : null}
       </div>
     </li>
   )

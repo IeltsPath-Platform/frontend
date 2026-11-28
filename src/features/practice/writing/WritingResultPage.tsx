@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { mapKnowledgeJudgments, mapStudyPoints } from '@/features/learning-path/api/learningAdapters'
@@ -22,6 +22,8 @@ import { certaintyOf, errorNames, markEssay, segmentAt } from './writingResultMo
 import { WritingNextSteps } from './WritingNextSteps'
 import { formatClock, loadResultContext, lowestIndex, measureEssay, roundBand } from './writingText'
 import { StatusArt } from '@/components/StatusArt'
+import { AiWaitPanel } from '@/components/loading/AiWaitPanel'
+import { stillGrading, WRITING_GRADE_POLL_MS } from './awaitWritingGrade'
 import '../reading/reading-workspace.css'
 import './writing-result.css'
 
@@ -218,12 +220,42 @@ function Graded({ submission, submissionId }: { submission: WritingSubmission; s
 export function WritingResultPage() {
   const { submissionId = '' } = useParams()
   const resource = useApiResource(`writing-result:${submissionId}`, () => getWritingSubmission(submissionId))
+  const { data, reload } = resource
+  // The server grades in the background: an essay opened before its grade is ready is read again until it is.
+  useEffect(() => {
+    if (!data || !stillGrading(data)) return
+    const timer = window.setTimeout(reload, WRITING_GRADE_POLL_MS)
+    return () => window.clearTimeout(timer)
+  }, [data, reload])
 
   if (resource.status === 'loading') return <PageSkeleton label="Đang tải kết quả chấm bài…" variant="article" />
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
   const submission = resource.data
   if (!submission) return null
   if (submission.status === 'AWAITING_EXAMINER') return <ExaminerResult submission={submission} submissionId={submissionId} />
+  if (stillGrading(submission)) {
+    return (
+      <main className="reading-practice-page">
+        <AiWaitPanel title="Đang chấm bài viết" hint="Kết quả sẽ tự hiện khi chấm xong. Bạn có thể rời trang và xem lại sau trong Lịch sử nộp bài." />
+      </main>
+    )
+  }
+  if (submission.status === 'PAYMENT_PENDING') {
+    return (
+      <main className="reading-practice-page">
+        <StatusArt
+          kind="empty"
+          message={submission.code === 'INSUFFICIENT_POINTS'
+            ? 'Bài viết đã chấm xong nhưng bạn chưa đủ điểm để nhận kết quả. Nạp thêm điểm rồi bấm Thử lại.'
+            : 'Bài viết đã chấm xong nhưng chưa trừ được điểm. Hãy thử lại sau ít phút.'}
+          page
+          title="Chưa nhận được kết quả"
+        >
+          <button className="home-orange-cta" onClick={reload} type="button">Thử lại</button>
+        </StatusArt>
+      </main>
+    )
+  }
   if (submission.status !== 'GRADED') {
     return (
       <main className="reading-practice-page">

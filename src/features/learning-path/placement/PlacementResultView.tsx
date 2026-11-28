@@ -10,7 +10,7 @@ import { ApiErrorState, LoadingState } from '../components/PageState'
 import { useApiResource } from '../lib/useApiResource'
 import { BAND_STEPS, bandStep, daysUntil, feasibility, hoursPerWeek, stepLabel } from './placementReport'
 import { titleLabel, titleTopic } from './placementGroups'
-import { getPlacementGrades, type PlacementGrades } from './placementGradesApi'
+import { getTestGrades, type TestGrades } from './testGradesApi'
 import { SKILL_META } from './placementSkills'
 import { NotGradedReport, ObjectiveReport, SpeakingReport, WritingReport } from './ReportSkillPanels'
 import { PLACEMENT_POLL_ATTEMPTS, PLACEMENT_POLL_INTERVAL_MS } from './placementPolling'
@@ -48,12 +48,12 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
     return { result: await learningApi.getPlacementResult(attemptId) }
   })
   const [goal, setGoal] = useState<LearningGoal | null>(null)
-  const [grades, setGrades] = useState<PlacementGrades | null>(null)
+  const [grades, setGrades] = useState<TestGrades | null>(null)
   // The detail is an extra: without it the report still shows the bands and comments it has.
   useEffect(() => {
     if (!resource.data) return
     let active = true
-    void getPlacementGrades(attemptId).then(
+    void getTestGrades(attemptId).then(
       (value) => { if (active) setGrades(value) },
       () => { if (active) setGrades(null) },
     )

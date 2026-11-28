@@ -5,7 +5,7 @@ import { PlacementResultView } from './PlacementResultView'
 
 const api = vi.hoisted(() => ({ getPlacementResult: vi.fn(), getPlacementOptions: vi.fn(), listCourses: vi.fn(), getActiveLearningGoal: vi.fn() }))
 vi.mock('../api', () => ({ learningApi: api }))
-vi.mock('./placementGradesApi', () => ({ getPlacementGrades: () => Promise.resolve({ speaking: null, writing: [] }) }))
+vi.mock('./testGradesApi', () => ({ getTestGrades: () => Promise.resolve({ speaking: null, writing: [] }) }))
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userName: 'Learner' }) }))
 
 const baseResult = {
