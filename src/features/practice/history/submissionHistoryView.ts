@@ -126,7 +126,11 @@ export function courseRow(item: SubmissionHistoryItem, names: HistoryNames = NO_
 
 /** A line of the free practice tab for Writing or Speaking. */
 export function freeRow(item: SubmissionHistoryItem): HistoryRow {
-  if (item.kind === 'SPEAKING') return speakingRow(item, 'Luyện tập tự do · Speaking', 'Bài Speaking')
+  if (item.kind === 'SPEAKING') {
+    const parts = item.partNos?.length ? ` · Part ${item.partNos.join(', ')}` : ''
+    // Submissions made before Learning kept the test title have none.
+    return speakingRow(item, `Luyện tập tự do · Speaking${parts}`, item.promptPreview || 'Bài Speaking')
+  }
   return essayRow(item, 'Luyện tập tự do')
 }
 

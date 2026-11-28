@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { apiRequest, HttpError } from '@/lib/httpClient'
 
-const profileSchema = z.object({ id: z.string().guid(), displayName: z.string(), avatarUrl: z.string().nullable().optional(), bio: z.string().nullable().optional(), targetBand: z.number().nullable().optional(), streak: z.number().optional() })
+const profileSchema = z.object({ id: z.string().guid(), displayName: z.string(), avatarUrl: z.string().nullable().optional(), bio: z.string().nullable().optional(), targetBand: z.number().nullable().optional(), streak: z.number().nullish() })
 export type PublicProfile = z.infer<typeof profileSchema>
 export const postSchema = z.object({ id: z.string().guid(), authorId: z.string().guid(), category: z.string(), title: z.string().nullable(), body: z.string(), createdAt: z.string(), imageUrls: z.array(z.string()).default([]), videoUrl: z.string().nullable().optional(), targetBand: z.number().nullable().optional(), background: z.enum(['VIOLET', 'CRIMSON', 'MIDNIGHT', 'SUNSET', 'OCEAN', 'FOREST', 'ROSE', 'AURORA']).nullable().optional(), author: profileSchema.nullable().optional(), reactionCounts: z.record(z.string(), z.number()).default({}), myReaction: z.string().nullable().optional(), commentCount: z.number().default(0), bookmarkedByMe: z.boolean().default(false), followingAuthor: z.boolean().default(false) })
 export type CommunityPost = z.infer<typeof postSchema>
@@ -70,7 +70,7 @@ export const communityApi = {
   bookmarks: async (cursor?: string) => cursorPageSchema.parse(await apiRequest(`/api/community/posts/bookmarked?size=10${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { auth: true })),
   post: async (id: string) => postSchema.parse(await apiRequest(`/api/community/posts/${id}`, { auth: true })),
   relationship: async (id: string) => z.object({ following: z.boolean(), followerCount: z.number(), followingCount: z.number() }).parse(await apiRequest(`/api/community/users/${id}/relationship`, { auth: true })),
-  profile: async (id: string) => profileSchema.parse(await apiRequest(`/api/users/${id}/public-profile`, { auth: true })),
+  profile: async (id: string) => profileSchema.parse(await apiRequest(`/api/community/users/${id}/profile`, { auth: true })),
   mentionSuggestions: async (query: string) => z.array(profileSchema).parse(await apiRequest(`/api/community/users/mention-suggestions?q=${encodeURIComponent(query)}`, { auth: true })),
   follows: async (id: string, direction: 'followers' | 'following', cursor?: string) => profilePageSchema.parse(await apiRequest(`/api/community/users/${id}/${direction}?size=10${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { auth: true })),
   create: (body: { category: string; title?: string; body: string; imageUrls?: string[]; videoUrl?: string; targetBand?: number; background?: string | null }) => apiRequest<CommunityPost>('/api/community/posts', { method: 'POST', auth: true, body }),

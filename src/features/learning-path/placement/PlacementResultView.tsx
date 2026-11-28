@@ -236,7 +236,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
                   detail: grades?.writing?.find((graded) => graded.submission.task === essay.task
                     && essay.band !== null && graded.submission.overallBand === essay.band)?.submission,
                 }))
-                return <WritingReport band={band} key={skill} tasks={tasks} />
+                return <WritingReport band={band} key={skill} partial={result.partial} tasks={tasks} />
               }
               const detail = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
               return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} key={skill} />

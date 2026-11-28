@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { notificationSchema, postSchema } from './communityApi'
+import { describe, expect, it, vi } from 'vitest'
+import { apiRequest } from '@/lib/httpClient'
+import { communityApi, notificationSchema, postSchema } from './communityApi'
+
+vi.mock('@/lib/httpClient', () => ({ apiRequest: vi.fn() }))
 
 describe('community API schemas', () => {
   it('accepts stable demo GUIDs in post and notification payloads', () => {
@@ -74,3 +77,18 @@ describe('community API schemas', () => {
   })
 })
 
+
+describe('learner profile', () => {
+  it('reads it from Community, which adds the target band, and accepts a profile without Learning data', async () => {
+    const id = '00000000-0000-0000-0000-000000000001'
+    vi.mocked(apiRequest).mockResolvedValueOnce({ id, displayName: 'Learner', targetBand: 7, streak: 4 })
+    vi.mocked(apiRequest).mockResolvedValueOnce({ id, displayName: 'Learner', targetBand: null, streak: null })
+
+    const full = await communityApi.profile(id)
+    const withoutLearning = await communityApi.profile(id)
+
+    expect(apiRequest).toHaveBeenCalledWith(`/api/community/users/${id}/profile`, { auth: true })
+    expect(full.targetBand).toBe(7)
+    expect(withoutLearning.streak).toBeNull()
+  })
+})
