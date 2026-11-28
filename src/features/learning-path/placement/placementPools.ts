@@ -13,3 +13,14 @@ export function placementPoolLabel(pool: PlacementPool | null) {
 export function placementPoolCeiling(pool: PlacementPool | null) {
   return PLACEMENT_POOLS.find((item) => item.pool === pool)?.ceiling ?? null
 }
+
+/**
+ * The next easier pool when the overall band is below where this pool starts (the easier pool's ceiling): a harder
+ * exam has few easy questions, so it measures a weak learner less precisely. Null for the easiest pool.
+ */
+export function easierPlacementPool(pool: PlacementPool | null, overallBand: number | null) {
+  const index = PLACEMENT_POOLS.findIndex((item) => item.pool === pool)
+  if (index <= 0 || overallBand === null) return null
+  const easier = PLACEMENT_POOLS[index - 1]
+  return overallBand < easier.ceiling ? easier : null
+}
