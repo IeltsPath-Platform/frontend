@@ -939,7 +939,8 @@ export interface PlacementResult {
   attemptId: string
   overallBand: number | null
   completedAt: string | null
-  skills: { skill: PlacementSkill; band: number }[]
+  /** `atCeiling`: the band is the most the chosen exam can show, so the learner may be above it; absent from an older backend. */
+  skills: { skill: PlacementSkill; band: number; atCeiling?: boolean }[]
   pool: PlacementPool | null
   ceiling: number | null
   reachedCeiling: boolean

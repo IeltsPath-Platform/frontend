@@ -337,6 +337,7 @@ button.pl-qnav__num { cursor: pointer; }
 .pl-report-card__skills span { color: #374151; font-size: .85rem; }
 .pl-report-card__skills strong { color: var(--pl-blue); font-size: 1.1rem; font-weight: 800; }
 .pl-report-card__skills--target strong { color: var(--lp-accent); }
+.pl-report-card__note { margin: 0; color: #374151; font-size: .85rem; }
 
 .pl-report__block { display: grid; gap: 1rem; }
 .pl-report__heading { margin: 0; padding-bottom: .6rem; border-bottom: 2px solid var(--lp-accent); font-size: 1.2rem; font-weight: 800; }

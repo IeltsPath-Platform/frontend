@@ -39,6 +39,24 @@ describe('PlacementResultView', () => {
     expect(onRetake).toHaveBeenCalledTimes(1)
   })
 
+  it('marks a skill band at the ceiling of the exam with a plus and explains it', async () => {
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult,
+      skills: [{ skill: 'LISTENING', band: 3, atCeiling: true }, { skill: 'READING', band: 1.5, atCeiling: false }],
+    })
+    show()
+    expect(await screen.findByText('3.0+')).toBeInTheDocument()
+    expect(screen.getByText('1.5')).toBeInTheDocument()
+    expect(screen.getByText(/Dấu \+ nghĩa là bạn đạt mức cao nhất bài test này đo được \(3\.0\)/)).toBeInTheDocument()
+  })
+
+  it('shows no plus and no note when no skill is at the ceiling', async () => {
+    show()
+    expect(await screen.findByRole('heading', { name: 'Báo cáo kết quả bài test' })).toBeInTheDocument()
+    expect(screen.queryByText(/\+$/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Dấu \+ nghĩa là/)).not.toBeInTheDocument()
+  })
+
   it('does not suggest a higher pool for the highest pool', async () => {
     api.getPlacementResult.mockResolvedValue({ ...baseResult, pool: 'BAND_5_9', ceiling: 9, reachedCeiling: false })
     await show()
