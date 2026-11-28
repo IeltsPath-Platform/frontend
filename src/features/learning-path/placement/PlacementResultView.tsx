@@ -106,7 +106,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
   const { courses, options, bandApplied } = coursePath
   const recommendedBand = courses.find((course) => course.recommended)?.bandLevel ?? null
   const overall = result.overallBand ?? 0
-  const bySkill = new Map(result.skills.map((entry) => [entry.skill, entry.band]))
+  const bySkill = new Map(result.skills.map((entry) => [entry.skill, entry]))
   const days = goal ? daysUntil(goal.examDate) : null
   const plan = feasibility(overall, goal)
   const current = bandStep(overall)
@@ -128,10 +128,26 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
           <h2>Estimated overall band score</h2>
           <p className="pl-report-card__big pl-report-card__big--current">{result.overallBand !== null ? overall.toFixed(1) : '–'}</p>
           <ul className="pl-report-card__skills">
-            {SKILL_ORDER.map((skill) => (
-              <li key={skill}><span>{SKILL_META[skill].label}</span><strong>{bySkill.has(skill) ? bySkill.get(skill)!.toFixed(1) : 'Chưa chấm'}</strong></li>
-            ))}
+            {SKILL_ORDER.map((skill) => {
+              const entry = bySkill.get(skill)
+              // A band at the ceiling of an easier exam reads "3.0+": the exam cannot show more, the learner may be above it.
+              return (
+                <li key={skill}>
+                  <span>{SKILL_META[skill].label}</span>
+                  {entry
+                    ? entry.atCeiling
+                      ? <strong title="Mức cao nhất bài test này đo được, trình độ của bạn có thể cao hơn">{entry.band.toFixed(1)}+</strong>
+                      : <strong>{entry.band.toFixed(1)}</strong>
+                    : <strong>Chưa chấm</strong>}
+                </li>
+              )
+            })}
           </ul>
+          {result.ceiling !== null && result.skills.some((entry) => entry.atCeiling) ? (
+            <p className="pl-report-card__note">
+              Dấu + nghĩa là bạn đạt mức cao nhất bài test này đo được ({result.ceiling.toFixed(1)}); trình độ thật của bạn có thể cao hơn.
+            </p>
+          ) : null}
         </div>
         <ChevronsRight aria-hidden="true" className="pl-report__arrow" size={28} />
         <div className="pl-report-card">
@@ -193,7 +209,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
               // One block per skill however many parts the test split it into; its band comes from the skill list.
               const sections = result.sections.filter((section) => section.skill === skill)
               if (!bySkill.has(skill)) return <NotGradedReport key={skill} skill={skill} />
-              const band = bySkill.get(skill) ?? null
+              const band = bySkill.get(skill)?.band ?? null
               if (skill === 'READING' || skill === 'LISTENING') {
                 const parts = sections.map((section, index) => ({
                   name: titleTopic(section.title) || titleLabel(section.title, index),
