@@ -1,4 +1,6 @@
+import { WRITING_REQUEST_TIMEOUT_MS } from '@/lib/env'
 import { apiRequest } from '@/lib/httpClient'
+import { awaitWritingGrade } from './awaitWritingGrade'
 import type { EssayKnowledgeJudgmentDto, EssayStudyPointDto } from '@/features/learning-path/api/learningAdapters'
 
 /** 'practice' is the screen with the guide and the dictionary; 'exam' is the timed screen that copies the real test. */
@@ -166,8 +168,12 @@ export function getGradingTerms(signal?: AbortSignal) {
   return apiRequest<GradingTerms>('/api/learning/free-writing/grading-terms', { auth: true, signal })
 }
 
-export function submitFreeWriting(input: { requestId: string; packageVersionId: string; questionVersionId: string; essayText: string }) {
-  return apiRequest<WritingSubmission>('/api/learning/free-writing/submissions', { method: 'POST', auth: true, body: input })
+/** Sends the essay, which the server grades in the background, and waits for its grade. */
+export async function submitFreeWriting(input: { requestId: string; packageVersionId: string; questionVersionId: string; essayText: string }) {
+  const sent = await apiRequest<WritingSubmission>('/api/learning/free-writing/submissions', {
+    method: 'POST', auth: true, body: input, timeoutMs: WRITING_REQUEST_TIMEOUT_MS,
+  })
+  return awaitWritingGrade(sent, (submissionId) => getWritingSubmission(submissionId))
 }
 
 export function getWritingSubmission(submissionId: string, signal?: AbortSignal) {

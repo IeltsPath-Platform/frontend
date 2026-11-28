@@ -5,8 +5,11 @@ export const API_BASE_URL = rawBase.replace(/\/+$/, '') || 'http://localhost:808
 
 export const REQUEST_TIMEOUT_MS = 30_000
 
-/** Writing grading can exceed the default API timeout. */
-export const WRITING_REQUEST_TIMEOUT_MS = 60_000
+/**
+ * Grading an essay waits for the model inside the request. The Gateway gives that route 60 seconds, so the browser waits
+ * a little longer: it always gets the server's answer instead of giving up on a grade that is still being recorded.
+ */
+export const WRITING_REQUEST_TIMEOUT_MS = 65_000
 
 /**
  * Mock learning when explicitly true, or when API base is unset and flag omitted.

@@ -1,3 +1,5 @@
+import { awaitWritingGrade, type WritingGradeState } from '@/features/practice/writing/awaitWritingGrade'
+import { WRITING_REQUEST_TIMEOUT_MS } from '@/lib/env'
 import { apiRequest, HttpError } from '@/lib/httpClient'
 import type { LearningApi } from './learningApi'
 import { ApiError, heartsDetails, type ApiErrorCode } from './apiError'
@@ -303,11 +305,17 @@ export function createHttpLearningApi(): LearningApi {
     },
 
     async submitPracticeEssay(attemptId, questionVersionId, request) {
-      const dto = await learningRequest<EssayGradeDto>(
+      const sent = await learningRequest<EssayGradeDto & WritingGradeState>(
         `/practice-attempts/${attemptId}/essays/${questionVersionId}/submissions`,
-        { method: 'POST', body: { requestId: request.requestId, essayText: request.essayText } },
+        { method: 'POST', body: { requestId: request.requestId, essayText: request.essayText }, timeoutMs: WRITING_REQUEST_TIMEOUT_MS },
       )
-      return mapEssayGrade(dto)
+      // The server grades in the background; the screen waits for the grade as it did when grading was synchronous.
+      try {
+        return mapEssayGrade(await awaitWritingGrade(sent,
+          (submissionId) => learningRequest<EssayGradeDto & WritingGradeState>(`/writing-submissions/${submissionId}`)))
+      } catch (error) {
+        throwLearningError(error)
+      }
     },
 
     async submitPracticeEssayToExaminer(attemptId, questionVersionId, request) {
