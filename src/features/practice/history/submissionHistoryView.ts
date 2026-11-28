@@ -2,7 +2,8 @@ import { lessonPracticePath } from '@/features/learning-path/lib/lessonPractice'
 import { freePracticePath, type FreePracticeNavigationState } from '@/features/learning-path/lib/routes'
 import { dateText, taskText } from '../writing/examinerReviewsView'
 import type { ReadingHistoryItem } from '../reading/readingPracticeApi'
-import type { SubmissionHistoryItem } from './submissionHistoryApi'
+import type { PlacementHistoryItem, SubmissionHistoryItem } from './submissionHistoryApi'
+import { placementPoolLabel } from '@/features/learning-path/placement/placementPools'
 
 /** How a line of the history looks: `done` is a result, `wait` something still being graded, `late` a result that did not pass. */
 export type HistoryTone = 'done' | 'wait' | 'late'
@@ -146,6 +147,20 @@ export function knowledgeRow(item: SubmissionHistoryItem): HistoryRow {
     facts: [`Nộp ${dateText(item.submittedAt)}`, ...(total > 0 ? [`Đúng ${correct}/${total} câu`] : [])],
     status: passed ? 'Đạt' : 'Chưa đạt', href: freePracticePath(attemptId), openLabel: 'Xem kết quả',
     state: { freePractice: { pointName: name, pointCode: item.knowledgePointCode ?? '', backTo: KNOWLEDGE_HISTORY_PATH, backLabel: 'Lịch sử nộp bài' } },
+  }
+}
+
+/** Where the report of one past placement test opens. */
+export const placementResultPath = (attemptId: string) => `/learn/placement/results/${attemptId}`
+
+/** A line of the placement tab. A test still being graded has no report to open yet. */
+export function placementRow(item: PlacementHistoryItem): HistoryRow {
+  return {
+    key: `PLACEMENT:${item.attemptId}`, tone: item.graded ? 'done' : 'wait', mark: bandMark(item.overallBand),
+    meta: item.pool ? `Thi đầu vào · ${placementPoolLabel(item.pool)}` : 'Thi đầu vào',
+    title: 'Bài kiểm tra đầu vào', facts: [`Nộp ${dateText(item.submittedAt)}`],
+    status: !item.graded ? 'Đang chấm' : item.partial ? 'Chấm chưa đầy đủ' : 'Đã chấm',
+    href: item.graded ? placementResultPath(item.attemptId) : null, openLabel: 'Xem báo cáo',
   }
 }
 

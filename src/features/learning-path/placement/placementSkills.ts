@@ -53,6 +53,18 @@ export const joinWritingParts = (parts: string[]) => parts.map((part) => part.tr
 
 export const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
+/**
+ * The minimum length a writing task asks for. Each exam sets its own and states it in the text the learner reads
+ * ("Write at least 80 words"); a task that states none uses the IELTS minimum.
+ */
+export function writingMinWords(texts: Array<string | null | undefined>, isTask1: boolean): number {
+  for (const text of texts) {
+    const stated = text?.match(/at least\s+(\d+)\s+words/i)
+    if (stated) return Number(stated[1])
+  }
+  return isTask1 ? 150 : 250
+}
+
 /** Speaking keeps only the recorded length locally; the recording itself never leaves the browser. */
 export function readSpokenSeconds(raw: string | undefined): number {
   try {

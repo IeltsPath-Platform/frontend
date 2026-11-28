@@ -15,6 +15,10 @@
 .wr-page .lp-trail { --lp-ink: var(--wr-ink); --lp-muted: var(--wr-muted); --lp-primary: var(--wr-accent); --lp-soft: #eff6ff; --lp-locked: #94a3b8; --lp-ease: cubic-bezier(.2, .8, .2, 1); margin: 0; }
 .wr-top { display: flex; align-items: center; padding: 0.6rem 1rem; background: #f1f5f9; border-bottom: 1px solid var(--wr-line); }
 .wr-main { display: grid; gap: 1rem; max-width: 80rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+/* The same result inside a narrower report panel, without the page around it. */
+.wr-page.wr-embedded { min-height: 0; background: transparent; }
+.wr-embedded .wr-main { max-width: none; padding: 0; }
+.wr-embedded .wr-hero { grid-template-columns: minmax(0, 1fr); }
 .wr-muted { margin: 0; color: var(--wr-muted); font-size: 0.78rem; }
 
 .wr-hero { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 1.2rem; }

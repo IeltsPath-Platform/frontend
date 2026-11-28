@@ -1,0 +1,28 @@
+import { fireEvent, render, screen } from '@/test/render'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import { WritingReport, type ReportTask } from './ReportSkillPanels'
+
+vi.mock('@/features/practice/writing/WritingResultPage', () => ({
+  WritingResultDetail: ({ submission }: { submission: { essayText?: string } }) => <p>Detail of {submission.essayText}</p>,
+}))
+
+const essay = (task: string, band: number) => ({ task, band, submitted: true, feedback: null })
+const tasks = [
+  { title: 'Task 1', essay: essay('TASK_1', 5), detail: { submissionId: 'a', status: 'GRADED', essayText: 'the chart essay' } },
+  { title: 'Task 2', essay: essay('TASK_2', 6), detail: { submissionId: 'b', status: 'GRADED', essayText: 'the opinion essay' } },
+] as ReportTask[]
+
+describe('WritingReport', () => {
+  it('shows the practice detail of one task at a time', () => {
+    render(<MemoryRouter><WritingReport band={5.5} tasks={tasks} /></MemoryRouter>)
+
+    expect(screen.getByText('Detail of the chart essay')).toBeInTheDocument()
+    expect(screen.queryByText('Detail of the opinion essay')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Task 2 · 6.0' }))
+
+    expect(screen.getByText('Detail of the opinion essay')).toBeInTheDocument()
+    expect(screen.queryByText('Detail of the chart essay')).not.toBeInTheDocument()
+  })
+})

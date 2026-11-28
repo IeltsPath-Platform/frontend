@@ -1,5 +1,9 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown, CircleCheck, CircleX, Info } from 'lucide-react'
+import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
+import type { SpeakingResultView } from '@/features/practice/speaking/speakingResultView'
+import type { WritingSubmission } from '@/features/practice/writing/writingApi'
+import { WritingResultDetail } from '@/features/practice/writing/WritingResultPage'
 import type { PlacementReportEssay, PlacementReportQuestion, PlacementSkill } from '~types/learningPath'
 import { CRITERION_NAMES, SPEAKING_REVIEW } from './placementReport'
 import { SKILL_META } from './placementSkills'
@@ -77,14 +81,36 @@ export function ObjectiveReport({ skill, band, parts }: { skill: PlacementSkill;
   )
 }
 
+export interface ReportTask {
+  title: string
+  essay: PlacementReportEssay
+  /** The full result as Writing practice shows it, when Learning graded the essay. */
+  detail?: WritingSubmission
+}
+
 /** Writing: the skill's band in the header, then each task with its own band and the examiner's feedback. */
-export function WritingReport({ band, tasks }: { band: number | null; tasks: { title: string; essay: PlacementReportEssay }[] }) {
+export function WritingReport({ band, tasks }: { band: number | null; tasks: ReportTask[] }) {
+  // A detailed result is long and marks up its essay, so only one task is on screen at a time.
+  const [open, setOpen] = useState(0)
+  const detailed = tasks.some((task) => task.detail)
+  const shown = detailed && tasks.length > 1 ? tasks.slice(open, open + 1) : tasks
   return (
     <ReportPanel band={band} skill="WRITING" title="Writing">
-      {tasks.map(({ title, essay }, index) => (
-        <section key={index}>
+      {detailed && tasks.length > 1 ? (
+        <div className="pl-report-tasks" role="group" aria-label="Chọn task">
+          {tasks.map((task, index) => (
+            <button aria-pressed={index === open} className="pl-report-tasks__tab" key={task.title} onClick={() => setOpen(index)} type="button">
+              {task.title}{task.essay.band !== null ? ` · ${task.essay.band.toFixed(1)}` : ''}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {shown.map(({ title, essay, detail }) => (
+        <section key={title}>
           <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
-          <EssayBody essay={essay} />
+          {detail ? (
+            <div className="wr-page wr-embedded"><div className="wr-main"><WritingResultDetail submission={detail} /></div></div>
+          ) : <EssayBody essay={essay} />}
         </section>
       ))}
     </ReportPanel>
@@ -133,11 +159,13 @@ function EssayBody({ essay }: { essay: PlacementReportEssay }) {
   )
 }
 
-/** Speaking: general guidance until recordings are graded. */
-export function SpeakingReport({ band, feedback }: { band: number | null; feedback?: { summary: string | null; criteria: { code: string; band: number | null; comment: string | null }[] } | null }) {
+/** Speaking: the same detail as a practice result when Learning kept it, else the comments or general guidance. */
+export function SpeakingReport({ band, feedback, detail }: { band: number | null; detail?: SpeakingResultView | null; feedback?: { summary: string | null; criteria: { code: string; band: number | null; comment: string | null }[] } | null }) {
   return (
     <ReportPanel band={band} skill="SPEAKING" title="Speaking">
-      {feedback ? (
+      {detail ? (
+        <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={detail} /></div></div>
+      ) : feedback ? (
         <>
           {feedback.summary ? <><h4 className="pl-report-label">Nhận xét từ bài nói</h4><p className="pl-report-summary">{feedback.summary}</p></> : null}
           <div className="pl-report-table-wrap">

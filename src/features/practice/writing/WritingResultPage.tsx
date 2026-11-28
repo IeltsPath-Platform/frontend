@@ -63,12 +63,15 @@ function Criterion({ item, worst, limits }: { item: WritingCriterion; worst: boo
   )
 }
 
-function Graded({ submission, submissionId }: { submission: WritingSubmission; submissionId: string }) {
+/**
+ * Everything the grader found in one essay. Without a {@code submissionId} the essay is not a Writing submission of
+ * its own (a placement essay): the actions that need one are left out.
+ */
+export function WritingResultDetail({ submission, submissionId }: { submission: WritingSubmission; submissionId?: string }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const origin = useMemo(() => readOrigin(location.search), [location.search])
   const essayRef = useRef<HTMLElement>(null)
-  const context = useMemo(() => loadResultContext(submissionId), [submissionId])
+  const context = useMemo(() => (submissionId ? loadResultContext(submissionId) : null), [submissionId])
   const criteria = submission.criteria ?? []
   const corrections = useMemo(() => submission.corrections ?? [], [submission.corrections])
   const essay = submission.essayText ?? ''
@@ -96,10 +99,7 @@ function Graded({ submission, submissionId }: { submission: WritingSubmission; s
   }
 
   return (
-    <div className="wr-page">
-      <SiteNavbar activePath={HISTORY_PATH} />
-      <main className="wr-main">
-        <LearnTrail items={historyTrail('Kết quả bài viết', origin)} />
+    <>
         <div className="wr-hero">
           <section className="wr-band" aria-label="Band Score">
             <p>Band Score:</p>
@@ -123,8 +123,10 @@ function Graded({ submission, submissionId }: { submission: WritingSubmission; s
             {submission.summary && <p className="wr-summary">{submission.summary}</p>}
             <div className="wr-actions">
               <button type="button" className="wr-primary" onClick={() => essayRef.current?.scrollIntoView({ behavior: 'smooth' })}>Xem bài đã sửa</button>
-              <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>
-              <ReportAiGradingButton submissionId={submissionId} submissionType="WRITING" />
+              {submissionId && <>
+                <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>
+                <ReportAiGradingButton submissionId={submissionId} submissionType="WRITING" />
+              </>}
               {context && <span className="wr-time">Thời gian: <b>{formatClock(context.seconds)}</b>{context.timeLimitSeconds ? ` / ${formatClock(context.timeLimitSeconds)}` : ''}</span>}
             </div>
           </section>
@@ -194,6 +196,19 @@ function Graded({ submission, submissionId }: { submission: WritingSubmission; s
             <p>{submission.sampleAnswer}</p>
           </details>
         )}
+    </>
+  )
+}
+
+function Graded({ submission, submissionId }: { submission: WritingSubmission; submissionId: string }) {
+  const location = useLocation()
+  const origin = useMemo(() => readOrigin(location.search), [location.search])
+  return (
+    <div className="wr-page">
+      <SiteNavbar activePath={HISTORY_PATH} />
+      <main className="wr-main">
+        <LearnTrail items={historyTrail('Kết quả bài viết', origin)} />
+        <WritingResultDetail submission={submission} submissionId={submissionId} />
       </main>
     </div>
   )

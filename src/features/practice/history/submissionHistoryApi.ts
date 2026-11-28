@@ -56,6 +56,27 @@ export async function listSubmissionHistory(
   return pageSchema.parse(await apiRequest<unknown>(`/api/learning/submission-history?${query}`, { auth: true, signal }))
 }
 
+/** One page of the submitted placement tests, as Assessment lists them (contract `placement-retake-v1`). */
+const placementHistoryPageSchema = z.object({
+  items: z.array(z.object({
+    attemptId: z.guid(),
+    pool: z.enum(['BAND_0_3', 'BAND_3_5', 'BAND_5_9']).nullish(),
+    submittedAt: z.string(),
+    graded: z.boolean(),
+    overallBand: z.number().nullish(),
+    partial: z.boolean(),
+  })),
+  hasNext: z.boolean(),
+})
+export type PlacementHistoryItem = z.infer<typeof placementHistoryPageSchema>['items'][number]
+
+export async function listPlacementHistory(page: number, size: number = HISTORY_PAGE_SIZE, signal?: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  return placementHistoryPageSchema.parse(
+    await apiRequest<unknown>(`/api/assessments/attempts/placement/history?${query}`, { auth: true, signal }),
+  )
+}
+
 /** The free practice of one knowledge point since an essay: how many sets, and the latest of them. */
 export const practiceSinceSchema = z.object({
   knowledgePointId: z.guid(),

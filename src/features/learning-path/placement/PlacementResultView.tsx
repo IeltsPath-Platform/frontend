@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronsRight, Lightbulb } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuthSession } from '@/features/auth/authSession'
+import { parseSpeakingResult } from '@/features/practice/speaking/speakingResultView'
 import type { CourseSummary, LearningGoal, PlacementOptions, PlacementResult } from '~types/learningPath'
 import { learningApi } from '../api'
 import { ApiErrorState, LoadingState } from '../components/PageState'
 import { useApiResource } from '../lib/useApiResource'
 import { BAND_STEPS, bandStep, daysUntil, feasibility, hoursPerWeek, stepLabel } from './placementReport'
 import { titleLabel, titleTopic } from './placementGroups'
+import { getPlacementGrades, type PlacementGrades } from './placementGradesApi'
 import { SKILL_META } from './placementSkills'
 import { NotGradedReport, ObjectiveReport, SpeakingReport, WritingReport } from './ReportSkillPanels'
 import { PLACEMENT_POLL_ATTEMPTS, PLACEMENT_POLL_INTERVAL_MS } from './placementPolling'
@@ -35,13 +37,28 @@ function courseNote(course: CourseSummary, recommendedBand: number | null) {
   return course.bandLevel < recommendedBand ? 'Ôn nền tảng' : 'Nâng cao'
 }
 
-/** Step 3: the placement report — bands against the target, how reachable it is, and the detail of every skill. */
-export function PlacementResultView({ attemptId, onRetake }: { attemptId: string; onRetake: () => void }) {
+/**
+ * Step 3: the placement report — bands against the target, how reachable it is, and the detail of every skill.
+ * A {@code past} report is one opened from the history: its band may no longer be the learner's current one, so it
+ * leaves out the retake actions and the course path, which both speak about the current band.
+ */
+export function PlacementResultView({ attemptId, onRetake, past = false }: { attemptId: string; onRetake: () => void; past?: boolean }) {
   const { userName } = useAuthSession()
   const resource = useApiResource<ResultData>(`placement-result:${attemptId}`, async () => {
     return { result: await learningApi.getPlacementResult(attemptId) }
   })
   const [goal, setGoal] = useState<LearningGoal | null>(null)
+  const [grades, setGrades] = useState<PlacementGrades | null>(null)
+  // The detail is an extra: without it the report still shows the bands and comments it has.
+  useEffect(() => {
+    if (!resource.data) return
+    let active = true
+    void getPlacementGrades(attemptId).then(
+      (value) => { if (active) setGrades(value) },
+      () => { if (active) setGrades(null) },
+    )
+    return () => { active = false }
+  }, [resource.data, attemptId])
   const [coursePath, setCoursePath] = useState<CoursePathState>({ courses: [], options: null, bandApplied: false })
   useEffect(() => {
     if (!resource.data) return
@@ -54,7 +71,7 @@ export function PlacementResultView({ attemptId, onRetake }: { attemptId: string
   }, [resource.data])
   useEffect(() => {
     const data = resource.data
-    if (!data) return
+    if (!data || past) return
     let active = true
     void (async () => {
       let options: PlacementOptions | null = null
@@ -80,7 +97,7 @@ export function PlacementResultView({ attemptId, onRetake }: { attemptId: string
       if (active) setCoursePath({ courses: [...courses].sort((a, b) => a.bandLevel - b.bandLevel), options, bandApplied: true })
     })()
     return () => { active = false }
-  }, [resource.data])
+  }, [resource.data, past])
   if (resource.status === 'loading') return <LoadingState label="Đang tải báo cáo…" />
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
   if (!resource.data) return null
@@ -127,16 +144,16 @@ export function PlacementResultView({ attemptId, onRetake }: { attemptId: string
         </div>
       </section>
 
-      <section className="pl-report__placement-actions" aria-label="Làm lại bài kiểm tra đầu vào">
+      {past ? null : <section className="pl-report__placement-actions" aria-label="Làm lại bài kiểm tra đầu vào">
         <p>Kết quả bài làm này cập nhật band hiện tại của bạn.</p>
         <Button className="pl-btn" onClick={onRetake} type="button" variant="outline">
           Làm lại bài test đầu vào{options ? options.retakesLeft > 0 ? ` · còn ${options.retakesLeft} lượt` : ' · hết lượt' : ''}
         </Button>
         {options?.retakesLeft === 0 && options.nextRetakeAt ? <p role="status">Mở lượt tiếp theo: {new Date(options.nextRetakeAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</p> : null}
-      </section>
+      </section>}
 
       {result.partial ? <p className="pl-report__partial" role="status">Một phần bài thi chưa thể chấm tự động. Kết quả chỉ tính các kỹ năng đã có band; kỹ năng chưa chấm không bị tính là 0.</p> : null}
-      {result.reachedCeiling && result.pool && result.pool !== 'BAND_5_9' ? (
+      {!past && result.reachedCeiling && result.pool && result.pool !== 'BAND_5_9' ? (
         <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề cao hơn">
           <div><h2>Bạn đạt mức tối đa của kho {placementPoolLabel(result.pool)}</h2><p>Thử kho cao hơn để kết quả phản ánh đầy đủ hơn trình độ của bạn.</p></div>
           <Button className="pl-btn pl-btn--accent" onClick={onRetake} type="button">Chọn kho cao hơn<ArrowRight aria-hidden="true" size={18} /></Button>
@@ -188,16 +205,21 @@ export function PlacementResultView({ attemptId, onRetake }: { attemptId: string
                 const tasks = sections.flatMap((section) => section.essays).map((essay, index) => ({
                   title: essay.task === 'TASK_1' ? 'Task 1' : essay.task === 'TASK_2' ? 'Task 2' : `Task ${index + 1}`,
                   essay,
+                  // Only the grade the report's band came from: a late one from Learning, after Assessment graded
+                  // the essay itself, would show other bands.
+                  detail: grades?.writing?.find((graded) => graded.submission.task === essay.task
+                    && essay.band !== null && graded.submission.overallBand === essay.band)?.submission,
                 }))
                 return <WritingReport band={band} key={skill} tasks={tasks} />
               }
-              return <SpeakingReport band={band} feedback={result.speakingFeedback ?? null} key={skill} />
+              const detail = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
+              return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} key={skill} />
             })}
           </div>
         )}
       </section>
 
-      {courses.length > 0 || (result.overallBand !== null && !bandApplied) ? (
+      {!past && (courses.length > 0 || (result.overallBand !== null && !bandApplied)) ? (
         <section className="pl-report__block" aria-labelledby="pl-report-courses">
           <h2 className="pl-report__heading" id="pl-report-courses">Lộ trình khóa học</h2>
           <ul className="pl-courses">

@@ -8,10 +8,10 @@ import { learningApi, toApiError } from '../api'
 import { reportApiError } from '../lib/reviewGate'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { partLabel } from './placementGroups'
-import { TASK_1_PARTS, WRITING_PARTS, countWords, joinWritingParts, questionItems, readWritingParts } from './placementSkills'
+import { TASK_1_PARTS, WRITING_PARTS, countWords, joinWritingParts, questionItems, readWritingParts, writingMinWords } from './placementSkills'
 import { formatHoursMinutesSeconds, useSectionSeconds } from './sectionClock'
 
-const TARGET_WORDS = 150
+const AUTOSAVE_PAUSE_MS = 3_000
 
 /**
  * Writing as two panels like the real test, which has no dictionary: the task (and for Task 1 its data) on the left, the
@@ -37,6 +37,17 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
   useEffect(() => {
     if (taskSectionId) openPart(taskSectionId)
   }, [taskSectionId])
+
+  // A long paragraph can be typed without ever leaving its box, so the draft is also saved when the typing pauses.
+  const draftItemId = task?.item.id
+  const draft = draftItemId ? answers[draftItemId] : undefined
+  const autosave = useEffectEvent((itemId: string) => { void saveAnswer(itemId, answers[itemId] ?? '') })
+
+  useEffect(() => {
+    if (!draftItemId || finishing) return
+    const timer = window.setTimeout(() => autosave(draftItemId), AUTOSAVE_PAUSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [draftItemId, draft, finishing])
 
   function changePart(itemId: string, index: number, value: string) {
     const parts = readWritingParts(answers[itemId])
@@ -81,6 +92,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
   const dataTitle = (section.snapshot?.title ?? '').replace(/^.*?:\s*/, '')
   const parts = readWritingParts(answers[item.id])
   const words = countWords(essays[taskIndex])
+  const minWords = writingMinWords([section.snapshot?.instructions, item.question?.prompt], data !== null)
   const isLast = taskIndex === entries.length - 1
 
   const footer = entries.length > 1 ? (
@@ -110,7 +122,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
           <header className="pl-panel__head pl-panel__head--end">
             <span className="pl-writing__count" aria-live="polite">
               <PenLine aria-hidden="true" size={16} />
-              <span>Word count: <strong>{words}</strong>/{TARGET_WORDS}</span>
+              <span>Word count: <strong>{words}</strong>/{minWords}</span>
             </span>
           </header>
           <div className="pl-panel__scroll">

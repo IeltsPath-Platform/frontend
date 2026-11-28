@@ -13,6 +13,8 @@ import { useApiResource } from '../lib/useApiResource'
 import { useAttemptAnswers } from '../lib/useAttemptAnswers'
 import { ObjectiveSectionRunner } from '../placement/ObjectiveSectionRunner'
 import { PlacementDashboard } from '../placement/PlacementDashboard'
+import { PlacementFinalReview } from '../placement/PlacementFinalReview'
+import { forgetSpeakingTakes } from '../placement/speakingTakes'
 import type { SectionRunnerProps } from '../placement/PlacementExamShell'
 import { groupSections } from '../placement/placementGroups'
 import { PlacementResultView } from '../placement/PlacementResultView'
@@ -223,12 +225,14 @@ function PlacementHub({ attempt, data, onProgress, onSubmitted, onRedoSurvey }: 
     reportProgress(completedShare)
   }, [completedShare])
 
-  /** Submits the whole attempt; runs on its own once every section is completed. */
+  /** Submits the whole attempt, when the learner says so on the final review. */
   async function submit() {
     setSubmitting(true)
     setError(null)
     try {
-      onSubmitted(await learningApi.submitAttempt(attempt.id))
+      const submitted = await learningApi.submitAttempt(attempt.id)
+      forgetSpeakingTakes(attempt.id)
+      onSubmitted(submitted)
     } catch (reason) {
       const apiError = toApiError(reason)
       reportApiError(apiError)
@@ -245,7 +249,7 @@ function PlacementHub({ attempt, data, onProgress, onSubmitted, onRedoSurvey }: 
     learningApi.startAttemptSection(attempt.id, sectionId).catch(() => {})
   }
 
-  /** Hands in every open part of a skill, one after another, and submits the test when no section is left open. */
+  /** Hands in every open part of a skill, one after another; after the last one the final review takes over. */
   async function completeGroup(groupId: string) {
     const group = groups.find((candidate) => candidate.id === groupId)
     if (!group) return
@@ -266,10 +270,10 @@ function PlacementHub({ attempt, data, onProgress, onSubmitted, onRedoSurvey }: 
       setCompletedIds(new Set(done))
     }
     setActiveGroupId(null)
-    if (sections.every((section) => done.has(section.id))) await submit()
   }
 
-  const activeGroup = groups.find((group) => group.id === activeGroupId)
+  const allDone = sections.every((section) => completedIds.has(section.id))
+  const activeGroup =groups.find((group) => group.id === activeGroupId)
   const runnerProps: SectionRunnerProps | null = activeGroup ? {
     attemptId: attempt.id,
     group: activeGroup,
@@ -285,18 +289,26 @@ function PlacementHub({ attempt, data, onProgress, onSubmitted, onRedoSurvey }: 
   return (
     <>
       <StudyActivityTracker sourceType="ASSESSMENT" sourceId={attempt.id} />
-      <PlacementDashboard
-        answers={answers}
-        completedIds={completedIds}
-        error={error}
-        groups={groups}
-        onOpenGroup={setActiveGroupId}
-        onRedoSurvey={onRedoSurvey}
-        onRetrySubmit={() => void submit()}
-        startedAt={attempt.startedAt}
-        submitting={submitting}
-        timings={timings}
-      />
+      {allDone ? (
+        <PlacementFinalReview
+          answers={answers}
+          attemptId={attempt.id}
+          error={error}
+          groups={groups}
+          onSubmit={() => void submit()}
+          submitting={submitting}
+        />
+      ) : (
+        <PlacementDashboard
+          answers={answers}
+          completedIds={completedIds}
+          groups={groups}
+          onOpenGroup={setActiveGroupId}
+          onRedoSurvey={onRedoSurvey}
+          startedAt={attempt.startedAt}
+          timings={timings}
+        />
+      )}
       {runnerProps && runnerProps.group.skill === 'WRITING' ? <WritingSectionRunner key={runnerProps.group.id} {...runnerProps} /> : null}
       {runnerProps && runnerProps.group.skill === 'SPEAKING' ? <SpeakingSectionRunner key={runnerProps.group.id} {...runnerProps} /> : null}
       {runnerProps && runnerProps.group.skill !== 'WRITING' && runnerProps.group.skill !== 'SPEAKING' ? <ObjectiveSectionRunner key={runnerProps.group.id} {...runnerProps} /> : null}

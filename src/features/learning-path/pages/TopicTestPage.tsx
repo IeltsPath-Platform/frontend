@@ -93,7 +93,8 @@ function TestRunner({
   function saveAnswer(itemId: string, rawValue: string): Promise<boolean> {
     const value = rawValue.trim()
     const run = async () => {
-      if (!value || savedValues.current[itemId] === value) return true
+      // Never answered counts as empty, so erasing a saved answer is still sent to the server.
+      if ((savedValues.current[itemId] ?? '') === value) return true
       if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saving' }))
       try {
         const response = await learningApi.saveItemResponse(attemptId, itemId, {
