@@ -4,11 +4,11 @@ import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
 import { ExaminerReviewsList } from '../writing/ExaminerReviewsList'
 import { HistoryPane } from './HistoryPane'
-import { loadBankHistory, loadCourseHistory, loadFreeHistory, loadKnowledgeHistory } from './historyLoaders'
+import { loadBankHistory, loadCourseHistory, loadFreeHistory, loadKnowledgeHistory, loadPlacementHistory } from './historyLoaders'
 import './submission-history.css'
 
 
-export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'teacher'
+export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'teacher' | 'placement'
 export type PracticeSkillKey = 'listening' | 'reading' | 'writing' | 'speaking'
 
 const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
@@ -16,6 +16,7 @@ const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'practice', label: 'Luyện tập 4 kỹ năng' },
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
   { key: 'teacher', label: 'Bài giáo viên đã chấm' },
+  { key: 'placement', label: 'Thi đầu vào' },
 ]
 const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
   { key: 'listening', label: 'Listening' },
@@ -60,7 +61,7 @@ function PracticeHistory({ skill, onSkill }: { skill: PracticeSkillKey; onSkill:
 }
 
 /**
- * What the learner submitted: inside a course, in free practice of the four skills, and the essays a teacher graded. The tab and
+ * What the learner submitted: inside a course, in free practice of the four skills, the essays a teacher graded and the placement tests. The tab and
  * the skill live in the address (`?tab=` and `?skill=`), so a line's result page returns to the list the learner left.
  * {@code defaultTab} is the tab shown when the address names none; the old address of the teacher list opens its own tab.
  */
@@ -121,6 +122,20 @@ export function SubmissionHistoryPage({ defaultTab = 'course' }: { defaultTab?: 
             />
           )}
           {tab === 'teacher' && <ExaminerReviewsList />}
+          {tab === 'placement' && (
+            <HistoryPane
+              key="placement"
+              paneKey="placement"
+              label="Các lần thi đầu vào"
+              load={loadPlacementHistory}
+              empty={{
+                title: 'Bạn chưa làm bài kiểm tra đầu vào nào',
+                description: 'Các lần thi đầu vào bạn đã nộp sẽ hiện ở đây.',
+                actionLabel: 'Làm test đầu vào',
+                to: '/learn/placement',
+              }}
+            />
+          )}
         </div>
       </main>
     </div>

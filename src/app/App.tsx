@@ -59,6 +59,7 @@ import { FreePracticePage } from '@/features/learning-path/pages/FreePracticePag
 import { KnowledgeTreePage } from '@/features/learning-path/pages/KnowledgeTreePage'
 import { LessonPage } from '@/features/learning-path/pages/LessonPage'
 import { PlacementPage } from '@/features/learning-path/pages/PlacementPage'
+import { PlacementPastResultPage } from '@/features/learning-path/pages/PlacementPastResultPage'
 import { ReviewBasketPage } from '@/features/learning-path/pages/ReviewBasketPage'
 import { ReviewPage } from '@/features/learning-path/pages/ReviewPage'
 import { DiagnosticProbePage } from '@/features/learning-path/pages/DiagnosticProbePage'
@@ -131,6 +132,7 @@ function AppContent() {
       <Route path="/learn" element={<RequireAuth><LearnLayout /></RequireAuth>}>
         <Route index element={<CourseListPage />} />
         <Route path="placement" element={<PlacementPage />} />
+        <Route path="placement/results/:attemptId" element={<PlacementPastResultPage />} />
         <Route path="progress" element={<Navigate replace to="/overview?tab=achievements" />} />
         <Route path="review-basket" element={<ReviewBasketPage />} />
         <Route path="courses/:courseId" element={<TopicListPage />} />

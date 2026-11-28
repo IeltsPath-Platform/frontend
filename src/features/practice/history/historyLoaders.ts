@@ -1,8 +1,8 @@
 import { learningApi } from '@/features/learning-path/api'
 import { getPracticeHistory, searchReadingTests } from '../reading/readingPracticeApi'
 import { historyTitleMap, historyTitleRequests } from '../lib/historyTitles'
-import { HISTORY_PAGE_SIZE, listSubmissionHistory, type SubmissionHistoryItem } from './submissionHistoryApi'
-import { courseRow, freeRow, knowledgeRow, practiceRow, type HistoryNames, type HistoryRow } from './submissionHistoryView'
+import { HISTORY_PAGE_SIZE, listPlacementHistory, listSubmissionHistory, type SubmissionHistoryItem } from './submissionHistoryApi'
+import { courseRow, freeRow, knowledgeRow, placementRow, practiceRow, type HistoryNames, type HistoryRow } from './submissionHistoryView'
 
 /** One page of lines and whether there is a next one. */
 export interface HistoryPage {
@@ -45,6 +45,12 @@ export async function loadFreeHistory(skill: 'WRITING' | 'SPEAKING', page: numbe
 export async function loadKnowledgeHistory(page: number): Promise<HistoryPage> {
   const result = await listSubmissionHistory('KNOWLEDGE', null, page)
   return { rows: result.items.map(knowledgeRow), hasNext: result.hasNext }
+}
+
+/** The placement tests the learner has submitted. */
+export async function loadPlacementHistory(page: number): Promise<HistoryPage> {
+  const result = await listPlacementHistory(page)
+  return { rows: result.items.map(placementRow), hasNext: result.hasNext }
 }
 
 /** Free practice Listening or Reading: the submitted attempts Assessment lists, with the titles of their tests. */

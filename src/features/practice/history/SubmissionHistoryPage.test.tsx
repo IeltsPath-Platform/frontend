@@ -53,6 +53,29 @@ function server({ course = [[]], free = {}, bank = {}, reviews = [[]], knowledge
   })
 }
 
+describe('SubmissionHistoryPage placement tab', () => {
+  beforeEach(() => { setAccessToken('token'); vi.stubGlobal('fetch', fetchMock) })
+  afterEach(() => { clearAccessToken(); fetchMock.mockReset(); vi.unstubAllGlobals() })
+
+  it('lists submitted placement tests and opens only the graded ones', async () => {
+    fetchMock.mockImplementation(async () => json({
+      hasNext: false,
+      items: [
+        { attemptId: id(2), pool: 'BAND_0_3', submittedAt: '2026-11-28T09:00:00Z', graded: false, overallBand: null, partial: false },
+        { attemptId: id(1), pool: 'BAND_3_5', submittedAt: '2026-11-27T09:00:00Z', graded: true, overallBand: 4.5, partial: true },
+      ],
+    }))
+
+    show('/submission-history?tab=placement')
+
+    const list = await screen.findByRole('region', { name: 'Các lần thi đầu vào' })
+    expect(within(list).getByText('Đang chấm')).toBeInTheDocument()
+    expect(within(list).getByText('Chấm chưa đầy đủ')).toBeInTheDocument()
+    expect(within(list).getByLabelText('Band 4.5')).toBeInTheDocument()
+    expect(within(list).getByRole('link', { name: 'Xem báo cáo' })).toHaveAttribute('href', `/learn/placement/results/${id(1)}`)
+  })
+})
+
 const show = (path = '/submission-history') => render(<MemoryRouter initialEntries={[path]}><Routes>
   <Route path="/submission-history" element={<SubmissionHistoryPage />} />
   <Route path="/practice/writing/submissions/:submissionId/result" element={<p>Kết quả bài viết</p>} />
@@ -78,12 +101,12 @@ describe('the page "Lịch sử nộp bài"', () => {
     expect(calls).toContain('/api/learning/submission-history?scope=KNOWLEDGE&page=0&size=10')
   })
 
-  it('opens on what was submitted in a course, newest first as the server lists it, with four tabs', async () => {
+  it('opens on what was submitted in a course, newest first as the server lists it, with five tabs', async () => {
     server({ course: [[entry(2), entry(1, { kind: 'PRACTICE', correctCount: 4, totalCount: 5, percent: null, promptPreview: null, task: null })]] })
     show()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lịch sử nộp bài' })).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Bài giáo viên đã chấm'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Bài giáo viên đã chấm', 'Thi đầu vào'])
     expect(screen.getByRole('tab', { name: 'Trong khóa học' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Question 2')).toBeInTheDocument()
     const rows = lines()
