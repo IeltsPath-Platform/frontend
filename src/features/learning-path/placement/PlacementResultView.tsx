@@ -14,7 +14,7 @@ import { getTestGrades, type TestGrades } from './testGradesApi'
 import { SKILL_META } from './placementSkills'
 import { NotGradedReport, ObjectiveReport, SpeakingReport, WritingReport } from './ReportSkillPanels'
 import { PLACEMENT_POLL_ATTEMPTS, PLACEMENT_POLL_INTERVAL_MS } from './placementPolling'
-import { placementPoolLabel } from './placementPools'
+import { easierPlacementPool, placementPoolLabel } from './placementPools'
 
 const SKILL_ORDER = ['READING', 'LISTENING', 'WRITING', 'SPEAKING'] as const
 
@@ -107,6 +107,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
   const recommendedBand = courses.find((course) => course.recommended)?.bandLevel ?? null
   const overall = result.overallBand ?? 0
   const bySkill = new Map(result.skills.map((entry) => [entry.skill, entry]))
+  const easierPool = easierPlacementPool(result.pool, result.overallBand)
   const days = goal ? daysUntil(goal.examDate) : null
   const plan = feasibility(overall, goal)
   const current = bandStep(overall)
@@ -173,6 +174,15 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
         <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề cao hơn">
           <div><h2>Bạn đạt mức tối đa của kho {placementPoolLabel(result.pool)}</h2><p>Thử kho cao hơn để kết quả phản ánh đầy đủ hơn trình độ của bạn.</p></div>
           <Button className="pl-btn pl-btn--accent" onClick={onRetake} type="button">Chọn kho cao hơn<ArrowRight aria-hidden="true" size={18} /></Button>
+        </section>
+      ) : null}
+      {!past && !result.reachedCeiling && easierPool && result.pool ? (
+        <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề thấp hơn">
+          <div>
+            <h2>Kết quả của bạn thấp hơn mức kho {placementPoolLabel(result.pool)}</h2>
+            <p>Kho này có ít câu dễ nên đo trình độ hiện tại của bạn kém chính xác. Làm kho {easierPool.label} để có kết quả sát hơn.</p>
+          </div>
+          <Button className="pl-btn pl-btn--accent" onClick={onRetake} type="button">Chọn kho thấp hơn<ArrowRight aria-hidden="true" size={18} /></Button>
         </section>
       ) : null}
 

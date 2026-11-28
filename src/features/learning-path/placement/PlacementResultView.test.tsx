@@ -57,6 +57,22 @@ describe('PlacementResultView', () => {
     expect(screen.queryByText(/Dấu \+ nghĩa là/)).not.toBeInTheDocument()
   })
 
+  it('suggests an easier pool when the overall band is below where the chosen pool starts', async () => {
+    api.getPlacementResult.mockResolvedValue({ ...baseResult, pool: 'BAND_3_5', ceiling: 5, reachedCeiling: false, overallBand: 2 })
+    const onRetake = show()
+    expect(await screen.findByText(/Kết quả của bạn thấp hơn mức kho Band 3–5/)).toBeInTheDocument()
+    expect(screen.getByText(/Làm kho Band 0–3 để có kết quả sát hơn/)).toBeInTheDocument()
+    screen.getByRole('button', { name: /Chọn kho thấp hơn/ }).click()
+    expect(onRetake).toHaveBeenCalledTimes(1)
+  })
+
+  it('suggests no easier pool on the easiest pool or when the band is inside the pool', async () => {
+    api.getPlacementResult.mockResolvedValue({ ...baseResult, pool: 'BAND_3_5', ceiling: 5, reachedCeiling: false, overallBand: 3 })
+    show()
+    expect(await screen.findByRole('heading', { name: 'Báo cáo kết quả bài test' })).toBeInTheDocument()
+    expect(screen.queryByText(/Chọn kho thấp hơn/)).not.toBeInTheDocument()
+  })
+
   it('does not suggest a higher pool for the highest pool', async () => {
     api.getPlacementResult.mockResolvedValue({ ...baseResult, pool: 'BAND_5_9', ceiling: 9, reachedCeiling: false })
     await show()
