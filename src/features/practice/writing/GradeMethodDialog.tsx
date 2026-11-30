@@ -57,7 +57,7 @@ export function GradeMethodDialog({ options, context, onTeacher, onAi, onClose, 
                 <span aria-hidden="true" className="we-method-icon"><Sparkles size={22} strokeWidth={1.75} /></span>
                 <h3>AI chấm</h3>
               </header>
-              <p className="we-method-desc">{copy?.ai ?? 'AI chấm ngay trong vài giây, trả band, lỗi cần sửa và gợi ý cải thiện.'}</p>
+              <p className="we-method-desc">{copy?.ai ?? 'AI chấm ngay trong vài giây, trả band, lỗi cần sửa và gợi ý cải thiện.'} Kết quả AI chỉ mang tính tham khảo.</p>
               <p className={`we-method-status${ai.enabled && !ai.reason ? '' : ' is-warn'}`}>
                 {ai.enabled && !ai.reason ? <Wallet aria-hidden="true" size={16} /> : <CircleAlert aria-hidden="true" size={16} />}
                 {ai.reason ? ai.reason : <>Chi phí {ai.cost} point{ai.balance === null ? '' : ` · số dư ${ai.balance} point`}{ai.enabled ? '' : ` · còn thiếu ${ai.shortBy} point`}</>}

@@ -39,6 +39,12 @@ describe('PlacementResultView', () => {
     expect(onRetake).toHaveBeenCalledTimes(1)
   })
 
+  it('says the placement result is a reference for choosing a course, not an IELTS result', async () => {
+    show()
+    expect(await screen.findByText('Kết quả kiểm tra đầu vào chỉ mang tính tham khảo.')).toBeInTheDocument()
+    expect(screen.getByText(/không thay thế kết quả thi IELTS thật/)).toBeInTheDocument()
+  })
+
   it('marks a skill band at the ceiling of the exam with a plus and explains it', async () => {
     api.getPlacementResult.mockResolvedValue({
       ...baseResult,

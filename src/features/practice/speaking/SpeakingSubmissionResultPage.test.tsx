@@ -135,7 +135,7 @@ describe('SpeakingSubmissionResultPage', () => {
     renderPage()
 
     const note = await screen.findByRole('note')
-    expect(note).toHaveTextContent('Điểm do AI chấm chỉ mang tính tham khảo.')
+    expect(note).toHaveTextContent('Kết quả do AI chấm, chỉ mang tính tham khảo.')
     expect(note).toHaveTextContent('giáo viên chấm trực tiếp')
     expect(screen.getByRole('button', { name: 'Xem gói Premium' })).toBeInTheDocument()
   })

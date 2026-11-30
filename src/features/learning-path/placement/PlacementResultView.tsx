@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ChevronsRight, Lightbulb } from 'lucide-react'
+import { ArrowRight, ChevronsRight, Info, Lightbulb } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuthSession } from '@/features/auth/authSession'
 import { parseSpeakingResult } from '@/features/practice/speaking/speakingResultView'
@@ -160,6 +160,11 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
           </ul>
         </div>
       </section>
+      {/* The placement band guides the choice of course and what to review; it is no IELTS result. */}
+      <p className="pl-report-notice" role="note">
+        <Info aria-hidden="true" size={16} />
+        <span><strong>Kết quả kiểm tra đầu vào chỉ mang tính tham khảo.</strong> Bài kiểm tra giúp bạn biết trình độ hiện tại đang ở khoảng nào để chọn khóa học và phần cần ôn, không thay thế kết quả thi IELTS thật.</span>
+      </p>
 
       {past ? null : <section className="pl-report__placement-actions" aria-label="Làm lại bài kiểm tra đầu vào">
         <p>Kết quả bài làm này cập nhật band hiện tại của bạn.</p>

@@ -66,7 +66,7 @@ export function PlacementPoolPicker({ options, selectedPool, onSelect, onStart, 
         })}
       </div>
 
-      <p className="pl-pools__hint">Không chắc thì chọn 3–5.</p>
+      <p className="pl-pools__hint">Không chắc thì chọn 3–5. Kết quả bài test chỉ mang tính tham khảo, giúp bạn biết trình độ đang ở khoảng nào để chọn khóa học phù hợp.</p>
       {selected ? <p className="pl-pools__confirm" aria-live="polite">Bạn đã chọn {selected.label}{selectedCount ? ` · ${selectedCount} đề có sẵn` : ''}.</p> : null}
       {error ? <p className="lp-error" role="alert">{error}</p> : null}
       <Button className="pl-btn pl-btn--accent pl-pools__start" disabled={!selectedPool || selectedCount === 0 || starting || limited} onClick={onStart} type="button">

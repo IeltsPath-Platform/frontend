@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, Lightbulb, Mic, Quote, Target, TrendingUp, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
 import type { ActivationProduct } from '@/features/home/pricingData'
 import { BandLimitNotice } from '@/features/practice/components/BandLimitNotice'
@@ -242,15 +243,11 @@ function Metrics({ view }: { view: SpeakingResultView }) {
 }
 /** AI marks are practice figures: said once, clearly, with the way to a teacher's marking. */
 function ReferenceNote({ lowQuality, onOpenPlans }: { lowQuality: boolean; onOpenPlans: () => void }) {
-  return <aside className="sres-reference" role="note">
-    <span className="sres-reference__icon" aria-hidden="true"><Info size={16} /></span>
-    <p>
-      <b>Điểm do AI chấm chỉ mang tính tham khảo.</b>
-      {lowQuality && ' Lần ghi âm này khó nhận dạng nên độ chính xác có thể thấp hơn.'}
-      {' '}Muốn nhận xét chính xác và chi tiết hơn, hãy đăng ký gói <strong>Premium</strong> để được giáo viên chấm trực tiếp.
-    </p>
-    <button type="button" className="sres-reference__cta" onClick={onOpenPlans}>Xem gói Premium</button>
-  </aside>
+  return <AiReferenceNote
+    detail={lowQuality ? 'Lần ghi âm này khó nhận dạng nên độ chính xác có thể thấp hơn.' : undefined}
+    advice={<>Muốn nhận xét chính xác và chi tiết hơn, hãy đăng ký gói <strong>Premium</strong> để được giáo viên chấm trực tiếp.</>}
+    action={{ label: 'Xem gói Premium', onClick: onOpenPlans }}
+  />
 }
 function Result({ view, onOpenPlans }: { view: SpeakingResultView; onOpenPlans: () => void }) {
   return <>
