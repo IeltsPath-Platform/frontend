@@ -14,7 +14,7 @@ describe('PlacementPoolPicker', () => {
     expect(screen.getByRole('button', { name: /0–3.*2 đề/i })).toBeEnabled()
     expect(screen.getByRole('button', { name: /3–5.*Chưa có đề/i })).toBeDisabled()
     expect(screen.getByRole('button', { name: /5–9.*1 đề/i })).toBeEnabled()
-    expect(screen.getByText('Không chắc thì chọn 3–5.')).toBeInTheDocument()
+    expect(screen.getByText(/^Không chắc thì chọn 3–5\. Kết quả bài test chỉ mang tính tham khảo/)).toBeInTheDocument()
   })
 
   it('only selects a pool and starts the attempt after confirmation', () => {

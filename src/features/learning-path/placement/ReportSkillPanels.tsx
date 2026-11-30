@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, CircleCheck, CircleX, Info } from 'lucide-react'
+import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
 import type { SpeakingResultView } from '@/features/practice/speaking/speakingResultView'
 import type { WritingSubmission } from '@/features/practice/writing/writingApi'
@@ -155,7 +156,7 @@ function EssayBody({ essay, partial }: { essay: PlacementReportEssay; partial: b
             </table>
           </div>
           {feedback.focus.length > 0 ? <StudyList items={feedback.focus} /> : null}
-          <p className="pl-report-note"><Info aria-hidden="true" size={14} />Nhận xét do AI chấm theo band descriptor công khai, mang tính tham khảo.</p>
+          <AiReferenceNote compact />
         </>
       )}
     </>
@@ -181,6 +182,7 @@ export function SpeakingReport({ band, feedback, detail }: { band: number | null
               </tr>)}</tbody>
             </table>
           </div>
+          <AiReferenceNote compact />
         </>
       ) : (
         <>

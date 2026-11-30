@@ -57,7 +57,6 @@
 .sres-exit:hover { border-color: var(--sres-primary); background: var(--sres-primary-soft); color: var(--sres-primary); }
 .sres-exit:focus-visible,
 .sres-notice button:focus-visible,
-.sres-reference__cta:focus-visible,
 .sres-back:focus-visible { outline: 3px solid var(--sres-focus); outline-offset: 2px; }
 
 .sres-main { display: grid; gap: 1.1rem; max-width: 80rem; margin: 0 auto; padding: 1.5rem 1.5rem 3.5rem; }
@@ -90,14 +89,6 @@
 .sres-alert svg { flex: none; margin-top: 0.15rem; color: var(--sres-accent-strong); }
 .sres-spin { animation: sres-spin 1s linear infinite; }
 
-/* The reference note: said once, plainly, with the way to a teacher's marking. */
-.sres-reference { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; padding: 0.85rem 1.2rem; border: 1px solid var(--sres-line); border-left: 4px solid var(--sres-primary); border-radius: 12px; background: var(--sres-surface); }
-.sres-reference__icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--sres-primary-soft); color: var(--sres-primary); }
-.sres-reference p { flex: 1 1 24rem; margin: 0; color: var(--sres-muted); font-size: 0.95rem; line-height: 1.55; }
-.sres-reference b { color: var(--sres-ink); font-weight: 700; }
-.sres-reference strong { color: var(--sres-ink); font-weight: 700; }
-.sres-reference__cta { flex: none; border: 1px solid var(--sres-primary); font: inherit; cursor: pointer; padding: 0.55rem 1.15rem; border-radius: 8px; background: var(--sres-primary); color: #ffffff; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
-.sres-reference__cta:hover { background: var(--sres-primary-strong); }
 
 /* A: band and criteria on one row, the next steps full width under them. */
 .sres-dash { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1.1rem; align-items: stretch; }

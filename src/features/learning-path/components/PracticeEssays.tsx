@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, CircleAlert, Hourglass, Loader2, X } from 'lucide-react'
+import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { AiWaitPanel } from '@/components/loading/AiWaitPanel'
 import { essayWaitNote } from '@/components/loading/aiWaitNotes'
 import { Spinner } from '@/components/loading/Loading'
@@ -427,6 +428,7 @@ function EssayResult({ grade, passBand, onPractise }: {
           {gap !== null && gap > 0 ? <p className="lp-essay-result__gap">Còn thiếu {gap.toFixed(1)} band</p> : null}
         </div>
       </div>
+      <AiReferenceNote compact advice="Muốn có điểm chính xác, lần nộp sau hãy chọn giáo viên chấm." />
 
       {grade.summary ? <p className="lp-essay-result__summary">{grade.summary}</p> : null}
 

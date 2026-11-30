@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { mapKnowledgeJudgments, mapStudyPoints } from '@/features/learning-path/api/learningAdapters'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
@@ -133,6 +134,8 @@ export function WritingResultDetail({ submission, submissionId }: { submission: 
             </div>
           </section>
         </div>
+        {/* Only a practice essay had the choice of a teacher; a test essay is always marked by the AI. */}
+        <AiReferenceNote advice={submissionId ? 'Muốn có điểm chính xác, lần nộp sau hãy chọn giáo viên chấm.' : undefined} />
 
         <WritingPriorities priorities={submission.priorities ?? []} onShow={showExcerpt} />
         {submission.revision && <RevisionSummary revision={submission.revision} names={names} />}

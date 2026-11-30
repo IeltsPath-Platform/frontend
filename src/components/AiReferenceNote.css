@@ -1,0 +1,13 @@
+.ai-reference { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; margin: 0; padding: 0.85rem 1.2rem; border: 1px solid var(--classroom-border); border-left: 4px solid var(--classroom-primary); border-radius: 12px; background: var(--classroom-surface); }
+.ai-reference__icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--classroom-soft); color: var(--classroom-primary); }
+.ai-reference p { flex: 1 1 24rem; margin: 0; color: var(--classroom-text-muted); font-size: 0.95rem; line-height: 1.55; }
+.ai-reference b,
+.ai-reference strong { color: var(--classroom-text); font-weight: 700; }
+.ai-reference__cta { flex: none; padding: 0.55rem 1.15rem; border: 1px solid var(--classroom-primary); border-radius: 8px; background: var(--classroom-primary); color: #ffffff; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.ai-reference__cta:hover { background: var(--classroom-primary-strong); }
+.ai-reference__cta:focus-visible { outline: 3px solid var(--classroom-primary); outline-offset: 2px; }
+
+.ai-reference--compact { gap: 0.5rem 0.75rem; padding: 0.6rem 0.85rem; border-radius: 10px; }
+.ai-reference--compact .ai-reference__icon { width: 1.5rem; height: 1.5rem; }
+.ai-reference--compact p { flex-basis: 18rem; font-size: 0.85rem; }
+.ai-reference--compact .ai-reference__cta { padding: 0.4rem 0.85rem; font-size: 0.82rem; }
