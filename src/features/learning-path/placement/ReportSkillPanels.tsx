@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, CircleCheck, CircleX, Info } from 'lucide-react'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
+import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
 import type { SpeakingResultView } from '@/features/practice/speaking/speakingResultView'
 import type { WritingSubmission } from '@/features/practice/writing/writingApi'
@@ -174,11 +175,14 @@ function EssayBody({ essay, partial }: { essay: PlacementReportEssay; partial: b
 }
 
 /** Speaking: the same detail as a practice result when Learning kept it, else the comments or general guidance. */
-export function SpeakingReport({ band, feedback, detail }: { band: number | null; detail?: SpeakingResultView | null; feedback?: { summary: string | null; criteria: { code: string; band: number | null; comment: string | null }[] } | null }) {
+export function SpeakingReport({ band, feedback, detail, reportAttemptId, gradedAt }: { band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; feedback?: { summary: string | null; criteria: { code: string; band: number | null; comment: string | null }[] } | null }) {
   return (
     <ReportPanel band={band} skill="SPEAKING" title="Speaking">
       {detail ? (
-        <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={detail} /></div></div>
+        <>
+          <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={detail} /></div></div>
+          {reportAttemptId ? <div className="sres-report"><ReportAiResult gradedAt={gradedAt} subjectId={reportAttemptId} subjectType="PLACEMENT_SPEAKING" /></div> : null}
+        </>
       ) : feedback ? (
         <>
           {feedback.summary ? <><h4 className="pl-report-label">Nhận xét từ bài nói</h4><p className="pl-report-summary">{feedback.summary}</p></> : null}

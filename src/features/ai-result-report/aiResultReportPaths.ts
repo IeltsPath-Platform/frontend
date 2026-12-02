@@ -10,7 +10,10 @@ export interface ReportedResult {
   attemptId?: string | null
 }
 
-/** Where the result a report is about opens: an essay or a Speaking submission by its id, a test essay by its attempt. */
+/**
+ * Where the result a report is about opens: an essay or a Speaking submission by its id, a test essay by its attempt, the
+ * Speaking of a placement test by its placement attempt.
+ */
 export function resultPathOf(result: ReportedResult): string | null {
   switch (result.subjectType as AiResultSubject['subjectType']) {
     case 'WRITING_SUBMISSION':
@@ -20,6 +23,8 @@ export function resultPathOf(result: ReportedResult): string | null {
     case 'ASSESSMENT_ESSAY':
       // The attempt is a topic or course test or a placement test: the page decides which result it opens.
       return result.attemptId ? `/learn/results/${encodeURIComponent(result.attemptId)}` : null
+    case 'PLACEMENT_SPEAKING':
+      return `/placement/results/${encodeURIComponent(result.subjectId)}`
     default:
       return null
   }
