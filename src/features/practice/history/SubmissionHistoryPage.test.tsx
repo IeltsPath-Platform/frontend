@@ -101,12 +101,12 @@ describe('the page "Lịch sử nộp bài"', () => {
     expect(calls).toContain('/api/learning/submission-history?scope=KNOWLEDGE&page=0&size=10')
   })
 
-  it('opens on what was submitted in a course, newest first as the server lists it, with five tabs', async () => {
+  it('opens on what was submitted in a course, newest first as the server lists it, with six tabs', async () => {
     server({ course: [[entry(2), entry(1, { kind: 'PRACTICE', correctCount: 4, totalCount: 5, percent: null, promptPreview: null, task: null })]] })
     show()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lịch sử nộp bài' })).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Bài giáo viên đã chấm', 'Thi đầu vào'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Bài giáo viên đã chấm', 'Thi đầu vào', 'Báo cáo kết quả AI'])
     expect(screen.getByRole('tab', { name: 'Trong khóa học' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Question 2')).toBeInTheDocument()
     const rows = lines()

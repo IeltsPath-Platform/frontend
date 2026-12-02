@@ -113,13 +113,14 @@ const REVIEW_STATE = {
   SUGGESTED: { tag: 'Bài ôn · gợi ý', Icon: Lightbulb, go: 'Làm bài ôn', summary: 'gợi ý, không bắt buộc' },
   DONE: { tag: 'Bài ôn · đã hoàn thành', Icon: ShieldCheck, go: 'Xem lại', summary: 'đã hoàn thành' },
   SKIPPED: { tag: 'Bài ôn · đã bỏ qua', Icon: ShieldOff, go: 'Xem lại', summary: 'đã bỏ qua' },
+  CANCELLED: { tag: 'Bài ôn · đã hủy', Icon: ShieldOff, go: 'Xem lại', summary: 'đã hủy' },
 } as const
 
 /**
  * A review of the point before it, drawn after that point. A blocking one is kept there once it is done; one the system only
  * suggested hangs off the point as a branch, since nothing waits for it. It is picked like a point (its panel says the rest), and
  * the link under its name is the way into the review. Red while it holds the learner back, orange when it is only suggested, green
- * when it is done, grey when it was skipped.
+ * when it is done, grey when it was skipped or cancelled.
  */
 export const ReviewNode = memo(function ReviewNode({ id, data }: NodeProps<ReviewFlowNode>) {
   const { review, point } = data

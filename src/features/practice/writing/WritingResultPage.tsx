@@ -10,7 +10,8 @@ import { startStudyPointPractice } from '@/features/learning-path/lib/studyPoint
 import { useApiResource } from '@/features/learning-path/lib/useApiResource'
 import '@/features/learning-path/learning-path.css'
 import '@/features/learning-path/practice-essay.css'
-import { ReportAiGradingButton } from '../ai-grading-report/ReportAiGradingButton'
+import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
+import type { AiResultSubject } from '@/features/ai-result-report/aiResultReportApi'
 import { ExaminerResult } from './ExaminerResult'
 import { getWritingSubmission } from './writingApi'
 import type { WritingBandLimit, WritingCriterion, WritingSubmission } from './writingApi'
@@ -68,13 +69,21 @@ function Criterion({ item, worst, limits }: { item: WritingCriterion; worst: boo
 
 /**
  * Everything the grader found in one essay. Without a {@code submissionId} the essay is not a Writing submission of
- * its own (a placement essay): the actions that need one are left out.
+ * its own (a test or placement essay): the actions that need one are left out. {@code reportSubject} says what the
+ * learner reports when the AI result is wrong; a Writing submission is reported by its own id, a test essay is not.
  */
-export function WritingResultDetail({ submission, submissionId }: { submission: WritingSubmission; submissionId?: string }) {
+export function WritingResultDetail({ submission, submissionId, reportSubject, gradedAt }: {
+  submission: WritingSubmission
+  submissionId?: string
+  reportSubject?: AiResultSubject
+  /** The date the screen has for the grade, so a result past the reporting window offers no report. */
+  gradedAt?: string | null
+}) {
   const navigate = useNavigate()
   const location = useLocation()
   const essayRef = useRef<HTMLElement>(null)
   const context = useMemo(() => (submissionId ? loadResultContext(submissionId) : null), [submissionId])
+  const reporting: AiResultSubject | null = reportSubject ?? (submissionId ? { subjectType: 'WRITING_SUBMISSION', subjectId: submissionId } : null)
   const criteria = submission.criteria ?? []
   const corrections = useMemo(() => submission.corrections ?? [], [submission.corrections])
   const essay = submission.essayText ?? ''
@@ -126,10 +135,8 @@ export function WritingResultDetail({ submission, submissionId }: { submission: 
             {submission.summary && <p className="wr-summary">{submission.summary}</p>}
             <div className="wr-actions">
               <button type="button" className="wr-primary" onClick={() => essayRef.current?.scrollIntoView({ behavior: 'smooth' })}>Xem bài đã sửa</button>
-              {submissionId && <>
-                <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>
-                <ReportAiGradingButton submissionId={submissionId} submissionType="WRITING" />
-              </>}
+              {submissionId && <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>}
+              {reporting && <ReportAiResult gradedAt={gradedAt} subjectType={reporting.subjectType} subjectId={reporting.subjectId} />}
               {context && <span className="wr-time">Thời gian: <b>{formatClock(context.seconds)}</b>{context.timeLimitSeconds ? ` / ${formatClock(context.timeLimitSeconds)}` : ''}</span>}
             </div>
           </section>

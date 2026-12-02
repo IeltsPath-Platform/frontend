@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { communityApi, type NotificationPreference } from '../api/communityApi'
 import { MailPreferenceToggle } from '../components/MailPreferenceToggle'
+import { isAiResultReportResolved } from '../lib/notificationView'
 import './community.css'
 import './NotificationPreferencesPage.css'
 import { Loading } from '@/components/loading/Loading'
@@ -23,6 +24,10 @@ const labels: Record<string, { title: string; description: string; icon: LucideI
   'assessment.result-ready.v1': { title: 'Đã có kết quả bài thi', description: 'Khi kết quả bài thi đã sẵn sàng.', icon: Bell, tone: 'green' },
   'library.vocabulary-review-due.v1': { title: 'Từ vựng đến hạn ôn', description: 'Nhắc mỗi sáng khi bạn có từ vựng đến hạn ôn tập.', icon: BookOpen, tone: 'blue' },
 }
+
+/** The answer to a report of an AI result: its type is matched by name, since it is not one of the versioned event names. */
+const AI_RESULT_REPORT_LABEL = { title: 'Phản hồi báo cáo kết quả AI', description: 'Khi giám khảo trả lời báo cáo kết quả AI bạn đã gửi.', icon: Bell, tone: 'green' }
+const labelOf = (eventType: string) => labels[eventType] ?? (isAiResultReportResolved(eventType) ? AI_RESULT_REPORT_LABEL : { title: eventType, description: '', icon: Bell, tone: 'blue' })
 
 const roleGroups = [
   { id: 'learner', title: 'Học viên', eventTypes: new Set([
@@ -49,9 +54,9 @@ export function NotificationPreferencesPage() {
   const activeCount = preferences.filter((item) => item.enabled).length
   const groupedPreferences = roleGroups.map((group) => ({
     ...group,
-    items: preferences.filter((preference) => group.eventTypes.has(preference.eventType)),
+    items: preferences.filter((preference) => group.eventTypes.has(preference.eventType) || (group.id === 'learner' && isAiResultReportResolved(preference.eventType))),
   })).filter((group) => group.items.length > 0)
-  const ungroupedPreferences = preferences.filter((preference) => !roleGroups.some((group) => group.eventTypes.has(preference.eventType)))
+  const ungroupedPreferences = preferences.filter((preference) => !isAiResultReportResolved(preference.eventType) && !roleGroups.some((group) => group.eventTypes.has(preference.eventType)))
   return <div className="community-page"><SiteNavbar /><main className="notification-preferences-page">
     <Link className="notification-preferences-back" to="/community"><ArrowLeft size={16} aria-hidden="true" /> Quay lại cộng đồng</Link>
     <header className="notification-preferences-hero">
@@ -67,7 +72,7 @@ export function NotificationPreferencesPage() {
       {groupedPreferences.map((group) => <section className="notification-preferences-group" key={group.id} aria-labelledby={`notification-group-${group.id}`}>
         <h2 id={`notification-group-${group.id}`}>{group.title}</h2>
         <ul className="notification-preferences-list">{group.items.map((preference) => {
-          const label = labels[preference.eventType] ?? { title: preference.eventType, description: '', icon: Bell, tone: 'blue' }
+          const label = labelOf(preference.eventType)
           const Icon = label.icon
           return <li key={preference.eventType} className={preference.enabled ? 'is-on' : ''}>
             <span className={`notification-preferences-icon tone-${label.tone}`} aria-hidden="true"><Icon size={20} /></span>
@@ -81,7 +86,7 @@ export function NotificationPreferencesPage() {
       </section>)}
       {ungroupedPreferences.length > 0 && <section className="notification-preferences-group" aria-labelledby="notification-group-other">
         <h2 id="notification-group-other">Khác</h2><ul className="notification-preferences-list">{ungroupedPreferences.map((preference) => {
-      const label = labels[preference.eventType] ?? { title: preference.eventType, description: '', icon: Bell, tone: 'blue' }
+      const label = labelOf(preference.eventType)
       const Icon = label.icon
       return <li key={preference.eventType} className={preference.enabled ? 'is-on' : ''}>
         <span className={`notification-preferences-icon tone-${label.tone}`} aria-hidden="true"><Icon size={20} /></span>

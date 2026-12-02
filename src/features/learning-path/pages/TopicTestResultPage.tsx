@@ -215,7 +215,7 @@ function ResultItem({ item, essay }: { item: AttemptItemResult; essay?: WritingS
               Xem nhận xét chi tiết bài viết{essay.overallBand !== undefined ? ` · band ${essay.overallBand.toFixed(1)}` : ''}
               <ChevronDown aria-hidden="true" size={16} />
             </summary>
-            <div className="wr-page wr-embedded"><div className="wr-main"><WritingResultDetail submission={essay} /></div></div>
+            <div className="wr-page wr-embedded"><div className="wr-main"><WritingResultDetail reportSubject={{ subjectType: 'ASSESSMENT_ESSAY', subjectId: item.itemId }} submission={essay} /></div></div>
           </details>
         ) : null}
       </div>

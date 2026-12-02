@@ -20,7 +20,7 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
 
   if (!enabled) return null
   const toast = fresh && !open
-    ? describeNotification({ eventType: fresh.eventType, actorId: fresh.actorId, postId: fresh.postId ?? null, gradingJobId: fresh.gradingJobId ?? null })
+    ? describeNotification({ ...fresh, postId: fresh.postId ?? null, gradingJobId: fresh.gradingJobId ?? null })
     : null
   return <div className="community-notice-wrap">
     <button className="community-notice-trigger" type="button" aria-label={`Thông báo${unread ? `, ${unread} chưa đọc` : ''}`} aria-expanded={open} onClick={() => { dismissFresh(); setOpen(!open) }}>

@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { WritingReport, type ReportTask } from './ReportSkillPanels'
 
 vi.mock('@/features/practice/writing/WritingResultPage', () => ({
-  WritingResultDetail: ({ submission }: { submission: { essayText?: string } }) => <p>Detail of {submission.essayText}</p>,
+  WritingResultDetail: ({ submission, reportSubject, gradedAt }: { submission: { essayText?: string }; reportSubject?: { subjectType: string; subjectId: string }; gradedAt?: string | null }) => (
+    <>
+      <p>Detail of {submission.essayText}</p>
+      {reportSubject ? <p data-graded-at={gradedAt ?? undefined}>Reports {reportSubject.subjectType} {reportSubject.subjectId}</p> : null}
+    </>
+  ),
 }))
 
 const essay = (task: string, band: number) => ({ task, band, submitted: true, feedback: null })
@@ -14,6 +19,17 @@ const tasks = [
 ] as ReportTask[]
 
 describe('WritingReport', () => {
+  it('reports a graded essay by its attempt item, and none that has no attempt item to report', () => {
+    const withItem = [{ ...tasks[0], reportItemId: 'item-1', gradedAt: '2026-11-18T00:00:00Z' }, tasks[1]] as ReportTask[]
+    render(<MemoryRouter><WritingReport band={5.5} tasks={withItem} /></MemoryRouter>)
+
+    expect(screen.getByText('Reports ASSESSMENT_ESSAY item-1')).toHaveAttribute('data-graded-at', '2026-11-18T00:00:00Z')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Task 2 · 6.0' }))
+    expect(screen.getByText('Detail of the opinion essay')).toBeInTheDocument()
+    expect(screen.queryByText(/^Reports /)).not.toBeInTheDocument()
+  })
+
   it('shows the practice detail of one task at a time', () => {
     render(<MemoryRouter><WritingReport band={5.5} tasks={tasks} /></MemoryRouter>)
 

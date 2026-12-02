@@ -15,6 +15,7 @@ const STATE = {
   SUGGESTED: { label: 'Gợi ý, không bắt buộc', go: 'Làm bài ôn', primary: false },
   DONE: { label: 'Đã hoàn thành', go: 'Xem lại bài ôn', primary: false },
   SKIPPED: { label: 'Đã bỏ qua', go: 'Xem lại bài ôn', primary: false },
+  CANCELLED: { label: 'Đã hủy', go: 'Xem lại bài ôn', primary: false },
 } as const
 
 const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('vi-VN') : null)
@@ -35,6 +36,8 @@ function summaryOf(review: BlockingReviewInfo): string {
       return `Bạn đã hoàn thành bài ôn${dateOf(review.doneAt) ? ` ngày ${dateOf(review.doneAt)}` : ''}.${sets}${score}`
     case 'SKIPPED':
       return 'Bài ôn được bỏ qua vì không còn bộ đề ôn nào bạn chưa làm, nên bạn vẫn học tiếp được.'
+    case 'CANCELLED':
+      return 'Bài ôn đã bị hủy vì kết quả chấm AI tạo ra nó đã được xem xét lại theo báo cáo của bạn. Bạn vẫn học tiếp được.'
   }
 }
 

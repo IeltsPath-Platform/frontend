@@ -81,6 +81,9 @@
 .adm-nav { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 66px; padding: 8px 4px; color: var(--adm-muted); text-decoration: none; font-size: .72rem; font-weight: 600; text-align: center; border-left: 3px solid transparent; }
 .adm-nav:hover { color: var(--adm-accent-strong); background: rgb(255 255 255 / 55%); }
 .adm-nav.is-active { color: var(--adm-accent); background: var(--adm-surface); border-left-color: var(--adm-accent); }
+/* The waiting-report count sits on the corner of the item's icon. */
+.adm-nav__icon { position: relative; display: inline-flex; }
+.adm-nav__count { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--adm-danger); color: var(--adm-surface); font-size: .66rem; font-weight: 700; line-height: 18px; text-align: center; }
 @media (max-width: 767px) { .adm-nav { border-left: 0; border-top: 3px solid transparent; } .adm-nav.is-active { border-top-color: var(--adm-accent); } }
 
 /* The sub-menu of a grouped entry. Fixed-positioned by AdminSidebar so the sidebar's scrolling cannot clip it. */

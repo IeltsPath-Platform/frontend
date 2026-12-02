@@ -31,7 +31,7 @@ describe('menuEntriesFor', () => {
       'Tổng quan chấm bài',
       'Chấm Writing',
       'Chấm Speaking',
-      'Báo cáo chấm AI',
+      'Việc cần làm',
       'Cây tri thức',
     ])
     expect(menuEntriesFor(['EXAMINER']).every((entry) => entry.kind === 'link')).toBe(true)
