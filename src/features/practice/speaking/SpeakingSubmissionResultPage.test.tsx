@@ -8,6 +8,11 @@ import type { SpeakingSubmission } from './speakingPracticeApi'
 
 const api = vi.hoisted(() => ({ getSpeakingSubmission: vi.fn(), settleSpeakingSubmission: vi.fn() }))
 vi.mock('./speakingPracticeApi', () => api)
+vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
+  ReportAiResult: ({ subjectType, subjectId, gradedAt }: { subjectType: string; subjectId: string; gradedAt?: string | null }) => (
+    <button data-graded-at={gradedAt ?? undefined} type="button">Báo cáo {subjectType} {subjectId}</button>
+  ),
+}))
 vi.mock('@/features/practice/writing/useWritingWallet', () => ({
   useWritingWallet: () => ({ client: undefined, isLoggedIn: true, onActivated: vi.fn() }),
 }))
@@ -79,6 +84,15 @@ describe('SpeakingSubmissionResultPage', () => {
     expect(screen.getByText('Kế hoạch luyện tập')).toBeInTheDocument()
     expect(screen.getByText('I am a student.')).toBeInTheDocument()
     expect(api.settleSpeakingSubmission).not.toHaveBeenCalled()
+  })
+
+  it('lets the learner report the AI result of a graded Speaking submission', async () => {
+    api.getSpeakingSubmission.mockResolvedValue(submission('GRADED', display))
+    renderPage()
+
+    const report = await screen.findByRole('button', { name: 'Báo cáo SPEAKING_SUBMISSION sub-1' })
+    // The date the submission already carries is all the screen knows of the grade: no request is made for another.
+    expect(report).toHaveAttribute('data-graded-at', '2026-11-04T10:00:00Z')
   })
 
   it('never talks about payment on the result page', async () => {

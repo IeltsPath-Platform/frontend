@@ -12,6 +12,11 @@ const sender = vi.hoisted(() => ({ send: vi.fn() }))
 const api = vi.hoisted(() => ({ getSpeakingTerms: vi.fn(), getSpeakingSubmission: vi.fn(), settleSpeakingSubmission: vi.fn() }))
 
 vi.mock('@/features/practice/speaking/speakingPracticeApi', () => api)
+vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
+  ReportAiResult: ({ subjectType, subjectId, gradedAt }: { subjectType: string; subjectId: string; gradedAt?: string | null }) => (
+    <button data-graded-at={gradedAt ?? undefined} type="button">Báo cáo {subjectType} {subjectId}</button>
+  ),
+}))
 vi.mock('@/features/practice/speaking/sendSpeakingSubmission', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/practice/speaking/sendSpeakingSubmission')>()),
   sendSpeakingSubmission: sender.send,
@@ -99,6 +104,20 @@ describe('the recorded answer of a lesson practice set', () => {
     expect(screen.queryByRole('link', { name: 'Xem nhận xét chi tiết' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hoàn thành bộ luyện tập' })).not.toBeInTheDocument()
     await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1))
+  })
+
+  it('lets the learner report the AI result of the graded answer, and not while it is still being graded', async () => {
+    api.getSpeakingSubmission.mockResolvedValue({ id: 'sub-1', status: 'GRADING' })
+    const { unmount } = render(<ToastProvider><MemoryRouter>
+      <PracticeSpeaking attemptId="attempt-1" finished={false} onFinish={vi.fn()} recorded={[item({ latest: { id: 'sub-1', status: 'GRADING', overallBand: null, passed: null } })]} title="Nói Part 1" />
+    </MemoryRouter></ToastProvider>)
+    expect(await screen.findByText('Đang chờ: GRADING')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Báo cáo/ })).not.toBeInTheDocument()
+    unmount()
+
+    api.getSpeakingSubmission.mockResolvedValue({ ...graded(6.5), createdAt: '2026-11-04T10:00:00Z' })
+    show({ recorded: [item({ latest: { id: 'sub-1', status: 'GRADED', overallBand: 6.5, passed: true } })] })
+    expect(await screen.findByRole('button', { name: 'Báo cáo SPEAKING_SUBMISSION sub-1' })).toHaveAttribute('data-graded-at', '2026-11-04T10:00:00Z')
   })
 
   it('says a band under the pass band is not a pass, and still hands the set in', async () => {

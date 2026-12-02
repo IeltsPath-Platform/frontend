@@ -8,6 +8,7 @@ import { essayWaitNote } from '@/components/loading/aiWaitNotes'
 import { Spinner } from '@/components/loading/Loading'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { VocabularyLookup } from '@/features/practice/writing/VocabularyLookup'
 import { boldRuns, countWords, essaySections, joinSections } from '@/features/practice/writing/writingText'
 import { learningApi, toApiError, userMessage, type ApiError } from '../api'
@@ -429,6 +430,7 @@ function EssayResult({ grade, passBand, onPractise }: {
         </div>
       </div>
       <AiReferenceNote compact advice="Muốn có điểm chính xác, lần nộp sau hãy chọn giáo viên chấm." />
+      <div><ReportAiResult subjectType="WRITING_SUBMISSION" subjectId={grade.submissionId} /></div>
 
       {grade.summary ? <p className="lp-essay-result__summary">{grade.summary}</p> : null}
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import type { AdminMenuItem, MenuEntry, MenuGroupEntry } from './adminMenu'
+import { useOpenAiReportCount } from './work-queue/lib/openReportCount'
 
 /** Lets the pointer travel from the icon to the flyout without the flyout closing on the way. */
 const CLOSE_DELAY_MS = 150
@@ -24,9 +25,19 @@ function flyoutPosition(trigger: HTMLElement): CSSProperties {
 
 function SidebarLink({ item }: { item: AdminMenuItem }) {
   const { path, label, icon: Icon } = item
+  const count = useOpenAiReportCount(item.count === 'openAiReports')
+  const shown = count && count > 0 ? (count > 99 ? '99+' : String(count)) : null
   return (
-    <NavLink className={({ isActive }) => `adm-nav${isActive ? ' is-active' : ''}`} end={path === '/examiner' || path === '/content-author'} to={path}>
-      <Icon aria-hidden="true" size={20} />
+    <NavLink
+      aria-label={shown ? `${label}, ${count} báo cáo kết quả AI đang chờ` : undefined}
+      className={({ isActive }) => `adm-nav${isActive ? ' is-active' : ''}`}
+      end={path === '/examiner' || path === '/content-author'}
+      to={path}
+    >
+      <span className="adm-nav__icon">
+        <Icon aria-hidden="true" size={20} />
+        {shown ? <span aria-hidden="true" className="adm-nav__count">{shown}</span> : null}
+      </span>
       <span>{label}</span>
     </NavLink>
   )

@@ -4,11 +4,11 @@ import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
 import { ExaminerReviewsList } from '../writing/ExaminerReviewsList'
 import { HistoryPane } from './HistoryPane'
-import { loadBankHistory, loadCourseHistory, loadFreeHistory, loadKnowledgeHistory, loadPlacementHistory } from './historyLoaders'
+import { loadAiResultReportHistory, loadBankHistory, loadCourseHistory, loadFreeHistory, loadKnowledgeHistory, loadPlacementHistory } from './historyLoaders'
 import './submission-history.css'
 
 
-export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'teacher' | 'placement'
+export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'teacher' | 'placement' | 'ai-reports'
 export type PracticeSkillKey = 'listening' | 'reading' | 'writing' | 'speaking'
 
 const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
@@ -17,6 +17,7 @@ const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
   { key: 'teacher', label: 'Bài giáo viên đã chấm' },
   { key: 'placement', label: 'Thi đầu vào' },
+  { key: 'ai-reports', label: 'Báo cáo kết quả AI' },
 ]
 const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
   { key: 'listening', label: 'Listening' },
@@ -61,7 +62,8 @@ function PracticeHistory({ skill, onSkill }: { skill: PracticeSkillKey; onSkill:
 }
 
 /**
- * What the learner submitted: inside a course, in free practice of the four skills, the essays a teacher graded and the placement tests. The tab and
+ * What the learner submitted: inside a course, in free practice of the four skills, the essays a teacher graded and the placement tests,
+ * and the reports sent against an AI result. The tab and
  * the skill live in the address (`?tab=` and `?skill=`), so a line's result page returns to the list the learner left.
  * {@code defaultTab} is the tab shown when the address names none; the old address of the teacher list opens its own tab.
  */
@@ -122,6 +124,20 @@ export function SubmissionHistoryPage({ defaultTab = 'course' }: { defaultTab?: 
             />
           )}
           {tab === 'teacher' && <ExaminerReviewsList />}
+          {tab === 'ai-reports' && (
+            <HistoryPane
+              key="ai-reports"
+              paneKey="ai-reports"
+              label="Báo cáo kết quả AI của tôi"
+              load={loadAiResultReportHistory}
+              empty={{
+                title: 'Bạn chưa báo cáo kết quả AI nào',
+                description: 'Các báo cáo bạn gửi từ màn hình kết quả chấm sẽ hiện ở đây.',
+                actionLabel: 'Đến danh mục luyện tập',
+                to: '/practice-tests?skill=writing',
+              }}
+            />
+          )}
           {tab === 'placement' && (
             <HistoryPane
               key="placement"

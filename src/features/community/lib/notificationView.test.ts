@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeNotification } from './notificationView'
+import { describeNotification, isAiResultReportResolved } from './notificationView'
 
 const base = { postId: null, actorId: '20000000-0000-4000-8000-000000000001', gradingJobId: null }
 const job = '50000000-0000-4000-8000-000000000001'
@@ -62,5 +62,81 @@ describe('describeNotification', () => {
 
   it('does not send a late-examiner notice without a job to a broken link', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.grading-overdue.v1' }).to).toBe('/overview')
+  })
+})
+
+describe('describeNotification for the answer to a report of an AI result', () => {
+  const TITLE = 'Giám khảo đã phản hồi báo cáo kết quả AI'
+  const writing = 'a1000000-0000-4000-8000-000000000001'
+  const speaking = 'a2000000-0000-4000-8000-000000000002'
+  const item = 'a3000000-0000-4000-8000-000000000003'
+  const attempt = 'a4000000-0000-4000-8000-000000000004'
+  const MY_REPORTS = '/submission-history?tab=ai-reports'
+  const answer = (overrides: Record<string, unknown> = {}) => ({
+    ...base, eventType: 'AI_RESULT_REPORT_RESOLVED', title: TITLE, body: 'AI chấm sai điểm, đã hoàn 3 point.',
+    data: { subjectType: 'WRITING_SUBMISSION', subjectId: writing }, ...overrides,
+  })
+
+  it('says what the notification itself says: its title and its body', () => {
+    expect(describeNotification(answer()).text).toBe(`${TITLE}. AI chấm sai điểm, đã hoàn 3 point.`)
+    expect(describeNotification(answer({ body: 'Nhận xét của AI chưa phù hợp, đã hoàn 2 point.' })).text)
+      .toBe(`${TITLE}. Nhận xét của AI chưa phù hợp, đã hoàn 2 point.`)
+    expect(describeNotification(answer({ body: 'Kết quả AI được giữ nguyên.' })).text).toBe(`${TITLE}. Kết quả AI được giữ nguyên.`)
+  })
+
+  it('says it in its own words when the notification carries no text', () => {
+    expect(describeNotification(answer({ title: null, body: undefined })).text).toBe('Giám khảo đã phản hồi báo cáo kết quả AI của bạn.')
+    expect(describeNotification(answer({ title: '  ', body: '  ' })).text).toBe('Giám khảo đã phản hồi báo cáo kết quả AI của bạn.')
+  })
+
+  it('opens a Writing submission by its id', () => {
+    expect(describeNotification(answer()).to).toBe(`/practice/writing/submissions/${writing}/result`)
+  })
+
+  it('opens a Speaking submission by its id', () => {
+    expect(describeNotification(answer({ data: { subjectType: 'SPEAKING_SUBMISSION', subjectId: speaking } })).to)
+      .toBe(`/practice/speaking/submissions/${speaking}/result`)
+  })
+
+  it('opens the result of a test by its attempt, which tells a placement test from any other', () => {
+    expect(describeNotification(answer({ data: { subjectType: 'ASSESSMENT_ESSAY', subjectId: item, attemptId: attempt } })).to)
+      .toBe(`/learn/results/${attempt}`)
+  })
+
+  it('reads the subject from the fields beside the text when the notification has no data object', () => {
+    expect(describeNotification(answer({ data: null, subjectType: 'SPEAKING_SUBMISSION', subjectId: speaking })).to)
+      .toBe(`/practice/speaking/submissions/${speaking}/result`)
+    expect(describeNotification(answer({ data: undefined, subjectType: 'ASSESSMENT_ESSAY', subjectId: item, attemptId: attempt })).to)
+      .toBe(`/learn/results/${attempt}`)
+  })
+
+  it('falls back to the learner list of reports when the result cannot be told', () => {
+    // A test essay without its attempt, an unknown kind of result, a missing id, and no data at all.
+    expect(describeNotification(answer({ data: { subjectType: 'ASSESSMENT_ESSAY', subjectId: item } })).to).toBe(MY_REPORTS)
+    expect(describeNotification(answer({ data: { subjectType: 'MOCK_TEST', subjectId: item } })).to).toBe(MY_REPORTS)
+    expect(describeNotification(answer({ data: { subjectType: 'WRITING_SUBMISSION' } })).to).toBe(MY_REPORTS)
+    expect(describeNotification(answer({ data: { subjectType: 'WRITING_SUBMISSION', subjectId: '   ' } })).to).toBe(MY_REPORTS)
+    expect(describeNotification(answer({ data: null })).to).toBe(MY_REPORTS)
+    expect(describeNotification(answer({ data: { subjectType: 42, subjectId: { id: writing } } })).to).toBe(MY_REPORTS)
+  })
+
+  it('does not put an id it cannot trust into the address as it is', () => {
+    expect(describeNotification(answer({ data: { subjectType: 'WRITING_SUBMISSION', subjectId: 'a/b?c' } })).to)
+      .toBe('/practice/writing/submissions/a%2Fb%3Fc/result')
+  })
+
+  it('knows the type by its words, whichever way the server spells it', () => {
+    for (const name of ['AI_RESULT_REPORT_RESOLVED', 'ai-result-report-resolved', 'learning.ai-result-report-resolved.v1', 'AiResultReportResolved.v1']) {
+      expect(isAiResultReportResolved(name)).toBe(true)
+      expect(describeNotification(answer({ eventType: name })).to).toBe(`/practice/writing/submissions/${writing}/result`)
+    }
+    expect(isAiResultReportResolved('assessment.result-ready.v1')).toBe(false)
+    expect(isAiResultReportResolved('community.post-commented.v1')).toBe(false)
+    expect(isAiResultReportResolved('AI_RESULT_REPORT_CREATED')).toBe(false)
+  })
+
+  it('leaves every other notification as it was, even one that carries the same data', () => {
+    expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'WRITING_SUBMISSION', subjectId: writing } }))
+      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/overview?tab=detailed-stats' })
   })
 })

@@ -2,9 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
-import { WritingResultPage } from './WritingResultPage'
+import { WritingResultDetail, WritingResultPage } from './WritingResultPage'
+import type { WritingSubmission } from './writingApi'
 
 vi.mock('@/components/SiteNavbar', () => ({ SiteNavbar: () => null }))
+vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
+  ReportAiResult: ({ subjectType, subjectId }: { subjectType: string; subjectId: string }) => <button type="button">Báo cáo {subjectType} {subjectId}</button>,
+}))
 const { startStudyPointPractice } = vi.hoisted(() => ({ startStudyPointPractice: vi.fn() }))
 vi.mock('@/features/learning-path/lib/studyPointPractice', () => ({ startStudyPointPractice }))
 
@@ -67,6 +71,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 function show(submission: unknown) {
   fetchMock.mockImplementation(async (input) => {
     const path = new URL(String(input)).pathname
+    // An essay sent to an examiner reads the examiner's review instead.
+    if (path === `/api/learning/writing-submissions/${submissionId}/human-review`) {
+      return json({ reviewSubmissionId: '70000000-0000-4000-8000-000000000001', status: 'DONE', band: 6, feedback: 'Bài viết rõ ý.', criteria: [], errorCodes: [], annotations: [] })
+    }
     return path === `/api/learning/writing-submissions/${submissionId}` ? json(submission) : json({}, 404)
   })
   return render(<MemoryRouter initialEntries={[`/practice/writing/submissions/${submissionId}/result`]}><Routes>
@@ -80,6 +88,35 @@ describe('the result of an essay graded by the AI', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
   afterEach(() => { clearAccessToken(); vi.unstubAllGlobals() })
+
+  it('lets the learner report the AI result of a Writing submission by its own id', async () => {
+    show(task1)
+
+    expect(await screen.findByRole('button', { name: `Báo cáo WRITING_SUBMISSION ${submissionId}` })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['GRADING', 'Đang chấm bài viết'],
+    ['PAYMENT_PENDING', 'Chưa nhận được kết quả'],
+    ['FAILED', 'Bài viết chưa có điểm'],
+    ['AWAITING_EXAMINER', 'Nhận xét của giáo viên'],
+  ] as const)('offers no report of an AI result for an essay that is %s: it is not graded by the AI, or not yet', async (status, shown) => {
+    show({ ...base, status, code: status === 'PAYMENT_PENDING' ? 'INSUFFICIENT_POINTS' : undefined })
+
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /^Báo cáo/ })).not.toBeInTheDocument()
+  })
+
+  it('reports a test essay by its attempt item, and offers no report for an essay with neither', () => {
+    const { unmount } = render(<MemoryRouter>
+      <WritingResultDetail reportSubject={{ subjectType: 'ASSESSMENT_ESSAY', subjectId: 'item-9' }} submission={base as WritingSubmission} />
+    </MemoryRouter>)
+    expect(screen.getByRole('button', { name: 'Báo cáo ASSESSMENT_ESSAY item-9' })).toBeInTheDocument()
+    unmount()
+
+    render(<MemoryRouter><WritingResultDetail submission={base as WritingSubmission} /></MemoryRouter>)
+    expect(screen.queryByRole('button', { name: /^Báo cáo/ })).not.toBeInTheDocument()
+  })
 
   it('puts the problems to work on first right under the band, with a practice button only where there is a set', async () => {
     show(task1)

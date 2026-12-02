@@ -262,6 +262,37 @@ describe('KnowledgeTreePage chart', () => {
     expect(reviewPanel()).toHaveTextContent('không còn bộ đề ôn nào bạn chưa làm')
   })
 
+  it('shows a cancelled review as closed: no badge, no red box, and says the grading behind it was reviewed', async () => {
+    const user = userEvent.setup()
+    vi.mocked(learningApi.getLearnerTree).mockResolvedValue({
+      courseId: 'course-1',
+      knowledgePoints: points.map((point) => point.knowledgePointId === 'main'
+        ? {
+          ...point,
+          blockingReview: {
+            reviewId: 'review-9', status: 'CANCELLED', lessonId: null, createdAt: null, doneAt: null, setsAnswered: 0, lastCorrect: null, lastTotal: null,
+          },
+        }
+        : point),
+    })
+    renderTree()
+    await chart()
+    await user.click(screen.getByRole('button', { name: 'Reading' }))
+    const diagram = await chart()
+
+    const node = reviewNode(diagram, 'Bài ôn đã hủy: Nắm ý chính')
+    expect(node).toHaveTextContent('Bài ôn · đã hủy')
+    expect(box(diagram, /Nắm ý chính/)).not.toHaveAttribute('data-review')
+    expect(screen.getByRole('button', { name: 'Reading' })).toHaveTextContent(/^Reading$/)
+
+    fireEvent.click(node)
+    const review = reviewPanel()
+    expect(review).toHaveTextContent('Đã hủy')
+    expect(review).toHaveTextContent('đã bị hủy')
+    expect(within(review).getByRole('link', { name: /Xem lại bài ôn/ })).toHaveAttribute('href', '/learn/reviews/review-9')
+    expect(review).not.toHaveTextContent('Đang chặn tiến độ')
+  })
+
   it('draws a review the system only suggested as a branch off its point: it blocks nothing, so nothing is rerouted or flagged', async () => {
     const user = userEvent.setup()
     vi.mocked(learningApi.getReviewBasket).mockResolvedValue({

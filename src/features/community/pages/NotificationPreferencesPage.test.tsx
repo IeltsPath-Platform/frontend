@@ -72,4 +72,25 @@ describe('NotificationPreferencesPage', () => {
     expect(screen.getByRole('switch', { name: 'Premium sắp hết hạn' })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Đã có kết quả bài thi' })).toBeInTheDocument()
   })
+
+  it('lists the answer to a report of an AI result with the learner notices, under its own name, and saves its switch', async () => {
+    api.notificationPreferences.mockResolvedValue([...defaults, { eventType: 'AI_RESULT_REPORT_RESOLVED', enabled: true }])
+    api.updateNotificationPreference.mockResolvedValue({ eventType: 'AI_RESULT_REPORT_RESOLVED', enabled: false })
+    render(<MemoryRouter initialEntries={['/notifications/preferences']}><Routes>
+      <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
+    </Routes></MemoryRouter>)
+
+    const answer = await screen.findByRole('switch', { name: 'Phản hồi báo cáo kết quả AI' })
+    expect(answer).toBeChecked()
+    // It sits in the learner group: no group of its own and none called "Khác".
+    expect(screen.getByRole('heading', { name: 'Học viên' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Khác' })).not.toBeInTheDocument()
+    expect(screen.getByText('Khi giám khảo trả lời báo cáo kết quả AI bạn đã gửi.')).toBeInTheDocument()
+    // Five community switches, the answer, and the learning-email switch.
+    expect(screen.getAllByRole('switch')).toHaveLength(7)
+
+    fireEvent.click(answer)
+    await waitFor(() => expect(api.updateNotificationPreference).toHaveBeenCalledWith('AI_RESULT_REPORT_RESOLVED', false))
+    expect(answer).not.toBeChecked()
+  })
 })

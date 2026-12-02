@@ -1,7 +1,7 @@
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowRight, BookOpenCheck, Loader2, RefreshCw, SkipForward } from 'lucide-react'
+import { ArrowRight, Ban, BookOpenCheck, Loader2, RefreshCw, SkipForward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LearnTrail, type TrailItem } from '../components/LearnTrail'
 import { courseTopicPath, topicPagePath, type ReviewNavigationState, type ReviewOrigin } from '../lib/routes'
@@ -284,23 +284,31 @@ function ReviewView({ review, onAdvance, onReload, reviewOrigin }: {
           </div>
         </section>
       ) : null}
-      {status === 'DONE' || status === 'SKIPPED' ? <ReviewOutcome review={review} status={status} /> : null}
+      {status === 'DONE' || status === 'SKIPPED' || status === 'CANCELLED' ? <ReviewOutcome review={review} status={status} /> : null}
     </article>
   )
 }
 
-function ReviewOutcome({ review, status }: { review: ReviewDetail; status: 'DONE' | 'SKIPPED' }) {
-  const skipped = status === 'SKIPPED'
+/** What a finished review says of itself: done, skipped to let the learner go on, or cancelled with the grading that raised it. */
+const OUTCOME = {
+  DONE: { title: 'Đã hoàn thành bài ôn', text: 'Lộ trình đã mở lại. Bạn có thể học tiếp.', Icon: BookOpenCheck, quiet: false },
+  SKIPPED: { title: 'Đã bỏ qua bài ôn', text: 'Bài ôn được bỏ qua để bạn tiếp tục học.', Icon: SkipForward, quiet: true },
+  CANCELLED: {
+    title: 'Đã hủy bài ôn',
+    text: 'Bài ôn đã bị hủy vì kết quả chấm AI tạo ra nó đã được xem xét lại theo báo cáo của bạn. Bạn có thể học tiếp.',
+    Icon: Ban,
+    quiet: true,
+  },
+} as const
+
+function ReviewOutcome({ review, status }: { review: ReviewDetail; status: 'DONE' | 'SKIPPED' | 'CANCELLED' }) {
+  const outcome = OUTCOME[status]
   return (
-    <section className={`lp-done${skipped ? ' lp-done--review' : ''}`} role="status" aria-labelledby="lp-review-outcome">
-      <span className="lp-done__icon" aria-hidden="true">{skipped ? <SkipForward size={24} /> : <BookOpenCheck size={24} />}</span>
+    <section className={`lp-done${outcome.quiet ? ' lp-done--review' : ''}`} role="status" aria-labelledby="lp-review-outcome">
+      <span className="lp-done__icon" aria-hidden="true"><outcome.Icon size={24} /></span>
       <div className="lp-done__body">
-        <h2 id="lp-review-outcome">{skipped ? 'Đã bỏ qua bài ôn' : 'Đã hoàn thành bài ôn'}</h2>
-        <p>
-          {skipped
-            ? 'Bài ôn được bỏ qua để bạn tiếp tục học.'
-            : 'Lộ trình đã mở lại. Bạn có thể học tiếp.'}
-        </p>
+        <h2 id="lp-review-outcome">{outcome.title}</h2>
+        <p>{outcome.text}</p>
       </div>
       <div className="lp-done__actions">
         <Button asChild className="lp-btn lp-btn--accent lp-btn--cta">

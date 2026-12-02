@@ -233,14 +233,19 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
                 return <ObjectiveReport band={band} key={skill} parts={parts} skill={skill} />
               }
               if (skill === 'WRITING') {
-                const tasks = sections.flatMap((section) => section.essays).map((essay, index) => ({
-                  title: essay.task === 'TASK_1' ? 'Task 1' : essay.task === 'TASK_2' ? 'Task 2' : `Task ${index + 1}`,
-                  essay,
+                const tasks = sections.flatMap((section) => section.essays).map((essay, index) => {
                   // Only the grade the report's band came from: a late one from Learning, after Assessment graded
                   // the essay itself, would show other bands.
-                  detail: grades?.writing?.find((graded) => graded.submission.task === essay.task
-                    && essay.band !== null && graded.submission.overallBand === essay.band)?.submission,
-                }))
+                  const graded = grades?.writing?.find((candidate) => candidate.submission.task === essay.task
+                    && essay.band !== null && candidate.submission.overallBand === essay.band)
+                  return {
+                    title: essay.task === 'TASK_1' ? 'Task 1' : essay.task === 'TASK_2' ? 'Task 2' : `Task ${index + 1}`,
+                    essay,
+                    detail: graded?.submission,
+                    reportItemId: graded?.attemptItemId,
+                    gradedAt: result.completedAt,
+                  }
+                })
                 return <WritingReport band={band} key={skill} partial={result.partial} tasks={tasks} />
               }
               const detail = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null

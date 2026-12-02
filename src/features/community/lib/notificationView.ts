@@ -1,3 +1,4 @@
+import { MY_AI_RESULT_REPORTS_PATH, resultPathOf, type ReportedResult } from '@/features/ai-result-report/aiResultReportPaths'
 import type { Notification } from '../api/communityApi'
 
 export const GRADING_OVERDUE = 'assessment.grading-overdue.v1'
@@ -8,6 +9,37 @@ export const SUBSCRIPTION_GRANTED = 'access.subscription-granted.v1'
 export const SUBSCRIPTION_EXPIRY_NOTICE = 'access.subscription-expiry-notice.v1'
 export const RESULT_READY = 'assessment.result-ready.v1'
 export const VOCABULARY_REVIEW_DUE = 'library.vocabulary-review-due.v1'
+
+/**
+ * Whether a notification tells the learner that an examiner answered their report of an AI result. The type is matched by its
+ * words, not its spelling (`AI_RESULT_REPORT_RESOLVED`, or a service-prefixed and versioned name of the same event such as
+ * `learning.ai-result-report-resolved.v1`).
+ */
+export function isAiResultReportResolved(eventType: string): boolean {
+  return eventType.replace(/[^A-Za-z]/g, '').toUpperCase().includes('AIRESULTREPORTRESOLVED')
+}
+
+const AI_RESULT_REPORT_RESOLVED_TEXT = 'Giám khảo đã phản hồi báo cáo kết quả AI của bạn.'
+
+type ReportNotificationData = Partial<Pick<Notification, 'title' | 'body' | 'data' | 'subjectType' | 'subjectId' | 'attemptId'>>
+
+/** The result an answered report is about, read from the notification's data (or the same fields beside it). */
+function reportedResultOf(item: ReportNotificationData): ReportedResult | null {
+  const read = (key: 'subjectType' | 'subjectId' | 'attemptId') => {
+    const value = item.data?.[key] ?? item[key]
+    return typeof value === 'string' && value.trim() ? value.trim() : null
+  }
+  const subjectType = read('subjectType')
+  const subjectId = read('subjectId')
+  return subjectType && subjectId ? { subjectType, subjectId, attemptId: read('attemptId') } : null
+}
+
+/** What the examiner's answer says (the notification's own title and body), and the result it opens, or the learner's list of reports. */
+function describeReportAnswer(item: ReportNotificationData): { text: string; to: string } {
+  const text = [item.title, item.body].map((part) => part?.trim()).filter(Boolean).join('. ')
+  const target = reportedResultOf(item)
+  return { text: text || AI_RESULT_REPORT_RESOLVED_TEXT, to: (target && resultPathOf(target)) ?? MY_AI_RESULT_REPORTS_PATH }
+}
 
 /** The learner's list of essays an examiner graded, where each one opens to the comments and the marked errors. */
 export const EXAMINER_REVIEWS_PATH = '/writing-reviews'
@@ -29,7 +61,10 @@ const COMMUNITY_TEXT: Record<string, string> = {
  * their queue. Anything
  * else is a community notification (a post or a person).
  */
-export function describeNotification(item: Pick<Notification, 'eventType' | 'postId' | 'actorId' | 'gradingJobId'>): { text: string; to: string } {
+export function describeNotification(
+  item: Pick<Notification, 'eventType' | 'postId' | 'actorId' | 'gradingJobId'> & ReportNotificationData,
+): { text: string; to: string } {
+  if (isAiResultReportResolved(item.eventType)) return describeReportAnswer(item)
   if (item.eventType === SUBSCRIPTION_GRANTED) {
     return { text: 'Bạn đã được nâng cấp Premium. Xem các quyền lợi học tập của gói.', to: '/overview' }
   }

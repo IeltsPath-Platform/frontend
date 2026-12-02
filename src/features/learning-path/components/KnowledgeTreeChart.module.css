@@ -29,7 +29,7 @@
 .arrowQuiet { fill: color-mix(in srgb, var(--lp-primary) 55%, var(--lp-line)); }
 .arrowLit { fill: var(--lp-primary); }
 /* The line through a review: red and dashed while the review holds the learner back, green once it is done, so what stands in the
-   way reads apart from the order of learning. A skipped review keeps the quiet line. */
+   way reads apart from the order of learning. A skipped or cancelled review keeps the quiet line. */
 .link.reviewLink { stroke: var(--lp-danger); stroke-dasharray: 6 4; }
 .link.doneLink { stroke: var(--lp-success); }
 .link.suggestedLink { stroke: var(--lp-accent-ink); stroke-dasharray: 6 4; }
@@ -71,15 +71,15 @@
 .reviewBox { --tone: var(--lp-danger); --tint: var(--lp-danger-soft); display: grid; inline-size: 100%; block-size: 100%; grid-template-rows: 1fr auto; gap: 4px; box-sizing: border-box; padding: 9px 11px 9px 13px; border: 1px solid var(--tone); border-inline-start: 4px solid var(--tone); border-radius: 8px; background: var(--tint); color: var(--lp-ink); transition: box-shadow 150ms ease-out; }
 .reviewBox[data-state='DONE'] { --tone: var(--lp-success); --tint: var(--lp-success-soft); }
 .reviewBox[data-state='SUGGESTED'] { --tone: var(--lp-accent-ink); --tint: var(--lp-accent-soft); }
-.reviewBox[data-state='SKIPPED'] { --tone: var(--lp-locked); --tint: color-mix(in srgb, var(--lp-locked-soft) 60%, var(--lp-surface)); }
+.reviewBox:is([data-state='SKIPPED'], [data-state='CANCELLED']) { --tone: var(--lp-locked); --tint: color-mix(in srgb, var(--lp-locked-soft) 60%, var(--lp-surface)); }
 .reviewBox:has(.reviewPick[aria-pressed='true']) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 25%, transparent); }
 .reviewPick { display: grid; align-content: start; gap: 4px; min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .reviewPick:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
 .reviewBox .name { -webkit-line-clamp: 2; }
 .reviewTag { display: inline-flex; align-items: center; gap: 4px; color: var(--tone); font-size: .7rem; font-weight: 750; white-space: nowrap; }
-.reviewBox[data-state='SKIPPED'] .reviewTag { color: var(--lp-muted); }
+.reviewBox:is([data-state='SKIPPED'], [data-state='CANCELLED']) .reviewTag { color: var(--lp-muted); }
 .reviewGo { display: inline-flex; align-items: center; justify-self: start; gap: 4px; padding: 2px 10px; border-radius: 999px; background: var(--tone); color: #fff; font-size: .74rem; font-weight: 700; text-decoration: none; }
-.reviewBox[data-state='SKIPPED'] .reviewGo { background: var(--lp-muted); }
+.reviewBox:is([data-state='SKIPPED'], [data-state='CANCELLED']) .reviewGo { background: var(--lp-muted); }
 .reviewGo:hover { filter: brightness(.92); }
 .reviewGo:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-inline-size: 0; }

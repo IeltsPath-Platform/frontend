@@ -7,3 +7,9 @@
 
 .adm-wq-fields { display: grid; gap: .75rem; border: 0; padding: 0; min-width: 0; }
 .adm-wq-fields textarea { font-size: 1rem; }
+
+/* The review modal of a reported AI result: what the learner produced and what the AI made of it. */
+.adm-wq-section { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; font-size: 1rem; font-weight: 800; }
+.adm-wq-text { margin: 0; padding: 10px 12px; max-height: 260px; overflow: auto; background: var(--adm-surface-2); border: 1px solid var(--adm-border); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.adm-wq-comment { white-space: pre-line; }
+.wq-deadline { margin-left: 6px; }

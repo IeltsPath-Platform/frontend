@@ -59,6 +59,7 @@ import { FreePracticePage } from '@/features/learning-path/pages/FreePracticePag
 import { KnowledgeTreePage } from '@/features/learning-path/pages/KnowledgeTreePage'
 import { LessonPage } from '@/features/learning-path/pages/LessonPage'
 import { PlacementPage } from '@/features/learning-path/pages/PlacementPage'
+import { AttemptResultRedirect } from '@/features/learning-path/pages/AttemptResultRedirect'
 import { PlacementPastResultPage } from '@/features/learning-path/pages/PlacementPastResultPage'
 import { ReviewBasketPage } from '@/features/learning-path/pages/ReviewBasketPage'
 import { ReviewPage } from '@/features/learning-path/pages/ReviewPage'
@@ -145,6 +146,7 @@ function AppContent() {
         <Route path="reviews/:reviewId/diagnostics/:sessionId/probes/:probeId" element={<DiagnosticProbePage />} />
         <Route path="tests/:attemptId" element={<TopicTestPage />} />
         <Route path="tests/:attemptId/result" element={<TopicTestResultPage />} />
+        <Route path="results/:attemptId" element={<AttemptResultRedirect />} />
         <Route path="*" element={<NotFoundState />} />
       </Route>
       <Route

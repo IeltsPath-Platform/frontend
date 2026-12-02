@@ -5,7 +5,8 @@ export type PracticeStatus = 'LOCKED' | 'REQUIRED' | 'PASSED'
 export type PracticeSetItemStatus = 'LOCKED' | 'AVAILABLE' | 'IN_PROGRESS' | 'PASSED' | 'ATTEMPTED'
 export type ReviewStage = 'PRACTICE' | 'THEORY'
 export type ExerciseState = 'NOT_ATTEMPTED' | 'FAILED' | 'PASSED'
-export type ReviewStatus = 'PENDING' | 'DONE' | 'SKIPPED'
+/** `CANCELLED`: removed because the AI grading that raised the review was reported and accepted; closed, nothing to do. */
+export type ReviewStatus = 'PENDING' | 'DONE' | 'SKIPPED' | 'CANCELLED'
 
 export interface CourseRef {
   id: string
@@ -771,12 +772,13 @@ export interface ReviewBasket {
 
 /**
  * The learner's blocking review of a point, kept after it is finished so the tree still shows it: still `PENDING` (it holds back
- * the lessons that follow), `DONE` after a passed set, or `SKIPPED` when no unseen set was left. `doneAt` is null while pending;
- * `lastCorrect` and `lastTotal` score the latest submitted set (null before any).
+ * the lessons that follow), `DONE` after a passed set, `SKIPPED` when no unseen set was left, or `CANCELLED` when the grading that
+ * raised it was reported and accepted. `doneAt` is null while pending; `lastCorrect` and `lastTotal` score the latest submitted set
+ * (null before any).
  */
 export interface TreeBlockingReview {
   reviewId: string
-  status: 'PENDING' | 'DONE' | 'SKIPPED'
+  status: ReviewStatus
   /** The lesson that raised the review. */
   lessonId: string | null
   createdAt: string | null
