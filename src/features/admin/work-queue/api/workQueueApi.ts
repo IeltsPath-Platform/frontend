@@ -5,9 +5,9 @@ import type { PageResult } from '../../lib/useInfiniteList'
 
 const BASE = '/api/learning/admin/work-items'
 
-/** One queue (the R&D queue unless told otherwise), optionally narrowed to one kind or one status. */
+/** One queue (the examiners' unless told otherwise), optionally narrowed to one kind or one status. */
 export async function listWorkItems(filter: { queue?: WorkQueueName; kind?: WorkKind; status?: WorkStatus | 'ACTIVE'; page: number; size: number }, signal?: AbortSignal): Promise<PageResult<WorkItem>> {
-  const params = new URLSearchParams({ queue: filter.queue ?? 'CONTENT_AUTHOR' })
+  const params = new URLSearchParams({ queue: filter.queue ?? 'EXAMINER' })
   params.set('page', String(filter.page))
   params.set('size', String(filter.size))
   if (filter.kind) params.set('kind', z.enum(WORK_KINDS).parse(filter.kind))

@@ -5,20 +5,14 @@ import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminStat
 import { useAdminResource, type AdminResource } from '../../lib/useAdminResource'
 import { fetchKnowledgeTreeHealth } from '../../knowledge-graph/api/knowledgeGraphApi'
 import { AdminPage } from '../../pages/AdminPage'
-import { fetchAuthorWorkItems, fetchContentOverview, fetchQuestionLabels, fetchQuestionStats } from '../api/overviewApi'
+import { fetchContentOverview } from '../api/overviewApi'
 import { AttentionBlock, type AttentionSource } from '../components/AttentionBlock'
 import { CoverageMatrix } from '../components/CoverageMatrix'
 import { BarList, ColumnChart, DonutChart, StackedBar } from '../components/OverviewCharts'
 import { OverviewKpis, type Kpi } from '../components/OverviewKpis'
-import {
-  CEFR_LEVELS, SKILL_ROWS, WORK_STATUS_LABEL,
-  correctRate, extremes, formatCount, percent,
-} from '../lib/overviewLabels'
-import { detailText, kindLabel, subjectText } from '../../work-queue/lib/workQueueLabels'
-import type { ContentOverview, QuestionStat } from '../types'
+import { CEFR_LEVELS, SKILL_ROWS, formatCount, percent } from '../lib/overviewLabels'
+import type { ContentOverview } from '../types'
 import '../overview.css'
-
-const MIN_ATTEMPTS = 20
 
 const GRAPH = '/content-author/knowledge-graph'
 /** The graph with only the points that carry a warning (no link, or no CEFR level or can-do). */
@@ -26,7 +20,6 @@ const GRAPH_FLAGGED = `${GRAPH}?flagged=1`
 const QUESTIONS = '/content-author/questions'
 const QUESTIONS_DRAFT = `${QUESTIONS}?status=DRAFT`
 const COURSES = '/content-author/courses'
-const WORK_ITEMS = '/content-author/work-items'
 
 /** One block of the page: its own loading, error and empty states, so a failing source never blanks the rest. */
 function Block<T>({ title, to, toLabel, resource, empty, children }: {
@@ -146,51 +139,13 @@ function ContentCharts({ data }: { data: ContentOverview }) {
   )
 }
 
-/**
- * The questions answered worst and best, each named by the start of its stem and linking to the question. A name that
- * cannot be read leaves the short code, so the list never depends on the names arriving.
- */
-function QuestionStatRows({ items }: { items: readonly QuestionStat[] }) {
-  const { hardest, easiest } = extremes(items, 3)
-  const ids = [...hardest, ...easiest].map((stat) => stat.questionVersionId)
-  const labels = useAdminResource(`overview|question-labels|${ids.join(',')}`, (signal) => fetchQuestionLabels(ids, signal))
-  const labelOf = new Map((labels.data ?? []).map((label) => [label.questionVersionId, label]))
-
-  const row = (stat: QuestionStat, tone: 'hard' | 'easy') => {
-    const label = labelOf.get(stat.questionVersionId)
-    return (
-      <li key={stat.questionVersionId}>
-        <span>
-          {label ? <Link to={`${QUESTIONS}/${label.questionId}`}>{label.label}</Link> : <code>{stat.questionVersionId.slice(0, 8)}</code>}
-          {stat.difficulty ? <span className="adm-muted"> gắn nhãn {stat.difficulty}</span> : null}
-        </span>
-        <span aria-hidden="true" className="ov-rate__track">
-          <span className={`ov-rate__fill ov-rate__fill--${tone}`} style={{ width: `${Math.round(correctRate(stat) * 100)}%` }} />
-        </span>
-        <span>{percent(correctRate(stat))} đúng · {stat.attempts} lượt</span>
-      </li>
-    )
-  }
-  return (
-    <>
-      <h3>Khó nhất</h3>
-      <ul className="ov-rates">{hardest.map((stat) => row(stat, 'hard'))}</ul>
-      {easiest.length > 0 ? (<><h3>Dễ nhất</h3><ul className="ov-rates">{easiest.map((stat) => row(stat, 'easy'))}</ul></>) : null}
-      <p className="adm-muted">Chỉ tính câu có ít nhất {MIN_ATTEMPTS} lượt làm đầu tiên.</p>
-    </>
-  )
-}
-
 export function OverviewPage() {
   const overview = useAdminResource('overview|content', (signal) => fetchContentOverview(signal))
   const health = useAdminResource('overview|health', (signal) => fetchKnowledgeTreeHealth(signal))
-  const work = useAdminResource('overview|work-items', (signal) => fetchAuthorWorkItems(signal))
-  const stats = useAdminResource('overview|question-stats', (signal) => fetchQuestionStats(MIN_ATTEMPTS, signal))
   const activeTotal = overview.data?.knowledgePoints?.byStatus?.ACTIVE ?? overview.data?.knowledgePoints?.total ?? null
   const withoutQuestion = overview.data?.activeKnowledgePointsWithoutPublishedQuestion ?? null
   const drafts = overview.data?.draftQuestionVersions ?? null
   const publishedLessons = overview.data?.lessons?.PUBLISHED ?? null
-  const openWork = work.status === 'success' ? work.data?.totalElements ?? 0 : null
 
   const kpis: Kpi[] = [
     { key: 'kp', label: 'KP đang hoạt động', value: activeTotal !== null ? formatCount(activeTotal) : null, to: GRAPH },
@@ -202,10 +157,9 @@ export function OverviewPage() {
     },
     { key: 'lessons', label: 'Bài học đã xuất bản', value: publishedLessons !== null ? formatCount(publishedLessons) : null, to: COURSES },
     { key: 'drafts', label: 'Bản nháp chờ xuất bản', value: drafts !== null ? formatCount(drafts) : null, to: QUESTIONS_DRAFT, tone: drafts === null ? undefined : drafts > 0 ? 'warn' : 'ok' },
-    { key: 'work', label: 'Việc của R&D đang mở', value: openWork !== null ? formatCount(openWork) : null, to: WORK_ITEMS, tone: openWork === null ? undefined : openWork > 0 ? 'warn' : 'ok' },
   ]
 
-  // The kinds of work, from the sources that know them; each source fails on its own.
+  // What needs finishing, from the sources that know it; each source fails on its own.
   const sources: AttentionSource[] = [
     {
       name: 'kết quả kiểm tra cây tri thức',
@@ -228,7 +182,7 @@ export function OverviewPage() {
   ]
 
   return (
-    <AdminPage plain subtitle="Nội dung hiện có và việc cần làm của R&D." title="Tổng quan">
+    <AdminPage plain subtitle="Nội dung hiện có và những chỗ cần hoàn thiện." title="Tổng quan">
       <OverviewKpis items={kpis} />
 
       <AttentionBlock sources={sources} />
@@ -244,35 +198,6 @@ export function OverviewPage() {
           <CoverageMatrix cells={overview.data.coverage} graphPath={GRAPH} />
         </section>
       ) : null}
-
-      <div className="ov-grid">
-        {/* A block with nothing to show leaves no empty card behind; a failed one still says so. */}
-        {work.status === 'success' && (work.data?.totalElements ?? 0) === 0 ? null : (
-          <Block resource={work} title="Việc cần làm của R&D">
-            {(page) => (
-              <ul className="ov-list">
-                {page.content.slice(0, 8).map((item) => (
-                  <li key={item.id}>
-                    <span>
-                      <strong>{kindLabel(item.kind)}</strong>
-                      <span className="adm-muted ov-detail"> {subjectText(item)}{detailText(item) ? ` · ${detailText(item)}` : ''}</span>
-                    </span>
-                    <span className="adm-badge">{WORK_STATUS_LABEL[item.status] ?? item.status}</span>
-                  </li>
-                ))}
-                {(page.totalElements ?? page.content.length) > Math.min(page.content.length, 8) ? <li className="adm-muted">Và {(page.totalElements ?? page.content.length) - Math.min(page.content.length, 8)} việc nữa.</li> : null}
-                <li><Link to={WORK_ITEMS}>Xem tất cả</Link></li>
-              </ul>
-            )}
-          </Block>
-        )}
-
-        {stats.status === 'success' && (stats.data?.length ?? 0) === 0 ? null : (
-          <Block resource={stats} title="Câu hỏi lệch độ khó" to={QUESTIONS} toLabel="Ngân hàng câu hỏi">
-            {(items) => <QuestionStatRows items={items} />}
-          </Block>
-        )}
-      </div>
     </AdminPage>
   )
 }

@@ -46,11 +46,12 @@ describe('adminMenu', () => {
     for (const role of ['ADMIN', 'EXAMINER', 'CUSTOMER']) expect(menuFor([role]).some((item) => item.path.includes('/packages'))).toBe(false)
   })
 
-  it('shows course import only to content authors, and keeps the work queue and AI evaluation off the menu', () => {
-    expect(menuFor(['CONTENT_AUTHOR']).some((item) => item.path === '/content-author/work-items')).toBe(false)
-    expect(rolesFor('/content-author/work-items')).toEqual(['CONTENT_AUTHOR'])
-    expect(menuFor(['CONTENT_AUTHOR']).some((item) => item.path === '/content-author/ai-evaluation')).toBe(false)
-    expect(rolesFor('/content-author/ai-evaluation')).toEqual(['CONTENT_AUTHOR'])
+  it('shows course import only to content authors, and has no work queue or AI evaluation for them', () => {
+    const authorPaths = menuFor(['CONTENT_AUTHOR']).map((item) => item.path)
+    expect(authorPaths).not.toContain('/content-author/work-items')
+    expect(authorPaths).not.toContain('/content-author/ai-evaluation')
+    expect(rolesFor('/content-author/work-items')).toEqual([])
+    expect(rolesFor('/content-author/ai-evaluation')).toEqual([])
     const paths = ['/content-author/course-import']
     const labels = ['Nhập khóa học từ Excel']
     paths.forEach((path, index) => {
