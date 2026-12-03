@@ -9,7 +9,10 @@ import { useToast } from '@/components/toast/toastContext'
 import { PremiumUpgradeDialog } from '../components/PremiumUpgradeDialog'
 import { GradeConfirmDialog, NotEnoughPointsDialog } from '../writing/WritingParts'
 import type { GradeDialogCopy } from '../writing/WritingParts'
-import { hasActivePremium } from '../writing/gradeOptions'
+import { ExaminerPickDialog } from '../writing/ExaminerPickDialog'
+import { GradeMethodDialog } from '../writing/GradeMethodDialog'
+import { gradeOptions, hasActivePremium } from '../writing/gradeOptions'
+import { examinerSubmitMessage } from '../writing/useExaminerSubmission'
 import { useWritingWallet } from '../writing/useWritingWallet'
 import type { GradingAccess } from '../writing/useWritingWallet'
 import { formatDuration } from '../lib/time'
@@ -17,12 +20,15 @@ import { sendSpeakingSubmission } from './sendSpeakingSubmission'
 import type { RecordingToSend, SendProgress } from './sendSpeakingSubmission'
 import { SpeakingSendDialog } from './SpeakingSendDialog'
 import { getSpeakingTerms } from './speakingPracticeApi'
-import type { SpeakingSubmission, SpeakingTerms } from './speakingPracticeApi'
+import type { SpeakingGradingMode, SpeakingSubmission, SpeakingTerms } from './speakingPracticeApi'
 import { clearSession } from './speakingSession'
 import '../writing/writing-workspace.css'
 import '../writing/writing-examiner.css'
 
 export const CONSENT_LABEL = 'Tôi đồng ý gửi bản ghi giọng nói của mình tới dịch vụ nhận dạng giọng nói và mô hình AI để chấm bài.'
+export const EXAMINER_CONSENT_LABEL = 'Tôi đồng ý để giáo viên tôi chọn nghe bản ghi giọng nói của mình để chấm bài.'
+const AI_UNAVAILABLE = 'Chấm Speaking bằng AI hiện chưa khả dụng.'
+const EXAMINER_NOTE = 'Gửi giáo viên chấm dùng 1 lượt của gói Premium, không trừ point. Giáo viên có tối đa 48 giờ để chấm; bài được khóa sau khi gửi.'
 const BUSY_PROGRESS = 'Đang gửi bài…'
 const DISABLED = 'Chấm Speaking bằng AI hiện chưa được bật. Vui lòng thử lại sau.'
 
@@ -34,7 +40,14 @@ const CONFIRM_COPY: GradeDialogCopy = {
 
 const PREMIUM_CONFIRM_COPY: GradeDialogCopy = { ...CONFIRM_COPY, note: 'Giữ trang này mở cho đến khi bài được nhận.' }
 
-type Popup = 'terms' | 'confirm' | 'short' | 'sent' | null
+/** The words of the choice between a teacher and the AI, for a spoken answer. */
+const METHOD_COPY = {
+  description: 'Bài nói của bạn có thể được giáo viên hoặc AI chấm. Bạn chọn cách nào cũng được.',
+  teacher: 'Giáo viên IELTS nghe bản ghi, chấm 4 tiêu chí (Fluency, Lexical, Grammar, Pronunciation) và nhận xét chi tiết. Giáo viên có tối đa 48 giờ để chấm.',
+  ai: 'AI chấm theo 4 tiêu chí IELTS Speaking, trả band, lỗi cần sửa và gợi ý cải thiện.',
+}
+
+type Popup = 'terms' | 'method' | 'examiner' | 'confirm' | 'short' | 'sent' | null
 
 /** What to tell the learner when sending fails. */
 function failureMessage(cause: unknown): string {
@@ -49,9 +62,11 @@ function failureMessage(cause: unknown): string {
 }
 
 /**
- * What "Tiếp tục" does on the Speaking review. The AI is the only grader, so there is nothing to choose: a learner with
- * enough points gets the confirm popup with the cost and what will be left, one who is short gets the key activation, and a
- * Premium learner gets the confirm popup with no points on it. Confirming sends the answers while the popup stays up: the
+ * What "Tiếp tục" does on the Speaking review. A free practice answer is graded by a teacher (Premium with a credit left) or
+ * by the AI, and the learner chooses in a popup that says why a way is closed. A teacher goes through the pick of the
+ * examiner and a consent that they will hear the recording. With the AI, a learner with enough points gets the confirm popup
+ * with the cost and what will be left, one who is short gets the key activation, and a Premium learner gets the confirm
+ * popup with no points on it. A lesson's practice answer has no choice: the AI grades it. Confirming sends the answers while the popup stays up: the
  * server opens the submission (and checks the points), each answer is converted to WAV and stored, and the submission is
  * completed. The popup then says the work was received, and going on leads to the grading. A failed send brings the confirm
  * popup back with the reason and can be repeated: it keeps the same request id, so the server continues the same
@@ -86,7 +101,9 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
   const [sending, setSending] = useState(false)
   const [progress, setProgress] = useState<SendProgress | null>(null)
   const [error, setError] = useState('')
-  const requestId = useRef<string | null>(null)
+  /** Who grades the answer being sent; the request id belongs to one of them, so it is not reused for the other. */
+  const [way, setWay] = useState<SpeakingGradingMode>('AI')
+  const requestId = useRef<{ id: string; way: SpeakingGradingMode } | null>(null)
   const termsRequest = useRef<AbortController | null>(null)
   const wallet = useWritingWallet()
   const premium = hasActivePremium(access.subscription)
@@ -104,22 +121,51 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
       if (controller.signal.aborted) return
       setAccess(found)
       setTerms(loaded)
-      // Without terms, or with grading switched off, the first popup stays and says why.
-      if (!loaded || loaded.enabled === false) return
-      // An unreadable balance does not block: the server checks the points again when the answers are sent.
-      const affordable = hasActivePremium(found.subscription) || found.balance === null || found.balance >= loaded.pointCost
-      setPopup(affordable ? 'confirm' : 'short')
+      setConsent(false)
+      setError('')
+      // A lesson's practice answer is graded by the AI only. Without terms, or with grading switched off, the first popup
+      // stays and says why.
+      if (attemptId) {
+        if (!loaded || loaded.enabled === false) return
+        // An unreadable balance does not block: the server checks the points again when the answers are sent.
+        const affordable = hasActivePremium(found.subscription) || found.balance === null || found.balance >= loaded.pointCost
+        setWay('AI')
+        setPopup(affordable ? 'confirm' : 'short')
+        return
+      }
+      // A free practice answer is graded by the AI (points) or by a teacher (Premium): the learner chooses.
+      setPopup('method')
     }).finally(() => { if (!controller.signal.aborted) setChecking(false) })
   }
 
-  function send() {
-    if (sending || !terms || terms.enabled === false || !consent || recordings.length === 0) return
-    requestId.current ??= crypto.randomUUID()
+  function chooseAi() {
+    if (!terms || terms.enabled === false) return
+    setWay('AI')
+    setConsent(false)
+    setError('')
+    const affordable = premium || access.balance === null || access.balance >= terms.pointCost
+    setPopup(affordable ? 'confirm' : 'short')
+  }
+
+  function chooseExaminer() {
+    setWay('EXAMINER')
+    setConsent(false)
+    setError('')
+    setPopup('examiner')
+  }
+
+  function send(examinerId?: string) {
+    const examiner = way === 'EXAMINER'
+    if (sending || !terms || (!examiner && terms.enabled === false) || !consent || recordings.length === 0) return
+    if (examiner && !examinerId) return
+    if (requestId.current?.way !== way) requestId.current = { id: crypto.randomUUID(), way }
     setSending(true)
     setError('')
     setProgress(null)
     void sendSpeakingSubmission({
-      requestId: requestId.current,
+      requestId: requestId.current.id,
+      gradingMode: way,
+      examinerId,
       packageVersionId,
       partSectionIds,
       attemptId,
@@ -132,6 +178,13 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
       setSent(submission)
       setPopup('sent')
     }).catch((cause: unknown) => {
+      if (examiner) {
+        // No credit left, a full examiner and the like: the pick popup comes back with the reason, nothing is lost.
+        if (isPremiumRequired(cause)) { setPremiumRequired(true); return }
+        if (isEntitlementUnavailable(cause)) { toast({ title: cause.message, tone: 'error' }); return }
+        setError(examinerSubmitMessage(cause))
+        return
+      }
       if (cause instanceof HttpError && cause.status === 402) {
         // The balance changed since it was read: show the figure the server judged by.
         void wallet.check().then((balance) => setAccess((current) => ({ ...current, balance })))
@@ -161,6 +214,19 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
   const progressNote = progress
     ? `Đang gửi bản ghi ${Math.min(progress.done + 1, progress.total)}/${progress.total}…` : BUSY_PROGRESS
 
+  // What the learner may choose: a teacher needs Premium with a credit left, the AI needs the grading switched on and points
+  // (none for Premium). Without the terms nothing can be sent, because the largest recording is not known.
+  const methodOptions = !terms
+    ? gradeOptions({ balance: null, cost: 0, subscription: undefined, teacherPending: false })
+    : gradeOptions({ balance: access.balance, cost: premium ? 0 : terms.pointCost, subscription: access.subscription })
+  const unreadable = 'Chưa tải được thông tin chấm bài. Hãy thử lại sau.'
+  if (!terms) {
+    methodOptions.teacher = { enabled: false, credits: null, reason: unreadable }
+    methodOptions.ai = { ...methodOptions.ai, enabled: false, reason: unreadable }
+  } else if (terms.enabled === false) {
+    methodOptions.ai = { ...methodOptions.ai, enabled: false, reason: AI_UNAVAILABLE }
+  }
+
   const dialogs = (
     <>
       {popup === 'terms' && (
@@ -177,6 +243,27 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
           </DialogContent>
         </Dialog>
       )}
+      {popup === 'method' && (
+        <GradeMethodDialog
+          options={methodOptions}
+          context={context}
+          copy={METHOD_COPY}
+          onClose={() => setPopup(null)}
+          onTeacher={chooseExaminer}
+          onAi={chooseAi}
+        />
+      )}
+      {popup === 'examiner' && terms && !sending && (
+        <ExaminerPickDialog
+          busy={false}
+          error={error}
+          consent={{ label: EXAMINER_CONSENT_LABEL, checked: consent, onChange: setConsent }}
+          note={EXAMINER_NOTE}
+          onSend={(examinerId) => send(examinerId)}
+          onBack={() => { setError(''); setPopup('method') }}
+          onClose={() => { setError(''); setPopup(null) }}
+        />
+      )}
       {popup === 'confirm' && terms && !sending && (
         <GradeConfirmDialog
           busy={false}
@@ -185,7 +272,7 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
           copy={premium ? PREMIUM_CONFIRM_COPY : CONFIRM_COPY}
           free={premium}
           consent={{ label: CONSENT_LABEL, checked: consent, onChange: setConsent }}
-          onGrade={send}
+          onGrade={() => send()}
           onClose={() => { setError(''); setPopup(null) }}
           figures={{
             cost: terms.pointCost,
@@ -196,8 +283,8 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
           }}
         />
       )}
-      {((popup === 'confirm' && sending) || popup === 'sent') && (
-        <SpeakingSendDialog context={context} progress={progressNote} sent={sent} onContinue={followGrading} />
+      {(((popup === 'confirm' || popup === 'examiner') && sending) || popup === 'sent') && (
+        <SpeakingSendDialog context={context} progress={progressNote} sent={sent} byExaminer={way === 'EXAMINER'} onContinue={followGrading} />
       )}
       {popup === 'short' && terms && (
         <NotEnoughPointsDialog

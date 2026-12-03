@@ -1,30 +1,21 @@
 import { useState } from 'react'
 import { CancelRequestDialog } from './CancelRequestDialog'
 import { ChangeExaminerDialog } from './ChangeExaminerDialog'
-import { cancelRequest, cancelRequestMessage, changeExaminer, changeExaminerMessage } from './gradingJobApi'
+import { cancelRequest, cancelRequestMessage, changeExaminer, changeExaminerMessage, formatJobMoment, keepWaiting } from './gradingJobApi'
 import type { MyGradingJob } from './gradingJobApi'
 import './writing-examiner.css'
-
-/** Whether the learner chose to keep waiting, remembered per job and per examiner (a new examiner starts a new deadline). */
-const keptKey = (job: Pick<MyGradingJob, 'id' | 'requestedAt'>) => `grading-keep-waiting:${job.id}:${job.requestedAt ?? ''}`
-
-function readKept(job: MyGradingJob) {
-  try { return window.localStorage.getItem(keptKey(job)) === '1' } catch { return false }
-}
-
-function writeKept(job: MyGradingJob) {
-  try { window.localStorage.setItem(keptKey(job), '1') } catch { /* The choice only hides the notice; it can be asked again. */ }
-}
 
 /**
  * What the learner can do once the chosen examiner is late (48 hours): keep waiting for the same examiner, or ask for
  * another one, at most twice per submission and without spending another credit. When no change is left, the learner may
- * also cancel the request and take the credit back. Nothing shows while the examiner still has time. {@code onChanged}
- * runs after the examiner was replaced or the request cancelled.
+ * also cancel the request and take the credit back. Nothing shows while the examiner still has time. Keeping the wait is
+ * kept on the server (so it holds on any device, and tells the server the learner answered: otherwise the request is
+ * cancelled for them 48 hours after the late notice). {@code onChanged} runs after the examiner was replaced, the request
+ * cancelled or the wait kept.
  */
 export function LateExaminerNotice(props: { job: MyGradingJob; examinerName?: string | null; onChanged: () => void }) {
-  // A new examiner means a new deadline, so what the learner chose before no longer applies: start the state afresh.
-  return props.job.state === 'OVERDUE' ? <LateNotice key={keptKey(props.job)} {...props} /> : null
+  // A new examiner means a new deadline, so what was chosen before no longer applies: start the state afresh.
+  return props.job.state === 'OVERDUE' ? <LateNotice key={`${props.job.id}:${props.job.requestedAt ?? ''}`} {...props} /> : null
 }
 
 function LateNotice({ job, examinerName, onChanged }: {
@@ -32,13 +23,14 @@ function LateNotice({ job, examinerName, onChanged }: {
   examinerName?: string | null
   onChanged: () => void
 }) {
-  const [kept, setKept] = useState(() => readKept(job))
+  const kept = job.keptWaiting
   const [choosing, setChoosing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const who = examinerName ?? 'giáo viên hiện tại'
+  const cancelAt = formatJobMoment(job.cancelAt)
   const reviewId = job.reviewSubmissionId ?? null
 
   async function cancel() {
@@ -51,6 +43,19 @@ function LateNotice({ job, examinerName, onChanged }: {
       onChanged()
     } catch (cause) {
       setError(cancelRequestMessage(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function keep() {
+    setBusy(true)
+    setError('')
+    try {
+      await keepWaiting(job.id)
+      onChanged()
+    } catch {
+      setError('Chưa lưu được lựa chọn của bạn. Hãy thử lại.')
     } finally {
       setBusy(false)
     }
@@ -76,11 +81,16 @@ function LateNotice({ job, examinerName, onChanged }: {
       {kept
         ? <p>Bạn đang tiếp tục chờ {who}. Kết quả sẽ hiện ở trang này khi giáo viên chấm xong.</p>
         : <p>Bạn có thể tiếp tục chờ {who}, hoặc đổi sang một giáo viên khác. Đổi giáo viên không mất thêm lượt chấm.</p>}
+      {cancelAt && (
+        <p className="ww-muted">
+          Nếu bạn không đổi giáo viên, không chọn tiếp tục chờ và cũng không hủy yêu cầu, đến {cancelAt} yêu cầu sẽ tự hủy khỏi hàng đợi của giáo viên và lượt chấm được hoàn lại cho bạn.
+        </p>
+      )}
       {/* Once the learner chose to keep waiting, neither "keep waiting" nor "change teacher" is offered again. */}
       {(!kept || !job.canChoose || (job.canCancel && reviewId)) && (
         <div className="wr-actions">
           {!kept && (
-            <button type="button" className="wr-secondary" onClick={() => { writeKept(job); setKept(true) }}>
+            <button type="button" className="wr-secondary" disabled={busy} onClick={() => void keep()}>
               Tiếp tục chờ {who}
             </button>
           )}
@@ -98,6 +108,7 @@ function LateNotice({ job, examinerName, onChanged }: {
         </div>
       )}
       {!kept && job.canChoose && <p className="ww-muted">Còn {job.changesLeft} lần đổi cho bài này.</p>}
+      {error && !choosing && !cancelling && <p className="adm-alert" role="alert">{error}</p>}
       {cancelling && (
         <CancelRequestDialog busy={busy} error={error} onCancel={() => void cancel()} onClose={() => { setCancelling(false); setError('') }} />
       )}

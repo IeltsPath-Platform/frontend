@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
 import { resolveSupabaseAvatarUrl } from '@/features/home/examinerPublicApi'
+import { speakingDetailSchema } from '../speaking/speakingNotes'
 import type { WritingSubmission } from './writingApi'
 
 const certificateSchema = z.object({
@@ -98,6 +99,8 @@ export const humanReviewSchema = z.object({
   errorCodes: z.array(z.string()).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),
+  /** Speaking only: the notes pinned to moments of the recordings, per-question comments and the structured summary. */
+  speakingDetail: speakingDetailSchema.nullish(),
   // Read one by one by readStudyPoints, so a point that does not match is left out instead of failing the whole review.
   studyPoints: z.array(z.unknown()).nullish(),
 })

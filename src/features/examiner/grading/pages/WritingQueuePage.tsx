@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { AdminEmpty, AdminError, AdminLoading } from '@/features/admin/components/AdminState'
+import { InfiniteCount, InfiniteSentinel } from '@/features/admin/components/InfiniteSentinel'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { sourceLabel, taskLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
@@ -11,12 +12,14 @@ import { listMyCompletedReviews, listMyOpenGradingJobs } from '../api/examinerGr
 import { GradeAction, ReviewAction } from '../components/JobActions'
 import { UNSUPPORTED_NOTE, canGradeHere, isDueSoon, statusBadge, timeOfDay } from '../lib/gradingLabels'
 import {
-  QUEUE_PAGE_SIZE, countByTab, deadlineText, jobCode, pageCount, sourceKey, sourceOptions, viewCompleted, viewQueue,
+  QUEUE_PAGE_SIZE, countByTab, deadlineText, jobCode, sourceKey, sourceOptions, viewCompleted, viewQueue,
   type QueueSort, type QueueTab,
 } from '../lib/queueView'
 import type { CompletedItem, GradingEntry } from '../types'
 import '../../dashboard/examiner-dashboard.css'
 import '../examiner-grading.css'
+
+type Skill = 'WRITING' | 'SPEAKING'
 
 /** The open jobs by state, and the ones the examiner already finished. */
 type Tab = QueueTab | 'DONE'
@@ -33,13 +36,16 @@ const TABS: ReadonlyArray<{ key: Exclude<Tab, 'DONE'>; label: string }> = [
   { key: 'OVERDUE', label: 'Quá hạn' },
 ]
 
-function Row({ entry }: { entry: GradingEntry }) {
+/** A job's type as the table names it: Writing by its task; a Speaking job has no task, only its skill. */
+const jobKind = (skill: Skill, task: string | null | undefined) => (skill === 'SPEAKING' ? 'Speaking' : `Writing · ${taskLabel(task)}`)
+
+function Row({ entry, skill }: { entry: GradingEntry; skill: Skill }) {
   const badge = statusBadge(entry)
   return (
     <tr>
       <td><strong>{jobCode(entry.id)}</strong></td>
-      <td>Writing · {taskLabel(entry.task)}</td>
-      <td>Writing</td>
+      <td>{jobKind(skill, entry.task)}</td>
+      <td>{skill === 'SPEAKING' ? 'Speaking' : 'Writing'}</td>
       <td><span className="adm-badge adm-badge--muted">{sourceLabel(entry)}</span></td>
       <td className={entry.overdue ? 'ex-overdue' : isDueSoon(entry) ? 'ex-due-soon' : undefined}>{deadlineText(entry)}</td>
       <td><span className={`adm-badge adm-badge--${badge.tone}`}>{badge.label}</span></td>
@@ -53,26 +59,27 @@ function finishedText(iso: string | null | undefined) {
   return date && !Number.isNaN(date.getTime()) ? `${date.toLocaleDateString('vi-VN')} ${timeOfDay(iso!)}` : '—'
 }
 
-function DoneRow({ item }: { item: CompletedItem }) {
+function DoneRow({ item, skill }: { item: CompletedItem; skill: Skill }) {
   return (
     <tr>
       <td><strong>{jobCode(item.jobId)}</strong></td>
-      <td>Writing · {taskLabel(item.task)}</td>
+      <td>{jobKind(skill, item.task)}</td>
       <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: null, source: item.source })}</span></td>
       <td><strong>{item.band.toFixed(1)}</strong></td>
       <td>{finishedText(item.completedAt)}</td>
       <td><span className="adm-badge adm-badge--ok">Đã chấm</span></td>
-      <td><ReviewAction jobId={item.jobId} /></td>
+      <td>{skill === 'SPEAKING' ? <span className="adm-muted">—</span> : <ReviewAction jobId={item.jobId} />}</td>
     </tr>
   )
 }
 
 /**
- * The Writing jobs learners chose this examiner for: a count of what is waiting, what is being graded, what is late and
+ * The jobs of one skill (Writing or Speaking) learners chose this examiner for: a count of what is waiting, what is being graded, what is late and
  * how many were taken today, over a table the examiner can filter by state, source and code, and a tab of what they already
  * graded, to read again. The learner's name is not part of the data, so it cannot be shown.
  */
-export function WritingQueuePage() {
+export function GradingQueuePage({ skill }: { skill: Skill }) {
+  const name = skill === 'SPEAKING' ? 'Speaking' : 'Writing'
   const location = useLocation()
   const [params] = useSearchParams()
   const completed = (location.state as { completed?: boolean } | null)?.completed === true
@@ -80,33 +87,37 @@ export function WritingQueuePage() {
   const [source, setSource] = useState('')
   const [sort, setSort] = useState<QueueSort>('DUE_FIRST')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
+  // The list is loaded whole; rows are revealed a chunk at a time as the examiner scrolls to the end.
+  const [visible, setVisible] = useState(QUEUE_PAGE_SIZE)
+  const loadMore = useCallback(() => setVisible((count) => count + QUEUE_PAGE_SIZE), [])
 
   const summary = useAdminResource('grading-queue|summary', (signal) => getExaminerSummary(signal))
   const jobs = useAdminResource('grading-queue|jobs', (signal) => listMyOpenGradingJobs(signal))
   const done = useAdminResource('grading-queue|done', (signal) => listMyCompletedReviews(0, signal, 100))
   useLiveReload(() => { summary.refresh(); jobs.refresh(); done.refresh() })
 
-  const writing = useMemo(() => (jobs.data?.entries ?? []).filter((entry) => entry.skill === 'WRITING'), [jobs.data])
-  const finished = useMemo(() => (done.data?.content ?? []).filter((item) => item.skill === 'WRITING'), [done.data])
+  const writing = useMemo(() => (jobs.data?.entries ?? []).filter((entry) => entry.skill === skill), [jobs.data, skill])
+  const finished = useMemo(() => (done.data?.content ?? []).filter((item) => item.skill === skill), [done.data, skill])
   const counts = countByTab(writing)
   const showingDone = tab === 'DONE'
   const sources = sourceOptions(showingDone ? finished.map((item) => item.source ?? '') : writing.map(sourceKey))
   const openRows = showingDone ? [] : viewQueue(writing, { tab, source, search, sort })
   const doneRows = showingDone ? viewCompleted(finished, { source, search }) : []
   const total = showingDone ? doneRows.length : openRows.length
-  const pages = pageCount(total)
-  const from = page * QUEUE_PAGE_SIZE
+  const shownDone = doneRows.slice(0, visible)
+  const shownOpen = openRows.slice(0, visible)
   const list = showingDone ? done : jobs
   const hasAny = showingDone ? finished.length > 0 : writing.length > 0
   const limit = summary.data?.dailyLimit ?? null
 
-  const refilter = (apply: () => void) => { apply(); setPage(0) }
+  const refilter = (apply: () => void) => { apply(); setVisible(QUEUE_PAGE_SIZE) }
 
   return (
     <AdminPage
-      subtitle="Chỉ gồm các bài học viên đã chọn bạn chấm. Không có hàng đợi chung; bạn không thấy tên học viên."
-      title="Hàng đợi chấm bài">
+      subtitle={skill === 'SPEAKING'
+        ? 'Nghe bài nói của học viên và chấm theo 4 tiêu chí. Chỉ gồm các bài học viên đã chọn bạn; bạn không thấy tên học viên.'
+        : 'Chỉ gồm các bài học viên đã chọn bạn chấm. Không có hàng đợi chung; bạn không thấy tên học viên.'}
+      title={skill === 'SPEAKING' ? 'Chấm Speaking' : 'Hàng đợi chấm bài'}>
       <div className="adm-eg-workspace-list">
         {completed ? <p className="adm-alert" role="status">Đã hoàn tất chấm bài. Bài vừa chấm nằm ở tab "Đã chấm", bạn có thể xem lại bất cứ lúc nào.</p> : null}
 
@@ -159,7 +170,7 @@ export function WritingQueuePage() {
         {list.status === 'error' ? <AdminError message={list.error!} onRetry={list.reload} /> : null}
         {list.status === 'success' && total === 0
           ? <AdminEmpty title={!hasAny
-            ? (showingDone ? 'Bạn chưa chấm bài Writing nào' : 'Chưa có bài Writing nào chờ bạn chấm')
+            ? (showingDone ? `Bạn chưa chấm bài ${name} nào` : `Chưa có bài ${name} nào chờ bạn chấm`)
             : 'Không có bài nào khớp bộ lọc'}>
             {!hasAny
               ? (showingDone ? 'Bài bạn chấm xong sẽ nằm ở đây để xem lại.' : 'Khi học viên chọn bạn chấm bài, bài sẽ xuất hiện ở đây.')
@@ -168,6 +179,7 @@ export function WritingQueuePage() {
           : null}
         {list.status === 'success' && total > 0 ? (
           <>
+            <InfiniteCount items={Math.min(visible, total)} noun="bài" total={total} />
             <div className="adm-table-wrap">
               <table className="adm-table">
                 {showingDone
@@ -175,25 +187,26 @@ export function WritingQueuePage() {
                   : <thead><tr><th>Mã bài</th><th>Bài</th><th>Kỹ năng</th><th>Nguồn</th><th>Hạn chấm</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>}
                 <tbody>
                   {showingDone
-                    ? doneRows.slice(from, from + QUEUE_PAGE_SIZE).map((item) => <DoneRow item={item} key={item.jobId} />)
-                    : openRows.slice(from, from + QUEUE_PAGE_SIZE).map((entry) => <Row entry={entry} key={entry.id} />)}
+                    ? shownDone.map((item) => <DoneRow item={item} key={item.jobId} skill={skill} />)
+                    : shownOpen.map((entry) => <Row entry={entry} key={entry.id} skill={skill} />)}
                 </tbody>
               </table>
             </div>
-            {!showingDone && openRows.slice(from, from + QUEUE_PAGE_SIZE).some((entry) => !canGradeHere(entry)) ? <p className="adm-muted">{UNSUPPORTED_NOTE}</p> : null}
+            <InfiniteSentinel
+              hasMore={visible < total}
+              itemCount={Math.min(visible, total)}
+              loadingMore={false}
+              moreError={null}
+              noun="bài"
+              onReachEnd={loadMore}
+              onRetry={loadMore}
+              resetKey={`${tab}|${source}|${sort}|${search}`} />
+            {!showingDone && shownOpen.some((entry) => !canGradeHere(entry)) ? <p className="adm-muted">{UNSUPPORTED_NOTE}</p> : null}
           </>
         ) : null}
         {!showingDone && jobs.status === 'success' && jobs.data?.truncated
           ? <p className="adm-muted">Chỉ hiện 100 bài đầu của mỗi danh sách (chờ chấm, đang chấm).</p>
           : null}
-
-        {list.status === 'success' && total > 0 ? (
-          <nav aria-label="Phân trang" className="adm-eg-actions adm-eg-pager">
-            <span>Hiển thị {Math.min(QUEUE_PAGE_SIZE, total - from)} / {total} · Trang {page + 1} / {pages}</span>
-            <button className="adm-btn" disabled={page === 0} onClick={() => setPage(page - 1)} type="button">‹ Trước</button>
-            <button className="adm-btn" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)} type="button">Sau ›</button>
-          </nav>
-        ) : null}
 
         <p className="adm-muted adm-eg-note">
           Bài vào hàng đợi khi học viên chọn bạn. Hạn chấm là 48 giờ kể từ lúc được chọn; quá hạn, học viên được báo và có thể chuyển bài cho
@@ -204,3 +217,6 @@ export function WritingQueuePage() {
     </AdminPage>
   )
 }
+
+export const WritingQueuePage = () => <GradingQueuePage skill="WRITING" />
+export const SpeakingQueuePage = () => <GradingQueuePage skill="SPEAKING" />

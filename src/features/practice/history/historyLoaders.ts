@@ -2,7 +2,12 @@ import { learningApi } from '@/features/learning-path/api'
 import { getPracticeHistory, searchReadingTests } from '../reading/readingPracticeApi'
 import { historyTitleMap, historyTitleRequests } from '../lib/historyTitles'
 import { HISTORY_PAGE_SIZE, listPlacementHistory, listSubmissionHistory, type SubmissionHistoryItem } from './submissionHistoryApi'
-import { courseRow, freeRow, knowledgeRow, placementRow, practiceRow, type HistoryNames, type HistoryRow } from './submissionHistoryView'
+import { listExaminerReviews, type ExaminerReviewItem } from '../writing/examinerReviewsApi'
+import { joinReviews } from '../writing/examinerReviewsView'
+import { getMyGradingJobs } from '../writing/gradingJobApi'
+import {
+  courseRow, freeRow, knowledgeRow, placementRow, practiceRow, type HistoryNames, type HistoryRow, type TeacherOutcome,
+} from './submissionHistoryView'
 
 /** One page of lines and whether there is a next one. */
 export interface HistoryPage {
@@ -35,10 +40,62 @@ export async function loadCourseHistory(page: number): Promise<HistoryPage> {
   return { rows: result.items.map((item) => courseRow(item, names)), hasNext: result.hasNext }
 }
 
-/** Free practice Writing or Speaking of the practice bank. */
-export async function loadFreeHistory(skill: 'WRITING' | 'SPEAKING', page: number): Promise<HistoryPage> {
-  const result = await listSubmissionHistory('FREE', skill, page)
-  return { rows: result.items.map(freeRow), hasNext: result.hasNext }
+/** Which of the learner's Writing or Speaking answers a list shows: all of them, the graded ones, or those not graded yet. */
+export type HistoryFilter = 'ALL' | 'GRADED' | 'PENDING'
+
+const matches = (row: HistoryRow, filter: HistoryFilter) =>
+  filter === 'ALL' || (filter === 'GRADED' ? row.tone === 'done' : row.tone === 'wait')
+
+const REVIEW_PAGE_SIZE = 50
+const MAX_REVIEW_PAGES = 6
+/** More server pages than this are not read to fill one page of a filtered list; "Xem thêm" goes on from where it stopped. */
+const MAX_READS_PER_PAGE = 6
+
+/**
+ * How each answer sent to a teacher stands, by the id of the answer. Learning lists what was sent and Assessment holds the
+ * jobs, so the two are joined here. When either cannot be read the answers simply count as waiting.
+ */
+async function loadTeacherOutcomes(): Promise<ReadonlyMap<string, TeacherOutcome>> {
+  try {
+    const items: ExaminerReviewItem[] = []
+    for (let page = 0; page < MAX_REVIEW_PAGES; page++) {
+      const result = await listExaminerReviews(page, REVIEW_PAGE_SIZE)
+      items.push(...result.items)
+      if (!result.hasNext) break
+    }
+    const rows = joinReviews(items, await getMyGradingJobs())
+    return new Map(rows.map((row) => [row.submissionId, { state: row.done ? 'DONE' : row.cancelled ? 'CANCELLED' : 'WAITING', band: row.band }] as const))
+  } catch {
+    return new Map()
+  }
+}
+
+/**
+ * The loader of the free practice list of Writing or Speaking, with the filter applied. An answer sent to a teacher is shown
+ * as the teacher's work stands (graded with its band, cancelled, or still waiting). A filtered list reads on through the
+ * server's pages until it has a page of lines, and remembers where each of its pages ended, so "Xem thêm" continues from there.
+ * Make one per skill and filter.
+ */
+export function createFreeLoader(skill: 'WRITING' | 'SPEAKING', filter: HistoryFilter): (page: number) => Promise<HistoryPage> {
+  const starts: number[] = [0]
+  let outcomes: Promise<ReadonlyMap<string, TeacherOutcome>> | null = null
+  return async (page) => {
+    // Loading the first page again (the retry button) reads the teachers' work again too.
+    if (page === 0) outcomes = null
+    let serverPage = starts[page] ?? starts[starts.length - 1]
+    const rows: HistoryRow[] = []
+    let hasNext = true
+    for (let reads = 0; reads < MAX_READS_PER_PAGE && hasNext && rows.length < HISTORY_PAGE_SIZE; reads++) {
+      const result = await listSubmissionHistory('FREE', skill, serverPage)
+      const sentToTeacher = result.items.some((item) => item.status === 'AWAITING_EXAMINER')
+      const teacher = sentToTeacher ? await (outcomes ??= loadTeacherOutcomes()) : undefined
+      rows.push(...result.items.map((item) => freeRow(item, teacher?.get(item.id))).filter((row) => matches(row, filter)))
+      hasNext = result.hasNext
+      serverPage += 1
+    }
+    starts[page + 1] = serverPage
+    return { rows, hasNext }
+  }
 }
 
 /** Free practice sets on one knowledge point, named by the service. */

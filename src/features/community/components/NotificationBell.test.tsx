@@ -25,7 +25,7 @@ describe('NotificationBell pop-up', () => {
 
     const toast = screen.getByTestId('notification-toast')
     expect(toast).toHaveTextContent('Có bài mới chờ bạn chấm')
-    expect(screen.getByRole('link', { name: /Có bài mới chờ bạn chấm/ })).toHaveAttribute('href', '/examiner/grading/writing')
+    expect(screen.getByRole('link', { name: /Có bài mới chờ bạn chấm/ })).toHaveAttribute('href', '/examiner/grading/job/60000000-0000-4000-8000-000000000003')
   })
 
   it('shows nothing when no notification just arrived', () => {

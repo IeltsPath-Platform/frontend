@@ -1,4 +1,7 @@
+import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
+import { humanReviewSchema } from '../writing/examinerApi'
+import type { HumanReview } from '../writing/examinerApi'
 
 /** What AI grading of a Speaking submission costs and the largest file the server accepts for one question. */
 export interface SpeakingTerms {
@@ -10,7 +13,10 @@ export interface SpeakingTerms {
 
 export type SpeakingSubmissionStatus =
   | 'UPLOADING' | 'QUEUED' | 'ANALYZING' | 'GRADING' | 'PAYMENT_PENDING' | 'GRADED'
-  | 'FAILED_RETRYABLE' | 'NEEDS_EXAMINER' | 'ABANDONED'
+  | 'FAILED_RETRYABLE' | 'NEEDS_EXAMINER' | 'ABANDONED' | 'AWAITING_EXAMINER'
+
+/** Who grades an answer: the AI right away, or the examiner the learner chooses (Premium). */
+export type SpeakingGradingMode = 'AI' | 'EXAMINER'
 
 export interface SpeakingSubmissionRecording {
   questionVersionId: string
@@ -19,6 +25,8 @@ export interface SpeakingSubmissionRecording {
   questionNo: number
   uploaded: boolean
   durationMs: number | null
+  /** The question as it was asked; null when the submission predates the text being kept. */
+  question?: string | null
 }
 
 export interface SpeakingSubmission {
@@ -41,8 +49,13 @@ export function getSpeakingTerms(signal?: AbortSignal) {
   return apiRequest<SpeakingTerms>(`${BASE}/terms`, { auth: true, signal })
 }
 
-/** Opens the submission; the server checks the points (402 when short) and that no other submission is waiting (409). */
-export function createSpeakingSubmission(input: { requestId: string; packageVersionId: string; partSectionIds: string[]; consent: boolean }) {
+/**
+ * Opens the submission; for the AI the server checks the points (402 when short) and that no other submission is waiting
+ * (409). With `gradingMode` EXAMINER it needs Premium (403 PREMIUM_REQUIRED) and costs no points.
+ */
+export function createSpeakingSubmission(input: {
+  requestId: string; packageVersionId: string; partSectionIds: string[]; consent: boolean; gradingMode?: SpeakingGradingMode
+}) {
   return apiRequest<SpeakingSubmission>(`${BASE}/submissions`, { method: 'POST', auth: true, body: input })
 }
 
@@ -79,4 +92,33 @@ export function settleSpeakingSubmission(submissionId: string) {
 
 export function getSpeakingSubmission(submissionId: string, signal?: AbortSignal) {
   return apiRequest<SpeakingSubmission>(`${BASE}/submissions/${submissionId}`, { auth: true, signal })
+}
+
+/**
+ * Hands an examiner submission whose recordings are all stored to the examiner the learner chose, spending one examiner
+ * credit. 402 when no credit is left, 409 EXAMINER_UNAVAILABLE when that examiner cannot take it (send again with another).
+ * Repeating it never spends a second credit.
+ */
+export function sendSpeakingToExaminer(submissionId: string, examinerId: string) {
+  return apiRequest<SpeakingSubmission>(`${BASE}/submissions/${submissionId}/send-to-examiner`, {
+    method: 'POST', auth: true, body: { examinerId },
+  })
+}
+
+/** The examiner's review of an answer sent to them: PENDING until they finish, the four criteria once DONE. */
+export async function getSpeakingHumanReview(submissionId: string, signal?: AbortSignal): Promise<HumanReview> {
+  return humanReviewSchema.parse(await apiRequest<unknown>(
+    `${BASE}/submissions/${z.guid().parse(submissionId)}/human-review`, { auth: true, signal }))
+}
+
+/** A short-lived address to hear the examiner's recorded model answer for one question (by position) of a finished review; 404 when there is none. */
+export async function getModelAnswerUrl(submissionId: string, index: number, signal?: AbortSignal) {
+  return z.object({ url: z.string().min(1), expiresInSeconds: z.number() }).parse(await apiRequest<unknown>(
+    `${BASE}/submissions/${z.guid().parse(submissionId)}/human-review/model-answers/${z.int().nonnegative().parse(index)}/url`, { auth: true, signal }))
+}
+
+/** A short-lived address to listen again to the learner's own recording of one question (404 when there is none). */
+export async function getSpeakingRecordingUrl(submissionId: string, questionVersionId: string, signal?: AbortSignal) {
+  return z.object({ url: z.string().min(1), expiresInSeconds: z.number() }).parse(await apiRequest<unknown>(
+    `${BASE}/submissions/${z.guid().parse(submissionId)}/recordings/${z.guid().parse(questionVersionId)}/url`, { auth: true, signal }))
 }

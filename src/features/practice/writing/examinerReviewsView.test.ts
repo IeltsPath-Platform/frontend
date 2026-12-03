@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { countReviews, dateText, dateTimeText, joinReviews, sourceText, taskText, viewReviews } from './examinerReviewsView'
+import { countReviews, dateText, dateTimeText, joinReviews, resultPath, sourceText, speakingScopeText, taskText, viewReviews } from './examinerReviewsView'
 import type { ExaminerReviewItem } from './examinerReviewsApi'
 import type { MyGradingJob } from './gradingJobApi'
 
 const id = (n: number) => `30000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const item = (n: number, requestedAt: string): ExaminerReviewItem => ({
-  submissionId: id(n), reviewSubmissionId: id(100 + n), source: 'FREE_WRITING', task: 'TASK_2', promptPreview: `Prompt ${n}`, wordCount: 250, requestedAt,
+  skill: 'WRITING', submissionId: id(n), reviewSubmissionId: id(100 + n), source: 'FREE_WRITING', task: 'TASK_2', promptPreview: `Prompt ${n}`, wordCount: 250, requestedAt,
 })
 const job = (n: number, overrides: Partial<MyGradingJob> = {}): MyGradingJob => ({
   id: id(200 + n), reviewSubmissionId: id(100 + n), skill: 'WRITING', source: 'PRACTICE', state: 'WAITING', examinerId: id(9),
-  requestedAt: '2026-10-25T01:00:00Z', deadline: '2026-10-27T01:00:00Z', canChoose: false, canCancel: false, changesLeft: 2, createdAt: '2026-10-25T01:00:00Z', ...overrides,
+  requestedAt: '2026-10-25T01:00:00Z', deadline: '2026-10-27T01:00:00Z', canChoose: false, canCancel: false, autoCancelled: false, keptWaiting: false, changesLeft: 2, createdAt: '2026-10-25T01:00:00Z', ...overrides,
 })
 
 describe('the learner list of essays sent to a teacher', () => {
@@ -65,5 +65,12 @@ describe('the learner list of essays sent to a teacher', () => {
     expect(dateTimeText('2026-11-05T15:30:00')).toBe('15:30, 5/11/2026')
     expect(dateTimeText(null)).toBe('')
     expect(dateTimeText('not a date')).toBe('')
+  })
+
+  it('opens a Speaking answer on its own result page and names its scope', () => {
+    expect(resultPath({ skill: 'SPEAKING', submissionId: 'abc' })).toBe('/practice/speaking/submissions/abc/result')
+    expect(resultPath({ skill: 'WRITING', submissionId: 'abc' })).toBe('/practice/writing/submissions/abc/result')
+    expect(speakingScopeText('FULL')).toBe('Cả đề')
+    expect(speakingScopeText('PART')).toBe('Một part')
   })
 })

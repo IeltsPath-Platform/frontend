@@ -13,3 +13,11 @@
 .sh-skill:hover { color: var(--wr-ink); border-color: #cbd5e1; }
 .sh-skill[aria-pressed="true"] { border-color: var(--wr-accent); background: #eaf1ff; color: var(--wr-accent); font-weight: 700; }
 .sh-skill:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+/* The filter under the skills (Writing and Speaking): all, graded, not graded yet. Quieter than the skill chips above it. */
+.sh-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
+.sh-filters__label { margin-right: 0.25rem; font-size: 0.85rem; color: var(--wr-muted); }
+.sh-filter { min-height: 32px; padding: 0 0.8rem; border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; font-size: 0.88rem; color: var(--wr-muted); cursor: pointer; }
+.sh-filter:hover { color: var(--wr-ink); background: #f1f5f9; }
+.sh-filter[aria-pressed="true"] { background: #eaf1ff; color: var(--wr-accent); font-weight: 700; }
+.sh-filter:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }

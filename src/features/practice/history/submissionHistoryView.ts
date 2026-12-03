@@ -44,6 +44,7 @@ interface Status { text: string; tone: HistoryTone }
 function essayStatus(status: string | null | undefined): Status {
   switch (status) {
     case 'GRADED': return { text: 'Đã chấm', tone: 'done' }
+    case 'CANCELLED': return { text: 'Đã hủy yêu cầu', tone: 'late' }
     case 'AWAITING_EXAMINER': return { text: 'Chờ giáo viên chấm', tone: 'wait' }
     case 'PAYMENT_PENDING': return { text: 'Đang hoàn tất', tone: 'wait' }
     default: return { text: 'Đang chấm', tone: 'wait' }
@@ -52,7 +53,8 @@ function essayStatus(status: string | null | undefined): Status {
 
 function speakingStatus(status: string | null | undefined): Status {
   if (status === 'GRADED') return { text: 'Đã chấm', tone: 'done' }
-  if (status === 'NEEDS_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
+  if (status === 'CANCELLED') return { text: 'Đã hủy yêu cầu', tone: 'late' }
+  if (status === 'NEEDS_EXAMINER' || status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
   return { text: 'Đang chấm', tone: 'wait' }
 }
 
@@ -124,8 +126,23 @@ export function courseRow(item: SubmissionHistoryItem, names: HistoryNames = NO_
   }
 }
 
-/** A line of the free practice tab for Writing or Speaking. */
-export function freeRow(item: SubmissionHistoryItem): HistoryRow {
+/**
+ * How the examiner's work on an answer sent to a teacher stands, as Assessment knows it. Learning only keeps that the answer
+ * was sent (it stays "waiting for a teacher"), so the line is completed with this: a graded one shows its band, a cancelled
+ * request says so.
+ */
+export interface TeacherOutcome { state: 'DONE' | 'CANCELLED' | 'WAITING'; band: number | null }
+
+function afterTeacher(item: SubmissionHistoryItem, teacher: TeacherOutcome | undefined): SubmissionHistoryItem {
+  if (item.status !== 'AWAITING_EXAMINER' || !teacher) return item
+  if (teacher.state === 'DONE') return { ...item, status: 'GRADED', band: teacher.band }
+  if (teacher.state === 'CANCELLED') return { ...item, status: 'CANCELLED' }
+  return item
+}
+
+/** A line of the free practice tab for Writing or Speaking; `teacher` is what is known of an answer a teacher grades. */
+export function freeRow(source: SubmissionHistoryItem, teacher?: TeacherOutcome): HistoryRow {
+  const item = afterTeacher(source, teacher)
   if (item.kind === 'SPEAKING') {
     const parts = item.partNos?.length ? ` · Part ${item.partNos.join(', ')}` : ''
     // Submissions made before Learning kept the test title have none.

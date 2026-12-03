@@ -50,6 +50,12 @@ export const sourceText = (source: string | null | undefined) => SOURCE_TEXT[sou
 
 export const taskText = (task: string | null | undefined) => (task === 'TASK_1' ? 'Task 1' : task === 'TASK_2' ? 'Task 2' : 'Writing')
 
+/** A Speaking answer is told by its scope (the whole test or one part) and where its result is read. */
+export const speakingScopeText = (scope: string | null | undefined) => (scope === 'FULL' ? 'Cả đề' : 'Một part')
+
+export const resultPath = (row: { skill: string; submissionId: string }) =>
+  row.skill === 'SPEAKING' ? `/practice/speaking/submissions/${row.submissionId}/result` : `/practice/writing/submissions/${row.submissionId}/result`
+
 export function dateText(iso: string | null | undefined) {
   const date = iso ? new Date(iso) : null
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('vi-VN') : ''

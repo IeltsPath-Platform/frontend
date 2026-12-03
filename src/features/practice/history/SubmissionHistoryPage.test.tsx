@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
@@ -25,10 +25,11 @@ interface Fixture {
   free?: Record<string, unknown[][]>
   bank?: Record<string, unknown[]>
   reviews?: unknown[][]
+  jobs?: unknown[]
   knowledge?: unknown[][]
 }
 
-function server({ course = [[]], free = {}, bank = {}, reviews = [[]], knowledge = [[]] }: Fixture) {
+function server({ course = [[]], free = {}, bank = {}, reviews = [[]], jobs = [], knowledge = [[]] }: Fixture) {
   fetchMock.mockImplementation(async (input) => {
     const url = new URL(String(input))
     calls.push(url.pathname + url.search)
@@ -43,7 +44,7 @@ function server({ course = [[]], free = {}, bank = {}, reviews = [[]], knowledge
       return json({ totalElements: items.length, page, size: 10, items })
     }
     if (url.pathname === '/api/learning/examiner-reviews') return json({ items: reviews[page] ?? [], page, size: 10, hasNext: page < reviews.length - 1 })
-    if (url.pathname === '/api/assessments/grading-jobs/mine') return json([])
+    if (url.pathname === '/api/assessments/grading-jobs/mine') return json(jobs)
     if (url.pathname === '/api/learning/topics') {
       return json([{ topicId: id(60), code: 'TENSES', name: 'Thì hiện tại hoàn thành', description: '', sequenceOrder: 1, status: 'IN_PROGRESS',
         completedLessonCount: 0, totalLessonCount: 3, course: null }])
@@ -101,12 +102,12 @@ describe('the page "Lịch sử nộp bài"', () => {
     expect(calls).toContain('/api/learning/submission-history?scope=KNOWLEDGE&page=0&size=10')
   })
 
-  it('opens on what was submitted in a course, newest first as the server lists it, with five tabs', async () => {
+  it('opens on what was submitted in a course, newest first as the server lists it, with four tabs', async () => {
     server({ course: [[entry(2), entry(1, { kind: 'PRACTICE', correctCount: 4, totalCount: 5, percent: null, promptPreview: null, task: null })]] })
     show()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lịch sử nộp bài' })).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Bài giáo viên đã chấm', 'Thi đầu vào'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Thi đầu vào'])
     expect(screen.getByRole('tab', { name: 'Trong khóa học' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Question 2')).toBeInTheDocument()
     const rows = lines()
@@ -169,14 +170,106 @@ describe('the page "Lịch sử nộp bài"', () => {
     expect(await screen.findByText('Bạn chưa nộp bài Speaking nào')).toBeInTheDocument()
   })
 
-  it('keeps the teacher list as its own tab', async () => {
-    server({ reviews: [[{ submissionId: id(1), reviewSubmissionId: id(101), source: 'FREE_WRITING', task: 'TASK_2', promptPreview: 'Sent to a teacher', wordCount: 260, requestedAt: '2026-10-21T01:00:00Z' }]] })
-    show()
+  describe('answers sent to a teacher', () => {
+    const speaking = (n: number, overrides = {}) => ({
+      kind: 'SPEAKING', id: id(n), submittedAt: `2026-12-0${n}T01:00:00Z`, skill: 'SPEAKING', task: null, promptPreview: `Speaking Test ${n}`, band: null,
+      percent: null, correctCount: null, totalCount: null, passed: null, status: 'AWAITING_EXAMINER', lessonId: null, topicId: null, courseId: null,
+      attemptId: null, packageVersionId: null, revisionNo: null, partNos: [1], ...overrides,
+    })
+    const sent = (n: number) => ({ skill: 'SPEAKING', submissionId: id(n), reviewSubmissionId: id(100 + n), source: 'SPEAKING_PRACTICE', task: 'PART',
+      promptPreview: `Speaking Test ${n}`, wordCount: 0, requestedAt: `2026-12-0${n}T01:00:00Z` })
+    const job = (n: number, overrides = {}) => ({ id: id(200 + n), reviewSubmissionId: id(100 + n), skill: 'SPEAKING', source: 'PRACTICE', state: 'WAITING',
+      examinerId: id(9), requestedAt: '2026-12-02T01:00:00Z', deadline: '2026-12-04T01:00:00Z', canChoose: false, changesLeft: 2,
+      createdAt: '2026-12-02T01:00:00Z', ...overrides })
+    const fixture = {
+      free: { SPEAKING: [[speaking(3), speaking(2), speaking(1, { status: 'GRADED', band: 6 })]] },
+      reviews: [[sent(3), sent(2)]],
+      jobs: [job(3), job(2, { state: 'COMPLETED', band: 4.5, completedAt: '2026-12-02T09:00:00Z' })],
+    }
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Bài giáo viên đã chấm' }))
+    it('lists them with the rest of Speaking, as graded with the band the teacher gave or still waiting, and everything when not filtered', async () => {
+      server(fixture)
+      show('/submission-history?tab=practice&skill=speaking')
 
-    expect(await screen.findByText('Sent to a teacher')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Bài giáo viên đã chấm' })).toHaveAttribute('aria-selected', 'true')
+      expect(await screen.findByText('Speaking Test 3')).toBeInTheDocument()
+      const rows = lines()
+      expect(rows).toHaveLength(3)
+      expect(screen.getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-pressed', 'true')
+      expect(rows[0]).toHaveTextContent('Chờ giáo viên chấm')
+      expect(rows[1]).toHaveTextContent('Đã chấm')
+      expect(within(rows[1]).getByLabelText('Band 4.5')).toBeInTheDocument()
+      expect(within(rows[2]).getByLabelText('Band 6.0')).toBeInTheDocument()
+    })
+
+    it('filters by graded and by not graded yet, and keeps the filter in the address', async () => {
+      server(fixture)
+      show('/submission-history?tab=practice&skill=speaking')
+      await screen.findByText('Speaking Test 3')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Đã chấm' }))
+      expect(await screen.findByText('Speaking Test 2')).toBeInTheDocument()
+      expect(lines()).toHaveLength(2)
+      expect(screen.queryByText('Speaking Test 3')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Đã chấm' })).toHaveAttribute('aria-pressed', 'true')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Chưa chấm' }))
+      expect(await screen.findByText('Speaking Test 3')).toBeInTheDocument()
+      expect(lines()).toHaveLength(1)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }))
+      expect(await screen.findByText('Speaking Test 1')).toBeInTheDocument()
+      expect(lines()).toHaveLength(3)
+    })
+
+    it('says so when no answer matches the filter', async () => {
+      server({ free: { SPEAKING: [[speaking(1, { status: 'GRADED', band: 6 })]] } })
+      show('/submission-history?tab=practice&skill=speaking&status=pending')
+
+      expect(await screen.findByText('Không có bài Speaking nào đang chờ chấm')).toBeInTheDocument()
+    })
+
+    it('shows an answer whose request was cancelled in the full list only', async () => {
+      server({ free: { SPEAKING: [[speaking(3)]] }, reviews: [[sent(3)]], jobs: [job(3, { state: 'CANCELLED' })] })
+      show('/submission-history?tab=practice&skill=speaking')
+      expect(await screen.findByText('Đã hủy yêu cầu')).toBeInTheDocument()
+      cleanup()
+
+      server({ free: { SPEAKING: [[speaking(3)]] }, reviews: [[sent(3)]], jobs: [job(3, { state: 'CANCELLED' })] })
+      show('/submission-history?tab=practice&skill=speaking&status=pending')
+      expect(await screen.findByText('Không có bài Speaking nào đang chờ chấm')).toBeInTheDocument()
+    })
+
+    it('reads on through the server pages to fill a filtered page, and "Xem thêm" continues from there', async () => {
+      const graded = (n: number) => speaking(n, { status: 'GRADED', band: 6, promptPreview: `Graded ${n}` })
+      const pages = [
+        Array.from({ length: 10 }, (_, n) => graded(n + 1)),
+        [speaking(3, { promptPreview: 'Waiting one' })],
+        [speaking(4, { promptPreview: 'Waiting two' })],
+      ]
+      server({ free: { SPEAKING: pages }, reviews: [[sent(3), sent(4)]], jobs: [job(3), job(4)] })
+      show('/submission-history?tab=practice&skill=speaking&status=pending')
+
+      expect(await screen.findByText('Waiting one')).toBeInTheDocument()
+      expect(calls.filter((call) => call.startsWith('/api/learning/submission-history'))).toHaveLength(3)
+      expect(lines()).toHaveLength(2)
+    })
+
+    it('has no filter for Listening and Reading, which have no teacher', async () => {
+      server({})
+      show('/submission-history?tab=practice&skill=reading')
+
+      await screen.findByText('Bạn chưa nộp bài Reading nào')
+      expect(screen.queryByRole('group', { name: 'Lọc theo trạng thái chấm' })).not.toBeInTheDocument()
+    })
+
+    it('opens the Writing list at the old address of the teacher tab', async () => {
+      server({ free: { WRITING: [[entry(3, { promptPreview: 'Sent to a teacher', status: 'AWAITING_EXAMINER', band: null })]] } })
+      show('/submission-history?tab=teacher')
+
+      expect(await screen.findByText('Sent to a teacher')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Writing' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('tab', { name: 'Bài giáo viên đã chấm' })).not.toBeInTheDocument()
+    })
   })
 
   it('shows an error with a way to try again when a list cannot be loaded', async () => {

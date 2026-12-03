@@ -31,9 +31,10 @@ import { ReviewEssayPage } from './examiner-review/pages/ReviewEssayPage'
 import { ExaminerDashboardPage } from '@/features/examiner/dashboard/pages/ExaminerDashboardPage'
 import { ExaminerProfilePage } from '@/features/examiner/dashboard/pages/ExaminerProfilePage'
 import { GradedReviewPage } from '@/features/examiner/grading/pages/GradedReviewPage'
+import { GradingJobRedirect } from '@/features/examiner/grading/pages/GradingJobRedirect'
 import { SpeakingGradingPage } from '@/features/examiner/grading/pages/SpeakingGradingPage'
 import { WritingGradingPage } from '@/features/examiner/grading/pages/WritingGradingPage'
-import { WritingQueuePage } from '@/features/examiner/grading/pages/WritingQueuePage'
+import { SpeakingQueuePage, WritingQueuePage } from '@/features/examiner/grading/pages/WritingQueuePage'
 import { AiGradingReportsPage } from '@/features/examiner/ai-grading-reports/AiGradingReportsPage'
 import { AiEvaluationPage } from './ai-evaluation/pages/AiEvaluationPage'
 import { EvaluationRunPage } from './ai-evaluation/pages/EvaluationRunPage'
@@ -87,7 +88,9 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<WritingQueuePage />} path="grading/writing" />
           <Route element={<WritingGradingPage />} path="grading/writing/:jobId" />
           <Route element={<GradedReviewPage />} path="grading/writing/:jobId/review" />
-          <Route element={<SpeakingGradingPage />} path="grading/speaking" />
+          <Route element={<GradingJobRedirect />} path="grading/job/:jobId" />
+          <Route element={<SpeakingQueuePage />} path="grading/speaking" />
+          <Route element={<SpeakingGradingPage />} path="grading/speaking/:jobId" />
           <Route element={<AiGradingReportsPage />} path="ai-grading-reports" />
         </> : isAuthorArea ? <>
           <Route element={<LegacyContentRedirect />} path="content" />

@@ -10,6 +10,10 @@ export const GRADING_DEADLINE_SECONDS = 48 * 3600
 
 export const BANDS = Array.from({ length: 19 }, (_, index) => index / 2)
 
+/** The list of one skill's jobs; a job opens at this address followed by its id. */
+export const queuePath = (skill: string | null | undefined) =>
+  skill === 'SPEAKING' ? '/examiner/grading/speaking' : '/examiner/grading/writing'
+
 /** Only work that is not part of an exam attempt has the structured review (band, criteria, marked errors). */
 export const canGradeHere = (entry: Pick<GradingEntry, 'attemptId'>) => !entry.attemptId
 
