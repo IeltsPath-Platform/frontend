@@ -1,82 +1,77 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '@/lib/httpClient'
 import { communityApi, notificationSchema, postSchema } from './communityApi'
 
 vi.mock('@/lib/httpClient', () => ({ apiRequest: vi.fn() }))
 
+const cardId = '00000000-0000-0000-0000-000000000003'
+const learnerId = '00000000-0000-0000-0000-000000000001'
+const card = {
+  id: cardId,
+  authorId: learnerId,
+  kind: 'TEMPLATE',
+  title: null,
+  body: '',
+  createdAt: '2026-12-02T00:00:00Z',
+  author: { id: learnerId, displayName: 'Học viên' },
+  share: { type: 'BADGE', code: 'STREAK_30', value: 30, achievedAt: '2026-12-01T00:00:00Z' },
+  recentReactors: [{ id: '00000000-0000-0000-0000-000000000002', displayName: 'Lan' }],
+  reactionCounts: { HEART: 1, CONGRATS: 0, CHEER: 0, FIRE: 0 },
+}
+
+beforeEach(() => vi.mocked(apiRequest).mockReset())
+
 describe('community API schemas', () => {
-  it('accepts stable demo GUIDs in post and notification payloads', () => {
-    const learnerId = '00000000-0000-0000-0000-000000000001'
-    const adminId = '00000000-0000-0000-0000-000000000002'
-    const post = postSchema.parse({
-      id: '00000000-0000-0000-0000-000000000003',
-      authorId: learnerId,
-      category: 'GENERAL',
-      title: null,
-      body: 'A demo post',
-      createdAt: '2026-10-17T00:00:00Z',
-      author: { id: adminId, displayName: 'Demo admin' },
-    })
+  it('accepts a share card with its share and recent reactors', () => {
+    const post = postSchema.parse(card)
+    expect(post.share).toEqual({ type: 'BADGE', code: 'STREAK_30', value: 30, achievedAt: '2026-12-01T00:00:00Z' })
+    expect(post.recentReactors).toHaveLength(1)
+    expect(post.myReaction).toBeUndefined()
+  })
+
+  it('accepts a card whose badge counts nothing and defaults the lists', () => {
+    const post = postSchema.parse({ ...card, share: { type: 'BADGE', code: 'COURSE_PASSED', value: null, achievedAt: '2026-12-01T00:00:00Z' }, recentReactors: undefined, reactionCounts: undefined })
+    expect(post.share?.value).toBeNull()
+    expect(post.recentReactors).toEqual([])
+    expect(post.reactionCounts).toEqual({})
+  })
+
+  it('accepts stable demo GUIDs in notification payloads', () => {
     const notification = notificationSchema.parse({
       id: '00000000-0000-0000-0000-000000000004',
-      actorId: adminId,
+      actorId: learnerId,
       eventType: 'community.user-followed.v1',
       postId: null,
       commentId: null,
       createdAt: '2026-10-17T00:00:00Z',
       readAt: null,
     })
-
-    expect(post.authorId).toBe(learnerId)
-    expect(notification.actorId).toBe(adminId)
-    expect(post.background).toBeUndefined()
-  })
-
-  it('accepts and validates optional background key in post payload', () => {
-    const postWithBg = postSchema.parse({
-      id: '00000000-0000-0000-0000-000000000003',
-      authorId: '00000000-0000-0000-0000-000000000001',
-      category: 'GENERAL',
-      title: null,
-      body: 'Post with violet background',
-      createdAt: '2026-10-18T00:00:00Z',
-      background: 'VIOLET',
-    })
-    expect(postWithBg.background).toBe('VIOLET')
-
-    const postWithNullBg = postSchema.parse({
-      id: '00000000-0000-0000-0000-000000000003',
-      authorId: '00000000-0000-0000-0000-000000000001',
-      category: 'GENERAL',
-      title: null,
-      body: 'Post with null background',
-      createdAt: '2026-10-18T00:00:00Z',
-      background: null,
-    })
-    expect(postWithNullBg.background).toBeNull()
-
-    expect(() =>
-      postSchema.parse({
-        id: '00000000-0000-0000-0000-000000000003',
-        authorId: '00000000-0000-0000-0000-000000000001',
-        category: 'GENERAL',
-        title: null,
-        body: 'Invalid background',
-        createdAt: '2026-10-18T00:00:00Z',
-        background: 'INVALID_BG',
-      }),
-    ).toThrow()
-  })
-
-  it('rejects unsupported and oversized image files before making a request', async () => {
-    const { communityApi } = await import('./communityApi')
-    const unsupported = new File(['binary'], 'bad.exe', { type: 'application/octet-stream' })
-    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })
-    await expect(communityApi.uploadImage(unsupported)).rejects.toThrow('Tệp ảnh không được hỗ trợ')
-    await expect(communityApi.uploadImage(oversized)).rejects.toThrow('vượt quá dung lượng tối đa 5 MB')
+    expect(notification.actorId).toBe(learnerId)
   })
 })
 
+describe('share and feed requests', () => {
+  it('posts the badge code to the share endpoint and parses the card', async () => {
+    vi.mocked(apiRequest).mockResolvedValueOnce(card)
+    const result = await communityApi.share({ type: 'BADGE', code: 'STREAK_30' })
+    expect(apiRequest).toHaveBeenCalledWith('/api/community/shares', { method: 'POST', auth: true, body: { type: 'BADGE', code: 'STREAK_30' } })
+    expect(result.id).toBe(cardId)
+  })
+
+  it('asks the feed for a scope and cursor only', async () => {
+    vi.mocked(apiRequest).mockResolvedValueOnce({ content: [card], nextCursor: 'abc', hasNext: true, size: 10 })
+    await communityApi.feed('abc', 'FOLLOWING')
+    expect(apiRequest).toHaveBeenCalledWith('/api/community/posts?size=10&scope=FOLLOWING&cursor=abc', { auth: true })
+  })
+
+  it('sets and removes a reaction by type', async () => {
+    vi.mocked(apiRequest).mockResolvedValue(undefined)
+    await communityApi.react(cardId, 'FIRE')
+    await communityApi.removeReaction(cardId, 'FIRE')
+    expect(apiRequest).toHaveBeenNthCalledWith(1, `/api/community/posts/${cardId}/reactions/FIRE`, { method: 'PUT', auth: true })
+    expect(apiRequest).toHaveBeenNthCalledWith(2, `/api/community/posts/${cardId}/reactions/FIRE`, { method: 'DELETE', auth: true })
+  })
+})
 
 describe('learner profile', () => {
   it('reads it from Community, which adds the target band, and accepts a profile without Learning data', async () => {

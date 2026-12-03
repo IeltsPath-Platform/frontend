@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { communityApi } from '../api/communityApi'
 
@@ -29,16 +30,23 @@ export function MailPreferenceToggle() {
   }
 
   return (
-    <section className="notification-preferences-mail" aria-labelledby="mail-preference-title">
-      <h2 id="mail-preference-title">Email học tập</h2>
-      <p>Nhận email khi bài viết được chấm, có kết quả bài thi, hoặc (với giáo viên chấm bài) khi có bài mới và bài sắp quá hạn.</p>
-      <p>Email về bảo mật và thanh toán luôn được gửi.</p>
-      {error && <p role="alert">{error}</p>}
+    <section className="notification-preferences-group" aria-labelledby="mail-preference-title">
+      <h2 id="mail-preference-title">Email</h2>
+      {error && <p className="notification-preferences-error" role="alert">{error}</p>}
       {learning !== null && (
-        <label>
-          <input type="checkbox" role="switch" checked={learning} onChange={(event) => void change(event.target.checked)} />
-          {' '}Bật email học tập
-        </label>
+        <ul className="notification-preferences-list">
+          <li className={learning ? 'is-on' : ''}>
+            <span className="notification-preferences-icon tone-blue" aria-hidden="true"><Mail size={20} /></span>
+            <div className="notification-preferences-text">
+              <strong>Email học tập</strong>
+              <p>Nhận email khi bài viết được chấm, có kết quả bài thi, hoặc (với giáo viên chấm bài) khi có bài mới và bài sắp quá hạn. Email về bảo mật và thanh toán luôn được gửi.</p>
+            </div>
+            <label className="notification-switch"><span className="sr-only">Email học tập</span>
+              <input type="checkbox" role="switch" checked={learning} onChange={(event) => void change(event.target.checked)} />
+              <span className="notification-switch-track" aria-hidden="true"><span className="notification-switch-thumb" /></span>
+            </label>
+          </li>
+        </ul>
       )}
     </section>
   )
