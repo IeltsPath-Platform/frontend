@@ -15,6 +15,10 @@ vi.mock('@/features/practice/writing/writingApi', async (importOriginal) => ({
   getGradingTerms: () => Promise.resolve({ pointCost: 11, minWords: 1, maxWords: 1200 }),
 }))
 
+vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
+  ReportAiResult: ({ subjectType, subjectId }: { subjectType: string; subjectId: string }) => <button type="button">Báo cáo {subjectType} {subjectId}</button>,
+}))
+
 const vocabulary = vi.hoisted(() => ({ getCatalogVocabulary: vi.fn(), getSavedNotebookSenses: vi.fn(), saveNotebookEntry: vi.fn() }))
 vi.mock('@/features/vocabulary/api/notebookApi', () => ({ notebookApi: vocabulary }))
 
@@ -100,6 +104,21 @@ describe('PracticeEssays', () => {
     expect(screen.getByText('Cohesive Devices: Use transitions sparingly.')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Luyện tập Mạch lạc và liên kết (CC)' }))
     expect(onPractise).toHaveBeenCalledExactlyOnceWith(criterionPoint)
+  })
+
+  it('lets the learner report the AI result of a Practice essay by its submission id, fresh or reopened', async () => {
+    submitPracticeEssay.mockResolvedValue(grade)
+    renderEssays()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Introduction' }), { target: { value: 'This essay has enough words now.' } })
+    await sendToAi()
+    expect(await screen.findByRole('button', { name: 'Báo cáo WRITING_SUBMISSION submission-1' })).toBeInTheDocument()
+  })
+
+  it('offers the same report on a Practice essay that was graded on an earlier visit', async () => {
+    getWritingSubmission.mockResolvedValue({ ...grade, essayText: 'My saved essay.' })
+    renderChartEssay({ ...chartEssay, latest: { id: grade.submissionId, status: 'GRADED', overallBand: 6, passed: true } })
+
+    expect(await screen.findByRole('button', { name: 'Báo cáo WRITING_SUBMISSION submission-1' })).toBeInTheDocument()
   })
 
   it('shows the three knowledge point judgments under their criterion and keeps unassessed neutral', async () => {

@@ -14,8 +14,8 @@ export interface BlockingReviewInfo extends TreeBlockingReview {
 /** The reviews of the course's tree by the knowledge point each one is for. One for each point. */
 export type BlockingReviews = ReadonlyMap<string, BlockingReviewInfo>
 
-/** How a review reads on the map: it holds the learner back, is done, was skipped, or is only suggested. */
-export type ReviewKind = 'PENDING' | 'DONE' | 'SKIPPED' | 'SUGGESTED'
+/** How a review reads on the map: it holds the learner back, is done, was skipped or cancelled, or is only suggested. */
+export type ReviewKind = 'PENDING' | 'DONE' | 'SKIPPED' | 'CANCELLED' | 'SUGGESTED'
 
 const NONE: BlockingReviews = new Map()
 
@@ -23,7 +23,7 @@ const NONE: BlockingReviews = new Map()
 export const reviewNodeId = (review: Pick<TreeBlockingReview, 'reviewId'>) => `review-${review.reviewId}`
 
 export const kindOf = (review: Pick<BlockingReviewInfo, 'blocking' | 'status'>): ReviewKind =>
-  review.blocking ? review.status : 'SUGGESTED'
+  review.status === 'CANCELLED' ? 'CANCELLED' : review.blocking ? review.status : 'SUGGESTED'
 
 /** True while the review still holds the learner back; a finished or only suggested one stays on the map but holds nothing. */
 export const holdsBack = (review: Pick<BlockingReviewInfo, 'blocking' | 'status'> | undefined): boolean =>

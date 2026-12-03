@@ -1,13 +1,13 @@
 import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
-import { WORK_KINDS, WORK_STATUSES, workItemSchema, type WorkItem, type WorkKind, type WorkStatus, type WorkUpdate } from '../types'
+import { WORK_KINDS, WORK_STATUSES, workItemSchema, type WorkItem, type WorkKind, type WorkQueueName, type WorkStatus, type WorkUpdate } from '../types'
 import type { PageResult } from '../../lib/useInfiniteList'
 
 const BASE = '/api/learning/admin/work-items'
 
-/** The R&D queue, optionally narrowed to one kind or one status. */
-export async function listWorkItems(filter: { kind?: WorkKind; status?: WorkStatus | 'ACTIVE'; page: number; size: number }, signal?: AbortSignal): Promise<PageResult<WorkItem>> {
-  const params = new URLSearchParams({ queue: 'CONTENT_AUTHOR' })
+/** One queue (the R&D queue unless told otherwise), optionally narrowed to one kind or one status. */
+export async function listWorkItems(filter: { queue?: WorkQueueName; kind?: WorkKind; status?: WorkStatus | 'ACTIVE'; page: number; size: number }, signal?: AbortSignal): Promise<PageResult<WorkItem>> {
+  const params = new URLSearchParams({ queue: filter.queue ?? 'CONTENT_AUTHOR' })
   params.set('page', String(filter.page))
   params.set('size', String(filter.size))
   if (filter.kind) params.set('kind', z.enum(WORK_KINDS).parse(filter.kind))

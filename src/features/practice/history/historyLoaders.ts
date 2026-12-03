@@ -1,3 +1,5 @@
+import { aiResultReportRow } from '@/features/ai-result-report/aiResultReportRow'
+import { listMyAiResultReports } from '@/features/ai-result-report/aiResultReportApi'
 import { learningApi } from '@/features/learning-path/api'
 import { getPracticeHistory, searchReadingTests } from '../reading/readingPracticeApi'
 import { historyTitleMap, historyTitleRequests } from '../lib/historyTitles'
@@ -102,6 +104,12 @@ export function createFreeLoader(skill: 'WRITING' | 'SPEAKING', filter: HistoryF
 export async function loadKnowledgeHistory(page: number): Promise<HistoryPage> {
   const result = await listSubmissionHistory('KNOWLEDGE', null, page)
   return { rows: result.items.map(knowledgeRow), hasNext: result.hasNext }
+}
+
+/** The reports the learner sent against an AI result, newest first. */
+export async function loadAiResultReportHistory(page: number): Promise<HistoryPage> {
+  const result = await listMyAiResultReports(page)
+  return { rows: result.items.map(aiResultReportRow), hasNext: result.hasNext }
 }
 
 /** The placement tests the learner has submitted. */

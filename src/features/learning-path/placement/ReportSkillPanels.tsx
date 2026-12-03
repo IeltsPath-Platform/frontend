@@ -87,6 +87,10 @@ export interface ReportTask {
   essay: PlacementReportEssay
   /** The full result as Writing practice shows it, when Learning graded the essay. */
   detail?: WritingSubmission
+  /** The attempt item of that graded essay: what a learner reports when the AI result is wrong. */
+  reportItemId?: string
+  /** When the test was completed: the essay was graded after it, so a report past the window is known to be late. */
+  gradedAt?: string | null
 }
 
 /** Writing: the skill's band in the header, then each task with its own band and the examiner's feedback. */
@@ -106,11 +110,17 @@ export function WritingReport({ band, tasks, partial = false }: { band: number |
           ))}
         </div>
       ) : null}
-      {shown.map(({ title, essay, detail }) => (
+      {shown.map(({ title, essay, detail, reportItemId, gradedAt }) => (
         <section key={title}>
           <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
           {detail ? (
-            <div className="wr-page wr-embedded"><div className="wr-main"><WritingResultDetail submission={detail} /></div></div>
+            <div className="wr-page wr-embedded"><div className="wr-main">
+              <WritingResultDetail
+                gradedAt={gradedAt}
+                reportSubject={reportItemId ? { subjectType: 'ASSESSMENT_ESSAY', subjectId: reportItemId } : undefined}
+                submission={detail}
+              />
+            </div></div>
           ) : <EssayBody essay={essay} partial={partial} />}
         </section>
       ))}

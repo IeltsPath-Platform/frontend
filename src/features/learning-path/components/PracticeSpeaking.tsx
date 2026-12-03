@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckCircle2, CircleAlert, Clock, Loader2, Mic } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { SpeakingRecorder } from '@/features/practice/speaking/SpeakingRecorder'
 import { SpeakingWaitingPanel } from '@/features/practice/speaking/SpeakingWaitingPanel'
 import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
@@ -153,6 +154,7 @@ function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, d
         {submission?.result ? (
           <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={parseSpeakingResult(submission.result)} /></div></div>
         ) : null}
+        <div><ReportAiResult gradedAt={submission?.createdAt} subjectType="SPEAKING_SUBMISSION" subjectId={submissionId} /></div>
       </div>
     )
   }

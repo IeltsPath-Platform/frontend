@@ -8,7 +8,12 @@ const grades = vi.hoisted(() => vi.fn())
 vi.mock('../api', () => ({ learningApi: api }))
 vi.mock('../placement/testGradesApi', () => ({ getTestGrades: grades }))
 vi.mock('@/features/practice/writing/WritingResultPage', () => ({
-  WritingResultDetail: ({ submission }: { submission: { essayText?: string } }) => <p>Detail of {submission.essayText}</p>,
+  WritingResultDetail: ({ submission, reportSubject }: { submission: { essayText?: string }; reportSubject?: { subjectType: string; subjectId: string } }) => (
+    <>
+      <p>Detail of {submission.essayText}</p>
+      {reportSubject ? <p>Reports {reportSubject.subjectType} {reportSubject.subjectId}</p> : null}
+    </>
+  ),
 }))
 
 const result = {
@@ -43,6 +48,12 @@ describe('TopicTestResultPage', () => {
     expect(await screen.findByText(/Xem nhận xét chi tiết bài viết · band 5.0/)).toBeInTheDocument()
     expect(screen.getByText('Detail of Cities grow.')).toBeInTheDocument()
     expect(grades).toHaveBeenCalledWith('attempt-1')
+  })
+
+  it('reports an essay of a test by its attempt item, which is the id Learning keeps the grade under', async () => {
+    show('/learn/tests/attempt-1/result?topic=topic-1')
+
+    expect(await screen.findByText('Reports ASSESSMENT_ESSAY item-2')).toBeInTheDocument()
   })
 
   it('leaves the AI detail out of a course test, where the examiner grade counts', async () => {

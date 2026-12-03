@@ -6,7 +6,8 @@ import { communityApi, type Notification } from '../api/communityApi'
 import { NOTIFICATION_PUSHED } from '../lib/notificationEvents'
 
 /** What the socket pushes the moment a notification is stored: enough to say what happened and where it leads. */
-export type PushedNotification = Pick<Notification, 'id' | 'eventType' | 'actorId'> & Partial<Pick<Notification, 'postId' | 'gradingJobId'>>
+export type PushedNotification = Pick<Notification, 'id' | 'eventType' | 'actorId'>
+  & Partial<Pick<Notification, 'postId' | 'gradingJobId' | 'title' | 'body' | 'data' | 'subjectType' | 'subjectId' | 'attemptId'>>
 const PAGE_SIZE = 20
 
 function mergeById(existing: Notification[], incoming: Notification[]) {

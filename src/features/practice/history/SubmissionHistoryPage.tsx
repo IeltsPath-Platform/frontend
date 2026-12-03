@@ -5,12 +5,13 @@ import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
 import { HistoryPane } from './HistoryPane'
 import {
-  createFreeLoader, loadBankHistory, loadCourseHistory, loadKnowledgeHistory, loadPlacementHistory, type HistoryFilter,
+  createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadCourseHistory, loadKnowledgeHistory, loadPlacementHistory,
+  type HistoryFilter,
 } from './historyLoaders'
 import './submission-history.css'
 
 
-export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement'
+export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement' | 'ai-reports'
 export type PracticeSkillKey = 'listening' | 'reading' | 'writing' | 'speaking'
 
 const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
@@ -18,6 +19,7 @@ const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'practice', label: 'Luyện tập 4 kỹ năng' },
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
   { key: 'placement', label: 'Thi đầu vào' },
+  { key: 'ai-reports', label: 'Báo cáo kết quả AI' },
 ]
 const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
   { key: 'listening', label: 'Listening' },
@@ -96,10 +98,10 @@ function PracticeHistory({ skill, filter, onSkill, onFilter }: {
 
 /**
  * What the learner submitted: inside a course, in free practice of the four skills (where Writing and Speaking answers graded by a
- * teacher are listed with the rest, and can be filtered by graded or not) and the placement tests. The tab, the skill and the filter
- * live in the address (`?tab=`, `?skill=` and `?status=`), so a line's result page returns to the list the learner left.
- * {@code defaultTab} and {@code defaultSkill} are what is shown when the address names none; the old address of the teacher list
- * opens the Writing list.
+ * teacher are listed with the rest, and can be filtered by graded or not), the placement tests, and the reports sent against an AI
+ * result. The tab, the skill and the filter live in the address (`?tab=`, `?skill=` and `?status=`), so a line's result page returns
+ * to the list the learner left. {@code defaultTab} and {@code defaultSkill} are what is shown when the address names none; the old
+ * address of the teacher list opens the Writing list.
  */
 export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'reading' }: { defaultTab?: HistoryTab; defaultSkill?: PracticeSkillKey }) {
   const [params, setParams] = useSearchParams()
@@ -159,6 +161,20 @@ export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'r
                 description: 'Các bộ luyện bạn mở bằng nút “Luyện tập” ở kết quả bài viết hoặc cây kiến thức sẽ được lưu ở đây.',
                 actionLabel: 'Đến khóa học của tôi',
                 to: '/learn',
+              }}
+            />
+          )}
+          {tab === 'ai-reports' && (
+            <HistoryPane
+              key="ai-reports"
+              paneKey="ai-reports"
+              label="Báo cáo kết quả AI của tôi"
+              load={loadAiResultReportHistory}
+              empty={{
+                title: 'Bạn chưa báo cáo kết quả AI nào',
+                description: 'Các báo cáo bạn gửi từ màn hình kết quả chấm sẽ hiện ở đây.',
+                actionLabel: 'Đến danh mục luyện tập',
+                to: '/practice-tests?skill=writing',
               }}
             />
           )}

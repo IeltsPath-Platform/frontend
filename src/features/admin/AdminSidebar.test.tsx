@@ -1,7 +1,8 @@
-﻿import { render, screen, within } from '@/test/render'
+import { render, screen, within } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { menuEntriesFor } from './adminMenu'
 import { AdminSidebar } from './AdminSidebar'
 
@@ -105,3 +106,66 @@ describe('AdminSidebar groups', () => {
     expect(button).toHaveClass('is-active')
   })
 })
+
+describe('AdminSidebar count of waiting reports', () => {
+  afterEach(() => { clearAccessToken(); vi.unstubAllGlobals() })
+
+  function examinerWith(response: () => Response) {
+    const fetchMock = vi.fn<typeof fetch>(async () => response())
+    vi.stubGlobal('fetch', fetchMock)
+    setAccessToken('test-access-token')
+    render(
+      <MemoryRouter initialEntries={['/examiner']}>
+        <AdminSidebar entries={menuEntriesFor(['EXAMINER'])} />
+      </MemoryRouter>,
+    )
+    return fetchMock
+  }
+
+  const page = (total: number) => new Response(JSON.stringify({ content: [], page: 0, size: 1, totalElements: total, totalPages: 1 }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } })
+
+  it('shows on the examiner work link how many reports wait, asking only for open report items', async () => {
+    const fetchMock = examinerWith(() => page(4))
+
+    expect(await screen.findByRole('link', { name: 'Việc cần làm, 4 báo cáo kết quả AI đang chờ' })).toHaveAttribute('href', '/examiner/work-items')
+    const url = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(url.pathname).toBe('/api/learning/admin/work-items')
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ queue: 'EXAMINER', kind: 'AI_RESULT_REPORT', status: 'ACTIVE', size: '1' })
+  })
+
+  it('shows no number when nothing waits or the count cannot be read', async () => {
+    const fetchMock = examinerWith(() => page(0))
+    await waitForCalls(fetchMock)
+    expect(screen.getByRole('link', { name: 'Việc cần làm' })).toBeInTheDocument()
+  })
+
+  it('shows no number when the count cannot be read', async () => {
+    const fetchMock = examinerWith(() => new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
+    await waitForCalls(fetchMock)
+    expect(screen.getByRole('link', { name: 'Việc cần làm' })).toBeInTheDocument()
+  })
+
+  it('reads the count again once a report is decided', async () => {
+    let total = 2
+    const fetchMock = examinerWith(() => page(total))
+    expect(await screen.findByRole('link', { name: 'Việc cần làm, 2 báo cáo kết quả AI đang chờ' })).toBeInTheDocument()
+    total = 1
+    window.dispatchEvent(new Event('ai-result-reports-changed'))
+    expect(await screen.findByRole('link', { name: 'Việc cần làm, 1 báo cáo kết quả AI đang chờ' })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks nothing for staff without the examiner work item', () => {
+    const fetchMock = vi.fn<typeof fetch>()
+    vi.stubGlobal('fetch', fetchMock)
+    renderSidebar()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+async function waitForCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  const { waitFor } = await import('@/test/render')
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}

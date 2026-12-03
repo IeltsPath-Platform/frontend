@@ -4,11 +4,11 @@ import styles from './ReviewBadge.module.css'
 
 /**
  * Marks a knowledge point by its review: "Cần ôn" while a blocking review still holds the learner back, "Nên ôn" when the system
- * only suggests one, "Đã ôn" once a blocking one is done; a skipped review marks nothing. Small enough for the head of a row next
+ * only suggests one, "Đã ôn" once a blocking one is done; a skipped or cancelled review marks nothing. Small enough for the head of a row next
  * to the Free badge; an icon and words, not colour alone, and a longer phrase for a screen reader.
  */
 export function ReviewBadge({ kind }: { kind: ReviewKind }) {
-  if (kind === 'SKIPPED') return null
+  if (kind === 'SKIPPED' || kind === 'CANCELLED') return null
   if (kind === 'DONE') {
     return (
       <span className={`${styles.badge} ${styles.done}`} title="Bài ôn của điểm này đã hoàn thành">

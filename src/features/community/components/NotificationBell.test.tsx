@@ -85,6 +85,45 @@ describe('NotificationBell pop-up', () => {
     expect(removeRead).toHaveBeenCalledTimes(1)
   })
 
+  describe('when an examiner answers a report of an AI result', () => {
+    const answer = {
+      id: '60000000-0000-4000-8000-000000000010', eventType: 'AI_RESULT_REPORT_RESOLVED', actorId: '60000000-0000-4000-8000-000000000002',
+      postId: null, commentId: null, gradingJobId: null, createdAt: '2026-12-02T03:00:00Z', readAt: null,
+      title: 'Giám khảo đã phản hồi báo cáo kết quả AI', body: 'AI chấm sai điểm, đã hoàn 3 point.',
+      data: { subjectType: 'WRITING_SUBMISSION', subjectId: '60000000-0000-4000-8000-000000000011' },
+    }
+    const TEXT = 'Giám khảo đã phản hồi báo cáo kết quả AI. AI chấm sai điểm, đã hoàn 3 point.'
+    const RESULT = '/practice/writing/submissions/60000000-0000-4000-8000-000000000011/result'
+
+    it('tells the learner at once, under the bell, with the notification own words, and opens the result', () => {
+      show(answer)
+
+      const toast = screen.getByTestId('notification-toast')
+      expect(toast).toHaveTextContent(TEXT)
+      const link = screen.getByRole('link', { name: new RegExp(TEXT) })
+      expect(link).toHaveAttribute('href', RESULT)
+
+      fireEvent.click(link)
+      expect(markRead).toHaveBeenCalledWith(answer.id)
+    })
+
+    it('lists it with the same words and a link to the result, and to the list of reports when the result is not known', () => {
+      const unknown = { ...answer, id: '60000000-0000-4000-8000-000000000012', data: null, createdAt: '2026-12-02T02:00:00Z' }
+      state.current = { items: [answer, unknown], unread: 2, error: '', announcement: '', fresh: null, dismissFresh, markRead,
+        markAll: vi.fn(), removeOne: vi.fn(), removeRead: vi.fn(), hasMore: false, loadingMore: false, loadMore: vi.fn() }
+      render(<MemoryRouter><NotificationBell enabled /></MemoryRouter>)
+      fireEvent.click(screen.getByRole('button', { name: /Thông báo/ }))
+
+      const links = screen.getAllByRole('link', { name: new RegExp(TEXT) })
+      expect(links).toHaveLength(2)
+      expect(links[0]).toHaveAttribute('href', RESULT)
+      expect(links[1]).toHaveAttribute('href', '/submission-history?tab=ai-reports')
+
+      fireEvent.click(links[0])
+      expect(markRead).toHaveBeenCalledWith(answer.id)
+    })
+  })
+
   it('shows nothing at all for someone who does not get notifications', () => {
     state.current = { items: [], unread: 0, error: '', announcement: '', fresh: null, dismissFresh, markRead, markAll: vi.fn() }
     const { container } = render(<MemoryRouter><NotificationBell enabled={false} /></MemoryRouter>)

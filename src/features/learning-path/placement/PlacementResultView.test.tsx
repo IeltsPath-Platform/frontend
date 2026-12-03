@@ -5,7 +5,16 @@ import { PlacementResultView } from './PlacementResultView'
 
 const api = vi.hoisted(() => ({ getPlacementResult: vi.fn(), getPlacementOptions: vi.fn(), listCourses: vi.fn(), getActiveLearningGoal: vi.fn() }))
 vi.mock('../api', () => ({ learningApi: api }))
-vi.mock('./testGradesApi', () => ({ getTestGrades: () => Promise.resolve({ speaking: null, writing: [] }) }))
+const grades = vi.hoisted(() => vi.fn())
+vi.mock('./testGradesApi', () => ({ getTestGrades: grades }))
+vi.mock('@/features/practice/writing/WritingResultPage', () => ({
+  WritingResultDetail: ({ submission, reportSubject, gradedAt }: { submission: { essayText?: string }; reportSubject?: { subjectType: string; subjectId: string }; gradedAt?: string | null }) => (
+    <>
+      <p>Detail of {submission.essayText}</p>
+      {reportSubject ? <p data-graded-at={gradedAt ?? undefined}>Reports {reportSubject.subjectType} {reportSubject.subjectId}</p> : null}
+    </>
+  ),
+}))
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userName: 'Learner' }) }))
 
 const baseResult = {
@@ -22,6 +31,7 @@ function show(onRetake = vi.fn()) {
 describe('PlacementResultView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    grades.mockResolvedValue({ speaking: null, writing: [] })
     api.getPlacementResult.mockResolvedValue(baseResult)
     api.getPlacementOptions.mockResolvedValue(options)
     api.listCourses.mockResolvedValue([])
@@ -103,6 +113,33 @@ describe('PlacementResultView', () => {
     expect(screen.getByText('Mạch nói khá tự nhiên.')).toBeInTheDocument()
     expect(screen.getAllByText('6.5').length).toBeGreaterThan(0)
     expect(screen.queryByText(/Hệ thống chưa chấm bản ghi Speaking/)).not.toBeInTheDocument()
+  })
+
+  it('lets the learner report a Writing essay Learning graded, by its attempt item, and none Learning did not grade', async () => {
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult,
+      partial: false,
+      skills: [{ skill: 'WRITING', band: 6 }],
+      sections: [{ skill: 'WRITING', title: 'Writing', questions: [], essays: [{ task: 'TASK_2', band: 6, submitted: true, feedback: null }] }],
+    })
+    grades.mockResolvedValue({
+      speaking: null,
+      writing: [{ attemptItemId: 'item-7', submission: { task: 'TASK_2', overallBand: 6, status: 'GRADED', essayText: 'Graded by Learning.' } }],
+    })
+    const { unmount } = render(<MemoryRouter><PlacementResultView attemptId="attempt-1" onRetake={vi.fn()} /></MemoryRouter>)
+
+    // The test's completion date is the one the screen has for the grade.
+    expect(await screen.findByText('Reports ASSESSMENT_ESSAY item-7')).toHaveAttribute('data-graded-at', '2026-11-18T00:00:00Z')
+    unmount()
+
+    // A grade from Learning that is not the one the band came from is not shown, so nothing is offered to report.
+    grades.mockResolvedValue({
+      speaking: null,
+      writing: [{ attemptItemId: 'item-7', submission: { task: 'TASK_2', overallBand: 5, status: 'GRADED', essayText: 'A late grade.' } }],
+    })
+    render(<MemoryRouter><PlacementResultView attemptId="attempt-1" onRetake={vi.fn()} /></MemoryRouter>)
+    await screen.findByText(/Bài viết đã có band nhưng chưa có nhận xét chi tiết/)
+    expect(screen.queryByText(/^Reports /)).not.toBeInTheDocument()
   })
 
   it('waits for Learning to report the new band before loading recommended courses', async () => {

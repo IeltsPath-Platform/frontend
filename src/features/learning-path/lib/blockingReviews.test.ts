@@ -67,4 +67,22 @@ describe('what a review is', () => {
     expect(holdsBack({ ...base, blocking: true, status: 'DONE' })).toBe(false)
     expect(holdsBack(undefined)).toBe(false)
   })
+
+  it('reads a cancelled review as closed, whether it was blocking or optional, and never holds the learner back', () => {
+    const base = { reviewId: 'r', knowledgePointId: 'a', lessonId: null, createdAt: null, doneAt: null, setsAnswered: 0, lastCorrect: null, lastTotal: null }
+    expect(kindOf({ blocking: true, status: 'CANCELLED' })).toBe('CANCELLED')
+    expect(kindOf({ blocking: false, status: 'CANCELLED' })).toBe('CANCELLED')
+    expect(holdsBack({ ...base, blocking: true, status: 'CANCELLED' })).toBe(false)
+  })
+
+  it('keeps a cancelled blocking review the tree carries, and lets a pending suggestion take its place', () => {
+    const cancelled = blockingReviewsOf(tree(point('a', review({ reviewId: 'r9', status: 'CANCELLED' }))), null)
+    expect(cancelled.get('a')).toMatchObject({ reviewId: 'r9', status: 'CANCELLED', blocking: true })
+
+    const replaced = blockingReviewsOf(
+      tree(point('a', review({ reviewId: 'r9', status: 'CANCELLED' }))),
+      basket({ weak: [optional('a', 'r10')] }),
+    )
+    expect(replaced.get('a')).toMatchObject({ reviewId: 'r10', blocking: false })
+  })
 })

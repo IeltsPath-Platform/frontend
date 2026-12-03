@@ -35,7 +35,6 @@ import { GradingJobRedirect } from '@/features/examiner/grading/pages/GradingJob
 import { SpeakingGradingPage } from '@/features/examiner/grading/pages/SpeakingGradingPage'
 import { WritingGradingPage } from '@/features/examiner/grading/pages/WritingGradingPage'
 import { SpeakingQueuePage, WritingQueuePage } from '@/features/examiner/grading/pages/WritingQueuePage'
-import { AiGradingReportsPage } from '@/features/examiner/ai-grading-reports/AiGradingReportsPage'
 import { AiEvaluationPage } from './ai-evaluation/pages/AiEvaluationPage'
 import { EvaluationRunPage } from './ai-evaluation/pages/EvaluationRunPage'
 import { AdminVocabularyPage } from './vocabulary/pages/AdminVocabularyPage'
@@ -91,7 +90,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<GradingJobRedirect />} path="grading/job/:jobId" />
           <Route element={<SpeakingQueuePage />} path="grading/speaking" />
           <Route element={<SpeakingGradingPage />} path="grading/speaking/:jobId" />
-          <Route element={<AiGradingReportsPage />} path="ai-grading-reports" />
+          <Route element={<WorkQueuePage queue="EXAMINER" />} path="work-items" />
         </> : isAuthorArea ? <>
           <Route element={<LegacyContentRedirect />} path="content" />
           <Route element={<CoursesPage />} path="courses" />
