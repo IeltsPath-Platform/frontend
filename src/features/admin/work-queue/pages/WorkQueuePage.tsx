@@ -1,7 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Check, Eye, Hand, Undo2 } from 'lucide-react'
-import { AdminDrawer } from '../../components/AdminLayer'
+import { useState } from 'react'
+import { Eye, Hand, Undo2 } from 'lucide-react'
 import { AdminRowMenu, type RowMenuItem } from '../../components/AdminRowMenu'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { adminErrorMessage } from '../../lib/adminErrors'
@@ -11,18 +9,13 @@ import { useInfiniteList } from '../../lib/useInfiniteList'
 import { AdminPage } from '../../pages/AdminPage'
 import { listWorkItems, updateWorkItem } from '../api/workQueueApi'
 import { AiResultReportModal } from '../components/AiResultReportModal'
-import { KIND_HELP, KIND_LABEL, deadlineTag, doneLabel, detailText, statusLabel, subjectText, workLinks } from '../lib/workQueueLabels'
+import { KIND_HELP, KIND_LABEL, deadlineTag, doneLabel, detailText, statusLabel, subjectText } from '../lib/workQueueLabels'
 import { WORK_KINDS_BY_QUEUE, type WorkItem, type WorkKind, type WorkQueueName, type WorkUpdate } from '../types'
 import '../work-queue.css'
 
 type StatusFilter = 'ACTIVE' | 'DONE' | 'ALL'
 
-/** The tone of each kind: a learner with no practice is the most urgent, a question off its level the next. */
 const KIND_TONE: Record<WorkKind, string> = {
-  CONTENT_GAP: 'adm-badge--danger',
-  QUESTION_TOO_EASY: 'adm-badge--warn',
-  QUESTION_TOO_HARD: 'adm-badge--warn',
-  EDGE_SUSPECT: 'adm-badge--muted',
   AI_RESULT_REPORT: 'adm-badge--warn',
 }
 
@@ -32,53 +25,20 @@ const STATUS_TONE: Record<WorkItem['status'], string> = {
   DONE: 'adm-badge--muted',
 }
 
-function DoneForm({ busy, onSubmit, onCancel }: { busy: boolean; onSubmit: (update: WorkUpdate) => void; onCancel: () => void }) {
-  const [action, setAction] = useState('')
-  const [result, setResult] = useState('')
-  const [note, setNote] = useState('')
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    onSubmit({ status: 'DONE', action, result, note })
-  }
-  return (
-    <form aria-label="Hoàn thành công việc" onSubmit={submit}>
-      <fieldset className="adm-wq-fields" disabled={busy}>
-        <label className="adm-field"><span>Đã làm gì</span><textarea className="adm-textarea" maxLength={1000} value={action} onChange={(event) => setAction(event.target.value)} /></label>
-        <label className="adm-field"><span>Kết quả</span><textarea className="adm-textarea" maxLength={1000} value={result} onChange={(event) => setResult(event.target.value)} /></label>
-        <label className="adm-field"><span>Ghi chú</span><textarea className="adm-textarea" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label>
-        <div className="adm-form-footer">
-          <button className="adm-btn" type="button" onClick={onCancel}>Hủy</button>
-          <button className="adm-btn adm-btn--primary" type="submit">Đánh dấu xong</button>
-        </div>
-      </fieldset>
-    </form>
-  )
-}
-
-function WorkRow({ item, number, busy, onUpdate, onFinish, onOpen, onReview }: {
+function WorkRow({ item, number, busy, onUpdate, onReview }: {
   item: WorkItem
   number: number
   busy: boolean
   onUpdate: (change: WorkUpdate) => void
-  onFinish: () => void
-  onOpen: (to: string) => void
   onReview: () => void
 }) {
   const kind = item.kind as WorkKind
   const subject = subjectText(item)
   // A report is finished by deciding it, which also finishes its item, so it has no "Xong" of its own.
-  const isReport = item.kind === 'AI_RESULT_REPORT'
   const actions: RowMenuItem[] = [
-    ...(isReport && item.subjectRef ? [{ key: 'review', label: 'Xem báo cáo', icon: <Eye aria-hidden="true" size={16} />, onSelect: onReview }] : []),
-    ...workLinks(item).map((link) => ({
-      key: link.to,
-      label: link.label,
-      icon: <ArrowUpRight aria-hidden="true" size={16} />,
-      onSelect: () => onOpen(link.to),
-    })),
+    ...(item.kind === 'AI_RESULT_REPORT' && item.subjectRef ? [{ key: 'review', label: 'Xem báo cáo', icon: <Eye aria-hidden="true" size={16} />, onSelect: onReview }] : []),
     ...(item.status === 'OPEN' ? [{ key: 'take', label: 'Nhận', icon: <Hand aria-hidden="true" size={16} />, disabled: busy, onSelect: () => onUpdate({ status: 'IN_PROGRESS' }) }] : []),
     ...(item.status === 'IN_PROGRESS' ? [{ key: 'return', label: 'Trả lại', icon: <Undo2 aria-hidden="true" size={16} />, disabled: busy, onSelect: () => onUpdate({ status: 'OPEN' }) }] : []),
-    ...(item.status !== 'DONE' && !isReport ? [{ key: 'finish', label: 'Xong', icon: <Check aria-hidden="true" size={16} />, disabled: busy, onSelect: onFinish }] : []),
   ]
   const outcome = [item.action, item.result, item.note].filter(Boolean).join(' · ')
   const deadline = deadlineTag(item)
@@ -103,17 +63,12 @@ function WorkRow({ item, number, busy, onUpdate, onFinish, onOpen, onReview }: {
   )
 }
 
-/**
- * The work of one queue. Content authors see the items the system found in learner data; examiners see the reports
- * learners filed against an AI result, and decide them from here.
- */
-export function WorkQueuePage({ queue = 'CONTENT_AUTHOR' }: { queue?: WorkQueueName }) {
-  const navigate = useNavigate()
+/** The work of the examiners: the reports learners filed against an AI result, which they decide from here. */
+export function WorkQueuePage({ queue = 'EXAMINER' }: { queue?: WorkQueueName }) {
   const kinds = WORK_KINDS_BY_QUEUE[queue]
   const [kind, setKind] = useState<WorkKind | ''>('')
   const [status, setStatus] = useState<StatusFilter>('ACTIVE')
   const [busy, setBusy] = useState(false)
-  const [finishing, setFinishing] = useState<WorkItem | null>(null)
   const [reviewing, setReviewing] = useState<WorkItem | null>(null)
   const [, setError] = useAdminError()
   // A queue with one kind needs no kind filter: it always asks for that kind.
@@ -141,7 +96,7 @@ export function WorkQueuePage({ queue = 'CONTENT_AUTHOR' }: { queue?: WorkQueueN
 
   const shown = items.items
   return (
-    <AdminPage plain subtitle={queue === 'CONTENT_AUTHOR' ? 'Việc hệ thống tự phát hiện từ dữ liệu học viên.' : undefined} title="Việc cần làm">
+    <AdminPage plain title="Việc cần làm">
       <section aria-label="Bộ lọc" className="adm-block">
         <div className="adm-filters">
           {kinds.length > 1 ? (
@@ -193,8 +148,6 @@ export function WorkQueuePage({ queue = 'CONTENT_AUTHOR' }: { queue?: WorkQueueN
                     item={item}
                     key={item.id}
                     number={index + 1}
-                    onFinish={() => setFinishing(item)}
-                    onOpen={navigate}
                     onReview={() => setReviewing(item)}
                     onUpdate={(change) => void update(item.id, change)}
                   />
@@ -209,16 +162,6 @@ export function WorkQueuePage({ queue = 'CONTENT_AUTHOR' }: { queue?: WorkQueueN
 
       {reviewing?.subjectRef ? (
         <AiResultReportModal onClose={() => setReviewing(null)} onResolved={items.refresh} reportId={reviewing.subjectRef} />
-      ) : null}
-
-      {finishing ? (
-        <AdminDrawer description={subjectText(finishing)} onClose={() => setFinishing(null)} title="Hoàn thành công việc">
-          {(close) => <DoneForm busy={busy} onCancel={close} onSubmit={(change) => {
-            void update(finishing.id, { ...change, status: 'DONE' }).then((saved) => {
-              if (saved) close()
-            })
-          }} />}
-        </AdminDrawer>
       ) : null}
     </AdminPage>
   )

@@ -1,7 +1,9 @@
-import { ArrowLeft, AtSign, Bell, BookOpen, Heart, MessageCircle, Reply, UserPlus, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Bell, BookOpen, Heart, UserPlus, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SiteNavbar } from '@/components/SiteNavbar'
+import { useAuthSession } from '@/features/auth/authSession'
+import { hasAnyRole } from '@/features/auth/staffRoles'
 import { communityApi, type NotificationPreference } from '../api/communityApi'
 import { MailPreferenceToggle } from '../components/MailPreferenceToggle'
 import { isAiResultReportResolved } from '../lib/notificationView'
@@ -10,10 +12,7 @@ import './NotificationPreferencesPage.css'
 import { Loading } from '@/components/loading/Loading'
 
 const labels: Record<string, { title: string; description: string; icon: LucideIcon; tone: string }> = {
-  'community.post-commented.v1': { title: 'Bình luận bài viết', description: 'Khi có người bình luận bài viết của bạn.', icon: MessageCircle, tone: 'blue' },
-  'community.comment-replied.v1': { title: 'Phản hồi bình luận', description: 'Khi có người trả lời bình luận của bạn.', icon: Reply, tone: 'violet' },
-  'community.comment-mentioned.v1': { title: 'Được nhắc trong bình luận', description: 'Khi có người nhắc bạn trong một bình luận.', icon: AtSign, tone: 'amber' },
-  'community.post-reacted.v1': { title: 'Cảm xúc bài viết', description: 'Khi có người bày tỏ cảm xúc với bài viết của bạn.', icon: Heart, tone: 'rose' },
+  'community.post-reacted.v1': { title: 'Cảm xúc với thẻ thành tích', description: 'Khi có người thả tim hoặc cổ vũ thẻ thành tích bạn chia sẻ.', icon: Heart, tone: 'rose' },
   'community.user-followed.v1': { title: 'Lượt theo dõi mới', description: 'Khi có người bắt đầu theo dõi bạn.', icon: UserPlus, tone: 'green' },
   'assessment.grading-requested.v1': { title: 'Bài viết cần chấm', description: 'Khi học viên chọn bạn chấm bài.', icon: Bell, tone: 'amber' },
   'assessment.grading-due-soon.v1': { title: 'Sắp đến hạn chấm', description: 'Nhắc khi bài được giao sắp đến hạn.', icon: Bell, tone: 'amber' },
@@ -29,9 +28,11 @@ const labels: Record<string, { title: string; description: string; icon: LucideI
 const AI_RESULT_REPORT_LABEL = { title: 'Phản hồi báo cáo kết quả AI', description: 'Khi giám khảo trả lời báo cáo kết quả AI bạn đã gửi.', icon: Bell, tone: 'green' }
 const labelOf = (eventType: string) => labels[eventType] ?? (isAiResultReportResolved(eventType) ? AI_RESULT_REPORT_LABEL : { title: eventType, description: '', icon: Bell, tone: 'blue' })
 
+/** Community has no comments any more; an older server may still list these switches, so they are never shown. */
+const RETIRED = new Set(['community.post-commented.v1', 'community.comment-replied.v1', 'community.comment-mentioned.v1'])
+
 const roleGroups = [
   { id: 'learner', title: 'Học viên', eventTypes: new Set([
-    'community.post-commented.v1', 'community.comment-replied.v1', 'community.comment-mentioned.v1',
     'community.post-reacted.v1', 'community.user-followed.v1', 'access.subscription-granted.v1', 'access.subscription-expiry-notice.v1',
     'assessment.result-ready.v1', 'assessment.grading-completed.v1', 'assessment.grading-overdue.v1',
     'library.vocabulary-review-due.v1',
@@ -42,17 +43,21 @@ const roleGroups = [
 ]
 
 export function NotificationPreferencesPage() {
+  // The server lists every type for every account; grading-queue reminders only concern examiners.
+  const isExaminer = hasAnyRole(useAuthSession().roles, ['EXAMINER'])
   const [preferences, setPreferences] = useState<NotificationPreference[]>([])
   const [error, setError] = useState('')
-  useEffect(() => { void communityApi.notificationPreferences().then(setPreferences).catch(() => setError('Không thể tải tùy chọn thông báo.')) }, [])
+  useEffect(() => { void communityApi.notificationPreferences().then((items) => setPreferences(items.filter((item) => !RETIRED.has(item.eventType)))).catch(() => setError('Không thể tải tùy chọn thông báo.')) }, [])
   const changePreference = async (eventType: string, enabled: boolean) => {
     const previous = preferences
     setPreferences((items) => items.map((item) => item.eventType === eventType ? { ...item, enabled } : item))
     try { await communityApi.updateNotificationPreference(eventType, enabled); setError('') }
     catch { setPreferences(previous); setError('Không thể lưu tùy chọn. Hãy thử lại.') }
   }
-  const activeCount = preferences.filter((item) => item.enabled).length
-  const groupedPreferences = roleGroups.map((group) => ({
+  const examinerTypes = roleGroups.find((group) => group.id === 'examiner')!.eventTypes
+  const shown = isExaminer ? preferences : preferences.filter((item) => !examinerTypes.has(item.eventType))
+  const activeCount = shown.filter((item) => item.enabled).length
+  const groupedPreferences = roleGroups.filter((group) => group.id !== 'examiner' || isExaminer).map((group) => ({
     ...group,
     items: preferences.filter((preference) => group.eventTypes.has(preference.eventType) || (group.id === 'learner' && isAiResultReportResolved(preference.eventType))),
   })).filter((group) => group.items.length > 0)
@@ -65,7 +70,7 @@ export function NotificationPreferencesPage() {
         <h1>Tùy chọn thông báo</h1>
         <p>Bạn có thể bật hoặc tắt từng loại thông báo. Mặc định tất cả đều được bật.</p>
       </div>
-      {preferences.length > 0 && <span className="notification-preferences-count">{activeCount}/{preferences.length} đang bật</span>}
+      {shown.length > 0 && <span className="notification-preferences-count">{activeCount}/{shown.length} đang bật</span>}
     </header>
     {error && <p className="notification-preferences-error" role="alert">{error}</p>}
     {preferences.length === 0 && !error ? <Loading label="Đang tải tùy chọn…" /> : <>

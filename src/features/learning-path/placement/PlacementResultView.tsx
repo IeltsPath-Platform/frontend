@@ -249,7 +249,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
                 return <WritingReport band={band} key={skill} partial={result.partial} tasks={tasks} />
               }
               const detail = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
-              return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} key={skill} />
+              return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} reportAttemptId={detail ? attemptId : undefined} />
             })}
           </div>
         )}

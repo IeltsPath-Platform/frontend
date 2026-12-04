@@ -35,8 +35,6 @@ import { GradingJobRedirect } from '@/features/examiner/grading/pages/GradingJob
 import { SpeakingGradingPage } from '@/features/examiner/grading/pages/SpeakingGradingPage'
 import { WritingGradingPage } from '@/features/examiner/grading/pages/WritingGradingPage'
 import { SpeakingQueuePage, WritingQueuePage } from '@/features/examiner/grading/pages/WritingQueuePage'
-import { AiEvaluationPage } from './ai-evaluation/pages/AiEvaluationPage'
-import { EvaluationRunPage } from './ai-evaluation/pages/EvaluationRunPage'
 import { AdminVocabularyPage } from './vocabulary/pages/AdminVocabularyPage'
 import { CodeSettingsPage } from './code-settings/pages/CodeSettingsPage'
 
@@ -110,14 +108,9 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<AdminVocabularyPage />} path="vocabulary" />
           <Route element={<CourseImportPage />} path="course-import" />
           <Route element={<CourseImportDraftPage />} path="course-import/:draftId" />
-          <Route element={<WorkQueuePage />} path="work-items" />
           <Route element={<Outlet />} path="examiner-review">
             <Route element={<ExaminerReviewPage />} index />
             <Route element={<ReviewEssayPage />} path=":jobId" />
-          </Route>
-          <Route element={<Outlet />} path="ai-evaluation">
-            <Route element={<AiEvaluationPage />} index />
-            <Route element={<EvaluationRunPage />} path="runs/:runId" />
           </Route>
           <Route element={<KnowledgeGraphPage />} path="knowledge-graph" />
           <Route element={<Outlet />} path="questions">

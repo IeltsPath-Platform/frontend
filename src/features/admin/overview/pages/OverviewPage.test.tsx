@@ -5,13 +5,11 @@ import { HttpError } from '@/lib/httpClient'
 import { OverviewPage } from './OverviewPage'
 
 const { api, graph } = vi.hoisted(() => ({
-  api: { fetchContentOverview: vi.fn(), fetchAuthorWorkItems: vi.fn(), fetchQuestionStats: vi.fn(), fetchQuestionLabels: vi.fn() },
+  api: { fetchContentOverview: vi.fn() },
   graph: { fetchKnowledgeTreeHealth: vi.fn() },
 }))
 vi.mock('../api/overviewApi', () => api)
 vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
-
-const stat = (id: string, attempts: number, correct: number) => ({ questionVersionId: id, attempts, correct, difficulty: null })
 
 function renderPage() {
   return render(<MemoryRouter><OverviewPage /></MemoryRouter>)
@@ -37,13 +35,6 @@ describe('OverviewPage', () => {
       staleDraftAfterDays: 14,
     })
     graph.fetchKnowledgeTreeHealth.mockResolvedValue({ isolatedIds: ['a', 'b'], missingMetadataIds: [], levelViolations: [] })
-    api.fetchAuthorWorkItems.mockResolvedValue({ content: [
-      { id: 'w1', queue: 'CONTENT_AUTHOR', kind: 'CONTENT_GAP', detail: '{"knowledgePointId":"kp1"}', status: 'OPEN', subject: { type: 'KNOWLEDGE_POINT', id: 'kp1', code: 'R55_SCAN', name: 'Scanning', occurrences: 3 } },
-    ], page: 0, size: 100, totalElements: 1, totalPages: 1 })
-    api.fetchQuestionStats.mockResolvedValue([stat('aaaaaaaa-1', 40, 5), stat('bbbbbbbb-2', 30, 29), stat('cccccccc-3', 25, 12)])
-    api.fetchQuestionLabels.mockResolvedValue([
-      { questionVersionId: 'aaaaaaaa-1', questionId: 'q-1', label: 'Choose the correct heading for paragraph B', skill: 'READING', questionType: 'MULTIPLE_CHOICE' },
-    ])
   })
 
   it('opens on the few numbers that matter, each linking to the screen that owns it', async () => {
@@ -58,7 +49,7 @@ describe('OverviewPage', () => {
     expect(kpi('Bài học đã xuất bản')).toHaveTextContent('9')
     expect(kpi('Bản nháp chờ xuất bản')).toHaveTextContent('4')
     expect(kpi('Bản nháp chờ xuất bản')).toHaveAttribute('href', '/content-author/questions?status=DRAFT')
-    expect(kpi('Việc của R&D đang mở')).toHaveTextContent('1')
+    expect(within(kpis).queryByText('Việc của R&D đang mở')).not.toBeInTheDocument()
   })
 
   it('lists everything that needs doing in one block, leaving out what is fine, with filtered links', async () => {
@@ -85,11 +76,6 @@ describe('OverviewPage', () => {
     expect(within(content).getByRole('img', { name: /Số câu hỏi đã xuất bản của mỗi KP: Chưa có câu hỏi 19, Chỉ có 1 câu 5, Từ 2 câu trở lên 33/ })).toBeInTheDocument()
     expect(within(content).getByText('KP mới có đúng 1 câu hỏi').closest('a')).toHaveTextContent('5')
 
-    expect(await screen.findByText('KP thiếu bài luyện')).toBeInTheDocument()
-    expect(screen.getByText(/Scanning · Hết bài ôn 3 lần/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/content-author/work-items')
-    expect(await screen.findByText('13% đúng · 40 lượt')).toBeInTheDocument()
-    expect(screen.getByText('97% đúng · 30 lượt')).toBeInTheDocument()
   })
 
   it('draws the skill and CEFR charts from the grouped counts', async () => {
@@ -116,11 +102,9 @@ describe('OverviewPage', () => {
   })
 
   it('keeps the other blocks when one source fails', async () => {
-    api.fetchAuthorWorkItems.mockRejectedValue(new HttpError(503, 'Dịch vụ học tập chưa sẵn sàng'))
+    graph.fetchKnowledgeTreeHealth.mockRejectedValue(new HttpError(503, 'Dịch vụ nội dung chưa sẵn sàng'))
     renderPage()
 
-    const work = await screen.findByRole('region', { name: 'Việc cần làm của R&D' })
-    expect(await within(work).findByRole('alert')).toHaveTextContent('Dịch vụ học tập chưa sẵn sàng')
     expect(await screen.findByText('57 KP đang hoạt động')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Cần xử lý ngay' })).toBeInTheDocument()
   })
@@ -152,14 +136,10 @@ describe('OverviewPage', () => {
       lessons: { PUBLISHED: 3 },
     })
     graph.fetchKnowledgeTreeHealth.mockResolvedValue({ isolatedIds: [], missingMetadataIds: [], levelViolations: [] })
-    api.fetchAuthorWorkItems.mockResolvedValue({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 })
-    api.fetchQuestionStats.mockResolvedValue([])
     renderPage()
 
     const attention = await screen.findByRole('region', { name: 'Cần xử lý ngay' })
     expect(await within(attention).findByText(/Mọi thứ ổn/)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Việc cần làm của R&D' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Câu hỏi lệch độ khó' })).not.toBeInTheDocument()
     expect(screen.queryByText('Chưa có gì cần xử lý')).not.toBeInTheDocument()
   })
   it('shows where the content is thin, skill by CEFR level, each cell opening the graph on its skill', async () => {
@@ -190,24 +170,6 @@ describe('OverviewPage', () => {
 
     await screen.findByRole('region', { name: 'Nội dung' })
     expect(screen.queryByRole('region', { name: 'Dòng chảy nội dung' })).not.toBeInTheDocument()
-  })
-
-  it('names the hardest and easiest questions by their stem and links to them', async () => {
-    renderPage()
-
-    const link = await screen.findByRole('link', { name: 'Choose the correct heading for paragraph B' })
-    expect(link).toHaveAttribute('href', '/content-author/questions/q-1')
-    expect(api.fetchQuestionLabels).toHaveBeenCalledWith(expect.arrayContaining(['aaaaaaaa-1', 'bbbbbbbb-2']), expect.any(AbortSignal))
-    // A question the server could not name keeps its short code.
-    expect(screen.getByText('bbbbbbbb')).toBeInTheDocument()
-  })
-
-  it('keeps the short code of every question when the names cannot be read', async () => {
-    api.fetchQuestionLabels.mockRejectedValue(new HttpError(503, 'Dịch vụ nội dung chưa sẵn sàng'))
-    renderPage()
-
-    expect(await screen.findByText('aaaaaaaa')).toBeInTheDocument()
-    expect(screen.getByText('13% đúng · 40 lượt')).toBeInTheDocument()
   })
 
   it('leaves the coverage block out while the server does not send its numbers', async () => {

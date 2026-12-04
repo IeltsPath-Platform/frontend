@@ -2,8 +2,11 @@ import { z } from 'zod'
 import { dateTimeText } from '@/features/practice/writing/examinerReviewsView'
 import { HttpError, apiRequest } from '@/lib/httpClient'
 
-/** What a report is about: the id is the writing or speaking submission, or the attempt item of an assessment essay. */
-export const AI_RESULT_SUBJECT_TYPES = ['WRITING_SUBMISSION', 'SPEAKING_SUBMISSION', 'ASSESSMENT_ESSAY'] as const
+/**
+ * What a report is about: the id is the writing or speaking submission, the attempt item of an assessment essay, or the
+ * placement attempt for the Speaking part of a placement test.
+ */
+export const AI_RESULT_SUBJECT_TYPES = ['WRITING_SUBMISSION', 'SPEAKING_SUBMISSION', 'ASSESSMENT_ESSAY', 'PLACEMENT_SPEAKING'] as const
 export const AI_RESULT_REASONS = ['OFFENSIVE', 'WRONG_SCORE', 'WRONG_FEEDBACK', 'OTHER'] as const
 export const AI_RESULT_STATUSES = ['PENDING', 'ACCEPTED', 'DISMISSED'] as const
 export const AI_RESULT_DECISIONS = ['ACCEPT', 'DISMISS'] as const
@@ -48,12 +51,14 @@ export const AI_RESULT_SUBJECT_KIND_LABEL: Record<AiResultSubjectType, string> =
   WRITING_SUBMISSION: 'Writing',
   SPEAKING_SUBMISSION: 'Speaking',
   ASSESSMENT_ESSAY: 'Bài thi',
+  PLACEMENT_SPEAKING: 'Speaking đầu vào',
 }
 
 export const AI_RESULT_SUBJECT_LABEL: Record<AiResultSubjectType, string> = {
   WRITING_SUBMISSION: 'Bài Writing',
   SPEAKING_SUBMISSION: 'Bài Speaking',
   ASSESSMENT_ESSAY: 'Bài luận trong bài thi',
+  PLACEMENT_SPEAKING: 'Bài Speaking trong thi đầu vào',
 }
 
 /** The report as the learner and the examiner both see it. */

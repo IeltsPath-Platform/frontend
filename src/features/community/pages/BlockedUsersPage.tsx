@@ -71,7 +71,7 @@ export function BlockedUsersPage() {
           <span className="notification-preferences-hero-icon" aria-hidden="true"><Ban size={26} /></span>
           <div>
             <h1>Người đã chặn</h1>
-            <p>Bạn và những người này không thấy bài viết, bình luận và hồ sơ của nhau.</p>
+            <p>Bạn và những người này không thấy thẻ thành tích và hồ sơ của nhau, và không thể thả cảm xúc cho nhau.</p>
           </div>
         </header>
 

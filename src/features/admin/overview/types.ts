@@ -37,34 +37,5 @@ export const contentOverviewSchema = z.object({
   staleDraftAfterDays: z.number().nullish(),
 })
 
-/** What a question version is about, by the start of its stem; `GET /api/content/admin/overview/question-labels`. */
-export const questionLabelsSchema = z.array(z.object({
-  questionVersionId: z.string(),
-  questionId: z.string(),
-  label: z.string(),
-  skill: z.string().nullish(),
-  questionType: z.string().nullish(),
-}))
-
-/** One item of `GET /api/learning/admin/work-items`; the schema is shared with the work queue screen. */
-export { workItemSchema } from '../work-queue/types'
-
-/** `GET /api/learning/admin/question-stats`. */
-export const questionStatsSchema = z.object({
-  questions: z.array(
-    z.object({
-      questionVersionId: z.string(),
-      attempts: z.number(),
-      correct: z.number(),
-      medianDurationMs: z.number().nullish(),
-      topErrorCodes: z.array(z.string()).nullish(),
-      difficulty: z.string().nullish(),
-    }),
-  ),
-})
-
 export type ContentOverview = z.infer<typeof contentOverviewSchema>
 export type CoverageCell = z.infer<typeof coverageCellSchema>
-export type QuestionLabel = z.infer<typeof questionLabelsSchema>[number]
-export type { WorkItem } from '../work-queue/types'
-export type QuestionStat = z.infer<typeof questionStatsSchema>['questions'][number]

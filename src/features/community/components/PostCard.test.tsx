@@ -1,131 +1,65 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { PostCard } from './PostCard'
+import { PostCard, type PostCardProps } from './PostCard'
 import type { CommunityPost } from '../api/communityApi'
 
+const author = { id: '00000000-0000-0000-0000-000000000002', displayName: 'Thành viên IELTS' }
 const basePost: CommunityPost = {
   id: '00000000-0000-0000-0000-000000000001',
-  authorId: '00000000-0000-0000-0000-000000000002',
-  category: 'GENERAL',
-  title: 'Tiêu đề bài viết',
-  body: 'Nội dung chia sẻ kinh nghiệm học IELTS',
+  authorId: author.id,
+  kind: 'TEMPLATE',
+  body: '',
   createdAt: '2026-10-18T10:00:00Z',
-  imageUrls: [],
-  videoUrl: null,
-  targetBand: 7.5,
-  author: {
-    id: '00000000-0000-0000-0000-000000000002',
-    displayName: 'Thành viên IELTS',
-  },
-  reactionCounts: { LIKE: 5 },
-  myReaction: 'LIKE',
-  commentCount: 3,
-  bookmarkedByMe: false,
+  author,
+  share: { type: 'BADGE', code: 'STREAK_30', value: 30, achievedAt: '2026-10-18T09:00:00Z' },
+  recentReactors: [],
+  reactionCounts: { HEART: 5, CONGRATS: 0, CHEER: 2, FIRE: 0 },
+  myReaction: null,
   followingAuthor: false,
 }
 
-describe('PostCard', () => {
-  afterEach(() => vi.unstubAllEnvs())
-  it('renders standard post body when background is not present', () => {
-    render(
-      <MemoryRouter>
-        <PostCard
-          post={basePost}
-          isCommentsOpen={false}
-          onToggleComments={vi.fn()}
-          onReaction={vi.fn()}
-          onToggleBookmark={vi.fn()}
-          onEditPost={vi.fn()}
-          onDeletePost={vi.fn()}
-          onFollowAuthor={vi.fn()}
-          onOpenReport={vi.fn()}
-          onImageClick={vi.fn()}
-        />
-      </MemoryRouter>,
-    )
+function renderCard(post: CommunityPost, handlers: Partial<PostCardProps> = {}, currentUserId = 'viewer') {
+  const props = { onReaction: vi.fn(), onFollowAuthor: vi.fn(), onBlockAuthor: vi.fn(), onShareLink: vi.fn(), ...handlers }
+  render(<MemoryRouter><PostCard post={post} currentUserId={currentUserId} {...props} /></MemoryRouter>)
+  return props
+}
 
-    expect(screen.getByText('Nội dung chia sẻ kinh nghiệm học IELTS')).toBeInTheDocument()
-    expect(document.querySelector('.community-post-background-box')).toBeNull()
+describe('PostCard share card', () => {
+  it('renders the achievement sentence, the author and the heart count', () => {
+    renderCard(basePost)
+    expect(screen.getByText('Đã đạt chuỗi 30 ngày học liên tiếp!')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Thành viên IELTS' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Thích' })).toHaveTextContent('5')
   })
 
-  it('renders styled gradient background container when background is set and no media attached', () => {
-    const postWithBg: CommunityPost = {
-      ...basePost,
-      background: 'VIOLET',
-    }
-
-    render(
-      <MemoryRouter>
-        <PostCard
-          post={postWithBg}
-          isCommentsOpen={false}
-          onToggleComments={vi.fn()}
-          onReaction={vi.fn()}
-          onToggleBookmark={vi.fn()}
-          onEditPost={vi.fn()}
-          onDeletePost={vi.fn()}
-          onFollowAuthor={vi.fn()}
-          onOpenReport={vi.fn()}
-          onImageClick={vi.fn()}
-        />
-      </MemoryRouter>,
-    )
-
-    const bgBox = document.querySelector('.community-post-background-box')
-    expect(bgBox).not.toBeNull()
-    expect(bgBox).toHaveTextContent('Nội dung chia sẻ kinh nghiệm học IELTS')
+  it('shows a generic card for an unknown code', () => {
+    renderCard({ ...basePost, share: { type: 'BADGE', code: 'NEW_ONE', value: null } })
+    expect(screen.getByText('Đạt thành tích mới!')).toBeInTheDocument()
   })
 
-  it('renders normal body without gradient box if post has images even when background key is present', () => {
-    const postWithImagesAndBg: CommunityPost = {
-      ...basePost,
-      background: 'CRIMSON',
-      imageUrls: ['https://images.unsplash.com/photo-123'],
-    }
-
-    render(
-      <MemoryRouter>
-        <PostCard
-          post={postWithImagesAndBg}
-          isCommentsOpen={false}
-          onToggleComments={vi.fn()}
-          onReaction={vi.fn()}
-          onToggleBookmark={vi.fn()}
-          onEditPost={vi.fn()}
-          onDeletePost={vi.fn()}
-          onFollowAuthor={vi.fn()}
-          onOpenReport={vi.fn()}
-          onImageClick={vi.fn()}
-        />
-      </MemoryRouter>,
-    )
-
-    expect(document.querySelector('.community-post-background-box')).toBeNull()
-    expect(screen.getByAltText('Ảnh đính kèm bài viết 1')).toBeInTheDocument()
+  it('highlights the viewer reaction and passes the clicked type', () => {
+    const { onReaction } = renderCard({ ...basePost, myReaction: 'CHEER' })
+    expect(screen.getByRole('button', { name: /Cố lên/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Thích' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /Cố lên/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Chúc mừng/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thích' }))
+    expect(onReaction).toHaveBeenNthCalledWith(1, expect.anything(), 'CHEER')
+    expect(onReaction).toHaveBeenNthCalledWith(2, expect.anything(), 'CONGRATS')
+    expect(onReaction).toHaveBeenNthCalledWith(3, expect.anything(), 'HEART')
   })
 
-  it('renders uploaded video with native controls and metadata preload', () => {
-    vi.stubEnv('VITE_SUPABASE_MEDIA_HOST', 'bucket.supabase.co')
-    render(
-      <MemoryRouter>
-        <PostCard post={{ ...basePost, videoUrl: 'https://bucket.supabase.co/storage/v1/object/public/community/videos/demo.mp4' }} isCommentsOpen={false} onToggleComments={vi.fn()} onReaction={vi.fn()} onToggleBookmark={vi.fn()} onEditPost={vi.fn()} onDeletePost={vi.fn()} onFollowAuthor={vi.fn()} onOpenReport={vi.fn()} onImageClick={vi.fn()} />
-      </MemoryRouter>,
-    )
-    const video = screen.getByLabelText('Video trong bài viết')
-    expect(video.tagName).toBe('VIDEO')
-    expect(video).toHaveAttribute('preload', 'metadata')
-    expect(video).toHaveAttribute('controls')
+  it('lists the latest reactors', () => {
+    renderCard({ ...basePost, recentReactors: [{ id: '00000000-0000-0000-0000-000000000009', displayName: 'Lan' }] })
+    expect(screen.getByText('Lan và nhiều người khác đã thích')).toBeInTheDocument()
   })
 
-  it('shows a fallback if an attached image fails to load', async () => {
-    render(
-      <MemoryRouter>
-        <PostCard post={{ ...basePost, imageUrls: ['https://bucket.supabase.co/missing.png'] }} isCommentsOpen={false} onToggleComments={vi.fn()} onReaction={vi.fn()} onToggleBookmark={vi.fn()} onEditPost={vi.fn()} onDeletePost={vi.fn()} onFollowAuthor={vi.fn()} onOpenReport={vi.fn()} onImageClick={vi.fn()} />
-      </MemoryRouter>,
-    )
-    const image = screen.getByAltText('Ảnh đính kèm bài viết 1')
-    fireEvent(image, new Event('error'))
-    await waitFor(() => expect(screen.getByText('Không thể tải ảnh')).toBeInTheDocument())
+  it('offers the external share, and no follow or block on the viewer own card', () => {
+    const { onShareLink } = renderCard(basePost, {}, author.id)
+    fireEvent.click(screen.getByRole('button', { name: /Chia sẻ ra ngoài/ }))
+    expect(onShareLink).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Theo dõi' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chặn' })).not.toBeInTheDocument()
   })
 })
