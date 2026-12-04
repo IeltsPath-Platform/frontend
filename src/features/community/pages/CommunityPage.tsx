@@ -8,6 +8,7 @@ import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import { useAuthSession } from '@/features/auth/authSession'
 import { HttpError } from '@/lib/httpClient'
 import { communityApi, type CommunityPost, type PublicProfile } from '../api/communityApi'
+import { CommunityAvatar } from '../components/CommunityAvatar'
 import { CommunityFeedTabs } from '../components/CommunityFeedTabs'
 import { CommunityOwlBanner } from '../components/CommunityOwlBanner'
 import { PostCard } from '../components/PostCard'
@@ -35,7 +36,7 @@ export function CommunityPage() {
     ? requestedProfileTab
     : 'posts'
 
-  const { userName, userId: currentUserId } = useAuthSession()
+  const { userName, avatarUrl, userId: currentUserId } = useAuthSession()
   const [posts, setPosts] = useState<CommunityPost[]>([])
   const [followSuggestions, setFollowSuggestions] = useState<PublicProfile[]>([])
   const [cursor, setCursor] = useState<string | undefined>()
@@ -321,9 +322,7 @@ export function CommunityPage() {
         <aside className="community-rail community-left">
           <section className="community-welcome">
             <CommunityOwlBanner />
-            <div className="community-avatar">
-              {userName.slice(0, 1).toUpperCase()}
-            </div>
+            <CommunityAvatar as="div" name={userName} url={avatarUrl} />
             <h2>Chào bạn, {userName}</h2>
             <p>Cùng luyện tập và tiến bộ với cộng đồng IELTSPath.</p>
           </section>
@@ -342,13 +341,7 @@ export function CommunityPage() {
         <main className="community-main">
           {userId && profile && (
             <section className="community-public-profile">
-              <div className="community-avatar community-profile-avatar">
-                {profile.avatarUrl?.startsWith('https://') ? (
-                  <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" />
-                ) : (
-                  profile.displayName.slice(0, 1).toUpperCase()
-                )}
-              </div>
+              <CommunityAvatar as="div" name={profile.displayName} url={profile.avatarUrl} className="community-profile-avatar" />
               <div className="community-profile-summary">
                 <h2>{profile.displayName}</h2>
                 {profile.bio && <p>{profile.bio}</p>}
@@ -458,13 +451,7 @@ export function CommunityPage() {
               {profilePeople.length ? (
                 profilePeople.map((person) => (
                   <Link key={person.id} to={`/community/users/${person.id}`}>
-                    <span className="community-avatar">
-                      {person.avatarUrl?.startsWith('https://') ? (
-                        <img src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />
-                      ) : (
-                        person.displayName.slice(0, 1).toUpperCase()
-                      )}
-                    </span>
+                    <CommunityAvatar name={person.displayName} url={person.avatarUrl} />
                     <span>
                       {person.displayName}
                       <small>
@@ -529,9 +516,7 @@ export function CommunityPage() {
                     {followSuggestions.map((person) => (
                       <li key={person.id}>
                         <Link to={`/community/users/${person.id}`}>
-                          <span className="community-avatar">
-                            {person.displayName.slice(0, 1).toUpperCase()}
-                          </span>
+                          <CommunityAvatar name={person.displayName} url={person.avatarUrl} />
                           {person.displayName}
                         </Link>
                         <button

@@ -14,21 +14,29 @@ export interface ShareCardContent {
 
 const GENERIC: ShareCardContent = { text: 'Đạt thành tích mới!', icon: 'trophy', big: null, tone: 'generic' }
 
-const BUILDERS: Record<string, (value: number | null) => ShareCardContent> = {
-  STREAK_7: (v) => ({ text: `Đã đạt chuỗi ${v ?? 7} ngày học liên tiếp!`, icon: 'flame', big: String(v ?? 7), tone: 'streak' }),
-  STREAK_30: (v) => ({ text: `Đã đạt chuỗi ${v ?? 30} ngày học liên tiếp!`, icon: 'flame', big: String(v ?? 30), tone: 'streak' }),
-  STREAK_100: (v) => ({ text: `Đã đạt chuỗi ${v ?? 100} ngày học liên tiếp!`, icon: 'flame', big: String(v ?? 100), tone: 'streak' }),
-  KP_MAINTAIN_10: (v) => ({ text: `Đã nắm vững ${v ?? 10} điểm kiến thức!`, icon: 'target', big: String(v ?? 10), tone: 'knowledge' }),
-  KP_MAINTAIN_50: (v) => ({ text: `Đã nắm vững ${v ?? 50} điểm kiến thức!`, icon: 'target', big: String(v ?? 50), tone: 'knowledge' }),
-  LEVEL_10: (v) => ({ text: `Đã đạt cấp độ ${v ?? 10}!`, icon: 'star', big: String(v ?? 10), tone: 'level' }),
-  QUESTS_30: (v) => ({ text: `Đã hoàn thành ${v ?? 30} nhiệm vụ!`, icon: 'check', big: String(v ?? 30), tone: 'quest' }),
-  FIRST_TOPIC_TEST: () => ({ text: 'Đã hoàn thành bài kiểm tra chủ đề đầu tiên!', icon: 'paper', big: null, tone: 'test' }),
-  COURSE_PASSED: () => ({ text: 'Đã hoàn thành một khóa học!', icon: 'cap', big: null, tone: 'course' }),
+/** Sentence and colour of each family; the number comes from the code, so every new milestone already has a card. */
+const FAMILIES: Record<string, { tone: ShareCardContent['tone']; icon: CommunityIconName; text: (n: number) => string }> = {
+  STREAK: { tone: 'streak', icon: 'flame', text: (n) => `Đã đạt chuỗi ${n} ngày học liên tiếp!` },
+  KP_MAINTAIN: { tone: 'knowledge', icon: 'target', text: (n) => `Đã nắm vững ${n} điểm kiến thức!` },
+  LEVEL: { tone: 'level', icon: 'star', text: (n) => `Đã đạt cấp độ ${n}!` },
+  QUESTS: { tone: 'quest', icon: 'check', text: (n) => `Đã hoàn thành ${n} nhiệm vụ!` },
 }
+
+const MILESTONES: Record<string, ShareCardContent> = {
+  FIRST_TOPIC_TEST: { text: 'Đã hoàn thành bài kiểm tra chủ đề đầu tiên!', icon: 'paper', big: null, tone: 'test' },
+  COURSE_PASSED: { text: 'Đã hoàn thành một khóa học!', icon: 'cap', big: null, tone: 'course' },
+}
+
+const COUNTED = /^(STREAK|KP_MAINTAIN|LEVEL|QUESTS)_(\d+)$/
 
 /** Maps a verified share to the text and illustration on its card; an unknown code gets a generic card. */
 export function describeShare(share: Pick<PostShare, 'code' | 'value'> | null | undefined): ShareCardContent {
   if (!share) return GENERIC
-  const build = BUILDERS[share.code]
-  return build ? build(share.value ?? null) : GENERIC
+  const counted = COUNTED.exec(share.code)
+  if (counted) {
+    const family = FAMILIES[counted[1]]
+    const value = share.value ?? Number(counted[2])
+    return { text: family.text(value), icon: family.icon, big: String(value), tone: family.tone }
+  }
+  return MILESTONES[share.code] ?? GENERIC
 }

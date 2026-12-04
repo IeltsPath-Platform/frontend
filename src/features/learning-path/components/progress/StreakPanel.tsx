@@ -1,20 +1,28 @@
-import { Flame, Loader2, Snowflake } from 'lucide-react'
+import { Loader2, Snowflake } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { StreakStatus } from '~types/learningPath'
+import { STREAK_MILESTONES, TIER_NAMES, type BadgeTier } from '@/features/community/lib/badgeTiers'
 import { useBuyStreakFreeze } from '../../lib/useBuyStreakFreeze'
+import { StreakFlame } from './StreakFlame'
 
-/** The streak, and a way to buy a freeze that keeps it through one missed day. */
-export function StreakPanel({ streak, onChanged, compact = false }: { streak: StreakStatus; onChanged: () => void; compact?: boolean }) {
+/**
+ * The streak, and a way to buy a freeze that keeps it through one missed day. {@code flameTier} is the tier of the
+ * longest streak badge held: the flame keeps that look even after a streak breaks.
+ */
+export function StreakPanel({ streak, onChanged, compact = false, flameTier = 0 }: { streak: StreakStatus; onChanged: () => void; compact?: boolean; flameTier?: 0 | BadgeTier }) {
   const { buy: buyFreeze, buying, error } = useBuyStreakFreeze(onChanged)
   const lost = streak.currentDays === 0 && streak.lostStreakDays > 0
+  const next = STREAK_MILESTONES.find((days) => days > streak.currentDays)
 
   return (
     <div className="lp-streak">
       <p className="lp-streak__days">
-        <Flame aria-hidden="true" size={22} />
+        <StreakFlame tier={flameTier} lit={streak.currentDays > 0} />
         <b>{streak.currentDays}</b> ngày liên tiếp
         <span className="lp-streak__best">Dài nhất: {streak.longestDays} ngày</span>
       </p>
+      <p className={`lp-streak__rank is-flame-${flameTier}`}>{flameTier === 0 ? 'Ngọn lửa khởi đầu' : `Ngọn lửa ${TIER_NAMES[flameTier]}`}</p>
+      <p className="lp-streak__next">{next ? <>Còn <b>{next - streak.currentDays}</b> ngày tới mốc chuỗi {next} ngày.</> : 'Bạn đã vượt mọi mốc chuỗi.'}</p>
       <p className="lp-hint" role="status">
         {lost
           ? `Chuỗi ${streak.lostStreakDays} ngày đã đứt. Làm một câu để bắt đầu chuỗi mới.`

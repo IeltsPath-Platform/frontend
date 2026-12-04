@@ -1,0 +1,50 @@
+/*
+ * Shared page backdrop, taken from the video dictation library: soft blue and violet light in the corners, and on a
+ * wide screen a faint study illustration fixed in each margin, so a short or empty page does not sit on plain grey.
+ * It only paints behind the content (z-index -1 inside an isolated root); cards keep their own surfaces.
+ *
+ * Applied to the learner pages through their root classes. The element prefix in each selector outranks the plain
+ * class that sets the old flat background, whatever order the stylesheets load in. Exam screens are left out.
+ */
+div:is(.lp-root, .flashcards-page, .overview-page-root, .community-page),
+div.reading-practice-page:has(> .reading-history-page),
+main.page-backdrop {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(900px 420px at 10% -4%, #dbe6ff 0%, rgb(219 230 255 / 0%) 70%),
+    radial-gradient(800px 380px at 94% 2%, #e9defe 0%, rgb(233 222 254 / 0%) 70%),
+    linear-gradient(180deg, #eef3ff 0%, #f5f8ff 560px, #f9faff 100%);
+}
+
+div:is(.lp-root, .flashcards-page, .overview-page-root, .community-page)::after,
+div.reading-practice-page:has(> .reading-history-page)::after,
+main.page-backdrop::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    url('../assets/backdrop/study-side-left.svg') left 0 top 5rem / 320px auto no-repeat,
+    url('../assets/backdrop/study-side-right.svg') right 0 top 5rem / 320px auto no-repeat,
+    radial-gradient(520px 640px at 0% 78%, rgb(125 180 255 / 26%) 0%, rgb(125 180 255 / 0%) 70%),
+    radial-gradient(520px 640px at 100% 62%, rgb(196 170 255 / 28%) 0%, rgb(196 170 255 / 0%) 70%);
+  content: '';
+  pointer-events: none;
+}
+
+/* Below this width the content fills the screen, so only the coloured light stays. */
+@media (max-width: 1100px) {
+  div:is(.lp-root, .flashcards-page, .overview-page-root, .community-page)::after,
+  div.reading-practice-page:has(> .reading-history-page)::after,
+  main.page-backdrop::after {
+    background:
+      radial-gradient(420px 520px at 0% 80%, rgb(125 180 255 / 20%) 0%, rgb(125 180 255 / 0%) 70%),
+      radial-gradient(420px 520px at 100% 60%, rgb(196 170 255 / 22%) 0%, rgb(196 170 255 / 0%) 70%);
+  }
+}
+
+@media print {
+  div:is(.lp-root, .flashcards-page, .overview-page-root, .community-page)::after,
+  div.reading-practice-page:has(> .reading-history-page)::after,
+  main.page-backdrop::after { display: none; }
+}

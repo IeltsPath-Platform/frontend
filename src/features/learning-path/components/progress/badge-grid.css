@@ -1,0 +1,166 @@
+/* Badge board. Own class names (bdg-*): the old cards reused .lp-badge, which is also the small no-wrap pill used
+   across the learning pages, so long descriptions ran out of their cards and widened the whole page. */
+.bdg-board {
+  --bdg-ink: #1b2559;
+  --bdg-muted: #66708a;
+  --bdg-line: #e3e8f2;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.bdg-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.bdg-summary .lp-hint { margin: 0; }
+.bdg-summary__tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tier chips and card accents share one palette with the medals. */
+.bdg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--bdg-ink);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bdg-ink);
+  background: var(--bdg-tier-soft);
+  box-shadow: 0 2px 0 rgb(27 37 89 / 18%);
+}
+.bdg-chip.is-empty { opacity: .45; box-shadow: none; }
+.is-tier-1 { --bdg-tier: #b8692f; --bdg-tier-soft: #fbe6d4; }
+.is-tier-2 { --bdg-tier: #6f7d96; --bdg-tier-soft: #edf1f7; }
+.is-tier-3 { --bdg-tier: #c47f00; --bdg-tier-soft: #fff3c9; }
+.is-tier-4 { --bdg-tier: #23807b; --bdg-tier-soft: #d9f6f1; }
+.is-tier-5 { --bdg-tier: #6d28d9; --bdg-tier-soft: #ece4ff; }
+
+.bdg-group { display: grid; gap: 12px; min-width: 0; }
+.bdg-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--bdg-ink);
+}
+.bdg-group__title span { font-size: 12px; font-weight: 600; color: var(--bdg-muted); }
+
+/* Each family is one sideways row (AutoScrollRow); the cards keep one height across the row. */
+.bdg-grid { align-items: stretch; }
+
+.bdg-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 18px 12px 14px;
+  border: 1.5px solid var(--bdg-line);
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.bdg-card.is-awarded {
+  border-color: var(--bdg-ink);
+  background: linear-gradient(var(--bdg-tier-soft), var(--bdg-tier-soft)) top / 100% 46px no-repeat, #fff;
+  box-shadow: 0 3px 0 rgb(27 37 89 / 16%);
+}
+.bdg-card:not(.is-awarded) { background: #fafbfd; }
+
+.bdg-trigger {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.bdg-trigger.is-static { cursor: default; }
+.bdg-trigger:focus-visible { outline: 3px solid var(--color-focus, #2563eb); outline-offset: 3px; }
+
+/* Hover: a small tilt with held frames, like a sticker being picked up. */
+.bdg-card.is-awarded .bdg-trigger:hover .bdg-medal { animation: bdg-pick 360ms steps(4, end) 1; }
+@keyframes bdg-pick {
+  0% { transform: rotate(0) translateY(0); }
+  35% { transform: rotate(-7deg) translateY(-4px); }
+  70% { transform: rotate(4deg) translateY(-2px); }
+  100% { transform: rotate(0) translateY(0); }
+}
+
+/* On first view the held badges are stamped in one after another: a hard hit, a squash, then rest. */
+.bdg-card.is-awarded .bdg-medal {
+  animation: bdg-stamp 420ms cubic-bezier(.2, 1.6, .4, 1) both;
+  animation-delay: calc(min(var(--bdg-order, 0), 16) * 45ms);
+}
+@keyframes bdg-stamp {
+  0% { opacity: 0; transform: scale(1.5) rotate(-10deg); }
+  55% { opacity: 1; transform: scale(.9) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+.bdg-card__tier {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--bdg-tier);
+  background: var(--bdg-tier-soft);
+}
+.bdg-card:not(.is-awarded) .bdg-card__tier { color: var(--bdg-muted); background: #eef1f6; }
+
+.bdg-card__name { margin: 2px 0 0; font-size: 14px; font-weight: 800; line-height: 1.35; color: var(--bdg-ink); }
+.bdg-card__desc { margin: 0; font-size: 12px; line-height: 1.5; color: var(--bdg-muted); }
+.bdg-card__state { margin: 2px 0 0; font-size: 11px; color: var(--bdg-muted); }
+.bdg-card__shared { font-weight: 700; color: #15803d; }
+
+.bdg-card__meter { display: grid; gap: 4px; width: 100%; margin-top: 4px; font-size: 11px; color: var(--bdg-muted); }
+.bdg-card__meter progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e5e9f1;
+}
+.bdg-card__meter progress::-webkit-progress-bar { background: #e5e9f1; border-radius: 999px; }
+.bdg-card__meter progress::-webkit-progress-value { background: var(--bdg-tier); border-radius: 999px; }
+.bdg-card__meter progress::-moz-progress-bar { background: var(--bdg-tier); border-radius: 999px; }
+
+.bdg-card__share { width: 100%; margin-top: auto; }
+.bdg-card__state + .bdg-card__share, .bdg-card__meter + .bdg-card__share { margin-top: 6px; }
+.bdg-card__reward {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #8a5a00;
+  background: #fff3d6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bdg-card.is-awarded .bdg-medal,
+  .bdg-card.is-awarded .bdg-trigger:hover .bdg-medal { animation: none; }
+}

@@ -1,4 +1,4 @@
-import { Check, Crown, KeyRound, Minus, ShieldCheck, Wallet } from 'lucide-react'
+import { ArrowRight, Check, Crown, Minus, ShieldCheck, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { isActivePremium } from '../accessApi'
@@ -112,13 +112,17 @@ export function PricingCards({
               </label>
             ))}
           </div>
+          <p className="home-price-figure" aria-live="polite">
+            <strong>{selectedPremiumProduct.premiumDays}</strong>
+            <span>ngày học Premium<br />kèm {selectedPremiumProduct.humanGradingCredits} lượt giáo viên chấm</span>
+          </p>
           <Button
             type="button"
             className="home-option-button home-card-activation-button"
             aria-label={`Kích hoạt bằng Mã Key — ${selectedPremiumProduct.name}`}
             onClick={() => onActivate(selectedPremiumProduct)}
           >
-            <KeyRound aria-hidden="true" />Kích hoạt bằng Mã Key
+            Kích hoạt bằng Mã Key <ArrowRight aria-hidden="true" />
           </Button>
         </article>
 
@@ -158,6 +162,10 @@ export function PricingCards({
               </label>
             ))}
           </div>
+          <p className="home-price-figure" aria-live="polite">
+            <strong>+{selectedPointProduct.points}</strong>
+            <span>Points vào Ví<br />không hết hạn theo thời gian</span>
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -165,7 +173,7 @@ export function PricingCards({
             aria-label={`Nhập mã Activation Key — ${selectedPointProduct.name}`}
             onClick={() => onActivate(selectedPointProduct)}
           >
-            <KeyRound aria-hidden="true" />Nạp Point bằng Mã Key
+            Nạp Point bằng Mã Key <ArrowRight aria-hidden="true" />
           </Button>
         </article>
       </div>

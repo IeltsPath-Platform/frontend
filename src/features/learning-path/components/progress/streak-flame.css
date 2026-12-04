@@ -1,0 +1,43 @@
+/* Streak flame: flickers on held frames while today's streak is alive, rests when it is not. */
+.lp-flame { flex: none; display: block; overflow: visible; filter: drop-shadow(0 3px 0 rgb(27 37 89 / 16%)); }
+.lp-flame__body { transform-box: view-box; transform-origin: 24px 48px; }
+.lp-flame.is-lit .lp-flame__body { animation: lp-flicker 1.2s steps(1, end) infinite; }
+@keyframes lp-flicker {
+  0% { transform: scale(1, 1); }
+  25% { transform: scale(.96, 1.05) skewX(-2deg); }
+  50% { transform: scale(1.02, .97); }
+  75% { transform: scale(.98, 1.04) skewX(2deg); }
+}
+.lp-flame__rays { transform-box: view-box; transform-origin: 24px 26px; animation: lp-flame-rays 20s linear infinite; }
+@keyframes lp-flame-rays { to { transform: rotate(360deg); } }
+.lp-flame__sparks polygon { transform-box: fill-box; transform-origin: center; animation: lp-flame-spark 1.6s steps(1, end) infinite; }
+.lp-flame__sparks polygon:nth-child(2) { animation-delay: .8s; }
+@keyframes lp-flame-spark { 0% { transform: scale(1); } 25% { transform: scale(.4); } 50%, 100% { transform: scale(1); } }
+
+/* The flame's name and the next milestone, under the day count. */
+.lp-streak__rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1.5px solid #1b2559;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1b2559;
+  box-shadow: 0 2px 0 rgb(27 37 89 / 16%);
+}
+.lp-streak__rank.is-flame-0 { background: #fff0dc; }
+.lp-streak__rank.is-flame-1 { background: #fbe6d4; }
+.lp-streak__rank.is-flame-2 { background: #dbeafe; }
+.lp-streak__rank.is-flame-3 { background: #fff3c9; }
+.lp-streak__rank.is-flame-4 { background: #d9f6f1; }
+.lp-streak__rank.is-flame-5 { background: #ece4ff; }
+.lp-streak__next { margin: 0; font-size: 12px; color: #66708a; }
+.lp-streak__next b { color: #1b2559; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-flame__body, .lp-flame__rays, .lp-flame__sparks polygon { animation: none !important; }
+}

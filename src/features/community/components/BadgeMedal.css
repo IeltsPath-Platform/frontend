@@ -1,0 +1,68 @@
+/* Badge medal: a hard contact shadow right under the coin and a soft one further down, so it sits above the card.
+   Motion follows anime timing: a quick hit, held frames, then rest. Everything stops under reduced motion. */
+.bdg-medal {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 3px 0 rgb(27 37 89 / 18%)) drop-shadow(0 9px 8px rgb(27 37 89 / 16%));
+}
+.bdg-medal text { font-family: inherit; }
+
+.bdg-medal.is-locked {
+  filter: grayscale(1);
+  opacity: .42;
+}
+
+/* A strip of light that crosses the face. Gold and up shine on hover; platinum and legend also shine on their own. */
+.bdg-medal__glint {
+  transform: translateX(-20px) skewX(-18deg);
+  transform-box: view-box;
+}
+.bdg-medal.is-tier-3:not(.is-locked):hover .bdg-medal__glint,
+.bdg-trigger:hover .bdg-medal.is-tier-3:not(.is-locked) .bdg-medal__glint,
+.bdg-trigger:focus-visible .bdg-medal:not(.is-locked) .bdg-medal__glint,
+.bdg-trigger:hover .bdg-medal.is-tier-1:not(.is-locked) .bdg-medal__glint,
+.bdg-trigger:hover .bdg-medal.is-tier-2:not(.is-locked) .bdg-medal__glint {
+  animation: bdg-glint 620ms steps(8, end) 1;
+}
+.bdg-medal.is-tier-4:not(.is-locked) .bdg-medal__glint,
+.bdg-medal.is-tier-5:not(.is-locked) .bdg-medal__glint {
+  animation: bdg-glint 620ms steps(8, end) 1.2s infinite;
+  animation-duration: 4.2s;
+}
+@keyframes bdg-glint {
+  0% { transform: translateX(-20px) skewX(-18deg); }
+  15%, 100% { transform: translateX(96px) skewX(-18deg); }
+}
+
+/* Legend: pale rays turning slowly behind the star frame. */
+.bdg-medal__rays {
+  transform-box: view-box;
+  transform-origin: 40px 40px;
+  animation: bdg-rays 24s linear infinite;
+}
+.bdg-medal.is-locked .bdg-medal__rays { animation: none; }
+@keyframes bdg-rays { to { transform: rotate(360deg); } }
+
+/* Two four-point sparks that blink on held frames, the way a hand-drawn sparkle does. */
+.bdg-medal__sparks polygon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bdg-spark 1.8s steps(1, end) infinite;
+}
+.bdg-medal__sparks polygon:nth-child(2) { animation-delay: .9s; }
+.bdg-medal.is-locked .bdg-medal__sparks { display: none; }
+@keyframes bdg-spark {
+  0% { transform: scale(1); }
+  20% { transform: scale(.45); }
+  40% { transform: scale(1.15); }
+  60%, 100% { transform: scale(1); }
+}
+
+.bdg-medal__gem {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bdg-medal__glint, .bdg-medal__rays, .bdg-medal__sparks polygon { animation: none !important; }
+}

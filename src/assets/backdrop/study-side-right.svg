@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="1100" viewBox="0 0 360 1100" fill="none">
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="2" fill="#7c3aed" fill-opacity="0.2"/>
+    </pattern>
+    <linearGradient id="soft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#60a5fa" stop-opacity="0.24"/>
+    </linearGradient>
+  </defs>
+
+  <!-- rings, top right -->
+  <circle cx="340" cy="130" r="170" stroke="#7c3aed" stroke-opacity="0.12" stroke-width="2"/>
+  <circle cx="340" cy="130" r="112" stroke="#7c3aed" stroke-opacity="0.1" stroke-width="2"/>
+  <circle cx="340" cy="130" r="56" fill="url(#soft)"/>
+
+  <!-- a progress card with a bar chart -->
+  <rect x="96" y="330" width="210" height="150" rx="22" fill="#ffffff" fill-opacity="0.76" stroke="#2563eb" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="126" cy="360" r="7" fill="#a78bfa" fill-opacity="0.55"/>
+  <circle cx="148" cy="360" r="7" fill="#60a5fa" fill-opacity="0.5"/>
+  <rect x="126" y="420" width="18" height="40" rx="5" fill="#2563eb" fill-opacity="0.22"/>
+  <rect x="156" y="400" width="18" height="60" rx="5" fill="#2563eb" fill-opacity="0.28"/>
+  <rect x="186" y="410" width="18" height="50" rx="5" fill="#2563eb" fill-opacity="0.22"/>
+  <rect x="216" y="384" width="18" height="76" rx="5" fill="#7c3aed" fill-opacity="0.3"/>
+  <rect x="246" y="374" width="18" height="86" rx="5" fill="#fb923c" fill-opacity="0.34"/>
+
+  <!-- a field of dots -->
+  <rect x="40" y="560" width="160" height="130" fill="url(#dots)"/>
+
+  <!-- a checklist card -->
+  <rect x="150" y="740" width="180" height="140" rx="22" fill="#ffffff" fill-opacity="0.74" stroke="#7c3aed" stroke-opacity="0.22" stroke-width="2"/>
+  <rect x="172" y="768" width="18" height="18" rx="5" fill="#22c55e" fill-opacity="0.24"/>
+  <path d="M176 777 L180 781 L187 772" stroke="#15803d" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="202" y="772" width="100" height="9" rx="4.5" fill="#7c3aed" fill-opacity="0.18"/>
+  <rect x="172" y="802" width="18" height="18" rx="5" fill="#22c55e" fill-opacity="0.24"/>
+  <path d="M176 811 L180 815 L187 806" stroke="#15803d" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="202" y="806" width="80" height="9" rx="4.5" fill="#7c3aed" fill-opacity="0.14"/>
+  <rect x="172" y="836" width="18" height="18" rx="5" stroke="#7c3aed" stroke-opacity="0.3" stroke-width="2"/>
+  <rect x="202" y="840" width="92" height="9" rx="4.5" fill="#7c3aed" fill-opacity="0.12"/>
+
+  <!-- small sparkles -->
+  <path d="M70 250 L75 264 L89 269 L75 274 L70 288 L65 274 L51 269 L65 264 Z" fill="#fb923c" fill-opacity="0.3"/>
+  <path d="M90 960 L94 970 L104 974 L94 978 L90 988 L86 978 L76 974 L86 970 Z" fill="#2563eb" fill-opacity="0.22"/>
+  <circle cx="300" cy="1010" r="44" stroke="#2563eb" stroke-opacity="0.12" stroke-width="2"/>
+</svg>

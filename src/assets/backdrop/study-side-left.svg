@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="1100" viewBox="0 0 360 1100" fill="none">
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="2" fill="#2563eb" fill-opacity="0.2"/>
+    </pattern>
+    <linearGradient id="soft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60a5fa" stop-opacity="0.36"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0.26"/>
+    </linearGradient>
+  </defs>
+
+  <!-- rings and a soft disc, top left -->
+  <circle cx="20" cy="210" r="190" stroke="#2563eb" stroke-opacity="0.13" stroke-width="2"/>
+  <circle cx="20" cy="210" r="128" stroke="#2563eb" stroke-opacity="0.11" stroke-width="2"/>
+  <circle cx="20" cy="210" r="66" fill="url(#soft)"/>
+
+  <!-- a field of dots -->
+  <rect x="160" y="44" width="160" height="124" fill="url(#dots)"/>
+
+  <!-- an open book -->
+  <g transform="translate(120 360)">
+    <path d="M10 18 Q60 0 110 18 L110 118 Q60 100 10 118 Z" fill="#ffffff" fill-opacity="0.74" stroke="#2563eb" stroke-opacity="0.26" stroke-width="2"/>
+    <path d="M110 18 Q160 0 210 18 L210 118 Q160 100 110 118 Z" fill="#ffffff" fill-opacity="0.74" stroke="#2563eb" stroke-opacity="0.26" stroke-width="2"/>
+    <rect x="30" y="38" width="62" height="7" rx="3.5" fill="#2563eb" fill-opacity="0.24"/>
+    <rect x="30" y="56" width="50" height="7" rx="3.5" fill="#2563eb" fill-opacity="0.16"/>
+    <rect x="30" y="74" width="58" height="7" rx="3.5" fill="#2563eb" fill-opacity="0.16"/>
+    <rect x="128" y="38" width="62" height="7" rx="3.5" fill="#7c3aed" fill-opacity="0.22"/>
+    <rect x="128" y="56" width="44" height="7" rx="3.5" fill="#7c3aed" fill-opacity="0.15"/>
+    <rect x="128" y="74" width="56" height="7" rx="3.5" fill="#7c3aed" fill-opacity="0.15"/>
+  </g>
+
+  <!-- a pencil, slanted -->
+  <g transform="translate(46 600) rotate(-32)">
+    <rect x="0" y="0" width="150" height="22" rx="4" fill="#ffffff" fill-opacity="0.78" stroke="#2563eb" stroke-opacity="0.28" stroke-width="2"/>
+    <rect x="0" y="0" width="22" height="22" rx="4" fill="#fb923c" fill-opacity="0.32"/>
+    <path d="M150 0 L178 11 L150 22 Z" fill="#ffffff" fill-opacity="0.78" stroke="#2563eb" stroke-opacity="0.28" stroke-width="2"/>
+    <path d="M168 7 L178 11 L168 15 Z" fill="#2563eb" fill-opacity="0.4"/>
+  </g>
+
+  <!-- an answer bubble with a tick -->
+  <rect x="60" y="760" width="190" height="96" rx="22" fill="#ffffff" fill-opacity="0.76" stroke="#2563eb" stroke-opacity="0.22" stroke-width="2"/>
+  <path d="M100 856 L86 888 L132 856 Z" fill="#ffffff" fill-opacity="0.76"/>
+  <circle cx="98" cy="808" r="16" fill="#22c55e" fill-opacity="0.2"/>
+  <path d="M90 808 L96 814 L107 801" stroke="#15803d" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="126" y="794" width="96" height="9" rx="4.5" fill="#2563eb" fill-opacity="0.2"/>
+  <rect x="126" y="814" width="70" height="9" rx="4.5" fill="#2563eb" fill-opacity="0.13"/>
+
+  <!-- small sparkles -->
+  <path d="M300 300 L305 314 L319 319 L305 324 L300 338 L295 324 L281 319 L295 314 Z" fill="#7c3aed" fill-opacity="0.22"/>
+  <path d="M250 980 L254 990 L264 994 L254 998 L250 1008 L246 998 L236 994 L246 990 Z" fill="#fb923c" fill-opacity="0.3"/>
+  <rect x="30" y="950" width="120" height="96" fill="url(#dots)"/>
+</svg>

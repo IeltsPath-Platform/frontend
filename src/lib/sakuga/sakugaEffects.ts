@@ -20,6 +20,8 @@ interface SakugaFx {
   shards: (x: number, y: number, o?: Record<string, number>) => void
   lines: (x: number, y: number, o?: Record<string, number>) => void
   ring: (x: number, y: number, o?: Record<string, number>) => void
+  burst: (x: number, y: number, o?: Record<string, number>) => void
+  slash: (x: number, y: number, o?: Record<string, number | string>) => void
 }
 
 declare global {
@@ -120,6 +122,46 @@ export function settle(el: Element | null): void {
     try {
       const c = fx.at(el)
       fx.puff(c.x, c.y, { size: 6, n: 3, life: 0.4 })
+    } catch {
+      // Decoration only.
+    }
+  })
+}
+
+/** Spark colour of each badge tier, the same as the medal art (bronze, silver, gold, platinum, legend). */
+const TIER_SPARK = ['#d98a4e', '#8a97ad', '#f5b700', '#2f9e9a', '#7c3aed'] as const
+
+/**
+ * Plays the celebration of a badge of {@code tier} (1 to 5) around {@code el}: a bronze badge gets a few ticks, and
+ * each tier above adds one more beat, up to a starburst with a slash and a second wave for a legend.
+ */
+export function celebrateTier(el: Element | null, tier: number): void {
+  if (!el) return
+  const level = Math.min(5, Math.max(1, Math.round(tier)))
+  void load().then((fx) => {
+    if (!fx || !el.isConnected) return
+    try {
+      const c = fx.at(el)
+      const col = TIER_SPARK[level - 1]
+      fx.ticks(c.x, c.y - 8, { dir: -Math.PI / 2, n: 4 + level, r: 22 + level * 3, len: 10 + level * 2, fan: 0.6, life: 0.45 })
+      fx.kira(c.x + 26, c.y - 22, { r: 7 + level, col })
+      if (level >= 2) fx.ring(c.x, c.y + 26, { rx: 34 + level * 6, ry: 9, life: 0.5 })
+      if (level >= 3) {
+        fx.shards(c.x, c.y - 4, { n: 6 + level * 2, speed: 150 + level * 20, size: 4, life: 0.7 })
+        fx.later(100, () => fx.kira(c.x - 28, c.y - 16, { r: 8, col: TIER_SPARK[2] }))
+      }
+      if (level >= 4) {
+        fx.burst(c.x, c.y, { r: 30 + level * 4, spikes: 11, life: 0.32 })
+        fx.later(160, () => fx.kira(c.x + 4, c.y - 40, { r: 9, col }))
+      }
+      if (level >= 5) {
+        fx.slash(c.x + 10, c.y - 6, { len: 90, ang: -0.6, life: 0.4, thick: 12, col })
+        fx.later(240, () => {
+          fx.lines(c.x, c.y, { n: 10, len: 36, spread: 30, life: 0.3 })
+          fx.kira(c.x - 36, c.y + 6, { r: 10, col: TIER_SPARK[2] })
+          fx.kira(c.x + 38, c.y + 2, { r: 7, col })
+        })
+      }
     } catch {
       // Decoration only.
     }

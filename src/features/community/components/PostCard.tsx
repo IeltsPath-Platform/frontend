@@ -3,8 +3,11 @@ import { Link } from 'react-router-dom'
 import { Ban, Share2 } from 'lucide-react'
 import type { CommunityPost, PublicProfile } from '../api/communityApi'
 import { describeShare } from '../lib/shareCardContent'
-import { celebrate, preloadSakuga, settle } from '@/lib/sakuga/sakugaEffects'
+import { celebrate, celebrateTier, preloadSakuga, settle } from '@/lib/sakuga/sakugaEffects'
+import { BadgeMedal } from './BadgeMedal'
+import { CommunityAvatar } from './CommunityAvatar'
 import { CommunityIcon } from './CommunityIcon'
+import { badgeLook, TIER_NAMES } from '../lib/badgeTiers'
 import {
   CHEER_REACTIONS,
   REACTION_META,
@@ -14,14 +17,7 @@ import {
 } from '../utils/communityFormat'
 
 function Avatar({ person, className = '' }: { person?: PublicProfile | null; className?: string }) {
-  const name = person?.displayName ?? 'Học viên IELTSPath'
-  return (
-    <span className={`community-avatar ${className}`.trim()} aria-hidden="true">
-      {person?.avatarUrl?.startsWith('https://')
-        ? <img src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />
-        : name.slice(0, 1).toUpperCase()}
-    </span>
-  )
+  return <CommunityAvatar name={person?.displayName ?? 'Học viên IELTSPath'} url={person?.avatarUrl} className={className} />
 }
 
 /** "<Tên> và nhiều người khác đã thích" with the avatars of the latest reactors. */
@@ -53,6 +49,7 @@ export interface PostCardProps {
 export function PostCard({ post, currentUserId, onReaction, onFollowAuthor, onBlockAuthor, onShareLink }: PostCardProps) {
   const isOwner = post.authorId === currentUserId
   const card = describeShare(post.share)
+  const badge = post.share?.type === 'BADGE' ? badgeLook(post.share.code) : null
   const heart = REACTION_META.HEART
   const heartCount = post.reactionCounts.HEART ?? 0
 
@@ -95,11 +92,18 @@ export function PostCard({ post, currentUserId, onReaction, onFollowAuthor, onBl
         )}
       </header>
 
-      <div className={`community-share-card community-share-card--${card.tone}`}>
-        <p className="community-share-text">{card.text}</p>
-        <div className="community-share-art" aria-hidden="true">
-          {card.big ? <span className="community-share-big">{card.big}</span> : null}
-          <CommunityIcon name={card.icon} size={52} className="community-share-icon" />
+      <div className={`community-share-card community-share-card--${card.tone}${badge ? ` is-tier-${badge.tier}` : ''}`}>
+        <div className="community-share-copy">
+          <p className="community-share-text">{card.text}</p>
+          {badge ? <span className="community-share-tier">Huy hiệu {TIER_NAMES[badge.tier]}</span> : null}
+        </div>
+        <div className="community-share-art">
+          {card.big ? <span className="community-share-big" aria-hidden="true">{card.big}</span> : null}
+          {badge && post.share ? (
+            <button type="button" className="community-share-medal" aria-label="Xem hiệu ứng huy hiệu" onClick={(event) => celebrateTier(event.currentTarget, badge.tier)}>
+              <BadgeMedal code={post.share.code} size={58} plate={false} />
+            </button>
+          ) : <CommunityIcon name={card.icon} size={52} className="community-share-icon" />}
         </div>
       </div>
 
