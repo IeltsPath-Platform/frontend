@@ -10,6 +10,8 @@ const { api } = vi.hoisted(() => ({ api: {
   updateMailPreferences: vi.fn((learning: boolean) => Promise.resolve({ learning })),
 } }))
 vi.mock('../api/communityApi', () => ({ communityApi: api }))
+const session = vi.hoisted(() => ({ roles: ['CUSTOMER'] as string[] }))
+vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => session }))
 
 const defaults = [
   { eventType: 'community.post-commented.v1', enabled: true },
@@ -24,6 +26,7 @@ describe('NotificationPreferencesPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    session.roles = ['CUSTOMER']
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       unobserve() {}
@@ -38,18 +41,19 @@ describe('NotificationPreferencesPage', () => {
       <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
     </Routes></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Tùy chọn thông báo' })).toBeInTheDocument()
-    // Five community switches plus the learning-email switch.
-    expect(screen.getAllByRole('switch')).toHaveLength(6)
-    const comments = screen.getByRole('switch', { name: 'Bình luận bài viết' })
-    expect(comments).toBeChecked()
-    fireEvent.click(comments)
-    await waitFor(() => expect(api.updateNotificationPreference).toHaveBeenCalledWith('community.post-commented.v1', false))
-    expect(comments).not.toBeChecked()
+    // Two community switches plus the learning-email switch.
+    expect(screen.getAllByRole('switch')).toHaveLength(3)
+    const reactions = screen.getByRole('switch', { name: 'Cảm xúc với thẻ thành tích' })
+    expect(reactions).toBeChecked()
+    fireEvent.click(reactions)
+    await waitFor(() => expect(api.updateNotificationPreference).toHaveBeenCalledWith('community.post-reacted.v1', false))
+    expect(reactions).not.toBeChecked()
     expect(screen.getByRole('heading', { name: 'Học viên' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Giám khảo' })).not.toBeInTheDocument()
   })
 
   it('groups examiner notification preferences separately while keeping one learning mail switch', async () => {
+    session.roles = ['EXAMINER']
     api.notificationPreferences.mockResolvedValue([
       ...defaults,
       { eventType: 'assessment.grading-requested.v1', enabled: true },
@@ -66,11 +70,44 @@ describe('NotificationPreferencesPage', () => {
     </Routes></MemoryRouter>)
 
     expect(await screen.findByRole('heading', { name: 'Giám khảo' })).toBeInTheDocument()
-    expect(screen.getAllByRole('switch')).toHaveLength(14)
+    expect(screen.getAllByRole('switch')).toHaveLength(11)
     expect(screen.getAllByRole('switch', { name: /email học tập/i })).toHaveLength(1)
     expect(screen.getByRole('switch', { name: 'Từ vựng đến hạn ôn' })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Premium sắp hết hạn' })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Đã có kết quả bài thi' })).toBeInTheDocument()
+  })
+
+  it('hides the grading-queue reminders from a learner and leaves them out of the count', async () => {
+    api.notificationPreferences.mockResolvedValue([
+      ...defaults,
+      { eventType: 'assessment.grading-requested.v1', enabled: true },
+      { eventType: 'assessment.grading-due-soon.v1', enabled: false },
+    ])
+    render(<MemoryRouter initialEntries={['/notifications/preferences']}><Routes>
+      <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
+    </Routes></MemoryRouter>)
+
+    expect(await screen.findByRole('switch', { name: 'Cảm xúc với thẻ thành tích' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Giám khảo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Bài viết cần chấm' })).not.toBeInTheDocument()
+    expect(screen.getByText('2/2 đang bật')).toBeInTheDocument()
+  })
+
+  it('never shows the retired comment switches, even when an older server still lists them', async () => {
+    api.notificationPreferences.mockResolvedValue([
+      { eventType: 'community.post-commented.v1', enabled: true },
+      { eventType: 'community.comment-replied.v1', enabled: true },
+      { eventType: 'community.comment-mentioned.v1', enabled: true },
+      ...defaults,
+    ])
+    render(<MemoryRouter initialEntries={['/notifications/preferences']}><Routes>
+      <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
+    </Routes></MemoryRouter>)
+
+    expect(await screen.findByRole('switch', { name: 'Cảm xúc với thẻ thành tích' })).toBeInTheDocument()
+    expect(screen.queryByText(/bình luận/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Khác' })).not.toBeInTheDocument()
+    expect(screen.getByText('2/2 đang bật')).toBeInTheDocument()
   })
 
   it('lists the answer to a report of an AI result with the learner notices, under its own name, and saves its switch', async () => {
@@ -86,8 +123,8 @@ describe('NotificationPreferencesPage', () => {
     expect(screen.getByRole('heading', { name: 'Học viên' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Khác' })).not.toBeInTheDocument()
     expect(screen.getByText('Khi giám khảo trả lời báo cáo kết quả AI bạn đã gửi.')).toBeInTheDocument()
-    // Five community switches, the answer, and the learning-email switch.
-    expect(screen.getAllByRole('switch')).toHaveLength(7)
+    // Two community switches, the answer, and the learning-email switch.
+    expect(screen.getAllByRole('switch')).toHaveLength(4)
 
     fireEvent.click(answer)
     await waitFor(() => expect(api.updateNotificationPreference).toHaveBeenCalledWith('AI_RESULT_REPORT_RESOLVED', false))

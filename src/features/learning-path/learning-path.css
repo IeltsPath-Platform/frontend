@@ -4778,3 +4778,7 @@ a.lp-step__row:hover {
 .lp-result-essay > summary::-webkit-details-marker { display: none; }
 .lp-result-essay[open] > summary svg { transform: rotate(180deg); }
 .lp-result-essay .wr-page { margin-top: .75rem; }
+
+.lp-badge__share {
+  margin-top: 0.5rem;
+}

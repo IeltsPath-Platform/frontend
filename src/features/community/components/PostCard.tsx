@@ -1,139 +1,89 @@
-import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, Bookmark, Edit3, Flag, MessageCircle, Trash2 } from 'lucide-react'
-import type { CommunityPost } from '../api/communityApi'
-import { ReactionPicker } from './ReactionPicker'
-import { ReactionSummary } from './ReactionSummary'
+import { Ban, Share2 } from 'lucide-react'
+import type { CommunityPost, PublicProfile } from '../api/communityApi'
+import { describeShare } from '../lib/shareCardContent'
+import { celebrate, preloadSakuga, settle } from '@/lib/sakuga/sakugaEffects'
+import { CommunityIcon } from './CommunityIcon'
 import {
-  CATEGORY_LABELS,
-  CATEGORY_STYLES,
-  safeVideoEmbed,
+  CHEER_REACTIONS,
+  REACTION_META,
+  formatRelativeTime,
+  totalReactions,
   type ReactionType,
 } from '../utils/communityFormat'
-import { getComposerBackground } from './composerBackgrounds'
-import { isUploadedVideo } from '../utils/mediaHostPolicy'
 
-function PostImage({ url, index, onClick }: { url: string; index: number; onClick: (url: string) => void }) {
-  const [failed, setFailed] = useState(false)
+function Avatar({ person, className = '' }: { person?: PublicProfile | null; className?: string }) {
+  const name = person?.displayName ?? 'Học viên IELTSPath'
   return (
-    <button type="button" onClick={() => onClick(url)} aria-label={`Phóng to ảnh đính kèm ${index + 1}`}>
-      {failed ? <span className="community-image-fallback" role="img" aria-label={`Ảnh ${index + 1} không tải được`}>Không thể tải ảnh</span> : <img src={url} alt={`Ảnh đính kèm bài viết ${index + 1}`} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
-    </button>
+    <span className={`community-avatar ${className}`.trim()} aria-hidden="true">
+      {person?.avatarUrl?.startsWith('https://')
+        ? <img src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />
+        : name.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
+/** "<Tên> và nhiều người khác đã thích" with the avatars of the latest reactors. */
+function ReactorsLine({ post }: { post: CommunityPost }) {
+  const [first] = post.recentReactors
+  if (!first) return null
+  const others = totalReactions(post.reactionCounts) > 1
+  return (
+    <p className="community-reactors">
+      <span className="community-reactors-avatars">
+        {post.recentReactors.map((person) => <Avatar key={person.id} person={person} className="community-reactors-avatar" />)}
+      </span>
+      <span>{first.displayName}{others ? ' và nhiều người khác' : ''} đã thích</span>
+    </p>
   )
 }
 
 export interface PostCardProps {
   post: CommunityPost
   currentUserId?: string | null
-  isCommentsOpen: boolean
-  onToggleComments: (postId: string) => void
+  /** Sets, switches or (when the viewer's own reaction is clicked again) removes the viewer's reaction. */
   onReaction: (post: CommunityPost, type: ReactionType) => void
-  onToggleBookmark: (post: CommunityPost) => void
-  onEditPost: (post: CommunityPost) => void
-  onDeletePost: (postId: string) => void
   onFollowAuthor: (authorId: string, currentFollowing: boolean) => void
-  onOpenReport: (target: { type: 'POST' | 'COMMENT'; id: string }) => void
-  /** Blocks the post's author; omitted where blocking is not offered. */
+  /** Blocks the card's author; omitted where blocking is not offered. */
   onBlockAuthor?: (post: CommunityPost) => void
-  onImageClick: (url: string) => void
-  /** The post the learner just published or saved; it slides in and is briefly highlighted. */
-  isFresh?: boolean
-  children?: ReactNode
+  onShareLink: (post: CommunityPost) => void
 }
 
-export function PostCard({
-  post,
-  currentUserId,
-  isCommentsOpen,
-  onToggleComments,
-  onReaction,
-  onToggleBookmark,
-  onEditPost,
-  onDeletePost,
-  onFollowAuthor,
-  onOpenReport,
-  onBlockAuthor,
-  onImageClick,
-  isFresh = false,
-  children,
-}: PostCardProps) {
+export function PostCard({ post, currentUserId, onReaction, onFollowAuthor, onBlockAuthor, onShareLink }: PostCardProps) {
   const isOwner = post.authorId === currentUserId
-  const categoryStyle = CATEGORY_STYLES[post.category] ?? {
-    bg: '#F2F4F7',
-    text: '#344054',
-    border: '#D0D5DD',
-  }
-  const categoryLabel = CATEGORY_LABELS[post.category] ?? post.category
-  const formattedDate = new Date(post.createdAt).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const card = describeShare(post.share)
+  const heart = REACTION_META.HEART
+  const heartCount = post.reactionCounts.HEART ?? 0
 
-  const bgConfig = getComposerBackground(post.background)
-  const isBackgroundPost = Boolean(bgConfig && post.imageUrls.length === 0 && !post.videoUrl)
+  useEffect(() => { preloadSakuga() }, [])
+
+  /** Giving a reaction pops its icon and throws an impact effect; taking it back only puffs. */
+  const react = (event: MouseEvent<HTMLButtonElement>, type: ReactionType) => {
+    const button = event.currentTarget
+    if (post.myReaction === type) {
+      settle(button)
+    } else {
+      const icon = button.querySelector('.community-reaction-icon')
+      icon?.classList.remove('is-popping')
+      void (icon as HTMLElement | null)?.offsetWidth // restart the pop when the same button is clicked again
+      icon?.classList.add('is-popping')
+      celebrate(button, type)
+    }
+    onReaction(post, type)
+  }
 
   return (
-    <article className={`community-post${isFresh ? ' is-fresh' : ''}`} key={post.id}>
-      {/* Post Author Header */}
+    <article className="community-post community-share-post">
       <header className="community-post-author">
-        <div className="community-avatar" aria-hidden="true">
-          {(post.author?.displayName ?? 'H').slice(0, 1).toUpperCase()}
-        </div>
-
+        <Avatar person={post.author} />
         <div className="community-post-author-meta">
-          <div className="community-author-top-row">
-            <Link to={`/community/users/${post.authorId}`} className="community-author-name">
-              {post.author?.displayName ?? 'Học viên IELTSPath'}
-            </Link>
-            {post.targetBand != null && (
-              <span className="community-band-badge" title={`Mục tiêu IELTS ${post.targetBand}`}>
-                Target {post.targetBand}
-              </span>
-            )}
-          </div>
-          <div className="community-author-sub-row">
-            <span
-              className="community-category-pill"
-              style={{
-                backgroundColor: categoryStyle.bg,
-                color: categoryStyle.text,
-                borderColor: categoryStyle.border,
-              }}
-            >
-              {categoryLabel}
-            </span>
-            <span className="community-dot-separator" aria-hidden="true">·</span>
-            <time dateTime={post.createdAt} className="community-post-time">
-              {formattedDate}
-            </time>
-          </div>
+          <Link to={`/community/users/${post.authorId}`} className="community-author-name">
+            {post.author?.displayName ?? 'Học viên IELTSPath'}
+          </Link>
+          <time dateTime={post.createdAt} className="community-post-time">{formatRelativeTime(post.createdAt)}</time>
         </div>
-
-        {/* Nút hành động tác giả hoặc theo dõi */}
-        {isOwner ? (
-          <div className="community-owner-actions">
-            <button
-              type="button"
-              aria-label="Sửa bài viết"
-              title="Sửa bài viết"
-              onClick={() => onEditPost(post)}
-            >
-              <Edit3 size={17} />
-            </button>
-            <button
-              type="button"
-              aria-label="Xóa bài viết"
-              title="Xóa bài viết"
-              onClick={() => onDeletePost(post.id)}
-            >
-              <Trash2 size={17} />
-            </button>
-          </div>
-        ) : (
+        {!isOwner && (
           <button
             type="button"
             className="community-follow"
@@ -145,124 +95,54 @@ export function PostCard({
         )}
       </header>
 
-      {/* Post Content */}
-      {post.title && <h2 className="community-post-title">{post.title}</h2>}
-      {isBackgroundPost && bgConfig ? (
-        <div
-          className="community-post-background-box"
-          style={{
-            background: bgConfig.gradient,
-            color: bgConfig.textColor,
-            textShadow: bgConfig.textShadow,
-          }}
-        >
-          <p className="community-post-background-text">{post.body}</p>
+      <div className={`community-share-card community-share-card--${card.tone}`}>
+        <p className="community-share-text">{card.text}</p>
+        <div className="community-share-art" aria-hidden="true">
+          {card.big ? <span className="community-share-big">{card.big}</span> : null}
+          <CommunityIcon name={card.icon} size={52} className="community-share-icon" />
         </div>
-      ) : (
-        <p className="community-post-body">{post.body}</p>
-      )}
+      </div>
 
-      {/* Images Lightbox */}
-      {post.imageUrls.length > 0 && (
-        <div className={`community-images community-images-${Math.min(post.imageUrls.length, 4)}`}>
-          {post.imageUrls.map((url, index) => <PostImage key={url} url={url} index={index} onClick={onImageClick} />)}
-        </div>
-      )}
+      <ReactorsLine post={post} />
 
-      {/* Video Embed */}
-      {post.videoUrl && (
-        safeVideoEmbed(post.videoUrl) ? (
-          <div className="community-video">
-            <iframe
-              src={safeVideoEmbed(post.videoUrl) ?? undefined}
-              title="Video trong bài viết"
-              loading="lazy"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              referrerPolicy="no-referrer"
-              allowFullScreen
-            />
-          </div>
-        ) : isUploadedVideo(post.videoUrl) ? (
-          <div className="community-video"><video src={post.videoUrl} controls preload="metadata" aria-label="Video trong bài viết" /></div>
-        ) : (
-          <p>
-            <a
-              className="community-media-link"
-              href={post.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Mở video đính kèm ↗
-            </a>
-          </p>
-        )
-      )}
-
-      {/* Dòng tóm tắt tổng số cảm xúc (chỉ hiển thị khi tổng > 0) */}
-      <ReactionSummary reactionCounts={post.reactionCounts} />
-
-      {/* Footer thanh hành động: ReactionPicker Facebook-style, Bình luận, Lưu, Báo cáo */}
       <footer className="community-post-footer">
-        {/* Nút cảm xúc duy nhất với hover popup Facebook-style */}
-        <ReactionPicker
-          postId={post.id}
-          myReaction={post.myReaction}
-          onSelectReaction={(type) => onReaction(post, type)}
-        />
-
-        {/* Nút bình luận */}
         <button
           type="button"
-          className="community-action-btn community-comment-btn"
-          aria-expanded={isCommentsOpen}
-          aria-label={`${post.commentCount} Bình luận`}
-          onClick={() => onToggleComments(post.id)}
+          className={`community-action-btn community-heart-btn${post.myReaction === 'HEART' ? ' is-active' : ''}`}
+          aria-pressed={post.myReaction === 'HEART'}
+          aria-label={heart.label}
+          onClick={(event) => react(event, 'HEART')}
         >
-          <MessageCircle size={18} />
-          <span className="community-btn-text">
-            <span className="community-btn-count">{post.commentCount}</span>
-            <span className="community-btn-word"> Bình luận</span>
-          </span>
+          <CommunityIcon name={heart.icon} size={20} className="community-reaction-icon" />
+          <span className="community-btn-count">{heartCount}</span>
         </button>
-
-        {/* Nút Lưu / Bỏ lưu */}
-        <button
-          type="button"
-          className={`community-action-btn community-save-btn ${post.bookmarkedByMe ? 'is-bookmarked' : ''}`}
-          aria-pressed={post.bookmarkedByMe}
-          aria-label={post.bookmarkedByMe ? 'Đã lưu bài viết' : 'Lưu bài viết'}
-          onClick={() => onToggleBookmark(post)}
-        >
-          <Bookmark size={18} fill={post.bookmarkedByMe ? 'currentColor' : 'none'} />
-          <span className="community-btn-text">{post.bookmarkedByMe ? 'Đã lưu' : 'Lưu'}</span>
+        {CHEER_REACTIONS.map((type) => {
+          const meta = REACTION_META[type]
+          const count = post.reactionCounts[type] ?? 0
+          return (
+            <button
+              key={type}
+              type="button"
+              className={`community-action-btn community-cheer-btn${post.myReaction === type ? ' is-active' : ''}`}
+              aria-pressed={post.myReaction === type}
+              onClick={(event) => react(event, type)}
+            >
+              <CommunityIcon name={meta.icon} size={18} className="community-reaction-icon" /> {meta.label}
+              {count > 0 && <span className="community-btn-count">{count}</span>}
+            </button>
+          )
+        })}
+        <button type="button" className="community-action-btn community-share-btn" onClick={() => onShareLink(post)}>
+          <Share2 size={16} aria-hidden="true" />
+          <span className="community-btn-text">Chia sẻ ra ngoài</span>
         </button>
-
-        {/* Nút Báo cáo (chỉ hiện cho người không phải chủ bài) */}
-        {!isOwner && (
-          <button
-            type="button"
-            className="community-action-btn community-report-btn"
-            onClick={() => onOpenReport({ type: 'POST', id: post.id })}
-          >
-            <Flag size={16} />
-            <span className="community-btn-text">Báo cáo</span>
-          </button>
-        )}
         {!isOwner && onBlockAuthor && (
-          <button
-            type="button"
-            className="community-action-btn community-report-btn"
-            onClick={() => onBlockAuthor(post)}
-          >
-            <Ban size={16} />
+          <button type="button" className="community-action-btn community-report-btn" onClick={() => onBlockAuthor(post)}>
+            <Ban size={16} aria-hidden="true" />
             <span className="community-btn-text">Chặn</span>
           </button>
         )}
       </footer>
-
-      {/* Phần bình luận lồng vào đây */}
-      {children}
     </article>
   )
 }
-

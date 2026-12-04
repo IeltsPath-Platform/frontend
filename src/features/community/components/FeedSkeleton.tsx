@@ -1,6 +1,6 @@
 export function FeedSkeleton() {
   return (
-    <div className="community-feed-skeleton" aria-label="Đang tải bài viết" aria-busy="true">
+    <div className="community-feed-skeleton" aria-label="Đang tải bảng tin" aria-busy="true">
       {[1, 2, 3].map((index) => (
         <article key={index} className="community-post community-skeleton-post">
           <header className="community-post-author">

@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { feedPathForScope, type FeedScope } from '../utils/feedNavigation'
 
-type Props = { activeScope: FeedScope; category?: string; query?: string }
+type Props = { activeScope: FeedScope }
 
-export function CommunityFeedTabs({ activeScope, category, query }: Props) {
+export function CommunityFeedTabs({ activeScope }: Props) {
   return <nav className="community-feed-tabs" aria-label="Loại bảng tin">
-    <Link to={feedPathForScope('ALL', category, query)} aria-current={activeScope === 'ALL' ? 'page' : undefined}>Tất cả</Link>
-    <Link to={feedPathForScope('FOLLOWING', category, query)} aria-current={activeScope === 'FOLLOWING' ? 'page' : undefined}>Đang theo dõi</Link>
+    <Link to={feedPathForScope('ALL')} aria-current={activeScope === 'ALL' ? 'page' : undefined}>Tất cả</Link>
+    <Link to={feedPathForScope('FOLLOWING')} aria-current={activeScope === 'FOLLOWING' ? 'page' : undefined}>Đang theo dõi</Link>
   </nav>
 }
