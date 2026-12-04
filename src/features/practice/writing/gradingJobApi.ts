@@ -24,8 +24,20 @@ export const myGradingJobSchema = z.object({
   /** The examiner's band and when they finished; only there once the job is COMPLETED. */
   band: z.number().nullish(),
   completedAt: z.string().nullish(),
+  /** When an open Mentor review is closed by the system if nobody grades it; absent for an exam attempt and once closed. */
+  cancelAt: z.string().nullish(),
+  /** True when the system closed the review because nobody graded it, as opposed to the learner giving it up. */
+  autoCancelled: z.boolean().default(false),
+  /** True once the learner, told the examiner is late, chose to keep waiting: the request is then not closed for lack of an answer. */
+  keptWaiting: z.boolean().default(false),
 })
 export type MyGradingJob = z.infer<typeof myGradingJobSchema>
+
+/** A moment of a job (its deadline, when it is closed) as the learner reads it; null when there is none or it is not a date. */
+export function formatJobMoment(iso: string | null | undefined) {
+  const date = iso ? new Date(iso) : null
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('vi-VN') : null
+}
 
 export async function getMyGradingJobs(signal?: AbortSignal) {
   return z.array(myGradingJobSchema).parse(await apiRequest<unknown>('/api/assessments/grading-jobs/mine', { auth: true, signal }))
@@ -34,6 +46,13 @@ export async function getMyGradingJobs(signal?: AbortSignal) {
 /** The learner's job for a Practice or Lesson essay, found by the review id; null when there is none. */
 export async function findJobOfReview(reviewSubmissionId: string, signal?: AbortSignal) {
   return (await getMyGradingJobs(signal)).find((job) => job.reviewSubmissionId === reviewSubmissionId) ?? null
+}
+
+/** Tells the server the learner keeps waiting for the late examiner, so the request is not cancelled for lack of an answer. */
+export async function keepWaiting(jobId: string) {
+  return myGradingJobSchema.parse(await apiRequest<unknown>(`/api/assessments/grading-jobs/${z.guid().parse(jobId)}/keep-waiting`, {
+    auth: true, method: 'POST',
+  }))
 }
 
 /** Replaces the examiner of a late job. The learner keeps the Premium credit already spent: nothing more is charged. */

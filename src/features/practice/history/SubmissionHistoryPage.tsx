@@ -1,21 +1,23 @@
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
-import { ExaminerReviewsList } from '../writing/ExaminerReviewsList'
 import { HistoryPane } from './HistoryPane'
-import { loadAiResultReportHistory, loadBankHistory, loadCourseHistory, loadFreeHistory, loadKnowledgeHistory, loadPlacementHistory } from './historyLoaders'
+import {
+  createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadCourseHistory, loadKnowledgeHistory, loadPlacementHistory,
+  type HistoryFilter,
+} from './historyLoaders'
 import './submission-history.css'
 
 
-export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'teacher' | 'placement' | 'ai-reports'
+export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement' | 'ai-reports'
 export type PracticeSkillKey = 'listening' | 'reading' | 'writing' | 'speaking'
 
 const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'course', label: 'Trong khóa học' },
   { key: 'practice', label: 'Luyện tập 4 kỹ năng' },
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
-  { key: 'teacher', label: 'Bài giáo viên đã chấm' },
   { key: 'placement', label: 'Thi đầu vào' },
   { key: 'ai-reports', label: 'Báo cáo kết quả AI' },
 ]
@@ -26,18 +28,54 @@ const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
   { key: 'speaking', label: 'Speaking' },
 ]
 
+const FILTERS: ReadonlyArray<{ key: HistoryFilter; label: string }> = [
+  { key: 'ALL', label: 'Tất cả' },
+  { key: 'GRADED', label: 'Đã chấm' },
+  { key: 'PENDING', label: 'Chưa chấm' },
+]
+/** The filter lives in the address as `?status=graded` or `?status=pending`; no filter shows everything. */
+const filterFromParam = (value: string | null): HistoryFilter => (value === 'graded' ? 'GRADED' : value === 'pending' ? 'PENDING' : 'ALL')
+const filterToParam = (filter: HistoryFilter) => (filter === 'GRADED' ? 'graded' : 'pending')
+
 const isTab = (value: string | null): value is HistoryTab => TABS.some((tab) => tab.key === value)
 const isSkill = (value: string | null): value is PracticeSkillKey => SKILLS.some((skill) => skill.key === value)
 
-/** Loads the practice bank list of a skill: Listening and Reading from Assessment, Writing and Speaking from Learning. */
-function loadPractice(skill: PracticeSkillKey, page: number) {
-  if (skill === 'listening') return loadBankHistory('LISTENING', page)
-  if (skill === 'reading') return loadBankHistory('READING', page)
-  return loadFreeHistory(skill === 'writing' ? 'WRITING' : 'SPEAKING', page)
+/** Writing and Speaking have answers a teacher grades, so their lists can be filtered by graded or not. */
+const hasTeacher = (skill: PracticeSkillKey) => skill === 'writing' || skill === 'speaking'
+
+/** Listening and Reading come from Assessment; Writing and Speaking from Learning, joined with the teacher's work. */
+function loaderFor(skill: PracticeSkillKey, filter: HistoryFilter) {
+  if (skill === 'listening') return (page: number) => loadBankHistory('LISTENING', page)
+  if (skill === 'reading') return (page: number) => loadBankHistory('READING', page)
+  return createFreeLoader(skill === 'writing' ? 'WRITING' : 'SPEAKING', filter)
 }
 
-function PracticeHistory({ skill, onSkill }: { skill: PracticeSkillKey; onSkill: (skill: PracticeSkillKey) => void }) {
+/** One list of a skill under one filter. It is keyed by both, so its loader (which remembers where its pages ended) is made once. */
+function PracticeList({ skill, filter }: { skill: PracticeSkillKey; filter: HistoryFilter }) {
   const label = SKILLS.find((item) => item.key === skill)?.label ?? ''
+  const [load] = useState(() => loaderFor(skill, filter))
+  const empty = filter === 'GRADED'
+    ? { title: `Chưa có bài ${label} nào được chấm`, description: 'Bài được chấm xong sẽ hiện ở đây. Chọn "Tất cả" để xem cả những bài đang chờ chấm.' }
+    : filter === 'PENDING'
+      ? { title: `Không có bài ${label} nào đang chờ chấm`, description: 'Bài vừa nộp hoặc vừa gửi giáo viên sẽ hiện ở đây cho tới khi được chấm.' }
+      : { title: `Bạn chưa nộp bài ${label} nào`, description: `Các bài ${label} bạn làm trong mục Luyện tập 4 kỹ năng sẽ hiện ở đây.` }
+  return (
+    <HistoryPane
+      paneKey={`practice:${skill}:${filter}`}
+      label={`Bài ${label} đã nộp`}
+      load={load}
+      empty={{ ...empty, actionLabel: `Đến danh mục ${label}`, to: `/practice-tests?skill=${skill}` }}
+    />
+  )
+}
+
+function PracticeHistory({ skill, filter, onSkill, onFilter }: {
+  skill: PracticeSkillKey
+  filter: HistoryFilter
+  onSkill: (skill: PracticeSkillKey) => void
+  onFilter: (filter: HistoryFilter) => void
+}) {
+  const shown: HistoryFilter = hasTeacher(skill) ? filter : 'ALL'
   return (
     <>
       <div className="sh-skills" role="group" aria-label="Chọn kỹ năng">
@@ -45,37 +83,40 @@ function PracticeHistory({ skill, onSkill }: { skill: PracticeSkillKey; onSkill:
           <button aria-pressed={skill === item.key} className="sh-skill" key={item.key} onClick={() => onSkill(item.key)} type="button">{item.label}</button>
         ))}
       </div>
-      <HistoryPane
-        key={skill}
-        paneKey={`practice:${skill}`}
-        label={`Bài ${label} đã nộp`}
-        load={(page) => loadPractice(skill, page)}
-        empty={{
-          title: `Bạn chưa nộp bài ${label} nào`,
-          description: `Các bài ${label} bạn làm trong mục Luyện tập 4 kỹ năng sẽ hiện ở đây.`,
-          actionLabel: `Đến danh mục ${label}`,
-          to: `/practice-tests?skill=${skill}`,
-        }}
-      />
+      {hasTeacher(skill) ? (
+        <div className="sh-filters" role="group" aria-label="Lọc theo trạng thái chấm">
+          <span className="sh-filters__label">Trạng thái</span>
+          {FILTERS.map((item) => (
+            <button aria-pressed={shown === item.key} className="sh-filter" key={item.key} onClick={() => onFilter(item.key)} type="button">{item.label}</button>
+          ))}
+        </div>
+      ) : null}
+      <PracticeList filter={shown} key={`${skill}:${shown}`} skill={skill} />
     </>
   )
 }
 
 /**
- * What the learner submitted: inside a course, in free practice of the four skills, the essays a teacher graded and the placement tests,
- * and the reports sent against an AI result. The tab and
- * the skill live in the address (`?tab=` and `?skill=`), so a line's result page returns to the list the learner left.
- * {@code defaultTab} is the tab shown when the address names none; the old address of the teacher list opens its own tab.
+ * What the learner submitted: inside a course, in free practice of the four skills (where Writing and Speaking answers graded by a
+ * teacher are listed with the rest, and can be filtered by graded or not), the placement tests, and the reports sent against an AI
+ * result. The tab, the skill and the filter live in the address (`?tab=`, `?skill=` and `?status=`), so a line's result page returns
+ * to the list the learner left. {@code defaultTab} and {@code defaultSkill} are what is shown when the address names none; the old
+ * address of the teacher list opens the Writing list.
  */
-export function SubmissionHistoryPage({ defaultTab = 'course' }: { defaultTab?: HistoryTab }) {
+export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'reading' }: { defaultTab?: HistoryTab; defaultSkill?: PracticeSkillKey }) {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const skillParam = params.get('skill')
-  const tab = isTab(tabParam) ? tabParam : defaultTab
-  const skill = isSkill(skillParam) ? skillParam : 'reading'
+  // The tab of the essays a teacher graded no longer exists: its old address opens the Writing list.
+  const legacyTeacher = tabParam === 'teacher'
+  const tab = legacyTeacher ? 'practice' : isTab(tabParam) ? tabParam : defaultTab
+  const skill = legacyTeacher ? 'writing' : isSkill(skillParam) ? skillParam : defaultSkill
+  const filter = filterFromParam(params.get('status'))
 
   const open = (next: HistoryTab) => setParams(next === defaultTab ? {} : { tab: next }, { replace: true })
   const openSkill = (next: PracticeSkillKey) => setParams({ tab: 'practice', skill: next }, { replace: true })
+  const openFilter = (next: HistoryFilter) =>
+    setParams(next === 'ALL' ? { tab: 'practice', skill } : { tab: 'practice', skill, status: filterToParam(next) }, { replace: true })
 
   return (
     <div className="wr-page wl-page lp-root">
@@ -108,7 +149,7 @@ export function SubmissionHistoryPage({ defaultTab = 'course' }: { defaultTab?: 
               }}
             />
           )}
-          {tab === 'practice' && <PracticeHistory onSkill={openSkill} skill={skill} />}
+          {tab === 'practice' && <PracticeHistory filter={filter} onFilter={openFilter} onSkill={openSkill} skill={skill} />}
           {tab === 'knowledge' && (
             <HistoryPane
               key="knowledge"
@@ -123,7 +164,6 @@ export function SubmissionHistoryPage({ defaultTab = 'course' }: { defaultTab?: 
               }}
             />
           )}
-          {tab === 'teacher' && <ExaminerReviewsList />}
           {tab === 'ai-reports' && (
             <HistoryPane
               key="ai-reports"

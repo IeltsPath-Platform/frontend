@@ -7,7 +7,7 @@ import { useApiResource } from '@/features/learning-path/lib/useApiResource'
 import { getExaminer } from './examinerApi'
 import { listExaminerReviews } from './examinerReviewsApi'
 import { TeacherCard } from './ExaminerList'
-import { getMyGradingJobs } from './gradingJobApi'
+import { formatJobMoment, getMyGradingJobs } from './gradingJobApi'
 import type { JobState } from './gradingJobApi'
 import { LateExaminerNotice } from './LateExaminerNotice'
 import '../reading/reading-workspace.css'
@@ -35,10 +35,7 @@ const TITLES: Partial<Record<JobState, string>> & { WAITING: string } = {
   CANCELLED: 'Đã hủy yêu cầu chấm bài',
 }
 
-const deadlineText = (iso: string | null | undefined) => {
-  const date = iso ? new Date(iso) : null
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleString('vi-VN') : null
-}
+const AUTO_CANCELLED_TEXT = 'Giáo viên chưa chấm và bạn không làm gì trong 48 giờ sau thông báo quá hạn nên yêu cầu đã tự hủy. Lượt giáo viên chấm đã được hoàn lại, bạn có thể gửi lại bài cho một giáo viên khác.'
 
 /**
  * One job waiting for an examiner, opened from the notice that the examiner is late. It works for every source (a Practice
@@ -86,8 +83,11 @@ export function GradingJobPage() {
             {job.state !== 'OVERDUE' && (
               <section className="wr-card" aria-label="Trạng thái chấm bài">
                 <header><h2>Trạng thái chấm bài</h2></header>
-                <p>{STATE_TEXT[job.state]}</p>
-                {job.state === 'WAITING' && deadlineText(job.deadline) && <p>Hạn chấm: {deadlineText(job.deadline)}</p>}
+                <p>{job.state === 'CANCELLED' && job.autoCancelled ? AUTO_CANCELLED_TEXT : STATE_TEXT[job.state]}</p>
+                {job.state === 'WAITING' && formatJobMoment(job.deadline) && <p>Hạn chấm: {formatJobMoment(job.deadline)}</p>}
+                {job.state === 'WAITING' && formatJobMoment(job.cancelAt) && (
+                  <p className="ww-muted">Nếu quá hạn mà bạn không đổi giáo viên hay hủy yêu cầu, yêu cầu sẽ tự hủy vào khoảng {formatJobMoment(job.cancelAt)} và lượt chấm được hoàn lại.</p>
+                )}
                 {/* Only a way forward is offered: the result when it is graded, the list when it was cancelled. While it waits, the page checks again by itself. */}
                 {finishedReviewId && (
                   <div className="wr-actions">

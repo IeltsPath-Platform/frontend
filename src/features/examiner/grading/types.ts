@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { bandSchema } from '@/features/admin/examiner-review/types'
+import { speakingDetailSchema } from '@/features/practice/speaking/speakingNotes'
 
 /** One job in the examiner's own queue. The learner is never part of it: grading is blind. */
 export const gradingEntrySchema = z.object({
@@ -91,6 +92,8 @@ export const completionSchema = z.object({
   errorCodes: z.array(z.string().min(1)),
   feedback: z.string().trim().min(1),
   annotations: z.array(annotationSchema).max(200),
+  /** Speaking only: notes pinned to a moment, a comment and a model answer per question, and the structured summary. */
+  speakingDetail: speakingDetailSchema.optional(),
 })
 
 /** What a draft may hold: anything the examiner had filled in so far. A band that was not chosen yet is null. */
@@ -99,6 +102,7 @@ export const draftPayloadSchema = z.object({
   criteria: z.array(z.object({ criterion: z.string(), band: z.number().nullish(), comment: z.string().nullish() })).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),
+  speakingDetail: speakingDetailSchema.nullish(),
 })
 export const draftSchema = z.object({ payload: z.unknown(), savedAt: z.string() })
 
@@ -111,3 +115,27 @@ export type Annotation = z.infer<typeof annotationSchema>
 export type Completion = z.infer<typeof completionSchema>
 export type DraftPayload = z.infer<typeof draftPayloadSchema>
 export type Draft = z.infer<typeof draftSchema>
+
+/** One answer of a Speaking job as the examiner sees it. The storage key never leaves the server: `index` asks for a signed URL. */
+export const speakingRecordingSchema = z.object({
+  index: z.int().nonnegative(),
+  partNo: z.int().nonnegative(),
+  questionNo: z.int().nonnegative(),
+  question: z.string(),
+  durationMs: z.number().nonnegative(),
+})
+
+/** What the examiner of a Speaking job reads: the test and the questions answered, in the order they were answered. */
+export const gradingSpeakingSchema = z.object({
+  jobId: z.guid(),
+  attemptId: z.guid().nullish(),
+  prompt: z.string().nullish(),
+  source: z.string().nullish(),
+  recordings: z.array(speakingRecordingSchema),
+})
+
+/** A short-lived address to listen to one answer. */
+export const recordingUrlSchema = z.object({ url: z.string().min(1), expiresInSeconds: z.number() })
+
+export type SpeakingRecording = z.infer<typeof speakingRecordingSchema>
+export type GradingSpeaking = z.infer<typeof gradingSpeakingSchema>

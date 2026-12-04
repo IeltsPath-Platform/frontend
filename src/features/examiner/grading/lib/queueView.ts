@@ -66,5 +66,3 @@ export function viewCompleted(items: readonly CompletedItem[], { source, search 
   return items.filter((item) =>
     (source === '' || (item.source ?? '') === source) && (needle === '' || jobCode(item.jobId).slice(1).includes(needle)))
 }
-
-export const pageCount =(total: number) => Math.max(1, Math.ceil(total / QUEUE_PAGE_SIZE))

@@ -161,13 +161,17 @@ describe('SpeakingReviewPage', () => {
       expect(await screen.findByRole('button', { name: 'Tiếp tục' })).toBeDisabled()
     })
 
-    it('shows a learner with enough points the cost and what will be left, with no grader to choose', async () => {
+    it('asks who grades, closes the teacher for a learner without Premium, and shows the AI cost and what will be left', async () => {
       recordAll()
       wallet.checkAccess.mockResolvedValue({ balance: 12, subscription: null })
       renderReview()
 
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
 
+      expect(await screen.findByText('Chọn cách chấm bài')).toBeInTheDocument()
+      expect(screen.getByText('Cần gói Premium để gửi giáo viên chấm.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: /Chấm bằng AI/ }))
       await screen.findByRole('checkbox')
       const dialog = screen.getByRole('dialog')
       expect(within(dialog).getByText(/Speaking · Part 1, Part 2/)).toBeInTheDocument()
@@ -175,7 +179,6 @@ describe('SpeakingReviewPage', () => {
       expect(within(dialog).getByText('12 point')).toBeInTheDocument()
       expect(within(dialog).getByText(`${12 - SERVER_TERMS.pointCost} point`)).toBeInTheDocument()
       expect(screen.queryByText('Chọn cách chấm bài')).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Chọn giáo viên' })).not.toBeInTheDocument()
     })
 
     it('offers no grading and guesses no price when terms fail, and keeps all recordings', async () => {
@@ -186,8 +189,9 @@ describe('SpeakingReviewPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
 
       const dialog = await screen.findByRole('dialog')
-      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Chưa tải được điều khoản chấm.')
-      expect(within(dialog).queryByRole('button', { name: /Chấm bài/ })).not.toBeInTheDocument()
+      expect(await within(dialog).findAllByText('Chưa tải được thông tin chấm bài. Hãy thử lại sau.')).toHaveLength(2)
+      expect(within(dialog).getByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: 'Chưa khả dụng' })).toBeDisabled()
       expect(within(dialog).queryByText(/\d+ point/)).not.toBeInTheDocument()
       expect(sender.send).not.toHaveBeenCalled()
       expect(getRecording('pv', `${PART_1}-q0`)).not.toBeNull()
@@ -203,8 +207,11 @@ describe('SpeakingReviewPage', () => {
       wallet.checkAccess.mockResolvedValue({ balance: 30, subscription: null })
       renderReview()
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
-      await within(await screen.findByRole('dialog')).findByRole('alert')
-      await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+      await within(await screen.findByRole('dialog')).findAllByText('Chưa tải được thông tin chấm bài. Hãy thử lại sau.')
+      await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+      // Going on again reads the terms again.
+      await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Chấm bằng AI/ }))
 
       await screen.findByRole('checkbox')
       const dialog = screen.getByRole('dialog')
@@ -224,11 +231,12 @@ describe('SpeakingReviewPage', () => {
       wallet.checkAccess.mockResolvedValue({ balance: 30, subscription: null })
       renderReview()
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
-      await within(await screen.findByRole('dialog')).findByRole('alert')
-      await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+      await within(await screen.findByRole('dialog')).findAllByText('Chưa tải được thông tin chấm bài. Hãy thử lại sau.')
+      await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
 
-      expect(await screen.findByText(/Chấm Speaking bằng AI hiện chưa được bật/)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Chấm bài/ })).not.toBeInTheDocument()
+      expect(await screen.findByText('Chấm Speaking bằng AI hiện chưa khả dụng.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Chưa khả dụng' })).toBeDisabled()
       expect(sender.send).not.toHaveBeenCalled()
     })
 
@@ -257,6 +265,7 @@ describe('SpeakingReviewPage', () => {
       wallet.checkAccess.mockResolvedValue({ balance, subscription: null })
       renderReview()
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Chấm bằng AI/ }))
       await screen.findByRole('checkbox')
       return screen.getByRole('dialog')
     }
@@ -402,6 +411,7 @@ describe('SpeakingReviewPage', () => {
       renderReview()
 
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Chấm bằng AI · 7 point/ }))
 
       await userEvent.click(await screen.findByRole('checkbox'))
       await userEvent.click(screen.getByRole('button', { name: /Chấm bài · 7 point/ }))
@@ -415,6 +425,9 @@ describe('SpeakingReviewPage', () => {
       renderReview()
 
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+      // A Premium learner could also pick a teacher (no credit is left here, so it is closed); the AI costs no points.
+      expect(await screen.findByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: /Chấm bằng AI/ }))
 
       expect(await screen.findByRole('button', { name: 'Chấm bài' })).toBeDisabled()
       const dialog = screen.getByRole('dialog')
@@ -433,6 +446,8 @@ describe('SpeakingReviewPage', () => {
       renderReview()
 
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+      expect(await screen.findByText('Cần gói Premium để gửi giáo viên chấm.')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /Chấm bằng AI/ }))
 
       expect(await screen.findByText(`−${SERVER_TERMS.pointCost} point`)).toBeInTheDocument()
     })
@@ -443,6 +458,7 @@ describe('SpeakingReviewPage', () => {
       renderReview()
 
       await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Nạp point để AI chấm/ }))
       const dialog = await screen.findByRole('dialog')
       expect(within(dialog).getByText('Bạn chưa đủ point để chấm bài')).toBeInTheDocument()
       expect(within(dialog).getByText(`${SERVER_TERMS.pointCost - 2} point`)).toBeInTheDocument()

@@ -7,7 +7,7 @@ import { finishSpeakingTiming, markSpeakingGradeReady, noteSpeakingPoll } from '
 /** A grade usually lands within the first half minute, so the first polls are quick and a long wait is checked less often. */
 const POLL_STEPS_MS = [4000, 4000, 4000, 4000, 4000, 8000, 8000, 8000, 15000]
 const pollDelay = (polls: number) => POLL_STEPS_MS[Math.min(polls, POLL_STEPS_MS.length - 1)]
-const TERMINAL = new Set(['GRADED', 'NEEDS_EXAMINER', 'ABANDONED'])
+const TERMINAL = new Set(['GRADED', 'NEEDS_EXAMINER', 'ABANDONED', 'AWAITING_EXAMINER'])
 
 export interface SpeakingSubmissionResultState {
   submission: SpeakingSubmission | null

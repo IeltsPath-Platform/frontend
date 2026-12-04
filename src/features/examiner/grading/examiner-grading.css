@@ -132,3 +132,44 @@
 
 /* The overall band is shown, not chosen: the number the four criteria add up to. */
 .eg-overall { min-width: 4.5rem; padding: 4px 14px; border-radius: 10px; background: var(--adm-surface); border: 1px solid var(--adm-border); color: var(--adm-accent-strong); font-size: 2rem; font-weight: 800; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* The answers of a Speaking job: one card per question with its player. */
+.eg-recordings { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.eg-recording { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--adm-border); border-left: 4px solid var(--adm-accent); border-radius: 3px; background: var(--adm-surface-2); }
+.eg-recording__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eg-recording__head .adm-badge { border-radius: 3px; border-color: var(--adm-accent-strong); background: var(--adm-accent-strong); color: #fff; }
+.eg-recording__head .adm-muted { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--adm-accent-strong); }
+.eg-recording audio { width: 100%; }
+
+/* Left pane of a Speaking job: flat blocks with a coloured edge instead of rounded cards inside rounded cards. */
+.eg-listen { display: grid; gap: 12px; min-width: 0; }
+.eg-listen .adm-card { padding: 14px 16px; border-radius: 4px; }
+.eg-listen .adm-card h2 { color: var(--adm-accent-strong); font-size: 1.05rem; }
+.eg-listen > .adm-card:first-child { border-color: transparent; border-left: 4px solid var(--adm-accent-strong); background: var(--adm-accent-soft); }
+.eg-listen__recordings { border-top: 3px solid var(--adm-accent-strong); }
+.eg-listen__hint { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid var(--adm-warn); border-radius: 2px; background: rgb(224 138 18 / 10%); font-size: .88rem; line-height: 1.5; color: var(--adm-text); }
+
+/* A recording with its notes and the comment for its question (Speaking). */
+.eg-recording audio { width: 100%; }
+.eg-note-add { justify-self: start; }
+.eg-note-form { display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--adm-accent); border-radius: 3px; background: var(--adm-accent-soft); }
+.eg-note-form__at { margin: 0; }
+.eg-note-form__cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.eg-chip[aria-pressed="true"] { background: #123ab5; border-color: #123ab5; color: #fff; }
+.eg-notes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.eg-notes li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: start; gap: 8px; padding: 6px 0; border-top: 1px solid #e3e7ef; }
+.eg-notes__at { min-width: 44px; padding: 1px 8px; border: 1px solid var(--adm-accent); border-radius: 3px; background: var(--adm-surface); color: var(--adm-accent-strong); font: inherit; font-weight: 700; cursor: pointer; }
+.eg-notes__text { min-width: 0; overflow-wrap: anywhere; }
+.eg-field { display: grid; gap: 4px; }
+.eg-field > span { font-weight: 600; font-size: 0.92rem; }
+.eg-summary { display: grid; gap: 12px; }
+
+/* The examiner's spoken model answer for one question: the player when a take exists, then the record, re-record and delete buttons. */
+.eg-model { display: grid; gap: 8px; }
+.eg-model__player { display: grid; gap: 6px; }
+.eg-model audio { width: 100%; }
+
+/* The learner's answer: the player takes the width and the two 5-second buttons sit beside it. */
+.eg-recording__player { display: flex; align-items: center; gap: 6px; }
+.eg-recording__player audio { flex: 1 1 auto; min-width: 0; width: auto; }
+.eg-skip { flex: none; min-height: 40px; padding: 0 10px; font-variant-numeric: tabular-nums; }

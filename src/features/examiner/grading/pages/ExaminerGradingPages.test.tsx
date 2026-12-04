@@ -1,16 +1,36 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
+import { mockIntersectionObserver } from '@/test/intersection'
 import { GradedReviewPage } from './GradedReviewPage'
 import { SpeakingGradingPage } from './SpeakingGradingPage'
 import { WritingGradingPage } from './WritingGradingPage'
-import { WritingQueuePage } from './WritingQueuePage'
+import { GradingJobRedirect } from './GradingJobRedirect'
+import { SpeakingQueuePage, WritingQueuePage } from './WritingQueuePage'
 
 const EXAMINER = '20000000-0000-4000-8000-0000000000e1'
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userId: '20000000-0000-4000-8000-0000000000e1' }) }))
 
+/** jsdom has no microphone: a take "finishes" the moment the button is pressed, as if the examiner had spoken and stopped. */
+vi.mock('@/features/practice/hooks/useAudioRecorder', async () => {
+  const { useState } = await import('react')
+  type Saved = { blob: Blob; durationSeconds: number; silent: boolean; inputName: string }
+  return {
+    useAudioRecorder: ({ onSaved }: { onSaved?: (saved: Saved) => void } = {}) => {
+      const [status, setStatus] = useState<'idle' | 'recorded'>('idle')
+      return {
+        status, elapsedSeconds: 0, levels: [], recordingUrl: status === 'recorded' ? 'blob:take' : null, errorMessage: '', isPlayingBack: false,
+        silent: false, inputName: '', inputs: [], inputId: '',
+        startRecording: async () => { setStatus('recorded'); onSaved?.({ blob: new Blob(['x'], { type: 'audio/webm' }), durationSeconds: 5, silent: false, inputName: '' }) },
+        stopRecording: () => undefined, playRecording: async () => undefined, stopPlayback: () => undefined, selectInput: () => undefined,
+      }
+    },
+  }
+})
+
 const jobId = '10000000-0000-4000-8000-000000000001'
+const MODEL_KEY = `model-answer/${'20000000-0000-4000-8000-0000000000e1'}/6f1c2b9e-3a4d-4e5f-8a7b-9c0d1e2f3a4b.webm`
 const otherJob = '10000000-0000-4000-8000-000000000002'
 const ESSAY = 'The figure have rose dramatically. Business led in 2010.'
 
@@ -55,7 +75,10 @@ function show(path = '/examiner/grading/writing', state?: unknown) {
     <Route path="/examiner/grading/writing" element={<WritingQueuePage />} />
     <Route path="/examiner/grading/writing/:jobId" element={<WritingGradingPage />} />
     <Route path="/examiner/grading/writing/:jobId/review" element={<GradedReviewPage />} />
-    <Route path="/examiner/grading/speaking" element={<SpeakingGradingPage />} />
+    <Route path="/examiner/grading/job/:jobId" element={<GradingJobRedirect />} />
+    <Route path="/examiner" element={<p>Trang chủ giám khảo</p>} />
+    <Route path="/examiner/grading/speaking" element={<SpeakingQueuePage />} />
+    <Route path="/examiner/grading/speaking/:jobId" element={<SpeakingGradingPage />} />
   </Routes><Location /></MemoryRouter>)
 }
 const setup = () => { calls.length = 0; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); setAccessToken('test-access-token'); window.localStorage.clear() }
@@ -248,18 +271,30 @@ describe('WritingQueuePage', () => {
     expect(rowsOfTable()[0]).toHaveTextContent('Còn 2 ngày')
   })
 
-  it('pages the list ten jobs at a time', async () => {
-    const many = Array.from({ length: 12 }, (_, index) => entry({ id: `10000000-0000-4000-8000-00000000${String(1000 + index)}`, waitSeconds: 1000 + index }))
-    queueServer({ queued: many })
-    show()
+  it('shows ten jobs first and ten more each time the list is scrolled to its end', async () => {
+    const observer = mockIntersectionObserver()
+    try {
+      const many = Array.from({ length: 25 }, (_, index) => entry({ id: `10000000-0000-4000-8000-00000000${String(1000 + index)}`, waitSeconds: 1000 + index }))
+      queueServer({ queued: many })
+      const { container } = show()
 
-    expect(await screen.findByText('Hiển thị 10 / 12 · Trang 1 / 2')).toBeInTheDocument()
-    expect(rowsOfTable()).toHaveLength(10)
-    fireEvent.click(screen.getByRole('button', { name: 'Sau ›' }))
-    expect(screen.getByText('Hiển thị 2 / 12 · Trang 2 / 2')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sau ›' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: '‹ Trước' }))
-    expect(rowsOfTable()).toHaveLength(10)
+      expect(await screen.findByText('Đang hiện 10 / 25 bài')).toBeInTheDocument()
+      expect(rowsOfTable()).toHaveLength(10)
+      expect(screen.queryByRole('button', { name: 'Sau ›' })).not.toBeInTheDocument()
+
+      const end = container.querySelector('.adm-infinite__sentinel')!
+      await waitFor(() => expect(observer.isObserved(end)).toBe(true))
+      act(() => observer.intersect(end))
+      expect(await screen.findByText('Đang hiện 20 / 25 bài')).toBeInTheDocument()
+      expect(rowsOfTable()).toHaveLength(20)
+
+      act(() => observer.intersect(end))
+      expect(await screen.findByText('Đang hiện 25 / 25 bài')).toBeInTheDocument()
+      expect(rowsOfTable()).toHaveLength(25)
+      expect(screen.getByText('Đã hiện tất cả 25 bài.')).toBeInTheDocument()
+    } finally {
+      observer.reset()
+    }
   })
 
   it('has no pause control: the daily limit is enforced when a learner picks the examiner', async () => {
@@ -340,11 +375,262 @@ describe('GradedReviewPage', () => {
   })
 })
 
-describe('SpeakingGradingPage', () => {
-  it('says Speaking grading is not open yet', () => {
-    show('/examiner/grading/speaking')
+describe('GradingJobRedirect: where a notice about one job leads', () => {
+  beforeEach(setup)
+  afterEach(teardown)
+
+  it('opens the Speaking queue for a Speaking job and the Writing queue for a Writing job', async () => {
+    queueServer({ queued: [entry({ skill: 'SPEAKING', task: null }), entry({ id: otherJob })] })
+    show(`/examiner/grading/job/${jobId}`)
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/examiner/grading/speaking'))
     expect(screen.getByRole('heading', { name: 'Chấm Speaking' })).toBeInTheDocument()
-    expect(screen.getByText('Chấm Speaking chưa mở')).toBeInTheDocument()
+    cleanup()
+
+    queueServer({ queued: [entry({ skill: 'SPEAKING', task: null }), entry({ id: otherJob })] })
+    show(`/examiner/grading/job/${otherJob}`)
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/examiner/grading/writing'))
+    expect(screen.getByRole('heading', { name: 'Hàng đợi chấm bài' })).toBeInTheDocument()
+  })
+
+  it('leads to the examiner home when the job is no longer open', async () => {
+    queueServer({ queued: [entry({ id: otherJob })] })
+    show(`/examiner/grading/job/${thirdJob}`)
+
+    expect(await screen.findByText('Trang chủ giám khảo')).toBeInTheDocument()
+  })
+
+  it('says so, with a way to try again, when the jobs cannot be read', async () => {
+    backend(() => json({ message: 'down' }, 503))
+    show(`/examiner/grading/job/${jobId}`)
+
+    expect(await screen.findByRole('button', { name: /Thử lại/ })).toBeInTheDocument()
+  })
+})
+
+describe('SpeakingQueuePage', () => {
+  beforeEach(setup)
+  afterEach(teardown)
+
+  it('lists only the Speaking jobs and opens each on the Speaking grading screen', async () => {
+    queueServer({ queued: [entry({ skill: 'SPEAKING', task: null }), entry({ id: otherJob })] })
+    show('/examiner/grading/speaking')
+
+    expect(await screen.findByRole('link', { name: 'Chấm bài' })).toHaveAttribute('href', `/examiner/grading/speaking/${jobId}`)
+    const rows = rowsOfTable()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('Speaking')
+    expect(rows[0]).not.toHaveTextContent('Writing')
+  })
+
+  it('says there is nothing to grade yet', async () => {
+    queueServer()
+    show('/examiner/grading/speaking')
+
+    expect(await screen.findByText('Chưa có bài Speaking nào chờ bạn chấm')).toBeInTheDocument()
+  })
+})
+
+describe('SpeakingGradingPage', () => {
+  beforeEach(setup)
+  afterEach(teardown)
+
+  const speakingJob = (overrides = {}) => ({
+    jobId, attemptId: null, attemptItemId: null, prompt: 'Part 1: Hometown', essay: null, task: null, rubric: null, source: 'PRACTICE', skill: 'SPEAKING',
+    recordings: [{ index: 0, partNo: 1, questionNo: 1, question: 'Do you work or study?', durationMs: 12000 }], ...overrides,
+  })
+  function speakingServer({ draft = null as unknown, complete = () => json(null, 204) }: { draft?: unknown; complete?: () => Response } = {}) {
+    backend(({ path, method }) => {
+      if (path.endsWith('/claim')) return json(entry({ status: 'PROCESSING', skill: 'SPEAKING' }))
+      if (path.endsWith('/essay')) return json(speakingJob())
+      if (path.endsWith('/draft') && method === 'GET') return draft ? json({ payload: draft, savedAt: '2026-12-02T09:00:00Z' }) : json(null, 204)
+      if (path.endsWith('/draft')) return json(null, 204)
+      if (path.endsWith('/recordings/0/url')) return json({ url: 'https://signed.example/a.wav', expiresInSeconds: 900 })
+      if (path.endsWith('/model-answers') && method === 'POST') return json({ mediaReference: MODEL_KEY, contentType: 'audio/webm', sizeBytes: 1 }, 201)
+      if (path.endsWith('/model-answer-url')) return json({ url: 'https://signed.example/model.webm', expiresInSeconds: 900 })
+      if (path.endsWith('/human-review') && method === 'POST') return complete()
+      return json({})
+    })
+  }
+
+  /** The player at a moment, since jsdom plays nothing. */
+  function playerAt(seconds: number) {
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: () => seconds, set: () => undefined })
+    HTMLMediaElement.prototype.pause = vi.fn()
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined)
+  }
+
+  async function gradeFourCriteria() {
+    for (const label of ['Fluency & Coherence', 'Lexical Resource', 'Grammatical Range & Accuracy', 'Pronunciation']) {
+      fireEvent.change(screen.getByLabelText(`Band ${label}`), { target: { value: '6.5' } })
+      fireEvent.change(screen.getByLabelText(`Nhận xét ${label}`), { target: { value: 'Ổn.' } })
+    }
+  }
+
+  function writeSummary() {
+    fireEvent.change(screen.getByLabelText('Điểm mạnh'), { target: { value: 'Tự tin.' } })
+    fireEvent.change(screen.getByLabelText('Việc cần sửa trước 1'), { target: { value: 'Mở rộng câu trả lời' } })
+    fireEvent.change(screen.getByLabelText('Để lên band kế tiếp'), { target: { value: 'Thêm lý do và ví dụ.' } })
+  }
+
+  const posted = () => calls.find((call) => call.method === 'POST' && call.path.endsWith('/human-review'))!.body as {
+    band: number; feedback: string; criteria: { criterion: string }[]; annotations: unknown[]; errorCodes: unknown[]
+    speakingDetail: { notes: { recordingIndex: number; atMs: number; category: string; note: string; suggestion?: string }[]
+      questions: { recordingIndex: number; comment?: string; modelAnswerAudio?: string }[]
+      summary: { strengths: string; fixFirst: string[]; nextBand: string } }
+  }
+
+  it('shows the questions, plays an answer from a signed address and grades the four Speaking criteria with a summary', async () => {
+    speakingServer()
+    show(`/examiner/grading/speaking/${jobId}`)
+
+    expect(await screen.findByText('Do you work or study?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Nghe bản ghi/ }))
+    await waitFor(() => expect(screen.getByLabelText('Bản ghi Part 1, câu 1')).toHaveAttribute('src', 'https://signed.example/a.wav'))
+    expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeDisabled()
+    await gradeFourCriteria()
+    // The summary is what the learner reads first: without it the review cannot be completed.
+    expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeDisabled()
+    writeSummary()
+
+    expect(screen.getByLabelText('Band tổng')).toHaveTextContent('6.5')
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
+    const body = posted()
+    expect(body.band).toBe(6.5)
+    expect(body.criteria.map((item) => item.criterion)).toEqual(['FC', 'LR', 'GRA', 'PR'])
+    expect(body.annotations).toEqual([])
+    expect(body.errorCodes).toEqual([])
+    expect(body.speakingDetail.summary).toEqual({ strengths: 'Tự tin.', fixFirst: ['Mở rộng câu trả lời'], nextBand: 'Thêm lý do và ví dụ.' })
+    // The general feedback of the contract is written from the summary.
+    expect(body.feedback).toContain('Điểm mạnh\nTự tin.')
+    expect(body.feedback).toContain('1. Mở rộng câu trả lời')
+  })
+
+  it('pins a note to the moment the player is at, lists it, and sends it with the comment and the recorded model answer of the question', async () => {
+    speakingServer()
+    playerAt(12.5)
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+    expect(screen.getByRole('button', { name: /Ghi chú tại mốc hiện tại/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: /Nghe bản ghi/ }))
+    await screen.findByLabelText('Bản ghi Part 1, câu 1')
+
+    fireEvent.click(screen.getByRole('button', { name: /Ghi chú tại mốc hiện tại/ }))
+    expect(within(screen.getByRole('group', { name: 'Ghi chú mới' })).getByText('0:12')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Hãy viết ghi chú')
+    fireEvent.click(screen.getByRole('button', { name: 'Ngữ pháp' }))
+    fireEvent.change(screen.getByLabelText('Lỗi hoặc điểm cần lưu ý'), { target: { value: 'Thiếu chủ ngữ.' } })
+    fireEvent.change(screen.getByLabelText('Gợi ý sửa'), { target: { value: 'I work at a bank.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }))
+
+    expect(await screen.findByText(/Thiếu chủ ngữ./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ngữ pháp lúc 0:12/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Nhận xét câu này'), { target: { value: 'Câu trả lời quá ngắn.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thu giọng mẫu' }))
+    expect(await screen.findByLabelText('Giọng mẫu đã thu')).toBeInTheDocument()
+    await gradeFourCriteria()
+    writeSummary()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+
+    
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
+    const detail = posted().speakingDetail
+    expect(detail.notes).toEqual([{ recordingIndex: 0, atMs: 12500, category: 'GRAMMAR', note: 'Thiếu chủ ngữ.', suggestion: 'I work at a bank.' }])
+    expect(detail.questions).toEqual([{ recordingIndex: 0, comment: 'Câu trả lời quá ngắn.', modelAnswerAudio: MODEL_KEY }])
+    const upload = calls.find((call) => call.method === 'POST' && call.path.endsWith('/model-answers'))!
+    expect(upload.body).toBeInstanceOf(FormData)
+  })
+
+  it('moves the answer back or forward by five seconds, never before the start', async () => {
+    speakingServer()
+    let now = 12
+    const moves: number[] = []
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: () => now, set: (value: number) => { now = value; moves.push(value) } })
+    Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 15 })
+    HTMLMediaElement.prototype.pause = vi.fn()
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined)
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+    expect(screen.queryByRole('button', { name: 'Tiến 5 giây' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Nghe bản ghi/ }))
+    await screen.findByLabelText('Bản ghi Part 1, câu 1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lùi 5 giây' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lùi 5 giây' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lùi 5 giây' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tiến 5 giây' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tiến 5 giây' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tiến 5 giây' }))
+    expect(moves).toEqual([7, 2, 0, 5, 10, 15])
+  })
+
+  it('removes a note, and saves the notes and summary in the draft', async () => {
+    speakingServer()
+    playerAt(3)
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+    fireEvent.click(screen.getByRole('button', { name: /Nghe bản ghi/ }))
+    await screen.findByLabelText('Bản ghi Part 1, câu 1')
+    fireEvent.click(screen.getByRole('button', { name: /Ghi chú tại mốc hiện tại/ }))
+    fireEvent.change(screen.getByLabelText('Lỗi hoặc điểm cần lưu ý'), { target: { value: 'Ngập ngừng.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }))
+    expect(await screen.findByText('Ngập ngừng.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa ghi chú lúc 0:03' }))
+    expect(screen.queryByText('Ngập ngừng.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Ghi chú tại mốc hiện tại/ }))
+    fireEvent.change(screen.getByLabelText('Lỗi hoặc điểm cần lưu ý'), { target: { value: 'Phát âm âm cuối.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }))
+    fireEvent.change(screen.getByLabelText('Điểm mạnh'), { target: { value: 'Tự tin.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.path.endsWith('/draft'))).toBe(true))
+    const saved = calls.find((call) => call.method === 'PUT' && call.path.endsWith('/draft'))!.body as { speakingDetail: { notes: { note: string; category: string }[]; summary: { strengths: string } } }
+    expect(saved.speakingDetail.notes).toEqual([expect.objectContaining({ note: 'Phát âm âm cuối.', category: 'PRONUNCIATION' })])
+    expect(saved.speakingDetail.summary.strengths).toBe('Tự tin.')
+  })
+
+  it('brings back the notes, the comments and the summary of a saved draft', async () => {
+    speakingServer({
+      draft: {
+        band: null, criteria: [], feedback: '', annotations: [],
+        speakingDetail: {
+          notes: [{ recordingIndex: 0, atMs: 5000, category: 'VOCABULARY', note: 'Lặp từ nice.' }],
+          questions: [{ recordingIndex: 0, comment: 'Nháp nhận xét.', modelAnswerAudio: MODEL_KEY }],
+          summary: { strengths: 'Nháp điểm mạnh.', fixFirst: ['Nháp việc 1'], nextBand: 'Nháp band.' },
+        },
+      },
+    })
+    show(`/examiner/grading/speaking/${jobId}`)
+
+    expect(await screen.findByText('Lặp từ nice.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nhận xét câu này')).toHaveValue('Nháp nhận xét.')
+    // The take of the draft was made before the reload: it plays from a signed address, and can be recorded again or deleted.
+    expect(screen.getByRole('button', { name: 'Thu lại' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nghe giọng mẫu' }))
+    await waitFor(() => expect(screen.getByLabelText('Giọng mẫu đã thu')).toHaveAttribute('src', 'https://signed.example/model.webm'))
+    expect(calls.find((call) => call.path.endsWith('/model-answer-url'))!.query.get('key')).toBe(MODEL_KEY)
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bản thu' }))
+    expect(screen.getByRole('button', { name: 'Thu giọng mẫu' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Điểm mạnh')).toHaveValue('Nháp điểm mạnh.')
+    expect(screen.getByLabelText('Việc cần sửa trước 1')).toHaveValue('Nháp việc 1')
+    expect(screen.getByLabelText('Để lên band kế tiếp')).toHaveValue('Nháp band.')
+  })
+
+  it('rounds the overall band to the nearest half band', async () => {
+    speakingServer()
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+    const bands: Record<string, string> = { 'Fluency & Coherence': '6', 'Lexical Resource': '6', 'Grammatical Range & Accuracy': '6.5', Pronunciation: '7' }
+    for (const [label, value] of Object.entries(bands)) fireEvent.change(screen.getByLabelText(`Band ${label}`), { target: { value } })
+
+    expect(screen.getByLabelText('Band tổng')).toHaveTextContent('6.5')
   })
 })
 

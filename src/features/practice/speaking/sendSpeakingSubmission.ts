@@ -1,7 +1,8 @@
 import {
-  completeSpeakingSubmission, createLessonSpeakingSubmission, createSpeakingSubmission, uploadSpeakingRecording,
+  completeSpeakingSubmission, createLessonSpeakingSubmission, createSpeakingSubmission, sendSpeakingToExaminer,
+  uploadSpeakingRecording,
 } from './speakingPracticeApi'
-import type { SpeakingSubmission } from './speakingPracticeApi'
+import type { SpeakingGradingMode, SpeakingSubmission } from './speakingPracticeApi'
 import type { SavedRecording } from './speakingSession'
 import { beginSpeakingTiming, markSpeakingTiming, speakingTimingNow } from './speakingTiming'
 import { toWav16kMono, wavBytesFor } from './wavEncoder'
@@ -48,9 +49,17 @@ export function maxSecondsFor(maxBytes: number): number {
  * Sends the learner's answers for grading: opens the submission (the server checks the points first, so nothing is stored
  * when they are short), converts each recording to WAV and stores it, then completes the submission. Sending again with
  * the same {@code requestId} after a failure continues the same submission and skips what is already stored.
+ *
+ * With {@code gradingMode} EXAMINER (Premium) nothing is charged in points and the answers end by being handed to the chosen
+ * {@code examinerId} instead of being completed for the AI; sending again after "that examiner cannot take it" hands the same
+ * stored answers to another examiner.
  */
 export async function sendSpeakingSubmission(input: {
   requestId: string
+  /** The AI grades by default. */
+  gradingMode?: SpeakingGradingMode
+  /** Required with the EXAMINER grading mode: the examiner the learner chose. */
+  examinerId?: string
   /** A practice test of the catalog; leave out for the answer of a lesson's practice attempt (`attemptId`). */
   packageVersionId?: string
   partSectionIds?: string[]
@@ -72,7 +81,7 @@ export async function sendSpeakingSubmission(input: {
     ? await createLessonSpeakingSubmission(input.attemptId, { requestId: input.requestId, consent: true })
     : await createSpeakingSubmission({
       requestId: input.requestId, packageVersionId: input.packageVersionId ?? '', partSectionIds: input.partSectionIds ?? [],
-      consent: true,
+      consent: true, ...(input.gradingMode === 'EXAMINER' ? { gradingMode: 'EXAMINER' as const } : {}),
     })
   const pending = submission.recordings.filter((recording) => !recording.uploaded)
   const total = submission.recordings.length
@@ -91,6 +100,10 @@ export async function sendSpeakingSubmission(input: {
     input.onProgress?.({ done, total })
   }
   markSpeakingTiming(submission.id, 'uploaded')
+  if (input.gradingMode === 'EXAMINER') {
+    if (!input.examinerId) throw new Error('Vui lòng chọn giáo viên chấm bài.')
+    return sendSpeakingToExaminer(submission.id, input.examinerId)
+  }
   const completed = await completeSpeakingSubmission(submission.id)
   markSpeakingTiming(submission.id, 'completed')
   return completed

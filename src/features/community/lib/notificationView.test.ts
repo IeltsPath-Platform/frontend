@@ -10,9 +10,15 @@ describe('describeNotification', () => {
       .toEqual({ text: 'Giáo viên chưa chấm bài của bạn. Bạn có thể chờ tiếp hoặc đổi giáo viên', to: `/grading-jobs/${job}` })
   })
 
+  it('tells the learner the request was cancelled by itself and the credit is back, leading to the job', () => {
+    expect(describeNotification({ ...base, eventType: 'assessment.grading-cancelled.v1', gradingJobId: job }))
+      .toEqual({ text: 'Yêu cầu chấm bài đã tự hủy vì giáo viên không chấm kịp. Lượt chấm đã được hoàn lại cho bạn', to: `/grading-jobs/${job}` })
+  })
+
   it('reminds the examiner that a job will be late soon and leads to the queue, without naming the learner', () => {
     const view = describeNotification({ ...base, eventType: 'assessment.grading-due-soon.v1', gradingJobId: job })
-    expect(view.to).toBe('/examiner/grading/writing')
+    // The notice knows the job, not its skill: the examiner's screen finds the queue of Writing or Speaking.
+    expect(view.to).toBe(`/examiner/grading/job/${job}`)
     expect(view.text).toContain('sắp quá hạn')
   })
 
@@ -23,7 +29,11 @@ describe('describeNotification', () => {
 
   it('tells the examiner a learner chose them and leads to the queue, without naming the learner', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.grading-requested.v1', gradingJobId: job }))
-      .toEqual({ text: 'Có bài mới chờ bạn chấm (hạn 48 giờ)', to: '/examiner/grading/writing' })
+      .toEqual({ text: 'Có bài mới chờ bạn chấm (hạn 48 giờ)', to: `/examiner/grading/job/${job}` })
+  })
+
+  it('falls back to the Writing queue when a notice of the examiner has no job', () => {
+    expect(describeNotification({ ...base, eventType: 'assessment.grading-requested.v1', gradingJobId: null }).to).toBe('/examiner/grading/writing')
   })
 
   it('keeps the community notifications as they were', () => {

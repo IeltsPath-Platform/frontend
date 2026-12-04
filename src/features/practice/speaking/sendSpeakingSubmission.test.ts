@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   createSpeakingSubmission: vi.fn(),
   uploadSpeakingRecording: vi.fn(),
   completeSpeakingSubmission: vi.fn(),
+  sendSpeakingToExaminer: vi.fn(),
 }))
 const wav = vi.hoisted(() => ({ toWav16kMono: vi.fn() }))
 
@@ -42,6 +43,46 @@ describe('sendSpeakingSubmission', () => {
     wav.toWav16kMono.mockImplementation(async (blob: Blob) => new Blob([`wav:${await blob.text?.()}`], { type: 'audio/wav' }))
     api.completeSpeakingSubmission.mockResolvedValue({ ...submission(), status: 'QUEUED' })
     api.uploadSpeakingRecording.mockImplementation(async () => submission())
+  })
+
+  it('for a teacher opens an examiner submission and ends by handing it to the chosen examiner, not by completing it', async () => {
+    api.createSpeakingSubmission.mockResolvedValue(submission(slot('a')))
+    api.sendSpeakingToExaminer.mockResolvedValue({ ...submission(), status: 'AWAITING_EXAMINER' })
+
+    const result = await sendSpeakingSubmission({
+      requestId: 'req-1', packageVersionId: 'pv', partSectionIds: ['s'], recordings: [recording('a')], maxRecordingBytes: FIVE_MB,
+      gradingMode: 'EXAMINER', examinerId: 'examiner-1',
+    })
+
+    expect(api.createSpeakingSubmission).toHaveBeenCalledWith({
+      requestId: 'req-1', packageVersionId: 'pv', partSectionIds: ['s'], consent: true, gradingMode: 'EXAMINER',
+    })
+    expect(api.sendSpeakingToExaminer).toHaveBeenCalledWith('sub-1', 'examiner-1')
+    expect(api.completeSpeakingSubmission).not.toHaveBeenCalled()
+    expect(result.status).toBe('AWAITING_EXAMINER')
+  })
+
+  it('sends again to another examiner without storing the recordings a second time', async () => {
+    api.createSpeakingSubmission.mockResolvedValue(submission(slot('a', true)))
+    api.sendSpeakingToExaminer.mockResolvedValue({ ...submission(), status: 'AWAITING_EXAMINER' })
+
+    await sendSpeakingSubmission({
+      requestId: 'req-1', packageVersionId: 'pv', partSectionIds: ['s'], recordings: [recording('a')], maxRecordingBytes: FIVE_MB,
+      gradingMode: 'EXAMINER', examinerId: 'examiner-2',
+    })
+
+    expect(api.uploadSpeakingRecording).not.toHaveBeenCalled()
+    expect(api.sendSpeakingToExaminer).toHaveBeenCalledWith('sub-1', 'examiner-2')
+  })
+
+  it('does not hand an examiner submission over when no examiner was chosen', async () => {
+    api.createSpeakingSubmission.mockResolvedValue(submission(slot('a', true)))
+
+    await expect(sendSpeakingSubmission({
+      requestId: 'req-1', packageVersionId: 'pv', partSectionIds: ['s'], recordings: [recording('a')], maxRecordingBytes: FIVE_MB,
+      gradingMode: 'EXAMINER',
+    })).rejects.toThrow('Vui lòng chọn giáo viên')
+    expect(api.sendSpeakingToExaminer).not.toHaveBeenCalled()
   })
 
   it('opens the submission, stores each answer as WAV in order, then completes it', async () => {

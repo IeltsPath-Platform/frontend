@@ -8,11 +8,13 @@ import './speaking-send-dialog.css'
  * cannot be closed; once the server has them (`sent`) it says so, and going on leads to the grading. No time is counted
  * here: the only clock is the one of the grading screen that follows.
  */
-export function SpeakingSendDialog({ context, progress, sent, onContinue }: {
+export function SpeakingSendDialog({ context, progress, sent, byExaminer = false, onContinue }: {
   context: string
   progress: string
   /** The submission as the server took it; null while the answers are still being sent. */
   sent: { pointCost: number } | null
+  /** The answers go to the teacher the learner chose, not to the AI. */
+  byExaminer?: boolean
   onContinue: () => void
 }) {
   return (
@@ -25,6 +27,7 @@ export function SpeakingSendDialog({ context, progress, sent, onContinue }: {
           <DialogTitle className="ss-dialog__title">{sent ? 'Đã nhận bài' : 'Đang gửi bài'}</DialogTitle>
           <DialogDescription className="ss-dialog__description">
             {!sent ? 'Vui lòng giữ trang này mở trong lúc bản ghi được gửi lên.'
+              : byExaminer ? 'Bài đã được gửi cho giáo viên. Giáo viên có tối đa 48 giờ để chấm; bạn sẽ nhận thông báo khi có kết quả.'
               : sent.pointCost > 0 ? `Bài đã vào hàng chờ chấm. ${sent.pointCost} point chỉ bị trừ khi AI chấm xong.`
                 : 'Bài đã vào hàng chờ chấm. Kết quả sẽ xuất hiện ngay tại trang này.'}
           </DialogDescription>

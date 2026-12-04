@@ -10,6 +10,7 @@ import { PremiumPlansDialog } from '../components/PremiumPlansDialog'
 import { PronunciationBreakdown } from './PronunciationBreakdown'
 import { commentBlocks, splitComment, type CommentBlock } from './speakingCommentBlocks'
 import { parseWeakness, type WeaknessToken } from './speakingWeakness'
+import { SpeakingExaminerResult } from './SpeakingExaminerResult'
 import { SpeakingWaitingPanel } from './SpeakingWaitingPanel'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { useSpeakingSubmissionResult } from './useSpeakingSubmissionResult'
@@ -319,12 +320,14 @@ export function SpeakingResultScreen({ submissionId, justSent = false }: { submi
   const view = status === 'GRADED' && submission?.result ? parseSpeakingResult(submission.result) : null
   const working = status !== undefined && WORKING.has(status)
 
-  return <div className="sres-page">
+  // The answer of a teacher has its own, wider page with a soft background; the AI result keeps the flat one.
+  const teacher = status === 'AWAITING_EXAMINER'
+  return <div className={`sres-page${teacher ? ' sres-page--teacher' : ''}`}>
     <header className="sres-top">
       <Link className="sres-exit" to={CATALOG_PATH} aria-label="Về danh mục Speaking"><X size={16} aria-hidden="true" /></Link>
       <span><Mic size={16} aria-hidden="true" /> Bài luyện Speaking</span>
     </header>
-    <main className={`sres-main${view ? ' sres-main--graded' : ' sres-main--state'}`}>
+    <main className={`sres-main${view ? ' sres-main--graded' : ' sres-main--state'}${teacher ? ' sres-main--teacher' : ''}`}>
       <div className="sres-titlebar"><h1>Kết quả chấm bài</h1>{view && <p className="sres-done"><CheckCircle2 size={16} aria-hidden="true" /> Đã chấm xong</p>}</div>
       {/* One panel from the first read to the last stage: a second one would start the waited time again. */}
       {((!submission && !error) || (working && !short))
@@ -334,6 +337,7 @@ export function SpeakingResultScreen({ submissionId, justSent = false }: { submi
         <button type="button" onClick={retry}>Thử lại</button></Notice>}
       {status === 'NEEDS_EXAMINER' && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Hệ thống chấm đang lỗi">
         <p>Hệ thống chấm đang lỗi, vui lòng thử lại sau. Bạn không bị trừ point.</p></Notice>}
+      {submission && status === 'AWAITING_EXAMINER' && <SpeakingExaminerResult submission={submission} />}
       {status === 'ABANDONED' && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Bài nộp đã dừng">
         <p>Bài này chưa được gửi đủ bản ghi nên đã dừng. Bạn có thể ghi âm và gửi lại.</p></Notice>}
       {error && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Có lỗi xảy ra"><p>{error}</p>

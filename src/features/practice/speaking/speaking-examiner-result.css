@@ -1,0 +1,227 @@
+/* The Speaking answer that waits for, or was graded by, a teacher. Same flat look as the rest of the result: white cards with a
+   thin border, the product colours from the --sres-* tokens, no gradients. Mobile first; the cards sit side by side from 720px. */
+
+.sx-wait { display: grid; gap: 16px; }
+
+.sx-card,
+.sx-hero {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  background: var(--sres-surface);
+  border: 1px solid var(--sres-line);
+  border-radius: 16px;
+  box-shadow: var(--sres-shadow);
+}
+.sx-card h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--sres-ink); }
+
+/* The first card: what happened, and where the answer is on its way. */
+.sx-hero { gap: 18px; padding: 22px; }
+.sx-hero__head { display: flex; align-items: flex-start; gap: 14px; }
+.sx-hero__head h2 { margin: 0 0 4px; font-size: 1.2rem; font-weight: 700; color: var(--sres-primary-strong); }
+.sx-hero__head p { margin: 0; color: var(--sres-muted); }
+.sx-hero__icon {
+  display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%;
+  background: var(--sres-primary-soft); color: var(--sres-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sx-hero__icon svg { animation: sx-turn 4s ease-in-out infinite; }
+}
+@keyframes sx-turn { 0%, 40% { transform: rotate(0); } 60%, 100% { transform: rotate(180deg); } }
+
+/* Three steps: sent, being graded, result. */
+.sx-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.sx-steps li { position: relative; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; align-items: start; }
+.sx-steps li b { color: var(--sres-ink); font-size: 0.98rem; }
+.sx-steps li small { grid-column: 2; color: var(--sres-muted); }
+.sx-steps__dot {
+  grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--sres-line); background: var(--sres-surface); color: #fff; box-sizing: border-box;
+}
+.sx-steps .is-done .sx-steps__dot { background: var(--sres-good); border-color: var(--sres-good); }
+.sx-steps .is-current .sx-steps__dot { border-color: var(--sres-accent); background: var(--sres-accent-soft); box-shadow: 0 0 0 4px var(--sres-accent-soft); }
+.sx-steps .is-current b { color: var(--sres-accent-strong); }
+.sx-steps li:not(:last-child)::after {
+  content: ''; position: absolute; left: 13px; top: 30px; bottom: -12px; width: 2px; background: var(--sres-line);
+}
+.sx-steps .is-done:not(:last-child)::after { background: var(--sres-good); }
+
+@media (min-width: 720px) {
+  .sx-steps { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .sx-steps li { grid-template-columns: 1fr; row-gap: 2px; padding-top: 0; }
+  .sx-steps__dot { grid-row: auto; margin-bottom: 8px; }
+  .sx-steps li small { grid-column: auto; }
+  /* The line joins the dots across the row instead of down the column. */
+  .sx-steps li:not(:last-child)::after { left: 34px; right: -12px; top: 13px; bottom: auto; width: auto; height: 2px; }
+  .sx-grid { grid-template-columns: 1fr 1fr; }
+}
+
+.sx-grid { display: grid; gap: 16px; align-items: start; }
+
+/* The teacher. */
+.sx-teacher__who { display: flex; align-items: center; gap: 14px; }
+.sx-teacher__who strong { display: block; font-size: 1.1rem; margin-bottom: 4px; }
+.sx-teacher .we-avatar { width: 56px; height: 56px; font-size: 1.1rem; }
+.sx-chip {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+  background: var(--sres-primary-soft); color: var(--sres-primary-strong);
+}
+.sx-teacher__certs { margin: 0; color: var(--sres-muted); font-size: 0.92rem; }
+.sx-teacher__bio { margin: 0; color: var(--sres-ink); }
+.sx-note { margin: 0; color: var(--sres-muted); font-size: 0.86rem; }
+
+/* What was sent. */
+.sx-facts { display: grid; gap: 0; margin: 0; }
+.sx-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--sres-line); }
+.sx-facts > div:last-child { border-bottom: 0; }
+.sx-facts dt { color: var(--sres-muted); white-space: nowrap; }
+.sx-facts dd { margin: 0; font-weight: 600; text-align: right; }
+.sx-cost { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--sres-good); }
+.sx-cost svg { flex: none; }
+
+/* What to do while waiting. */
+.sx-tips { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sx-tips li { display: flex; align-items: flex-start; gap: 8px; color: var(--sres-ink); }
+.sx-tips svg { flex: none; margin-top: 4px; color: var(--sres-good); }
+.sx-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+.sx-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid var(--sres-line); background: var(--sres-surface); color: var(--sres-primary); font-weight: 600; text-decoration: none;
+}
+.sx-btn:hover { background: var(--sres-primary-soft); }
+.sx-btn--primary { background: var(--sres-primary); border-color: var(--sres-primary); color: #fff; }
+.sx-btn--primary:hover { background: var(--sres-primary-strong); }
+.sx-btn:focus-visible { outline: 3px solid var(--sres-focus); outline-offset: 2px; }
+
+/* ---- The graded result ---------------------------------------------------------------------------------------------------- */
+
+/* Band on the left, who graded and what it means on the right. */
+.sx-summary {
+  display: grid; gap: 18px; padding: 20px; background: var(--sres-surface); border: 1px solid var(--sres-line);
+  border-radius: 16px; box-shadow: var(--sres-shadow);
+}
+.sx-score {
+  display: grid; justify-items: center; align-content: center; gap: 2px; padding: 22px 16px; border-radius: 14px;
+  background: var(--sres-primary); color: #fff; text-align: center;
+}
+.sx-score span, .sx-score small { font-size: 0.9rem; font-weight: 600; opacity: 0.92; }
+.sx-score strong { font-size: 4rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
+.sx-summary__body { display: grid; gap: 12px; align-content: center; }
+.sx-summary .sx-done { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--sres-good); font-weight: 700; }
+.sx-summary__lead { margin: 0; font-size: 1.12rem; font-weight: 600; color: var(--sres-ink); }
+.sx-summary__facts { margin: 0; color: var(--sres-muted); font-size: 0.92rem; }
+.sx-by { display: flex; align-items: center; gap: 12px; }
+.sx-by strong { display: block; margin-bottom: 2px; }
+.sx-by .we-avatar { width: 44px; height: 44px; font-size: 0.95rem; }
+
+@media (min-width: 720px) {
+  .sx-summary { grid-template-columns: 220px 1fr; gap: 24px; padding: 22px; }
+}
+
+/* The four criteria, two by two. */
+.sx-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sx-section-head h3 { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--sres-primary-strong); }
+.sx-section-head span { color: var(--sres-muted); font-size: 0.85rem; }
+.sx-criteria { display: grid; gap: 12px; }
+.sx-criteria__grid { display: grid; gap: 14px; }
+@media (min-width: 720px) { .sx-criteria__grid { grid-template-columns: 1fr 1fr; } }
+
+.sx-criterion {
+  display: grid; gap: 10px; align-content: start; padding: 16px 18px; background: var(--sres-surface);
+  border: 1px solid var(--sres-line); border-radius: 14px; box-shadow: var(--sres-shadow);
+}
+.sx-criterion > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sx-criterion h4 { margin: 2px 0 0; font-size: 1rem; font-weight: 700; color: var(--sres-ink); }
+.sx-criterion > header strong { font-size: 1.7rem; line-height: 1; font-weight: 800; color: var(--sres-primary-strong); }
+.sx-criterion__code {
+  display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--sres-primary-soft); color: var(--sres-primary-strong);
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em;
+}
+.sx-bar { display: block; height: 8px; border-radius: 999px; background: var(--sres-track); overflow: hidden; }
+.sx-bar u { display: block; height: 100%; border-radius: 999px; background: var(--sres-primary); text-decoration: none; }
+.sx-criterion p { margin: 0; color: var(--sres-ink); white-space: pre-line; }
+
+/* The general comment. */
+.sx-feedback p { margin: 0; color: var(--sres-ink); }
+.sx-feedback { border-left: 4px solid var(--sres-accent); }
+
+/* The learner's own recordings. */
+.sx-answers { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sx-answer {
+  display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--sres-line);
+}
+.sx-answer:last-child { border-bottom: 0; padding-bottom: 0; }
+.sx-answer__tag {
+  display: inline-block; margin-bottom: 4px; padding: 1px 9px; border-radius: 999px; background: var(--sres-primary-soft);
+  color: var(--sres-primary-strong); font-size: 0.78rem; font-weight: 700;
+}
+.sx-answer__text p { margin: 0; color: var(--sres-ink); font-weight: 600; }
+.sx-answer__play audio { width: 100%; height: 40px; }
+.sx-answer__play .sx-btn { min-height: 40px; }
+.sx-answer__play .sx-btn small { margin-left: 4px; color: var(--sres-muted); font-weight: 500; }
+.sx-answer__error { margin: 6px 0 0; color: var(--sres-bad); font-size: 0.88rem; }
+@media (min-width: 720px) {
+  .sx-answer { grid-template-columns: 1fr minmax(240px, 340px); align-items: center; gap: 18px; }
+}
+
+/* ---- The page itself: wider, with a soft background so the white cards stand out -------------------------------------------- */
+.sres-page.sres-page--teacher {
+  background:
+    radial-gradient(900px 460px at 10% -6%, color-mix(in srgb, var(--sres-primary) 16%, transparent), transparent 70%),
+    radial-gradient(760px 420px at 94% 2%, color-mix(in srgb, var(--sres-accent) 16%, transparent), transparent 70%),
+    radial-gradient(rgb(18 58 181 / 9%) 1px, transparent 1.3px) 0 0 / 22px 22px,
+    linear-gradient(180deg, var(--sres-primary-soft) 0, var(--sres-canvas) 640px);
+  background-color: var(--sres-canvas);
+}
+.sres-page--teacher .sres-top { background: color-mix(in srgb, var(--sres-surface) 88%, transparent); backdrop-filter: blur(6px); }
+.sres-main.sres-main--teacher { max-width: 76rem; padding-top: 2rem; }
+/* The cards sit a little higher off the page than on the flat result. */
+.sres-page--teacher .sx-card,
+.sres-page--teacher .sx-hero,
+.sres-page--teacher .sx-summary,
+.sres-page--teacher .sx-criterion { box-shadow: 0 10px 28px rgb(32 55 115 / 10%); border-color: color-mix(in srgb, var(--sres-primary) 12%, var(--sres-line)); }
+@media (min-width: 1100px) {
+  .sres-page--teacher .sx-wait { gap: 20px; }
+  .sx-summary { grid-template-columns: 260px 1fr; padding: 26px; }
+  .sx-score strong { font-size: 4.6rem; }
+}
+.sx-feedback h4 { margin: 10px 0 0; font-size: 0.98rem; font-weight: 700; color: var(--sres-accent-strong); }
+.sx-feedback h4:first-of-type { margin-top: 0; }
+/* A little more colour in the corners of the page. */
+.sres-page.sres-page--teacher {
+  background:
+    radial-gradient(980px 520px at 8% -6%, color-mix(in srgb, var(--sres-primary) 24%, transparent), transparent 70%),
+    radial-gradient(820px 460px at 96% 0%, color-mix(in srgb, var(--sres-accent) 22%, transparent), transparent 70%),
+    radial-gradient(rgb(18 58 181 / 11%) 1px, transparent 1.3px) 0 0 / 22px 22px,
+    linear-gradient(180deg, var(--sres-primary-soft) 0, var(--sres-canvas) 900px);
+  background-color: var(--sres-canvas);
+}
+
+/* ---- What the teacher added: summary, notes on the recordings, comment and model answer per question -------------------------- */
+.sx-summary__insight { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--sres-muted); font-size: 0.9rem; }
+
+.sx-takeaways { display: grid; gap: 14px; }
+@media (min-width: 900px) { .sx-takeaways { grid-template-columns: repeat(3, 1fr); } }
+.sx-take { display: grid; gap: 8px; align-content: start; padding: 16px 18px; background: var(--sres-surface); border: 1px solid var(--sres-line); border-top-width: 4px; border-radius: 14px; box-shadow: 0 10px 28px rgb(32 55 115 / 10%); }
+.sx-take h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; font-weight: 700; }
+.sx-take p, .sx-take ol { margin: 0; color: var(--sres-ink); }
+.sx-take ol { padding-left: 1.2rem; display: grid; gap: 6px; }
+.sx-take--good { border-top-color: var(--sres-good); } .sx-take--good h3 { color: var(--sres-good); }
+.sx-take--fix { border-top-color: var(--sres-accent); } .sx-take--fix h3 { color: var(--sres-accent-strong); }
+.sx-take--next { border-top-color: var(--sres-primary); } .sx-take--next h3 { color: var(--sres-primary-strong); }
+
+.sx-answer__notes { grid-column: 1 / -1; display: grid; gap: 6px; }
+.sx-notes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sx-notes li { display: grid; grid-template-columns: auto auto 1fr; align-items: start; gap: 8px; }
+.sx-notes p { margin: 0; color: var(--sres-ink); }
+.sx-notes b { color: var(--sres-primary-strong); }
+.sx-notes__at { min-width: 46px; padding: 1px 8px; border: 1px solid var(--sres-line); border-radius: 6px; background: var(--sres-surface); color: var(--sres-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.sx-notes__at:hover { background: var(--sres-primary-soft); }
+.sx-answer__comment { grid-column: 1 / -1; margin: 0; color: var(--sres-ink); }
+.sx-model { grid-column: 1 / -1; display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px; background: var(--sres-good-soft); border-left: 4px solid var(--sres-good); }
+.sx-model > span { display: inline-flex; align-items: center; gap: 6px; color: var(--sres-good); font-weight: 700; font-size: 0.88rem; }
+.sx-model p { margin: 0; color: var(--sres-ink); font-style: italic; }
+.sx-take ol { list-style: decimal; }
+.sx-grid { align-items: stretch; }
+.sx-model audio { width: 100%; }
+.sx-model .sx-btn { justify-self: start; }

@@ -1,0 +1,21 @@
+/* The marks of a Speaking examiner's notes on the line of a recording. Self-contained: it is used on the learner's result and on the
+   examiner's screen, which have different design tokens. */
+.nt-track { position: relative; height: 22px; margin: 6px 6px 2px; }
+.nt-track__line { position: absolute; left: 0; right: 0; top: 10px; height: 3px; border-radius: 2px; background: #dbe3f5; }
+.nt-dot {
+  position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; padding: 0; border: 2px solid #fff; border-radius: 50%;
+  background: #123ab5; box-shadow: 0 1px 4px rgb(13 43 141 / 35%); cursor: pointer;
+}
+.nt-dot:hover { transform: scale(1.2); }
+.nt-dot:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.nt-dot--fluency { background: #0d9488; }
+.nt-dot--vocabulary { background: #7c3aed; }
+.nt-dot--grammar { background: #d97706; }
+.nt-dot--pronunciation { background: #db2777; }
+
+/* The same colours as a small label before a note. */
+.nt-tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: #fff; background: #123ab5; }
+.nt-tag--fluency { background: #0d9488; }
+.nt-tag--vocabulary { background: #7c3aed; }
+.nt-tag--grammar { background: #b45309; }
+.nt-tag--pronunciation { background: #be185d; }

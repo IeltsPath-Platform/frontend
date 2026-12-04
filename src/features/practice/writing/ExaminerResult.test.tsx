@@ -200,6 +200,8 @@ describe('the result of an essay sent to a teacher', () => {
       createdAt: '2026-10-21T00:59:00Z', ...overrides,
     })
     const changes: unknown[] = []
+    const keeps: string[] = []
+    let keepFails = false
 
     /** The learner's job, the review, and the examiners to pick from; changing the examiner makes the job wait again. */
     function lateServer({ current = job(), change = (): Response => json(job({ state: 'WAITING', examinerId: other, changesLeft: 1, canChoose: false })) } = {}) {
@@ -215,6 +217,12 @@ describe('the result of an essay sent to a teacher', () => {
         if (path === `/api/users/examiners/${other}`) return json(otherProfile)
         if (path === '/api/users/examiners') return json([profile, otherProfile])
         if (path === '/api/assessments/examiners/availability') return json([])
+        if (path === `/api/assessments/grading-jobs/${job().id}/keep-waiting` && options.method === 'POST') {
+          keeps.push(path)
+          if (keepFails) return json({ message: 'down' }, 503)
+          jobBody = { ...(jobBody as object), keptWaiting: true, cancelAt: null }
+          return json(jobBody)
+        }
         if (path === `/api/assessments/grading-jobs/${job().id}/examiner` && options.method === 'POST') {
           changes.push(JSON.parse(String(options.body)))
           const answer = change()
@@ -224,7 +232,7 @@ describe('the result of an essay sent to a teacher', () => {
         return json({}, 404)
       })
     }
-    beforeEach(() => { changes.length = 0; window.localStorage.clear() })
+    beforeEach(() => { changes.length = 0; keeps.length = 0; keepFails = false })
 
     it('offers to keep waiting or to change the teacher, and says no more is charged', async () => {
       lateServer()
@@ -238,6 +246,15 @@ describe('the result of an essay sent to a teacher', () => {
       expect(notice).toHaveTextContent('không mất thêm lượt chấm')
     })
 
+    it('tells the learner when the request will cancel itself if nobody grades it, so doing nothing is a known choice', async () => {
+      lateServer({ current: job({ cancelAt: '2026-10-30T01:00:00Z' }) })
+      show()
+
+      const notice = await screen.findByRole('region', { name: 'Giáo viên chưa chấm bài' })
+      expect(notice).toHaveTextContent(`đến ${new Date('2026-10-30T01:00:00Z').toLocaleString('vi-VN')} yêu cầu sẽ tự hủy`)
+      expect(notice).toHaveTextContent('lượt chấm được hoàn lại')
+    })
+
     it('shows nothing while the teacher still has time', async () => {
       lateServer({ current: job({ state: 'WAITING', canChoose: false }) })
       show()
@@ -247,21 +264,35 @@ describe('the result of an essay sent to a teacher', () => {
       expect(screen.queryByRole('region', { name: 'Giáo viên chưa chấm bài' })).not.toBeInTheDocument()
     })
 
-    it('keeps waiting for the same teacher, takes both buttons away and remembers the choice', async () => {
-      lateServer()
+    it('keeps waiting for the same teacher by telling the server, takes both buttons and the cancel date away, and holds after a reload', async () => {
+      lateServer({ current: job({ cancelAt: '2026-10-30T01:00:00Z' }) })
       const first = show()
       fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục chờ Ms Lan Phương' }))
 
+      expect(await screen.findByText(/Bạn đang tiếp tục chờ Ms Lan Phương/)).toBeInTheDocument()
       const notice = screen.getByRole('region', { name: 'Giáo viên chưa chấm bài' })
-      expect(notice).toHaveTextContent('Bạn đang tiếp tục chờ Ms Lan Phương')
       expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
       expect(notice).not.toHaveTextContent('lần đổi')
+      expect(notice).not.toHaveTextContent('tự hủy')
+      expect(keeps).toHaveLength(1)
       expect(changes).toHaveLength(0)
 
       first.unmount()
       show()
       expect(await screen.findByText(/Bạn đang tiếp tục chờ/)).toBeInTheDocument()
       expect(within(screen.getByRole('region', { name: 'Giáo viên chưa chấm bài' })).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('keeps both buttons and says so when the server could not save the choice to keep waiting', async () => {
+      keepFails = true
+      lateServer()
+      show()
+      fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục chờ Ms Lan Phương' }))
+
+      expect(await screen.findByText('Chưa lưu được lựa chọn của bạn. Hãy thử lại.')).toBeInTheDocument()
+      const notice = screen.getByRole('region', { name: 'Giáo viên chưa chấm bài' })
+      expect(within(notice).getByRole('button', { name: 'Tiếp tục chờ Ms Lan Phương' })).toBeEnabled()
+      expect(within(notice).getByRole('button', { name: 'Yêu cầu đổi giáo viên' })).toBeInTheDocument()
     })
 
     it('changes the teacher to another one, never offering the late one, and shows the new teacher', async () => {

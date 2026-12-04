@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GradingEntry } from '../types'
-import { countByTab, deadlineText, jobCode, pageCount, viewCompleted, viewQueue, type QueueFilters } from './queueView'
+import { countByTab, deadlineText, jobCode, viewCompleted, viewQueue, type QueueFilters } from './queueView'
 
 const entry = (id: string, overrides: Partial<GradingEntry> = {}): GradingEntry => ({
   id, attemptId: null, attemptType: null, source: 'PRACTICE', skill: 'WRITING', task: 'TASK_2', status: 'QUEUED',
@@ -90,9 +90,5 @@ describe('queue labels', () => {
     expect(deadlineText({ overdue: false, waitSeconds: 7200 })).toBe('Còn 2 ngày')
     expect(deadlineText({ overdue: false, waitSeconds: 46 * 3600 })).toBe('Còn 2 giờ')
     expect(deadlineText({ overdue: true, waitSeconds: 51 * 3600 })).toBe('Quá hạn 3 giờ')
-  })
-
-  it('has at least one page, ten jobs to a page', () => {
-    expect([pageCount(0), pageCount(10), pageCount(11)]).toEqual([1, 1, 2])
   })
 })
