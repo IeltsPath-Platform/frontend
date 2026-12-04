@@ -1,0 +1,30 @@
+/* A single row that scrolls sideways; the edges fade so a cut item reads as "more this way". */
+.asr {
+  position: relative;
+  display: grid;
+  gap: .6rem;
+  min-width: 0;
+}
+
+.asr__track {
+  display: grid;
+  grid-auto-columns: var(--asr-item);
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  gap: 14px;
+  margin: 0;
+  padding: 10px 4px 14px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 4px;
+  scrollbar-width: none;
+  list-style: none;
+}
+.asr__track::-webkit-scrollbar { display: none; }
+.asr__track > * { scroll-snap-align: start; min-width: 0; }
+
+.asr.is-overflowing .asr__track {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 56px), transparent);
+}

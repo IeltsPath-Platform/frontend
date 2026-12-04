@@ -7,8 +7,12 @@ describe('describeShare', () => {
   })
 
   it('covers every badge code the backend can share', () => {
-    const codes = ['STREAK_7', 'STREAK_30', 'STREAK_100', 'KP_MAINTAIN_10', 'KP_MAINTAIN_50', 'LEVEL_10', 'QUESTS_30', 'FIRST_TOPIC_TEST', 'COURSE_PASSED']
+    const codes = ['STREAK_3', 'STREAK_7', 'STREAK_365', 'KP_MAINTAIN_5', 'KP_MAINTAIN_200', 'LEVEL_5', 'LEVEL_50', 'QUESTS_10', 'QUESTS_300', 'FIRST_TOPIC_TEST', 'COURSE_PASSED']
     for (const code of codes) expect(describeShare({ code, value: null }).tone).not.toBe('generic')
+  })
+
+  it('takes the number from the code when the card carries no value', () => {
+    expect(describeShare({ code: 'LEVEL_20', value: null })).toMatchObject({ text: 'Đã đạt cấp độ 20!', big: '20' })
   })
 
   it('falls back to a generic card for an unknown code or a missing share', () => {

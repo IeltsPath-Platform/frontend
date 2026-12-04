@@ -28,7 +28,7 @@ describe('overview achievements presentation', () => {
     expect(xpRules).toHaveAttribute('open')
     expect(xpRules).toHaveTextContent('XP từ câu hỏi được tính tối đa 100 XP/ngày')
     expect(screen.getByText('Cách giữ chuỗi & phần thưởng')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Huy hiệu' })).getAllByRole('heading', { level: 3 })).toHaveLength(3)
+    expect(within(screen.getByRole('region', { name: 'Huy hiệu' })).getAllByRole('heading', { level: 4 })).toHaveLength(3)
   })
 
   it('keeps other achievement sections usable when XP fails and retries only that resource', async () => {

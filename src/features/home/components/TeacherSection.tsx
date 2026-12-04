@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Award, BookOpenCheck, GraduationCap, Search } from 'lucide-react'
+import { ArrowRight, Award, BookOpenCheck, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { AutoScrollRow } from '@/components/auto-scroll-row/AutoScrollRow'
 import { Button } from '@/components/ui/button'
 import {
   fetchPublicExaminers,
@@ -34,9 +35,10 @@ export function TeacherSection() {
             <h2 id="home-mentors-title">150+ GIẢNG VIÊN <span>TRUYỀN CẢM HỨNG</span></h2>
           </div>
         </header>
-        <div className="home-teacher-grid">
+        <AutoScrollRow label="Giảng viên" itemWidth="min(84vw, 23rem)" interval={3400} className="home-teacher-row" listClassName="home-teacher-track">
           {examiners.map((teacher) => (
-            <article data-home-reveal className="home-teacher-card is-visible" key={teacher.id}>
+            <li key={teacher.id}>
+            <article data-home-reveal className="home-teacher-card is-visible">
               <Link
                 to={`/mentors/${teacher.id}`}
                 className="home-teacher-portrait-link"
@@ -87,11 +89,12 @@ export function TeacherSection() {
                 </Link>
               </Button>
             </article>
+            </li>
           ))}
-        </div>
+        </AutoScrollRow>
         <Button asChild className="home-orange-cta home-teacher-cta">
           <Link to="/mentors">
-            Xem hồ sơ chuyên gia <GraduationCap aria-hidden="true" /><ArrowRight aria-hidden="true" />
+            Xem hồ sơ chuyên gia <ArrowRight aria-hidden="true" />
           </Link>
         </Button>
       </div>

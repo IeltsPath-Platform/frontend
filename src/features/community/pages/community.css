@@ -1047,3 +1047,43 @@
   border-radius: 50%;
   object-fit: cover;
 }
+
+/* Badge cards carry the medal of their tier, and a chip naming it. Tapping the medal replays its effect. */
+.community-share-copy { display: grid; gap: .45rem; min-width: 0; }
+.community-share-tier {
+  justify-self: start;
+  padding: .1rem .6rem;
+  border: 1.5px solid #1b2559;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 800;
+  color: #1b2559;
+  background: #fff;
+  box-shadow: 0 2px 0 rgb(27 37 89 / 16%);
+}
+.community-share-card.is-tier-3 .community-share-tier { background: #fff3c9; }
+.community-share-card.is-tier-4 .community-share-tier { background: #d9f6f1; }
+.community-share-card.is-tier-5 .community-share-tier { background: #ece4ff; }
+.community-share-card.is-tier-4,
+.community-share-card.is-tier-5 { border: 1.5px solid #1b2559; box-shadow: 0 3px 0 rgb(27 37 89 / 14%); }
+.community-share-medal {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transform: rotate(-6deg);
+}
+.community-share-medal:hover .bdg-medal { animation: community-medal-pick 360ms steps(4, end) 1; }
+.community-share-medal:focus-visible { outline: 3px solid var(--color-focus, #2563eb); outline-offset: 3px; }
+@keyframes community-medal-pick {
+  0% { transform: rotate(0) translateY(0); }
+  35% { transform: rotate(-8deg) translateY(-4px); }
+  70% { transform: rotate(4deg) translateY(-2px); }
+  100% { transform: rotate(0) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-share-medal:hover .bdg-medal { animation: none; }
+}

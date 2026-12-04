@@ -1,0 +1,205 @@
+/* Showcase of held badges: one arc on a flat colour stage, ink outlines and hard shadows like the medals themselves. */
+@property --bsc-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.bsc {
+  --bsc-ink: #1b2559;
+  position: relative;
+  height: clamp(460px, 64vh, 580px);
+  min-width: 0;
+  overflow: hidden;
+  border: 2px solid var(--bsc-ink);
+  border-radius: 24px;
+  background: var(--bsc-stage);
+  box-shadow: 0 5px 0 var(--bsc-ink);
+  color: var(--bsc-ink);
+  user-select: none;
+  touch-action: pan-y;
+}
+.bsc.is-dragging { cursor: grabbing; }
+
+/* The next stage colour grows out as a feathered circle from behind the middle badge. */
+.bsc__reveal {
+  position: absolute;
+  inset: 0;
+  background: var(--bsc-next);
+  -webkit-mask-image: radial-gradient(circle at 50% 40%, #000 calc(var(--bsc-r) - 80px), transparent var(--bsc-r));
+  mask-image: radial-gradient(circle at 50% 40%, #000 calc(var(--bsc-r) - 80px), transparent var(--bsc-r));
+  animation: bsc-reveal 560ms cubic-bezier(.25, .75, .2, 1) forwards;
+  pointer-events: none;
+}
+@keyframes bsc-reveal { to { --bsc-r: 1400px; } }
+
+.bsc__rings {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 1400px;
+  height: 1400px;
+  background: repeating-radial-gradient(circle, rgb(255 255 255 / 22%) 0, rgb(255 255 255 / 4%) 34px, rgb(255 255 255 / 22%) 68px);
+  -webkit-mask-image: radial-gradient(circle, #000 0 18%, rgb(0 0 0 / 50%) 28%, transparent 44%);
+  mask-image: radial-gradient(circle, #000 0 18%, rgb(0 0 0 / 50%) 28%, transparent 44%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Big outline number of the middle badge, under the arc. */
+.bsc__count {
+  position: absolute;
+  top: 6px;
+  left: 18px;
+  margin: 0;
+  font-size: clamp(76px, 13vw, 156px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.6px rgb(255 255 255 / 92%);
+  pointer-events: none;
+}
+.bsc__count span { display: inline-block; animation: bsc-count 380ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes bsc-count { from { opacity: 0; translate: 0 14px; } }
+
+.bsc__arc {
+  position: absolute;
+  inset: 0 0 34% 0;
+  perspective: 1100px;
+  cursor: grab;
+}
+.bsc__item {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+.bsc__item:not(.is-centre) { cursor: pointer; }
+.bsc__float {
+  transform-style: preserve-3d;
+  animation: bsc-bob 2.3s ease-in-out var(--bsc-bob, 0s) infinite alternate;
+}
+@keyframes bsc-bob {
+  from { transform: translateY(0) rotate(-.4deg); }
+  to { transform: translateY(-8px) rotate(.4deg); }
+}
+
+.bsc__face { display: block; filter: drop-shadow(0 10px 0 rgb(27 37 89 / 18%)); }
+.bsc__face .bdg-medal { display: block; }
+
+/* The middle badge is a two-sided card: the medal in front, its details on the back. */
+.bsc__card {
+  position: relative;
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 720ms cubic-bezier(.37, 0, .63, 1);
+}
+.bsc__card.is-flipped { transform: rotateY(180deg); }
+.bsc__card:focus-visible { outline: 3px solid var(--bsc-ink); outline-offset: 6px; border-radius: 18px; }
+.bsc__card > * { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bsc__back {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  width: calc(var(--bsc-medal) * 1.08);
+  margin-left: calc(var(--bsc-medal) * -0.04);
+  padding: 14px;
+  border: 2px solid var(--bsc-ink);
+  border-radius: 18px;
+  background: #fffdf8;
+  box-shadow: 4px 5px 0 var(--bsc-ink);
+  text-align: left;
+  transform: rotateY(180deg);
+  overflow-wrap: anywhere;
+}
+.bsc__back-tier {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--bdg-tier, var(--bsc-ink));
+  background: var(--bdg-tier-soft, #eef1f6);
+}
+.bsc__back-name { font-size: 15px; font-weight: 900; line-height: 1.25; }
+.bsc__back-desc { font-size: 12px; line-height: 1.45; color: #4f5b78; }
+.bsc__back-date { font-size: 11px; font-weight: 700; color: #4f5b78; }
+
+.bsc__caption {
+  position: absolute;
+  inset: auto 16px 16px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.bsc__chip {
+  padding: 3px 10px;
+  border: 1.5px solid var(--bsc-ink);
+  border-radius: 999px;
+  background: #fffdf8;
+  font-size: 11px;
+  font-weight: 800;
+}
+.bsc__title {
+  max-width: 100%;
+  margin: 0;
+  padding-block: .12em;
+  overflow: hidden;
+  font-size: clamp(26px, 4.4vw, 46px);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+.bsc__word { display: inline-block; white-space: nowrap; }
+.bsc__letter {
+  display: inline-block;
+  animation: bsc-rise 620ms cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(120ms + var(--i) * 22ms);
+}
+.is-back .bsc__letter { animation-name: bsc-fall; }
+@keyframes bsc-rise { from { opacity: 0; transform: translateY(110%); } }
+@keyframes bsc-fall { from { opacity: 0; transform: translateY(-110%); } }
+
+.bsc__nav { display: flex; align-items: center; gap: 14px; }
+.bsc__hint { font-size: 12px; font-weight: 600; color: rgb(27 37 89 / 72%); }
+.bsc__arrow {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 2px solid var(--bsc-ink);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--bsc-ink);
+  box-shadow: 0 3px 0 var(--bsc-ink);
+  cursor: pointer;
+  transition: transform 120ms steps(2, end), box-shadow 120ms steps(2, end);
+}
+.bsc__arrow svg { width: 18px; height: 18px; transition: translate 160ms ease; }
+.bsc__arrow:hover { transform: translateY(-2px); box-shadow: 0 5px 0 var(--bsc-ink); }
+.bsc__arrow:hover svg { translate: 2px 0; }
+.bsc__arrow:first-child:hover svg { translate: -2px 0; }
+.bsc__arrow:active { transform: translateY(3px); box-shadow: 0 0 0 var(--bsc-ink); }
+.bsc__arrow:focus-visible { outline: 3px solid var(--bsc-ink); outline-offset: 3px; }
+
+@media (max-width: 560px) {
+  .bsc__hint { font-size: 11px; }
+  .bsc__count { top: 10px; left: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bsc__reveal, .bsc__float, .bsc__letter, .bsc__count span { animation: none; }
+  .bsc__card, .bsc__arrow, .bsc__arrow svg { transition: none; }
+}

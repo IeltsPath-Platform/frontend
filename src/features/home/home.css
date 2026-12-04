@@ -87,25 +87,77 @@
   line-height: 1.7;
 }
 
-.home-orange-cta {
-  min-height: 3rem;
+/*
+ * Call-to-action buttons. A solid pill with an ink outline and a hard shadow that a press pushes the button into;
+ * the trailing arrow sits in its own circle and steps forward on hover. Variants only change --cta-bg.
+ */
+.home-orange-cta,
+.home-hero-primary,
+.consultation-submit,
+.home-card-activation-button {
+  --cta-bg: var(--home-orange, #ff7624);
+  --cta-ink: #10173d;
+  min-height: 3.25rem;
   height: auto;
+  gap: .75rem;
+  border: 2px solid var(--cta-ink);
   border-radius: 999px;
-  padding: .8rem 1.35rem;
-  background: linear-gradient(100deg, var(--home-orange), var(--home-yellow));
-  color: var(--home-surface);
-  font-size: .76rem;
-  font-weight: 850;
-  letter-spacing: .025em;
-  text-transform: uppercase;
+  padding: .4rem .45rem .4rem 1.4rem;
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  font-size: .92rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-transform: none;
   white-space: normal;
-  box-shadow: 0 .75rem 1.5rem color-mix(in srgb, var(--home-orange) 22%, transparent);
+  box-shadow: 0 4px 0 var(--cta-ink);
+  transition: transform 120ms steps(2, end), box-shadow 120ms steps(2, end), background-color 160ms ease;
 }
 
-.home-orange-cta:hover {
-  background: linear-gradient(100deg, color-mix(in srgb, var(--home-orange) 92%, black), var(--home-orange));
-  box-shadow: 0 1rem 2rem color-mix(in srgb, var(--home-orange) 30%, transparent);
+.home-orange-cta:not(:has(svg)),
+.home-hero-primary:not(:has(svg)),
+.consultation-submit:not(:has(svg)),
+.home-card-activation-button:not(:has(svg)) {
+  padding-right: 1.4rem;
+}
+
+.home-orange-cta svg,
+.home-hero-primary svg,
+.consultation-submit svg,
+.home-card-activation-button svg {
+  box-sizing: content-box;
+  width: 1rem;
+  height: 1rem;
+  padding: .6rem;
+  border-radius: 50%;
+  background: var(--cta-ink);
+  color: var(--cta-bg);
+  transition: translate 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.home-orange-cta:hover,
+.home-hero-primary:hover,
+.consultation-submit:hover,
+.home-card-activation-button:hover {
+  background: color-mix(in srgb, var(--cta-bg) 88%, white);
+  box-shadow: 0 6px 0 var(--cta-ink);
   transform: translateY(-2px);
+}
+
+.home-orange-cta:hover svg,
+.home-hero-primary:hover svg,
+.consultation-submit:hover svg,
+.home-card-activation-button:hover svg {
+  translate: 3px 0;
+}
+
+.home-orange-cta:active,
+.home-hero-primary:active,
+.consultation-submit:active,
+.home-card-activation-button:active {
+  box-shadow: 0 0 0 var(--cta-ink);
+  transform: translateY(4px);
 }
 
 .home-orange-cta:focus-visible,
@@ -223,21 +275,10 @@
   margin: 1.65rem 0;
 }
 
+/* On the blue hero the button is warm yellow, so it reads first against the orange accents around it. */
 .home-hero-primary {
-  min-height: 3rem;
-  height: auto;
-  border-radius: 999px;
-  padding: .75rem 1.2rem;
-  background: var(--home-orange);
-  color: var(--home-surface);
-  font-size: .78rem;
-  font-weight: 850;
-}
-
-.home-hero-primary:hover {
-  background: color-mix(in srgb, var(--home-orange) 88%, white);
-  box-shadow: 0 .8rem 1.8rem rgb(0 0 0 / 18%);
-  transform: translateY(-2px);
+  --cta-bg: var(--home-yellow, #ffb524);
+  font-size: 1rem;
 }
 
 .home-hero-secondary {
@@ -940,11 +981,10 @@
   align-items: center;
 }
 
-.home-teacher-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2.25rem 1.5rem;
-}
+/* The teachers run in one sideways row (AutoScrollRow); each card fills its slot. */
+.asr__track.home-teacher-track { padding-bottom: 2.25rem; }
+.home-teacher-track > li { display: flex; }
+.home-teacher-track .home-teacher-card { flex: 1; }
 
 .home-teacher-card {
   position: relative;
@@ -1304,7 +1344,6 @@
 @media (min-width: 680px) {
   .home-section-shell { width: min(100% - 3rem, 76rem); }
   .home-hero-shell { width: min(100% - 3rem, 76rem); }
-  .home-teacher-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-orbit-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-orbit-mascot { grid-column: 1 / -1; }
 }
@@ -1313,7 +1352,6 @@
   .home-hero-shell { grid-template-columns: minmax(0, 1.2fr) minmax(22rem, .8fr); }
   .home-introduction-grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); }
   .home-quality-grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); }
-  .home-teacher-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-display-heading { align-items: center; }
 }
 
@@ -1408,6 +1446,9 @@
   }
 
   .home-orange-cta,
+  .home-hero-primary,
+  .consultation-submit,
+  .home-card-activation-button,
   .home-orbit-card,
   .home-teacher-card {
     scroll-behavior: auto;

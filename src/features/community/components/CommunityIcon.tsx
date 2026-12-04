@@ -65,10 +65,13 @@ const SHAPES: Record<CommunityIconName, Shape[]> = {
   ],
 }
 
-export function CommunityIcon({ name, size = 20, className }: { name: CommunityIconName; size?: number; className?: string }) {
+/** {@code x} and {@code y} place the icon when it is drawn inside another SVG, such as a badge medal. */
+export function CommunityIcon({ name, size = 20, className, x, y }: { name: CommunityIconName; size?: number; className?: string; x?: number; y?: number }) {
   return (
     <svg
       className={className}
+      x={x}
+      y={y}
       width={size}
       height={size}
       viewBox="0 0 24 24"

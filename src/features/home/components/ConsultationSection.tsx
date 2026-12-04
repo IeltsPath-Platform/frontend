@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -47,12 +47,18 @@ export function ConsultationSection() {
       <div className="home-section-shell">
         <div className="consultation-card">
           <div className="consultation-copy">
-            <p className="consultation-kicker">Ứng dụng — Form đăng ký tư vấn</p>
+            <p className="consultation-kicker">Tư vấn 1-1 miễn phí</p>
             <h2 id="home-consultation-title">Đăng ký tư vấn ngay</h2>
-            <p className="consultation-lead">Nhận lộ trình IELTS miễn phí</p>
+            <p className="consultation-lead">Nhận lộ trình IELTS miễn phí, xếp theo trình độ hiện tại và band bạn muốn đạt.</p>
+            <ul className="consultation-promises">
+              <li><Check aria-hidden="true" />Không mất phí, không ràng buộc</li>
+              <li><Check aria-hidden="true" />Cố vấn gọi lại trong vòng 24 giờ</li>
+              <li><Check aria-hidden="true" />Gợi ý bài test phù hợp để bắt đầu</li>
+            </ul>
           </div>
 
           <form className="consultation-form" onSubmit={handleSubmit} noValidate>
+            <p className="consultation-form-title">Để lại thông tin, chúng tôi gọi lại cho bạn</p>
             <Input
               id="consultation-full-name"
               name="fullName"
@@ -83,7 +89,8 @@ export function ConsultationSection() {
               onChange={(event) => setPhone(event.target.value)}
             />
             {phoneError ? <p className="consultation-error" id="consultation-phone-error" role="alert">{phoneError}</p> : null}
-            <Button type="submit" className="consultation-submit">Gửi yêu cầu</Button>
+            <Button type="submit" className="consultation-submit">Gửi yêu cầu <ArrowRight aria-hidden="true" /></Button>
+            <p className="consultation-note">Số điện thoại chỉ dùng để cố vấn liên hệ với bạn.</p>
           </form>
         </div>
       </div>
