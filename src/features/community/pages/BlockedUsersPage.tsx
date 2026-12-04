@@ -5,6 +5,7 @@ import { SiteNavbar } from '@/components/SiteNavbar'
 import { Loading } from '@/components/loading/Loading'
 import { useToast } from '@/components/toast/toastContext'
 import { communityApi, type PublicProfile } from '../api/communityApi'
+import { CommunityAvatar } from '../components/CommunityAvatar'
 import './community.css'
 import './NotificationPreferencesPage.css'
 
@@ -86,11 +87,7 @@ export function BlockedUsersPage() {
             <ul className="notification-preferences-list">
               {people.map((person) => (
                 <li key={person.id}>
-                  <span className="community-avatar" aria-hidden="true">
-                    {person.avatarUrl?.startsWith('https://')
-                      ? <img src={person.avatarUrl} alt="" referrerPolicy="no-referrer" />
-                      : person.displayName.slice(0, 1).toUpperCase()}
-                  </span>
+                  <CommunityAvatar name={person.displayName} url={person.avatarUrl} />
                   <div className="notification-preferences-text">
                     <strong>{person.displayName}</strong>
                   </div>

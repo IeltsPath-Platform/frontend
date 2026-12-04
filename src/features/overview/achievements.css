@@ -68,7 +68,7 @@
 .overview-achievements .achievement-streak { background: #fffcf7; border-color: #f1e5d0; }
 .overview-achievements .lp-streak { display: grid; gap: 9px; }
 .overview-achievements .lp-streak__days { gap: 2px 8px; font-size: 12px; }
-.overview-achievements .lp-streak__days > svg { box-sizing: content-box; width: 26px; height: 26px; padding: 7px; color: #b95120; background: #fff0dc; border-radius: 13px; }
+.overview-achievements .lp-streak__days > svg:not(.lp-flame) { box-sizing: content-box; width: 26px; height: 26px; padding: 7px; color: #b95120; background: #fff0dc; border-radius: 13px; }
 .overview-achievements .lp-streak__days > b { font-size: 38px; font-weight: 800; color: #a7481c; line-height: 1.1; letter-spacing: -.06em; }
 .overview-achievements .lp-streak__best { width: 100%; margin-top: 7px; font-size: 11px; }
 .overview-achievements .lp-streak__buy { gap: 6px; }
@@ -103,21 +103,6 @@
 .overview-achievements .lp-league__table th:first-child { width: 46px; white-space: nowrap; }
 .overview-achievements .lp-league__history { font-size: 11px; }
 .overview-achievements .lp-league__history li { flex-wrap: wrap; }
-.overview-achievements .lp-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.overview-achievements .lp-badge { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 14px 18px; border: 1px solid var(--ach-line); border-radius: 16px; background: #fafbfd; text-align: center; transition: transform 200ms var(--lp-ease); }
-.overview-achievements .lp-badge:hover { transform: translateY(-4px); }
-.overview-achievements .lp-badge:not(.is-awarded) { opacity: 1; }
-.overview-achievements .lp-badge__icon { display: grid; place-items: center; width: 62px; height: 70px; margin-top: 12px; color: #7f8ea6; background: #edf1f7; clip-path: polygon(50% 0, 93% 23%, 93% 75%, 50% 100%, 7% 75%, 7% 23%); }
-.overview-achievements .lp-badge__icon svg { width: 27px; height: 27px; }
-.overview-achievements .lp-badge.is-awarded { background: #fffcf4; border-color: #efdfbb; }
-.overview-achievements .lp-badge.is-awarded .lp-badge__icon { color: #805516; background: var(--ach-gold-light); }
-.overview-achievements .lp-badge__body { width: 100%; }
-.overview-achievements .lp-badge__name { min-height: 36px; display: grid; align-items: center; font-size: 14px; font-weight: 700; line-height: 1.5; }
-.overview-achievements .lp-badge__desc { margin-top: 7px; font-size: 12px; line-height: 1.7; color: var(--ach-muted); }
-.overview-achievements .lp-badge__meter { margin-top: 12px; font-size: 10px; }
-.overview-achievements .lp-badge__meter progress { height: 5px; }
-.overview-achievements .lp-badge__state { margin-top: 10px; color: var(--ach-muted); font-size: 10px; }
-.overview-achievements .lp-badge__reward { position: absolute; top: 11px; right: 10px; padding: 3px 6px; font-size: 9px; color: var(--ach-gold-ink); background: #fff3d6; border-radius: 5px; }
 .overview-achievements .lp-empty { font-size: 12px; line-height: 1.7; }
 .overview-achievements progress { font-variant-numeric: tabular-nums; }
 @keyframes achievement-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
@@ -132,7 +117,6 @@
   .overview-achievements .achievement-badges { grid-area: badges; }
   .overview-achievements .achievement-level-content { flex: 1; align-content: center; grid-template-columns: 146px minmax(0, 1fr); gap: 22px 16px; }
   .overview-achievements .achievement-daily-xp, .overview-achievements .achievement-level-rules { grid-column: 1 / -1; }
-  .overview-achievements .lp-badges { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 }
 @media (min-width: 760px) and (max-width: 1180px) {
   .overview-achievements .achievement-layout { grid-template-columns: minmax(0, 1fr) minmax(260px, .85fr); }
@@ -166,10 +150,9 @@
   .overview-achievements .achievement-emblem-ribbon { width: 66px; left: 11px; top: 52px; height: 58px; }
   .overview-achievements .achievement-level-value { font-size: 25px; }
   .overview-achievements .achievement-level-value > span { font-size: 10px; }
-  .overview-achievements .lp-badges { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .overview-achievements .lp-progress-section, .overview-achievements .achievement-emblem { animation: none; }
-  .overview-achievements :is(button, a, .lp-badge) { transition: none; }
-  .overview-achievements .lp-badge:hover, .overview-achievements .achievement-continue:hover { transform: none; }
+  .overview-achievements :is(button, a) { transition: none; }
+  .overview-achievements .achievement-continue:hover { transform: none; }
 }

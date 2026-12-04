@@ -6,6 +6,7 @@ import { LevelSummary } from '../components/progress/LevelSummary'
 import { ProgressSection } from '../components/progress/ProgressSection'
 import { QuestList } from '../components/progress/QuestList'
 import { StreakPanel } from '../components/progress/StreakPanel'
+import { streakTier } from '@/features/community/lib/badgeTiers'
 import { useApiResource } from '../lib/useApiResource'
 import { useHeartsResource } from '../lib/useHeartsResource'
 import { ArrowUpRight, Trophy } from 'lucide-react'
@@ -21,6 +22,8 @@ export function ProgressPage({ presentation = 'default' }: { presentation?: 'def
   const quests = useApiResource('quests', () => learningApi.getQuests())
   const badges = useApiResource('badges', () => learningApi.getBadges())
   const league = useApiResource('league', () => learningApi.getLeague())
+
+  const flameTier = streakTier((badges.data ?? []).filter((badge) => badge.awarded).map((badge) => badge.code))
 
   const badgeSection = <ProgressSection resource={badges} title="Huy hiệu" className="achievement-badges">
     {(data) => <BadgeGrid badges={data} />}
@@ -39,7 +42,7 @@ export function ProgressPage({ presentation = 'default' }: { presentation?: 'def
       </ProgressSection>
 
       <ProgressSection resource={streak} title="Chuỗi ngày học" className="achievement-streak">
-        {(data) => <StreakPanel onChanged={streak.reload} streak={data} compact={featured} />}
+        {(data) => <StreakPanel onChanged={streak.reload} streak={data} compact={featured} flameTier={flameTier} />}
       </ProgressSection>
 
       <ProgressSection resource={quests} title="Nhiệm vụ hôm nay" className="achievement-quests">

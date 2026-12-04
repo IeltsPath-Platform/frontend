@@ -240,3 +240,139 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/*
+ * Plan cards as call-to-action blocks: ink outlines with hard shadows, one big figure per card, and the recommended
+ * plan inverted to a dark card with a tilted sticker so it reads first.
+ */
+.home-product-grid .home-price-card {
+  --plan-ink: #10173d;
+  position: relative;
+  border: 2px solid var(--plan-ink);
+  border-radius: 1.5rem;
+  box-shadow: 6px 7px 0 var(--plan-ink);
+}
+
+.home-product-grid .home-price-card.is-featured {
+  border-color: var(--plan-ink);
+  background: var(--plan-ink);
+  color: #fff;
+  box-shadow: 6px 7px 0 var(--home-orange, #ff7624);
+}
+
+.home-product-grid .home-price-card.is-featured::before {
+  position: absolute;
+  top: -.95rem;
+  right: 1.5rem;
+  border: 2px solid var(--plan-ink);
+  border-radius: 999px;
+  padding: .3rem .8rem;
+  background: var(--home-yellow, #ffb524);
+  color: var(--plan-ink);
+  content: 'Khuyên dùng';
+  font-size: .7rem;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transform: rotate(3deg);
+}
+
+.home-price-card.is-featured h3,
+.home-price-card.is-featured li,
+.home-price-card.is-featured .home-product-option h4,
+.home-price-card.is-featured .home-product-option > p strong {
+  color: #fff;
+}
+
+.home-price-card.is-featured .home-plan-tag,
+.home-price-card.is-featured li svg,
+.home-price-card.is-featured .home-product-option code {
+  color: var(--home-yellow, #ffb524);
+}
+
+.home-price-card.is-featured .home-combined-card-heading p,
+.home-price-card.is-featured .home-product-option > p,
+.home-price-card.is-featured .home-unavailable,
+.home-price-card.is-featured .home-unavailable svg {
+  color: #b8c3e6;
+}
+
+.home-price-card.is-featured ul {
+  border-top-color: rgb(255 255 255 / 16%);
+}
+
+.home-combined-card.is-featured .home-combined-icon {
+  border: 2px solid var(--home-yellow, #ffb524);
+  background: var(--home-yellow, #ffb524);
+  color: var(--plan-ink, #10173d);
+}
+
+.home-price-card.is-featured .home-product-option {
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 5%);
+}
+
+.home-price-card.is-featured .home-product-option.is-selected {
+  border-color: var(--home-yellow, #ffb524);
+  background: rgb(255 255 255 / 12%);
+  box-shadow: none;
+}
+
+.home-price-card.is-featured .home-product-option > input {
+  accent-color: var(--home-yellow, #ffb524);
+}
+
+.home-price-card.is-featured .home-recommended-badge {
+  background: var(--home-yellow, #ffb524);
+  color: var(--plan-ink, #10173d);
+}
+
+.home-product-option.is-selected {
+  border-width: 2px;
+}
+
+/* The one big number of a card: days of Premium or Points added for the option picked. */
+.home-price-figure {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  margin: 1.25rem 0 0;
+  color: inherit;
+}
+
+.home-price-figure strong {
+  font-size: clamp(3rem, 6vw, 4.25rem);
+  font-weight: 900;
+  letter-spacing: -.05em;
+  line-height: .9;
+}
+
+.home-price-figure span {
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.45;
+  opacity: .8;
+}
+
+.home-card-activation-button {
+  justify-content: space-between;
+}
+
+.home-point-card .home-card-activation-button {
+  --cta-bg: #fff;
+}
+
+.home-price-card.is-featured .home-card-activation-button {
+  --cta-bg: var(--home-yellow, #ffb524);
+  --cta-ink: #10173d;
+  border-color: var(--home-yellow, #ffb524);
+  box-shadow: 0 4px 0 var(--home-orange, #ff7624);
+}
+
+.home-price-card.is-featured .home-card-activation-button:hover {
+  box-shadow: 0 6px 0 var(--home-orange, #ff7624);
+}
+
+.home-price-card.is-featured .home-card-activation-button:active {
+  box-shadow: none;
+}
