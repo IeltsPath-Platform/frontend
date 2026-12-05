@@ -58,6 +58,33 @@ describe('staff workspace entry through the application router', () => {
     expect(screen.queryByText('Linh vật học viên')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['EXAMINER', '/overview', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/learn', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/practice-tests', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/submission-history', '/examiner', 'Tổng quan chấm bài'],
+    ['CONTENT_AUTHOR', '/overview', '/content-author', 'Tổng quan nội dung'],
+    ['CONTENT_AUTHOR', '/flashcards/study', '/content-author', 'Tổng quan nội dung'],
+  ])('sends %s away from the learner page %s to its own workspace', (role, entry, home, heading) => {
+    auth.mockReturnValue({
+      isLoggedIn: true, hydrated: true, roles: [role], userName: 'Nhân viên',
+      email: null, userId: null, avatarUrl: null, points: 0, tier: 'FREE',
+    })
+    window.history.replaceState(null, '', entry)
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(home)
+  })
+
+  it('keeps a learner on the learner pages', () => {
+    auth.mockReturnValue({ isLoggedIn: true, hydrated: true, roles: ['CUSTOMER'] })
+    window.history.replaceState(null, '', '/overview')
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: 'Đổi kỹ năng' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/overview')
+  })
   it('does not grant a content author access to the examiner workspace', () => {
     auth.mockReturnValue({ isLoggedIn: true, hydrated: true, roles: ['CONTENT_AUTHOR'] })
     window.history.replaceState(null, '', '/examiner')
