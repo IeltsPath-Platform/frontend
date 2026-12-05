@@ -1,8 +1,8 @@
-﻿import { HttpError } from '@/lib/httpClient'
+import { HttpError } from '@/lib/httpClient'
 import { adminErrorCode, adminErrorMessage } from '../../lib/adminErrors'
 
 const RULE_MESSAGES: Record<string, string> = {
-  ROLE_CONFLICT: 'Tài khoản quản trị hệ thống không được kiêm vai trò Content Author hoặc Examiner.',
+  ROLE_CONFLICT: 'Mỗi tài khoản chỉ được giữ đúng một vai trò.',
   SELF_ADMIN_REMOVAL: 'Bạn không thể tự gỡ quyền quản trị của chính mình.',
   SELF_ACCOUNT_CHANGE: 'Bạn không thể tự khóa hoặc xóa tài khoản đang dùng.',
   LAST_ADMIN: 'Đây là tài khoản quản trị cuối cùng đang hoạt động, không thể gỡ, khóa hay xóa.',

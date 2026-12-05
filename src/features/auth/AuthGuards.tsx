@@ -14,6 +14,11 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return children
 }
 
+/** A signed-in account whose role is not CUSTOMER: staff, who belong in their own workspace and never in a learner page. */
+function isStaffSession(roles: readonly string[]): boolean {
+  return roles.length > 0 && !hasAnyRole(roles, ['CUSTOMER'])
+}
+
 /**
  * The learner area: only accounts holding CUSTOMER stay. Staff (examiner, content author, admin, sales) are sent to
  * their own workspace instead of seeing learner screens whose API calls the backend would refuse.
@@ -25,10 +30,22 @@ export function RequireLearner({ children }: { children: ReactNode }) {
   if (!session.isLoggedIn) {
     return <Navigate replace state={{ from: location }} to="/login" />
   }
-  if (!hasAnyRole(session.roles, ['CUSTOMER']) && session.roles.length > 0) {
+  if (isStaffSession(session.roles)) {
     return <Navigate replace to={signInDestination(session.roles)} />
   }
 
+  return children
+}
+
+/**
+ * Pages a visitor may open without signing in (home, dictionary, examiner directory): guests and learners stay, any staff
+ * account is sent to its own workspace.
+ */
+export function LearnerOrGuest({ children }: { children: ReactNode }) {
+  const session = useAuthSession()
+  if (session.isLoggedIn && isStaffSession(session.roles)) {
+    return <Navigate replace to={signInDestination(session.roles)} />
+  }
   return children
 }
 
