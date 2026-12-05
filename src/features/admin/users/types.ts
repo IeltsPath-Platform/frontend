@@ -28,6 +28,8 @@ export const userSchema = z.object({
   updatedAt: z.string(),
   /** False for an account that only signs in with Google, which has no password to reset. */
   hasPassword: z.boolean().optional(),
+  /** The root administrator: the only account that changes roles and manages other administrators. */
+  rootAdmin: z.boolean().optional(),
 })
 
 export type User = z.infer<typeof userSchema>

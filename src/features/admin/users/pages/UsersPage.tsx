@@ -21,6 +21,7 @@ import { useUserLock } from '../lib/useUserLock'
 import { RoleBadge } from '../components/RoleBadge'
 import { hasRoleConflict, primaryRole, USER_ROLE_LABEL, USER_STATUS_LABEL } from '../lib/userLabels'
 import { userAdminErrorText } from '../lib/userErrors'
+import { accountChangeBlock, canChangeRoles, useActorIsRoot } from '../lib/adminPermissions'
 import { ASSIGNABLE_USER_ROLES, CHANGEABLE_USER_STATUSES, USER_STATUSES, type CreateUserInput, type User, type UserRole, type UserStatus } from '../types'
 import '../users.css'
 import { useAdminError } from '../../lib/useAdminError'
@@ -44,10 +45,12 @@ function isCurrentUser(user: User, userId: string | null, email: string | null) 
   return userId ? user.id === userId : Boolean(email && user.email.toLowerCase() === email.toLowerCase())
 }
 
-function RoleChoices({ value, onChange, currentUser }: {
+function RoleChoices({ value, onChange, currentUser, adminLocked }: {
   value: UserRole[]
   onChange: (roles: UserRole[]) => void
   currentUser?: boolean
+  /** Only the root administrator grants ADMIN, so for anyone else that choice stays off. */
+  adminLocked?: boolean
 }) {
   function toggle(role: UserRole, checked: boolean) {
     onChange(checked ? [...value, role] : value.filter((item) => item !== role))
@@ -63,7 +66,7 @@ function RoleChoices({ value, onChange, currentUser }: {
           : role === 'CONTENT_AUTHOR' || role === 'EXAMINER'
             ? value.includes('ADMIN')
             : false)
-        const protectedAdmin = currentUser && role === 'ADMIN' && checked
+        const protectedAdmin = (currentUser && role === 'ADMIN' && checked) || (adminLocked && role === 'ADMIN' && !checked)
         return (
           <label className={`um-role-choice um-role--${role.toLowerCase()}`} key={role}>
             <input
@@ -77,6 +80,7 @@ function RoleChoices({ value, onChange, currentUser }: {
           </label>
         )
       })}
+      {adminLocked ? <p className="um-role-note">Chỉ quản trị viên gốc mới được tạo tài khoản Quản trị viên.</p> : null}
       {hasRoleConflict(value) ? (
         <p className="adm-alert adm-alert--error" role="alert">Tài khoản quản trị không được kiêm vai trò Content Author hoặc Examiner.</p>
       ) : null}
@@ -84,7 +88,7 @@ function RoleChoices({ value, onChange, currentUser }: {
   )
 }
 
-function CreateUserForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
+function CreateUserForm({ actorIsRoot, onCreated, onCancel }: { actorIsRoot: boolean; onCreated: () => void; onCancel: () => void }) {
   const [email, setEmail] = useState('')
   const [fullName, setFullName] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
@@ -118,7 +122,7 @@ function CreateUserForm({ onCreated, onCancel }: { onCreated: () => void; onCanc
         <AdminField label="Số điện thoại (không bắt buộc)" {...form.field('phoneNumber')}><input autoComplete="tel" className="adm-input" maxLength={30} onChange={(event) => setPhoneNumber(event.target.value)} type="tel" value={phoneNumber} /></AdminField>
         <AdminField label={`Mật khẩu tạm thời (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ký tự)`}{...form.field('password')}><input autoComplete="new-password" className="adm-input" maxLength={72} onChange={(event) => setPassword(event.target.value)} type="password" value={password} /></AdminField>
       </div>
-      <RoleChoices onChange={setRoles} value={roles} />
+      <RoleChoices adminLocked={!actorIsRoot} onChange={setRoles} value={roles} />
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Hủy</button>
         <button className="adm-btn adm-btn--primary" disabled={saving || roles.length === 0 || hasRoleConflict(roles)} type="submit">{saving ? 'Đang tạo…' : 'Tạo tài khoản'}</button>
@@ -130,9 +134,11 @@ function CreateUserForm({ onCreated, onCancel }: { onCreated: () => void; onCanc
 /** `profile` is name, phone and status; `roles` is the role choices alone. */
 type EditorSection = 'profile' | 'roles'
 
-function UserEditor({ user, self, section, onSaved, onDeleted }: {
+function UserEditor({ user, self, protectedReason, section, onSaved, onDeleted }: {
   user: User
   self: boolean
+  /** Why the status and delete controls are off for this account (another administrator, or the root); null when on. */
+  protectedReason: string | null
   section: EditorSection
   onSaved: () => void
   onDeleted: () => void
@@ -194,13 +200,17 @@ function UserEditor({ user, self, section, onSaved, onDeleted }: {
           <AdminField label="Số điện thoại" {...profile.field('phoneNumber')}><input className="adm-input" maxLength={30} onChange={(event) => setPhoneNumber(event.target.value)} type="tel" value={phoneNumber} /></AdminField>
           <button className="adm-btn adm-btn--primary" disabled={saving} type="submit">Lưu thông tin</button>
         </form>
-        <form className="um-actions um-editor-section" onSubmit={saveStatus}>
-          <label className="adm-field"><span>Trạng thái</span><select className="adm-select" onChange={(event) => setStatus(event.target.value as UserStatus)} value={status}>
-            {statusOptions.map((value) => <option disabled={(self && value !== 'ACTIVE') || value === 'PENDING_VERIFY'} key={value} value={value}>{USER_STATUS_LABEL[value]}</option>)}
-          </select></label>
-          <button className="adm-btn" disabled={saving || status === user.status || (self && status !== 'ACTIVE')} type="submit">Lưu trạng thái</button>
-          {self ? null : <button className="adm-btn adm-btn--danger" disabled={saving} onClick={removeUser} type="button">Xóa tài khoản</button>}
-        </form>
+        {!self && protectedReason ? (
+          <p className="adm-alert um-editor-section" role="note">{protectedReason}</p>
+        ) : (
+          <form className="um-actions um-editor-section" onSubmit={saveStatus}>
+            <label className="adm-field"><span>Trạng thái</span><select className="adm-select" onChange={(event) => setStatus(event.target.value as UserStatus)} value={status}>
+              {statusOptions.map((value) => <option disabled={(self && value !== 'ACTIVE') || value === 'PENDING_VERIFY'} key={value} value={value}>{USER_STATUS_LABEL[value]}</option>)}
+            </select></label>
+            <button className="adm-btn" disabled={saving || status === user.status || (self && status !== 'ACTIVE')} type="submit">Lưu trạng thái</button>
+            {self ? null : <button className="adm-btn adm-btn--danger" disabled={saving} onClick={removeUser} type="button">Xóa tài khoản</button>}
+          </form>
+        )}
       </> : (
         <form onSubmit={(event) => { event.preventDefault(); void save(() => updateUserRoles(user.id, roles)) }}>
           <RoleChoices currentUser={self} onChange={setRoles} value={roles} />
@@ -231,6 +241,7 @@ export function UsersPage() {
   const filterKey = `admin-users:${roleFilter}:${statusFilter}:${search}`
   const list = useInfiniteList(filterKey, (page, signal) => listUsers({ page, size: PAGE_SIZE, role: roleFilter || undefined, status: statusFilter || undefined, search: search || undefined }, signal))
   const { toggleLock, lockDialog } = useUserLock(list.refresh)
+  const actorIsRoot = useActorIsRoot()
 
   function openEditor(id: string, section: EditorSection) {
     setEditSection(section)
@@ -251,7 +262,7 @@ export function UsersPage() {
       title="Người dùng"
     >
       {creating ? <AdminDrawer title="Tài khoản nhân sự mới" onClose={() => setCreating(false)}>
-        {(close) => <CreateUserForm onCancel={close} onCreated={() => { list.refresh(); close() }} />}
+        {(close) => <CreateUserForm actorIsRoot={actorIsRoot} onCancel={close} onCreated={() => { list.refresh(); close() }} />}
       </AdminDrawer> : null}
       <div className="adm-filters um-filters">
         <label className="adm-field"><span>Vai trò</span><select className="adm-select" onChange={(event) => setRoleFilter(event.target.value)} value={roleFilter}><option value="">Tất cả vai trò</option>{ASSIGNABLE_USER_ROLES.map((role) => <option key={role} value={role}>{USER_ROLE_LABEL[role]}</option>)}</select></label>
@@ -274,7 +285,7 @@ export function UsersPage() {
                   <td className="adm-stt">{index + 1}</td>
                   <td><div className="um-user"><span aria-hidden="true" className={`um-avatar um-role--${(primaryRole(user.roles) ?? 'customer').toLowerCase()}`}>{(user.fullName || user.email).charAt(0)}</span>{user.email}</div></td>
                   <td>{user.fullName || '—'}</td>
-                  <td><div className="um-badges">{user.roles.map((role) => <RoleBadge key={role.id} role={role.name} />)}</div></td>
+                  <td><div className="um-badges">{user.roles.map((role) => <RoleBadge key={role.id} role={role.name} />)}{user.rootAdmin ? <span className="adm-badge um-root-badge" title="Quản trị viên gốc: duy nhất được phân quyền và quản lý tài khoản quản trị khác">Gốc</span> : null}</div></td>
                   <td><span className={`adm-badge um-status um-status--${user.status.toLowerCase()}`}>{USER_STATUS_LABEL[user.status]}</span></td>
                   <td>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</td>
                   <td className="um-col-actions"><UserRowMenu
@@ -289,6 +300,8 @@ export function UsersPage() {
                       setPasswordId(user.id)
                     }}
                     onView={() => setViewingId(user.id)}
+                    canChangeRoles={canChangeRoles(user, actorIsRoot)}
+                    protectedReason={accountChangeBlock(user, actorIsRoot)}
                     self={isCurrentUser(user, userId, email)}
                     user={user}
                   /></td>
@@ -298,7 +311,7 @@ export function UsersPage() {
           </div>
           {lockDialog}
           {selected ? <AdminModal title={editSection === 'roles' ? 'Phân quyền' : selected.fullName || selected.email} description={selected.email} onClose={() => setSelectedId(null)}>
-            {(close) => <UserEditor key={`${selected.id}:${selected.updatedAt}:${editSection}`} section={editSection} onDeleted={() => { list.refresh(); close() }} onSaved={() => { list.refresh(); close() }} self={isCurrentUser(selected, userId, email)} user={selected} />}
+            {(close) => <UserEditor key={`${selected.id}:${selected.updatedAt}:${editSection}`} protectedReason={accountChangeBlock(selected, actorIsRoot)} section={editSection} onDeleted={() => { list.refresh(); close() }} onSaved={() => { list.refresh(); close() }} self={isCurrentUser(selected, userId, email)} user={selected} />}
           </AdminModal> : null}
           {historyUser ? <LoginHistoryModal onClose={() => setHistoryId(null)} user={historyUser} /> : null}
           {pointsUser ? <AdminModal title="Điều chỉnh điểm" description={pointsUser.email} onClose={() => setPointsId(null)}>

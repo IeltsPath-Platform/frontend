@@ -8,11 +8,12 @@ import { HttpError } from '@/lib/httpClient'
 import type { User } from '../types'
 
 const { api, auth, search } = vi.hoisted(() => ({
-  api: { listUsers: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), deleteUser: vi.fn() },
+  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), deleteUser: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
 }))
 vi.mock('../api/userAdminApi', () => api)
+const actor = { root: true }
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: auth }))
 vi.mock('../../adminSearch', () => ({ useAdminSearch: () => search }))
 
@@ -37,6 +38,8 @@ function renderUsers(users: User[] = [fixture('self-id', 'admin@example.com', 'A
     return Promise.resolve({ content: filtered.slice(page * size, (page + 1) * size), page, size, totalElements: filtered.length, totalPages: Math.ceil(filtered.length / size) })
   })
   auth.mockReturnValue({ userId: 'self-id', email: 'admin@example.com' })
+  // The signed-in administrator is the root unless a test says otherwise: only the root changes roles.
+  api.getMyAccount.mockResolvedValue({ ...fixture('self-id', 'admin@example.com'), rootAdmin: actor.root })
   return render(<MemoryRouter><UsersPage /></MemoryRouter>)
 }
 
@@ -48,6 +51,7 @@ async function chooseAction(row: HTMLElement, email: string, action: string) {
 describe('UsersPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    actor.root = true
     search.query = ''
     api.createUser.mockResolvedValue(fixture('new-user', 'new@example.com', 'CONTENT_AUTHOR'))
     api.updateUser.mockResolvedValue(fixture('user-id', 'user@example.com'))
@@ -98,7 +102,8 @@ describe('UsersPage', () => {
 
   it.each([
     ['ROLE_CONFLICT', 'Tài khoản quản trị hệ thống không được kiêm vai trò Content Author hoặc Examiner.'],
-    ['SELF_ADMIN_REMOVAL', 'Bạn không thể tự gỡ quyền quản trị của chính mình.'],
+    ['ADMIN_GRANT_ROOT_ONLY', 'Chỉ quản trị viên gốc mới được tạo tài khoản Quản trị viên.'],
+    ['PEER_ADMIN_PROTECTED', 'Bạn không thể thay đổi tài khoản của quản trị viên khác. Hãy nhờ quản trị viên gốc thực hiện.'],
     ['SELF_ACCOUNT_CHANGE', 'Bạn không thể tự khóa hoặc xóa tài khoản đang dùng.'],
     ['LAST_ADMIN', 'Đây là tài khoản quản trị cuối cùng đang hoạt động, không thể gỡ, khóa hay xóa.'],
   ])('shows the %s rule returned by the server', async (code, message) => {

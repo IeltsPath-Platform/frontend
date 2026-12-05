@@ -19,6 +19,11 @@ export async function listAllUsers(signal?: AbortSignal): Promise<User[]> {
   return z.array(userSchema).parse(await apiRequest<unknown>(`${BASE}/admin/all`, { auth: true, signal }))
 }
 
+/** The signed-in account, with `rootAdmin`. */
+export async function getMyAccount(signal?: AbortSignal): Promise<User> {
+  return userSchema.parse(await apiRequest<unknown>(`${BASE}/me`, { auth: true, signal }))
+}
+
 export async function createUser(input: CreateUserInput): Promise<User> {
   return userSchema.parse(await apiRequest<unknown>(BASE, { method: 'POST', auth: true, body: input }))
 }
