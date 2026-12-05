@@ -15,6 +15,24 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 /**
+ * The learner area: only accounts holding CUSTOMER stay. Staff (examiner, content author, admin, sales) are sent to
+ * their own workspace instead of seeing learner screens whose API calls the backend would refuse.
+ */
+export function RequireLearner({ children }: { children: ReactNode }) {
+  const session = useAuthSession()
+  const location = useLocation()
+
+  if (!session.isLoggedIn) {
+    return <Navigate replace state={{ from: location }} to="/login" />
+  }
+  if (!hasAnyRole(session.roles, ['CUSTOMER']) && session.roles.length > 0) {
+    return <Navigate replace to={signInDestination(session.roles)} />
+  }
+
+  return children
+}
+
+/**
  * Renders `children` only when the signed-in user holds one of `roles`. Anyone else sees `fallback`, so a missing role
  * is explained instead of silently redirecting. Mount it inside `RequireAuth`.
  */

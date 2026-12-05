@@ -51,7 +51,7 @@ import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { ToastProvider } from '@/components/toast/ToastProvider'
-import { GuestOnly, RequireAuth } from '@/features/auth/AuthGuards'
+import { GuestOnly, RequireAuth, RequireLearner } from '@/features/auth/AuthGuards'
 import { LearnLayout } from '@/features/learning-path/components/LearnLayout'
 import { NotFoundState } from '@/features/learning-path/components/PageState'
 import { CourseListPage } from '@/features/learning-path/pages/CourseListPage'
@@ -90,7 +90,7 @@ function RocketRoute() {
       </Suspense>
     </ErrorBoundary>
   )
-  return USE_MOCK_ROCKET ? page : <RequireAuth>{page}</RequireAuth>
+  return USE_MOCK_ROCKET ? page : <RequireLearner>{page}</RequireLearner>
 }
 
 function AppContent() {
@@ -111,7 +111,7 @@ function AppContent() {
       <Route path="/content-author/*" element={<RequireAuth><AdminRoutes area="content-author" /></RequireAuth>} />
       <Route path="/examiner/*" element={<RequireAuth><AdminRoutes area="examiner" /></RequireAuth>} />
       <Route path="/point-management/*" element={<PointManagementRoutes />} />
-      <Route path="/games" element={<RequireAuth><GameLayout /></RequireAuth>}>
+      <Route path="/games" element={<RequireLearner><GameLayout /></RequireLearner>}>
         <Route index element={<GameCatalogPage />} />
         <Route path="wordly/setup" element={<GameSetupPage />} />
         <Route path="rocket/setup" element={<GameSetupPage gameType="ROCKET" />} />
@@ -122,13 +122,13 @@ function AppContent() {
       <Route path="/home" element={<HomePage />} />
       <Route path="/account/delete" element={<AccountDeletionPage />} />
       <Route path="/account/deleted" element={<AccountDeletedPage />} />
-      <Route path="/overview" element={<RequireAuth><OverviewPage /></RequireAuth>} />
-      <Route path="/community" element={<RequireAuth><CommunityPage /></RequireAuth>} />
+      <Route path="/overview" element={<RequireLearner><OverviewPage /></RequireLearner>} />
+      <Route path="/community" element={<RequireLearner><CommunityPage /></RequireLearner>} />
       <Route path="/community/blocked" element={<RequireAuth><BlockedUsersPage /></RequireAuth>} />
-      <Route path="/notifications/preferences" element={<RequireAuth><NotificationPreferencesPage /></RequireAuth>} />
+      <Route path="/notifications/preferences" element={<RequireLearner><NotificationPreferencesPage /></RequireLearner>} />
       <Route path="/community/posts/:postId" element={<RequireAuth><CommunityPage /></RequireAuth>} />
-      <Route path="/community/users/:userId" element={<RequireAuth><CommunityPage /></RequireAuth>} />
-      <Route path="/learn" element={<RequireAuth><LearnLayout /></RequireAuth>}>
+      <Route path="/community/users/:userId" element={<RequireLearner><CommunityPage /></RequireLearner>} />
+      <Route path="/learn" element={<RequireLearner><LearnLayout /></RequireLearner>}>
         <Route index element={<CourseListPage />} />
         <Route path="placement" element={<PlacementPage />} />
         <Route path="placement/results/:attemptId" element={<PlacementPastResultPage />} />
@@ -149,66 +149,66 @@ function AppContent() {
       </Route>
       <Route
         path="/practice"
-        element={<RequireAuth><RouteStatusPage title="Thực hành" /></RequireAuth>}
+        element={<RequireLearner><RouteStatusPage title="Thực hành" /></RequireLearner>}
       />
       <Route
         path="/practice-tests"
         element={
-          <RequireAuth>
+          <RequireLearner>
             <PracticeCatalogRoute onOpenTest={(skill: SkillType, id: string, mode: PracticeMode) => {
               const route = `/practice/${skill}/${id}`
               navigate(`${route}?mode=${mode}`)
             }} />
-          </RequireAuth>
+          </RequireLearner>
         }
       />
       <Route path="/practice/reading" element={<Navigate replace to="/practice-tests?skill=reading" />} />
-      <Route path="/practice/reading/attempts/:attemptId" element={<RequireAuth><ReadingPracticePage /></RequireAuth>} />
-      <Route path="/practice/reading/attempts/:attemptId/result" element={<RequireAuth><ReadingResultPage /></RequireAuth>} />
-      <Route path="/practice/reading/attempts/:attemptId/review" element={<RequireAuth><ReadingResultPage review /></RequireAuth>} />
-      <Route path="/practice/listening/attempts/:attemptId" element={<RequireAuth><ListeningPracticePage /></RequireAuth>} />
-      <Route path="/practice/listening/attempts/:attemptId/result" element={<RequireAuth><ReadingResultPage skill="listening" /></RequireAuth>} />
-      <Route path="/practice/listening/attempts/:attemptId/review" element={<RequireAuth><ReadingResultPage skill="listening" review /></RequireAuth>} />
-      <Route path="/practice/writing/tasks/:packageVersionId/:sectionId" element={<RequireAuth><WritingWorkspacePage /></RequireAuth>} />
-      <Route path="/practice/writing/submissions/:submissionId/result" element={<RequireAuth><WritingResultPage /></RequireAuth>} />
-      <Route path="/grading-jobs/:jobId" element={<RequireAuth><GradingJobPage /></RequireAuth>} />
-      <Route path="/writing-reviews" element={<RequireAuth><ExaminerReviewsPage /></RequireAuth>} />
+      <Route path="/practice/reading/attempts/:attemptId" element={<RequireLearner><ReadingPracticePage /></RequireLearner>} />
+      <Route path="/practice/reading/attempts/:attemptId/result" element={<RequireLearner><ReadingResultPage /></RequireLearner>} />
+      <Route path="/practice/reading/attempts/:attemptId/review" element={<RequireLearner><ReadingResultPage review /></RequireLearner>} />
+      <Route path="/practice/listening/attempts/:attemptId" element={<RequireLearner><ListeningPracticePage /></RequireLearner>} />
+      <Route path="/practice/listening/attempts/:attemptId/result" element={<RequireLearner><ReadingResultPage skill="listening" /></RequireLearner>} />
+      <Route path="/practice/listening/attempts/:attemptId/review" element={<RequireLearner><ReadingResultPage skill="listening" review /></RequireLearner>} />
+      <Route path="/practice/writing/tasks/:packageVersionId/:sectionId" element={<RequireLearner><WritingWorkspacePage /></RequireLearner>} />
+      <Route path="/practice/writing/submissions/:submissionId/result" element={<RequireLearner><WritingResultPage /></RequireLearner>} />
+      <Route path="/grading-jobs/:jobId" element={<RequireLearner><GradingJobPage /></RequireLearner>} />
+      <Route path="/writing-reviews" element={<RequireLearner><ExaminerReviewsPage /></RequireLearner>} />
       <Route path="/practice/listening/:testId" element={<Navigate replace to="/practice-tests?skill=listening" />} />
       <Route path="/practice/writing/:taskId" element={<Navigate replace to="/practice-tests?skill=writing" />} />
-      <Route path="/practice/reading/history" element={<RequireAuth><ReadingHistoryPage /></RequireAuth>} />
+      <Route path="/practice/reading/history" element={<RequireLearner><ReadingHistoryPage /></RequireLearner>} />
       <Route path="/practice/reading/:packageId" element={<Navigate replace to="/practice-tests?skill=reading" />} />
       <Route
         path="/practice/test/:testId"
-        element={<RequireAuth><Navigate replace to="/practice-tests?skill=reading" /></RequireAuth>}
+        element={<RequireLearner><Navigate replace to="/practice-tests?skill=reading" /></RequireLearner>}
       />
       <Route
         path="/practice/test"
-        element={<RequireAuth><Navigate replace to="/practice-tests?skill=reading" /></RequireAuth>}
+        element={<RequireLearner><Navigate replace to="/practice-tests?skill=reading" /></RequireLearner>}
       />
-      <Route path="/practice/speaking/tasks/:packageVersionId/:sectionId" element={<RequireAuth><SpeakingWorkspacePage /></RequireAuth>} />
-      <Route path="/practice/speaking/review/:packageVersionId" element={<RequireAuth><SpeakingReviewPage /></RequireAuth>} />
-      <Route path="/practice/speaking/submissions/:submissionId/result" element={<RequireAuth><SpeakingSubmissionResultPage /></RequireAuth>} />
+      <Route path="/practice/speaking/tasks/:packageVersionId/:sectionId" element={<RequireLearner><SpeakingWorkspacePage /></RequireLearner>} />
+      <Route path="/practice/speaking/review/:packageVersionId" element={<RequireLearner><SpeakingReviewPage /></RequireLearner>} />
+      <Route path="/practice/speaking/submissions/:submissionId/result" element={<RequireLearner><SpeakingSubmissionResultPage /></RequireLearner>} />
       <Route path="/practice/speaking/:cueId" element={<Navigate replace to="/practice-tests?skill=speaking" />} />
-      <Route path="/video-dictation" element={<RequireAuth><VideoDictationLibraryPage /></RequireAuth>} />
-      <Route path="/video-dictation/:videoId" element={<RequireAuth><VideoDictationPlayerPage /></RequireAuth>} />
+      <Route path="/video-dictation" element={<RequireLearner><VideoDictationLibraryPage /></RequireLearner>} />
+      <Route path="/video-dictation/:videoId" element={<RequireLearner><VideoDictationPlayerPage /></RequireLearner>} />
       <Route path="/vocabulary" element={<VocabularyPage />} />
       <Route path="/vocabulary/:id" element={<WordDetailPage />} />
       <Route path="/vocabulary/sets/:id" element={<VocabularySetPage />} />
-      <Route path="/vocabulary/sets/:id/study" element={<RequireAuth><SetStudyPage /></RequireAuth>} />
-      <Route path="/vocabulary/map" element={<RequireAuth><VocabularyMapPage /></RequireAuth>} />
+      <Route path="/vocabulary/sets/:id/study" element={<RequireLearner><SetStudyPage /></RequireLearner>} />
+      <Route path="/vocabulary/map" element={<RequireLearner><VocabularyMapPage /></RequireLearner>} />
       <Route path="/vocabulary/notebook" element={<VocabularyNotebookPage />} />
-      <Route path="/vocabulary/notebook/review" element={<RequireAuth><NotebookReviewPage /></RequireAuth>} />
+      <Route path="/vocabulary/notebook/review" element={<RequireLearner><NotebookReviewPage /></RequireLearner>} />
       <Route path="/vocabulary/review" element={<Navigate replace to="/vocabulary/notebook/review" />} />
-      <Route path="/submission-history" element={<RequireAuth><SubmissionHistoryPage /></RequireAuth>} />
+      <Route path="/submission-history" element={<RequireLearner><SubmissionHistoryPage /></RequireLearner>} />
       <Route path="/flashcards" element={<Navigate replace to="/vocabulary/notebook?tab=decks" />} />
-      <Route path="/flashcards/decks/new" element={<RequireAuth><DeckEditorPage /></RequireAuth>} />
-      <Route path="/flashcards/decks/:deckId" element={<RequireAuth><DeckDetailPage /></RequireAuth>} />
-      <Route path="/flashcards/decks/:deckId/edit" element={<RequireAuth><DeckEditorPage /></RequireAuth>} />
-      <Route path="/flashcards/decks/:deckId/learn" element={<RequireAuth><LearnPage /></RequireAuth>} />
-      <Route path="/flashcards/decks/:deckId/test" element={<RequireAuth><TestPage /></RequireAuth>} />
-      <Route path="/flashcards/study" element={<RequireAuth><FlashcardStudyPage /></RequireAuth>} />
-      <Route path="/writing-samples" element={<RequireAuth><RouteStatusPage title="Bài mẫu Writing 8.0+" /></RequireAuth>} />
-      <Route path="/student-results" element={<RequireAuth><RouteStatusPage title="Kết quả học viên" /></RequireAuth>} />
+      <Route path="/flashcards/decks/new" element={<RequireLearner><DeckEditorPage /></RequireLearner>} />
+      <Route path="/flashcards/decks/:deckId" element={<RequireLearner><DeckDetailPage /></RequireLearner>} />
+      <Route path="/flashcards/decks/:deckId/edit" element={<RequireLearner><DeckEditorPage /></RequireLearner>} />
+      <Route path="/flashcards/decks/:deckId/learn" element={<RequireLearner><LearnPage /></RequireLearner>} />
+      <Route path="/flashcards/decks/:deckId/test" element={<RequireLearner><TestPage /></RequireLearner>} />
+      <Route path="/flashcards/study" element={<RequireLearner><FlashcardStudyPage /></RequireLearner>} />
+      <Route path="/writing-samples" element={<RequireLearner><RouteStatusPage title="Bài mẫu Writing 8.0+" /></RequireLearner>} />
+      <Route path="/student-results" element={<RequireLearner><RouteStatusPage title="Kết quả học viên" /></RequireLearner>} />
       <Route path="/login" element={<GuestOnly><HomePage /><AuthPage mode="sign-in" /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><HomePage /><AuthPage mode="sign-up" /></GuestOnly>} />
       <Route path="/forgot-password" element={<GuestOnly><HomePage /><ForgotPasswordPage /></GuestOnly>} />
