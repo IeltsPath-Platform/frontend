@@ -124,9 +124,9 @@ function AppContent() {
       <Route path="/account/deleted" element={<AccountDeletedPage />} />
       <Route path="/overview" element={<RequireLearner><OverviewPage /></RequireLearner>} />
       <Route path="/community" element={<RequireLearner><CommunityPage /></RequireLearner>} />
-      <Route path="/community/blocked" element={<RequireAuth><BlockedUsersPage /></RequireAuth>} />
-      <Route path="/notifications/preferences" element={<RequireLearner><NotificationPreferencesPage /></RequireLearner>} />
-      <Route path="/community/posts/:postId" element={<RequireAuth><CommunityPage /></RequireAuth>} />
+      <Route path="/community/blocked" element={<RequireLearner><BlockedUsersPage /></RequireLearner>} />
+      <Route path="/notifications/preferences" element={<RequireAuth><NotificationPreferencesPage /></RequireAuth>} />
+      <Route path="/community/posts/:postId" element={<RequireLearner><CommunityPage /></RequireLearner>} />
       <Route path="/community/users/:userId" element={<RequireLearner><CommunityPage /></RequireLearner>} />
       <Route path="/learn" element={<RequireLearner><LearnLayout /></RequireLearner>}>
         <Route index element={<CourseListPage />} />
