@@ -63,6 +63,9 @@ describe('staff workspace entry through the application router', () => {
     ['EXAMINER', '/learn', '/examiner', 'Tổng quan chấm bài'],
     ['EXAMINER', '/practice-tests', '/examiner', 'Tổng quan chấm bài'],
     ['EXAMINER', '/submission-history', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/community/blocked', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/community/posts/abc', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/community/users/abc', '/examiner', 'Tổng quan chấm bài'],
     ['CONTENT_AUTHOR', '/overview', '/content-author', 'Tổng quan nội dung'],
     ['CONTENT_AUTHOR', '/flashcards/study', '/content-author', 'Tổng quan nội dung'],
   ])('sends %s away from the learner page %s to its own workspace', (role, entry, home, heading) => {
