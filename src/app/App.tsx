@@ -51,7 +51,7 @@ import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { ToastProvider } from '@/components/toast/ToastProvider'
-import { GuestOnly, RequireAuth, RequireLearner } from '@/features/auth/AuthGuards'
+import { GuestOnly, LearnerOrGuest, RequireAuth, RequireLearner } from '@/features/auth/AuthGuards'
 import { LearnLayout } from '@/features/learning-path/components/LearnLayout'
 import { NotFoundState } from '@/features/learning-path/components/PageState'
 import { CourseListPage } from '@/features/learning-path/pages/CourseListPage'
@@ -119,9 +119,9 @@ function AppContent() {
         <Route path="matches/:matchId/play" element={<WordlyPlayPage />} />
         <Route path="matches/:matchId/result" element={<GameResultPage />} />
       </Route>
-      <Route path="/home" element={<HomePage />} />
-      <Route path="/account/delete" element={<AccountDeletionPage />} />
-      <Route path="/account/deleted" element={<AccountDeletedPage />} />
+      <Route path="/home" element={<LearnerOrGuest><HomePage /></LearnerOrGuest>} />
+      <Route path="/account/delete" element={<LearnerOrGuest><AccountDeletionPage /></LearnerOrGuest>} />
+      <Route path="/account/deleted" element={<LearnerOrGuest><AccountDeletedPage /></LearnerOrGuest>} />
       <Route path="/overview" element={<RequireLearner><OverviewPage /></RequireLearner>} />
       <Route path="/community" element={<RequireLearner><CommunityPage /></RequireLearner>} />
       <Route path="/community/blocked" element={<RequireLearner><BlockedUsersPage /></RequireLearner>} />
@@ -191,12 +191,12 @@ function AppContent() {
       <Route path="/practice/speaking/:cueId" element={<Navigate replace to="/practice-tests?skill=speaking" />} />
       <Route path="/video-dictation" element={<RequireLearner><VideoDictationLibraryPage /></RequireLearner>} />
       <Route path="/video-dictation/:videoId" element={<RequireLearner><VideoDictationPlayerPage /></RequireLearner>} />
-      <Route path="/vocabulary" element={<VocabularyPage />} />
-      <Route path="/vocabulary/:id" element={<WordDetailPage />} />
-      <Route path="/vocabulary/sets/:id" element={<VocabularySetPage />} />
+      <Route path="/vocabulary" element={<LearnerOrGuest><VocabularyPage /></LearnerOrGuest>} />
+      <Route path="/vocabulary/:id" element={<LearnerOrGuest><WordDetailPage /></LearnerOrGuest>} />
+      <Route path="/vocabulary/sets/:id" element={<LearnerOrGuest><VocabularySetPage /></LearnerOrGuest>} />
       <Route path="/vocabulary/sets/:id/study" element={<RequireLearner><SetStudyPage /></RequireLearner>} />
       <Route path="/vocabulary/map" element={<RequireLearner><VocabularyMapPage /></RequireLearner>} />
-      <Route path="/vocabulary/notebook" element={<VocabularyNotebookPage />} />
+      <Route path="/vocabulary/notebook" element={<LearnerOrGuest><VocabularyNotebookPage /></LearnerOrGuest>} />
       <Route path="/vocabulary/notebook/review" element={<RequireLearner><NotebookReviewPage /></RequireLearner>} />
       <Route path="/vocabulary/review" element={<Navigate replace to="/vocabulary/notebook/review" />} />
       <Route path="/submission-history" element={<RequireLearner><SubmissionHistoryPage /></RequireLearner>} />
@@ -214,10 +214,10 @@ function AppContent() {
       <Route path="/forgot-password" element={<GuestOnly><HomePage /><ForgotPasswordPage /></GuestOnly>} />
       <Route path="/reset-password" element={<GuestOnly><HomePage /><ResetPasswordPage /></GuestOnly>} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
-      <Route path="/classes/:classCode/join" element={<RouteStatusPage title="Phòng học trực tuyến" />} />
+      <Route path="/classes/:classCode/join" element={<LearnerOrGuest><RouteStatusPage title="Phòng học trực tuyến" /></LearnerOrGuest>} />
       <Route path="/lessons/:lessonId" element={<LessonRedirect />} />
-      <Route path="/mentors" element={<ExpertsDirectoryPage />} />
-      <Route path="/mentors/:mentorSlug" element={<ExaminerDetailPage />} />
+      <Route path="/mentors" element={<LearnerOrGuest><ExpertsDirectoryPage /></LearnerOrGuest>} />
+      <Route path="/mentors/:mentorSlug" element={<LearnerOrGuest><ExaminerDetailPage /></LearnerOrGuest>} />
       <Route path="/terms" element={<RouteStatusPage title="Điều khoản sử dụng" />} />
       <Route path="/privacy" element={<RouteStatusPage title="Chính sách bảo mật" />} />
       <Route path="/copyright" element={<RouteStatusPage title="Chính sách bản quyền" />} />
