@@ -16,6 +16,11 @@ vi.mock('@/features/examiner/dashboard/pages/ExaminerDashboardPage', () => ({
 vi.mock('@/features/admin/overview/pages/OverviewPage', () => ({
   OverviewPage: () => <h1>Tổng quan nội dung</h1>,
 }))
+// Public learner pages fetch on mount; keep every request pending so only the routing is under test.
+vi.mock('@/lib/httpClient', async (original) => ({
+  ...await original<typeof import('@/lib/httpClient')>(),
+  apiRequest: vi.fn(() => new Promise(() => {})),
+}))
 vi.mock('@/features/community/components/NotificationBell', () => ({ NotificationBell: () => null }))
 vi.mock('@/components/SiteFooter', () => ({ SiteFooter: () => <footer>Chân trang học viên</footer> }))
 vi.mock('@/components/OwlMascot', () => ({ OwlMascot: () => <div>Linh vật học viên</div> }))
@@ -58,6 +63,77 @@ describe('staff workspace entry through the application router', () => {
     expect(screen.queryByText('Linh vật học viên')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['EXAMINER', '/overview', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/learn', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/practice-tests', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/submission-history', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/community/blocked', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/community/posts/abc', '/examiner', 'Tổng quan chấm bài'],
+    ['EXAMINER', '/community/users/abc', '/examiner', 'Tổng quan chấm bài'],
+    ['CONTENT_AUTHOR', '/overview', '/content-author', 'Tổng quan nội dung'],
+    ['CONTENT_AUTHOR', '/flashcards/study', '/content-author', 'Tổng quan nội dung'],
+  ])('sends %s away from the learner page %s to its own workspace', (role, entry, home, heading) => {
+    auth.mockReturnValue({
+      isLoggedIn: true, hydrated: true, roles: [role], userName: 'Nhân viên',
+      email: null, userId: null, avatarUrl: null, points: 0, tier: 'FREE',
+    })
+    window.history.replaceState(null, '', entry)
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(home)
+  })
+
+  it.each([
+    ['EXAMINER', '/home', '/examiner'],
+    ['EXAMINER', '/vocabulary', '/examiner'],
+    ['EXAMINER', '/vocabulary/word-1', '/examiner'],
+    ['EXAMINER', '/vocabulary/sets/set-1', '/examiner'],
+    ['EXAMINER', '/vocabulary/notebook', '/examiner'],
+    ['EXAMINER', '/mentors', '/examiner'],
+    ['EXAMINER', '/mentors/lan-phuong', '/examiner'],
+    ['EXAMINER', '/classes/ABC/join', '/examiner'],
+    ['EXAMINER', '/account/delete', '/examiner'],
+    ['CONTENT_AUTHOR', '/home', '/content-author'],
+    ['CONTENT_AUTHOR', '/vocabulary', '/content-author'],
+    ['CONTENT_AUTHOR', '/mentors', '/content-author'],
+    ['ADMIN', '/home', '/admin/system'],
+    ['ADMIN', '/vocabulary', '/admin/system'],
+    ['ADMIN', '/mentors/lan-phuong', '/admin/system'],
+    ['ADMIN', '/overview', '/admin/system'],
+    ['ADMIN', '/learn', '/admin/system'],
+    ['ADMIN', '/community', '/admin/system'],
+    ['ADMIN', '/games', '/admin/system'],
+    ['SALES_STAFF', '/home', '/point-management/sale/issue'],
+    ['STAFF_MANAGER', '/vocabulary', '/point-management/sale-manager/overview'],
+  ])('sends %s away from the public learner page %s to its own workspace', (role, entry, home) => {
+    auth.mockReturnValue({
+      isLoggedIn: true, hydrated: true, roles: [role], userName: 'Nhân viên',
+      email: null, userId: null, avatarUrl: null, points: 0, tier: 'FREE',
+    })
+    window.history.replaceState(null, '', entry)
+    render(<App />)
+
+    expect(window.location.pathname).toBe(home)
+  })
+
+  it.each(['/home', '/vocabulary', '/mentors', '/classes/ABC/join'])('lets a guest open %s', (entry) => {
+    auth.mockReturnValue({ isLoggedIn: false, hydrated: true, roles: [] })
+    window.history.replaceState(null, '', entry)
+    render(<App />)
+
+    expect(window.location.pathname).toBe(entry)
+  })
+
+  it('keeps a learner on the learner pages', () => {
+    auth.mockReturnValue({ isLoggedIn: true, hydrated: true, roles: ['CUSTOMER'] })
+    window.history.replaceState(null, '', '/overview')
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: 'Đổi kỹ năng' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/overview')
+  })
   it('does not grant a content author access to the examiner workspace', () => {
     auth.mockReturnValue({ isLoggedIn: true, hydrated: true, roles: ['CONTENT_AUTHOR'] })
     window.history.replaceState(null, '', '/examiner')

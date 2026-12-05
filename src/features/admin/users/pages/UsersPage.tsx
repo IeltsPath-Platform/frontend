@@ -19,7 +19,7 @@ import { LoginHistoryModal } from '../components/LoginHistoryModal'
 import { UserRowMenu } from '../components/UserRowMenu'
 import { useUserLock } from '../lib/useUserLock'
 import { RoleBadge } from '../components/RoleBadge'
-import { hasRoleConflict, primaryRole, USER_ROLE_LABEL, USER_STATUS_LABEL } from '../lib/userLabels'
+import { primaryRole, USER_ROLE_LABEL, USER_STATUS_LABEL } from '../lib/userLabels'
 import { userAdminErrorText } from '../lib/userErrors'
 import { accountChangeBlock, canChangeRoles, useActorIsRoot } from '../lib/adminPermissions'
 import { ASSIGNABLE_USER_ROLES, CHANGEABLE_USER_STATUSES, USER_STATUSES, type CreateUserInput, type User, type UserRole, type UserStatus } from '../types'
@@ -45,44 +45,37 @@ function isCurrentUser(user: User, userId: string | null, email: string | null) 
   return userId ? user.id === userId : Boolean(email && user.email.toLowerCase() === email.toLowerCase())
 }
 
-function RoleChoices({ value, onChange, currentUser, adminLocked }: {
+/**
+ * An account holds exactly one role, so the roles are radio buttons. `value` stays a list because the API takes one;
+ * it is empty for an account that still holds several roles from before, and an administrator picks the one to keep.
+ * `lockedTo` is the role the signed-in administrator must keep (their own ADMIN role). `adminLocked` keeps ADMIN off for
+ * anyone but the root administrator, who alone grants it.
+ */
+function RoleChoices({ value, onChange, lockedTo, adminLocked }: {
   value: UserRole[]
   onChange: (roles: UserRole[]) => void
-  currentUser?: boolean
-  /** Only the root administrator grants ADMIN, so for anyone else that choice stays off. */
+  lockedTo?: UserRole
   adminLocked?: boolean
 }) {
-  function toggle(role: UserRole, checked: boolean) {
-    onChange(checked ? [...value, role] : value.filter((item) => item !== role))
-  }
-
   return (
     <fieldset className="um-role-list um-role-grid">
       <legend>Vai trò</legend>
-      {ASSIGNABLE_USER_ROLES.map((role) => {
-        const checked = value.includes(role)
-        const conflicts = !checked && (role === 'ADMIN'
-          ? value.includes('CONTENT_AUTHOR') || value.includes('EXAMINER')
-          : role === 'CONTENT_AUTHOR' || role === 'EXAMINER'
-            ? value.includes('ADMIN')
-            : false)
-        const protectedAdmin = (currentUser && role === 'ADMIN' && checked) || (adminLocked && role === 'ADMIN' && !checked)
-        return (
-          <label className={`um-role-choice um-role--${role.toLowerCase()}`} key={role}>
-            <input
-              checked={checked}
-              disabled={conflicts || protectedAdmin}
-              onChange={(event) => toggle(role, event.target.checked)}
-              type="checkbox"
-              value={role}
-            />
-            <span>{USER_ROLE_LABEL[role]}</span>
-          </label>
-        )
-      })}
+      {ASSIGNABLE_USER_ROLES.map((role) => (
+        <label className={`um-role-choice um-role--${role.toLowerCase()}`} key={role}>
+          <input
+            checked={value.includes(role)}
+            disabled={(Boolean(lockedTo) && role !== lockedTo) || (adminLocked && role === 'ADMIN' && !value.includes('ADMIN'))}
+            name="user-role"
+            onChange={() => onChange([role])}
+            type="radio"
+            value={role}
+          />
+          <span>{USER_ROLE_LABEL[role]}</span>
+        </label>
+      ))}
       {adminLocked ? <p className="um-role-note">Chỉ quản trị viên gốc mới được tạo tài khoản Quản trị viên.</p> : null}
-      {hasRoleConflict(value) ? (
-        <p className="adm-alert adm-alert--error" role="alert">Tài khoản quản trị không được kiêm vai trò Content Author hoặc Examiner.</p>
+      {value.length === 0 ? (
+        <p className="adm-alert" role="status">Mỗi tài khoản chỉ giữ một vai trò. Hãy chọn vai trò sẽ giữ lại.</p>
       ) : null}
     </fieldset>
   )
@@ -125,7 +118,7 @@ function CreateUserForm({ actorIsRoot, onCreated, onCancel }: { actorIsRoot: boo
       <RoleChoices adminLocked={!actorIsRoot} onChange={setRoles} value={roles} />
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Hủy</button>
-        <button className="adm-btn adm-btn--primary" disabled={saving || roles.length === 0 || hasRoleConflict(roles)} type="submit">{saving ? 'Đang tạo…' : 'Tạo tài khoản'}</button>
+        <button className="adm-btn adm-btn--primary" disabled={saving || roles.length !== 1} type="submit">{saving ? 'Đang tạo…' : 'Tạo tài khoản'}</button>
       </div>
     </form>
   )
@@ -146,7 +139,7 @@ function UserEditor({ user, self, protectedReason, section, onSaved, onDeleted }
   const { confirm, confirmDialog } = useAdminConfirm()
   const [fullName, setFullName] = useState(user.fullName)
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? '')
-  const [roles, setRoles] = useState<UserRole[]>(user.roles.map((role) => role.name))
+  const [roles, setRoles] = useState<UserRole[]>(user.roles.length === 1 ? [user.roles[0].name] : [])
   const [status, setStatus] = useState<UserStatus>(user.status)
   const [, setError] = useAdminError()
   const [saving, setSaving] = useState(false)
@@ -213,9 +206,9 @@ function UserEditor({ user, self, protectedReason, section, onSaved, onDeleted }
         )}
       </> : (
         <form onSubmit={(event) => { event.preventDefault(); void save(() => updateUserRoles(user.id, roles)) }}>
-          <RoleChoices currentUser={self} onChange={setRoles} value={roles} />
+          <RoleChoices lockedTo={self && user.roles.some((role) => role.name === 'ADMIN') ? 'ADMIN' : undefined} onChange={setRoles} value={roles} />
           <div className="adm-form-footer">
-            <button className="adm-btn adm-btn--primary" disabled={saving || roles.length === 0 || hasRoleConflict(roles)} type="submit">Lưu vai trò</button>
+            <button className="adm-btn adm-btn--primary" disabled={saving || roles.length !== 1} type="submit">Lưu vai trò</button>
           </div>
         </form>
       )}

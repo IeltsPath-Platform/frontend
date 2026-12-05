@@ -174,7 +174,7 @@ describe('user row menu', () => {
     expect(within(modal).queryByLabelText('Họ tên')).not.toBeInTheDocument()
   })
 
-  it('saves the roles and closes the modal', async () => {
+  it('replaces the role of an account and closes the modal', async () => {
     const account = fixture('user-id', 'user@example.com')
     api.updateUserRoles.mockResolvedValue(account)
     renderUsers([account])
@@ -184,8 +184,23 @@ describe('user row menu', () => {
     await userEvent.click(within(modal).getByLabelText('Sales Staff'))
     await userEvent.click(within(modal).getByRole('button', { name: 'Lưu vai trò' }))
 
-    await waitFor(() => expect(api.updateUserRoles).toHaveBeenCalledWith('user-id', ['CUSTOMER', 'SALES_STAFF']))
+    await waitFor(() => expect(api.updateUserRoles).toHaveBeenCalledWith('user-id', ['SALES_STAFF']))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Phân quyền' })).not.toBeInTheDocument())
+  })
+
+  it('asks an account that still holds several roles to keep one', async () => {
+    const account = fixture('user-id', 'user@example.com')
+    account.roles = [{ id: 'role-customer', name: 'CUSTOMER' }, { id: 'role-sales', name: 'SALES_STAFF' }]
+    api.updateUserRoles.mockResolvedValue(account)
+    renderUsers([account])
+
+    await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Phân quyền' }))
+    const modal = await screen.findByRole('dialog', { name: 'Phân quyền' })
+    expect(within(modal).getByRole('status')).toHaveTextContent('chỉ giữ một vai trò')
+    expect(within(modal).getByRole('button', { name: 'Lưu vai trò' })).toBeDisabled()
+    await userEvent.click(within(modal).getByLabelText('Learner'))
+    await userEvent.click(within(modal).getByRole('button', { name: 'Lưu vai trò' }))
+    await waitFor(() => expect(api.updateUserRoles).toHaveBeenCalledWith('user-id', ['CUSTOMER']))
   })
 
   it('locks after confirmation and unlocks without asking', async () => {

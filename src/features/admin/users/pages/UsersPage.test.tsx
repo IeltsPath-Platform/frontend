@@ -84,7 +84,7 @@ describe('UsersPage', () => {
     expect(screen.getByText(/Đang hiện 26 \/ 26 người dùng/)).toBeInTheDocument()
   })
 
-  it('creates a user with the exact request body and blocks conflicting role choices', async () => {
+  it('creates a user with the exact request body and one role at a time', async () => {
     const user = userEvent.setup()
     renderUsers([])
     await screen.findByRole('heading', { name: 'Người dùng' })
@@ -94,16 +94,16 @@ describe('UsersPage', () => {
     await user.type(screen.getByLabelText(/Mật khẩu tạm thời/), 'secret123')
     const roles = screen.getByRole('group', { name: 'Vai trò' })
     await user.click(within(roles).getByLabelText('Quản trị hệ thống'))
-    expect(within(roles).getByLabelText('Content Author')).toBeDisabled()
+    expect(within(roles).getByLabelText('Quản trị hệ thống')).toBeChecked()
+    expect(within(roles).getByLabelText('Learner')).not.toBeChecked()
+    expect(within(roles).getByLabelText('Content Author')).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
-    await waitFor(() => expect(api.createUser).toHaveBeenCalledWith({ email: 'author@example.com', fullName: 'Nội dung viên', password: 'secret123', roles: ['CUSTOMER', 'ADMIN'] }))
+    await waitFor(() => expect(api.createUser).toHaveBeenCalledWith({ email: 'author@example.com', fullName: 'Nội dung viên', password: 'secret123', roles: ['ADMIN'] }))
     expect(api.listUsers).toHaveBeenCalledTimes(2)
   })
 
   it.each([
-    ['ROLE_CONFLICT', 'Tài khoản quản trị hệ thống không được kiêm vai trò Content Author hoặc Examiner.'],
-    ['ADMIN_GRANT_ROOT_ONLY', 'Chỉ quản trị viên gốc mới được tạo tài khoản Quản trị viên.'],
-    ['PEER_ADMIN_PROTECTED', 'Bạn không thể thay đổi tài khoản của quản trị viên khác. Hãy nhờ quản trị viên gốc thực hiện.'],
+    ['ROLE_CONFLICT', 'Mỗi tài khoản chỉ được giữ đúng một vai trò.'],
     ['SELF_ACCOUNT_CHANGE', 'Bạn không thể tự khóa hoặc xóa tài khoản đang dùng.'],
     ['LAST_ADMIN', 'Đây là tài khoản quản trị cuối cùng đang hoạt động, không thể gỡ, khóa hay xóa.'],
   ])('shows the %s rule returned by the server', async (code, message) => {
@@ -128,7 +128,7 @@ describe('UsersPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Email đã được dùng.')
   })
 
-  it('disables self-lock and self-delete, and protects the self ADMIN role', async () => {
+  it('disables self-lock and self-delete, and keeps the self ADMIN role', async () => {
     renderUsers()
     await screen.findByText('admin@example.com')
     const row = screen.getByText('admin@example.com').closest('tr')
@@ -140,7 +140,10 @@ describe('UsersPage', () => {
     expect(within(editor).getByRole('button', { name: 'Lưu trạng thái' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
     await chooseAction(row, 'admin@example.com', 'Phân quyền')
-    expect(within(screen.getByRole('region', { name: 'Quản lý admin@example.com' })).getByLabelText('Quản trị hệ thống')).toBeDisabled()
+    const ownRoles = within(screen.getByRole('region', { name: 'Quản lý admin@example.com' }))
+    expect(ownRoles.getByLabelText('Quản trị hệ thống')).toBeChecked()
+    expect(ownRoles.getByLabelText('Quản trị hệ thống')).toBeEnabled()
+    expect(ownRoles.getByLabelText('Learner')).toBeDisabled()
   })
 
   it('asks for confirmation before deleting another account', async () => {
