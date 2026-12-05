@@ -8,13 +8,14 @@ import type { User } from '../types'
 import { UsersPage } from './UsersPage'
 
 const { api, history, auth, search, access } = vi.hoisted(() => ({
-  api: { listUsers: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), deleteUser: vi.fn(), resetUserPassword: vi.fn() },
+  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), deleteUser: vi.fn(), resetUserPassword: vi.fn() },
   history: { listLoginHistory: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
   access: { adjustPoints: vi.fn() },
 }))
 vi.mock('../api/userAdminApi', () => api)
+const actor = { root: true }
 vi.mock('../api/loginHistoryApi', () => history)
 vi.mock('../api/accessAdminApi', () => ({ accessAdminApi: access }))
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: auth }))
@@ -42,12 +43,15 @@ async function openMenu(email: string) {
 function renderUsers(users: User[]) {
   api.listUsers.mockImplementation(({ page, size }: { page: number; size: number }) => Promise.resolve({ content: users.slice(page * size, (page + 1) * size), page, size, totalElements: users.length, totalPages: Math.ceil(users.length / size) }))
   auth.mockReturnValue({ userId: 'self-id', email: 'admin@example.com' })
+  // The signed-in administrator is the root unless a test says otherwise: only the root changes roles.
+  api.getMyAccount.mockResolvedValue({ ...fixture('self-id', 'admin@example.com'), rootAdmin: actor.root })
   return render(<MemoryRouter><UsersPage /></MemoryRouter>)
 }
 
 describe('role labels', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    actor.root = true
     search.query = ''
   })
 
@@ -74,6 +78,7 @@ describe('role labels', () => {
 describe('user row menu', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    actor.root = true
     search.query = ''
     api.updateUserStatus.mockResolvedValue(fixture('user-id', 'user@example.com', 'LOCKED'))
     history.listLoginHistory.mockResolvedValue({ items: [], page: 0, size: 20, total: 0 })
@@ -246,4 +251,58 @@ describe('user row menu', () => {
     expect(await screen.findByRole('dialog', { name: 'Lịch sử đăng nhập' })).toBeInTheDocument()
     await waitFor(() => expect(history.listLoginHistory).toHaveBeenCalledWith('user-id', 0, 20, expect.any(AbortSignal)))
   })
+
+  it('gives an ordinary administrator no Phân quyền and keeps other administrators out of reach', async () => {
+    actor.root = false
+    const peer = administrator(fixture('peer-id', 'peer@example.com'))
+    renderUsers([peer, fixture('user-id', 'user@example.com')])
+
+    const peerMenu = await openMenu('peer@example.com')
+    expect(within(peerMenu).queryByRole('menuitem', { name: 'Phân quyền' })).not.toBeInTheDocument()
+    expect(within(peerMenu).getByRole('menuitem', { name: /Khóa/ })).toBeDisabled()
+    expect(within(peerMenu).getByRole('menuitem', { name: /Đặt lại mật khẩu/ })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+
+    const learnerMenu = await openMenu('user@example.com')
+    expect(within(learnerMenu).queryByRole('menuitem', { name: 'Phân quyền' })).not.toBeInTheDocument()
+    expect(within(learnerMenu).getByRole('menuitem', { name: 'Khóa' })).toBeEnabled()
+  })
+
+  it('tells an ordinary administrator why another administrator cannot be locked or deleted', async () => {
+    actor.root = false
+    renderUsers([administrator(fixture('peer-id', 'peer@example.com'))])
+
+    await userEvent.click(within(await openMenu('peer@example.com')).getByRole('menuitem', { name: 'Chỉnh sửa' }))
+
+    const editor = await screen.findByRole('region', { name: 'Quản lý peer@example.com' })
+    expect(editor).toHaveTextContent('Chỉ quản trị viên gốc mới thay đổi được tài khoản quản trị viên khác.')
+    expect(within(editor).queryByRole('button', { name: 'Xóa tài khoản' })).not.toBeInTheDocument()
+    expect(within(editor).queryByRole('button', { name: 'Lưu trạng thái' })).not.toBeInTheDocument()
+  })
+
+  it('marks the root administrator and lets nobody change that account here', async () => {
+    const root = { ...administrator(fixture('root-id', 'root@example.com')), rootAdmin: true }
+    renderUsers([root])
+
+    const row = (await screen.findByText('root@example.com')).closest('tr')!
+    expect(within(row).getByText('Gốc')).toBeInTheDocument()
+    const menu = await openMenu('root@example.com')
+    expect(within(menu).queryByRole('menuitem', { name: 'Phân quyền' })).not.toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: /Khóa/ })).toBeDisabled()
+  })
+
+  it('lets only the root grant the administrator role when creating an account', async () => {
+    actor.root = false
+    renderUsers([])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản mới' }))
+
+    const roles = screen.getByRole('group', { name: 'Vai trò' })
+    expect(within(roles).getByLabelText('Quản trị hệ thống')).toBeDisabled()
+    expect(roles).toHaveTextContent('Chỉ quản trị viên gốc mới được tạo tài khoản Quản trị viên.')
+  })
 })
+
+function administrator(user: User): User {
+  return { ...user, roles: [{ id: 'role-ADMIN', name: 'ADMIN' }] }
+}
