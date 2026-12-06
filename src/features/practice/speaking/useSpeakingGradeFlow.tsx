@@ -66,7 +66,7 @@ function failureMessage(cause: unknown): string {
  * by the AI, and the learner chooses in a popup that says why a way is closed. A teacher goes through the pick of the
  * examiner and a consent that they will hear the recording. With the AI, a learner with enough points gets the confirm popup
  * with the cost and what will be left, one who is short gets the key activation, and a Premium learner gets the confirm
- * popup with no points on it. A lesson's practice answer has no choice: the AI grades it. Confirming sends the answers while the popup stays up: the
+ * popup with no points on it. A lesson's practice answer (`attemptId`) has the same choice. Confirming sends the answers while the popup stays up: the
  * server opens the submission (and checks the points), each answer is converted to WAV and stored, and the submission is
  * completed. The popup then says the work was received, and going on leads to the grading. A failed send brings the confirm
  * popup back with the reason and can be repeated: it keeps the same request id, so the server continues the same
@@ -123,17 +123,8 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
       setTerms(loaded)
       setConsent(false)
       setError('')
-      // A lesson's practice answer is graded by the AI only. Without terms, or with grading switched off, the first popup
-      // stays and says why.
-      if (attemptId) {
-        if (!loaded || loaded.enabled === false) return
-        // An unreadable balance does not block: the server checks the points again when the answers are sent.
-        const affordable = hasActivePremium(found.subscription) || found.balance === null || found.balance >= loaded.pointCost
-        setWay('AI')
-        setPopup(affordable ? 'confirm' : 'short')
-        return
-      }
-      // A free practice answer is graded by the AI (points) or by a teacher (Premium): the learner chooses.
+      // An answer, free or of a lesson's practice set, is graded by the AI (points) or by a teacher (Premium): the learner
+      // chooses. A teacher's grade of a lesson's answer counts toward mastery as the AI's does.
       setPopup('method')
     }).finally(() => { if (!controller.signal.aborted) setChecking(false) })
   }

@@ -46,7 +46,7 @@ function Row({ entry, skill }: { entry: GradingEntry; skill: Skill }) {
       <td><strong>{jobCode(entry.id)}</strong></td>
       <td>{jobKind(skill, entry.task)}</td>
       <td>{skill === 'SPEAKING' ? 'Speaking' : 'Writing'}</td>
-      <td><span className="adm-badge adm-badge--muted">{sourceLabel(entry)}</span></td>
+      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: entry.attemptType, source: entry.source, skill })}</span></td>
       <td className={entry.overdue ? 'ex-overdue' : isDueSoon(entry) ? 'ex-due-soon' : undefined}>{deadlineText(entry)}</td>
       <td><span className={`adm-badge adm-badge--${badge.tone}`}>{badge.label}</span></td>
       <td><GradeAction entry={entry} /></td>
@@ -64,7 +64,7 @@ function DoneRow({ item, skill }: { item: CompletedItem; skill: Skill }) {
     <tr>
       <td><strong>{jobCode(item.jobId)}</strong></td>
       <td>{jobKind(skill, item.task)}</td>
-      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: null, source: item.source })}</span></td>
+      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: null, source: item.source, skill })}</span></td>
       <td><strong>{item.band.toFixed(1)}</strong></td>
       <td>{finishedText(item.completedAt)}</td>
       <td><span className="adm-badge adm-badge--ok">Đã chấm</span></td>
@@ -147,7 +147,7 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
               <span className="adm-eg-filter__label">Nguồn</span>
               <select className="adm-select" onChange={(event) => refilter(() => setSource(event.target.value))} value={source}>
                 <option value="">Tất cả</option>
-                {sources.map((key) => <option key={key} value={key}>{sourceLabel({ attemptType: key, source: key })}</option>)}
+                {sources.map((key) => <option key={key} value={key}>{sourceLabel({ attemptType: key, source: key, skill })}</option>)}
               </select>
             </label>
             {showingDone ? null : (

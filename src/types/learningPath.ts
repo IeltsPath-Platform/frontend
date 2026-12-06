@@ -307,6 +307,8 @@ export interface ReviewDetail {
   waitingOnReviewIds?: string[]
   /** `NO_LESSON` when no lesson of the learner teaches the point, so there is no theory to read. */
   theoryScope?: string | null
+  /** LISTENING / READING / WRITING / SPEAKING; null when the server names none. */
+  skill?: string | null
 }
 
 export type ReviewState = 'ACTIVE' | 'DIAGNOSING' | 'WAITING_ON_PREREQUISITES'

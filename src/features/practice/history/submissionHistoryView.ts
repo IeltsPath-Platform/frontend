@@ -61,7 +61,7 @@ function speakingStatus(status: string | null | undefined): Status {
 const essayPath = (id: string) => `/practice/writing/submissions/${id}/result`
 const speakingPath = (id: string) => `/practice/speaking/submissions/${id}/result`
 
-/** An essay line, for a lesson or for free practice; `where` is the words after the task, such as "Writing trong bài học". */
+/** An essay line, for a lesson or for free practice; `where` is the words after the task, such as "Bài viết trong bài học". */
 function essayRow(item: SubmissionHistoryItem, where: string): HistoryRow {
   const status = essayStatus(item.status)
   const revision = item.revisionNo != null && item.revisionNo > 1 ? [`Lần ${item.revisionNo}`] : []
@@ -111,8 +111,9 @@ export function courseRow(item: SubmissionHistoryItem, names: HistoryNames = NO_
         status: passed ? 'Đạt' : 'Chưa đạt', href: item.lessonId ? lessonPracticePath(item.lessonId) : null, openLabel: 'Xem bài học',
       }
     }
-    case 'WRITING': return essayRow(item, 'Writing trong bài học')
-    case 'SPEAKING': return speakingRow(item, 'Speaking trong bài học', inTopic(item, names, 'Speaking', 'Bài Speaking trong bài học'))
+    case 'WRITING': return essayRow(item, 'Bài viết trong bài học')
+    // Named for what the learner did (a recording), so it is not mistaken for the Practice set of the same skill above.
+    case 'SPEAKING': return speakingRow(item, 'Bài nói trong bài học', inTopic(item, names, 'Bài nói', 'Bài nói trong bài học'))
     case 'TOPIC_TEST':
       return testRow(item, 'Thi topic', (item.topicId && names.topics.get(item.topicId)) || 'Bài thi topic', item.topicId ? `?topic=${item.topicId}` : '')
     case 'COURSE_TEST':

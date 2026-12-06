@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const ERROR_CATEGORIES = ['GRAMMAR', 'VOCABULARY', 'COHERENCE', 'TASK', 'READING_STRATEGY', 'LISTENING_STRATEGY', 'SPELLING_NUMBER'] as const
+export const ERROR_CATEGORIES = ['GRAMMAR', 'VOCABULARY', 'COHERENCE', 'TASK', 'READING_STRATEGY', 'LISTENING_STRATEGY', 'SPELLING_NUMBER', 'PRONUNCIATION'] as const
 export const errorTypeSchema = z.object({
   id: z.string(), code: z.string(), name: z.string(), category: z.enum(ERROR_CATEGORIES), severity: z.number().int().min(1).max(3),
   knowledgePointId: z.string().nullable(), fixHint: z.string(), status: z.enum(['ACTIVE', 'INACTIVE']), reviewStatus: z.enum(['DRAFT', 'APPROVED']),

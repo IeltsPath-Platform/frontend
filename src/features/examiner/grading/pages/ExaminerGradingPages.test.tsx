@@ -43,6 +43,10 @@ const ERROR_TYPES = [
   errorType({ id: 'e2', code: 'LINKER_MISUSE', name: 'Linker misuse', category: 'COHERENCE', reviewStatus: 'APPROVED' }),
   errorType({ id: 'e3', code: 'SKIM_FAIL', name: 'Skimming', category: 'READING_STRATEGY' }),
   errorType({ id: 'e4', code: 'OLD_CODE', name: 'Retired', status: 'INACTIVE' }),
+  // The catalogue holds the Speaking codes among the Writing ones, in the same categories.
+  errorType({ id: 'e5', code: 'SPK_TENSE_ERROR', name: 'Sai thì của động từ', category: 'GRAMMAR' }),
+  errorType({ id: 'e6', code: 'SPK_WORD_CHOICE', name: 'Chọn từ sai nghĩa', category: 'VOCABULARY' }),
+  errorType({ id: 'e7', code: 'SPK_RETIRED', name: 'Mã Speaking đã bỏ', category: 'GRAMMAR', status: 'INACTIVE' }),
 ]
 
 type Call = { path: string; query: URLSearchParams; method: string; body: unknown }
@@ -450,6 +454,7 @@ describe('SpeakingGradingPage', () => {
       if (path.endsWith('/model-answers') && method === 'POST') return json({ mediaReference: MODEL_KEY, contentType: 'audio/webm', sizeBytes: 1 }, 201)
       if (path.endsWith('/model-answer-url')) return json({ url: 'https://signed.example/model.webm', expiresInSeconds: 900 })
       if (path.endsWith('/human-review') && method === 'POST') return complete()
+      if (path === '/api/content/error-types') return json(ERROR_TYPES)
       return json({})
     })
   }
@@ -621,6 +626,51 @@ describe('SpeakingGradingPage', () => {
     expect(screen.getByLabelText('Điểm mạnh')).toHaveValue('Nháp điểm mạnh.')
     expect(screen.getByLabelText('Việc cần sửa trước 1')).toHaveValue('Nháp việc 1')
     expect(screen.getByLabelText('Để lên band kế tiếp')).toHaveValue('Nháp band.')
+  })
+
+  it('offers only the active Speaking codes and sends the ones the examiner heard with the grade', async () => {
+    speakingServer()
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+
+    const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
+    expect(within(picker).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent))
+      .toEqual(['Sai thì của động từ', 'Chọn từ sai nghĩa'])
+    expect(within(picker).getByText('Chưa chọn lỗi nào.')).toBeInTheDocument()
+    // Choosing none is allowed; each choice can be taken back.
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    expect(within(picker).getByText('Đã chọn 2 lỗi.')).toBeInTheDocument()
+
+    await gradeFourCriteria()
+    writeSummary()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
+    expect(posted().errorCodes).toEqual(['SPK_TENSE_ERROR', 'SPK_WORD_CHOICE'])
+    expect(posted().annotations).toEqual([])
+  })
+
+  it('keeps the chosen codes in the draft and brings back only those still offered', async () => {
+    speakingServer({
+      draft: { band: null, criteria: [], feedback: '', annotations: [], errorCodes: ['SPK_WORD_CHOICE', 'SPK_RETIRED', 'VERB_FORM'] },
+    })
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+
+    const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
+    expect(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' })).toBeChecked()
+    expect(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' })).not.toBeChecked()
+    expect(within(picker).getByText('Đã chọn 1 lỗi.')).toBeInTheDocument()
+
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.path.endsWith('/draft'))).toBe(true))
+    const saved = calls.find((call) => call.method === 'PUT' && call.path.endsWith('/draft'))!.body as { errorCodes: string[] }
+    expect(saved.errorCodes).toEqual(['SPK_WORD_CHOICE', 'SPK_TENSE_ERROR'])
   })
 
   it('rounds the overall band to the nearest half band', async () => {

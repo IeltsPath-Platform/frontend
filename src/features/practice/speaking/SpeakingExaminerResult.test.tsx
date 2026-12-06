@@ -48,8 +48,8 @@ describe('SpeakingExaminerResult', () => {
     expect(screen.getByText('IELTS 8.5')).toBeInTheDocument()
     expect(screen.getByText('2 câu · 00:30')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Tiến trình chấm bài' })).toHaveTextContent('Giáo viên đang chấm')
-    expect(screen.getByRole('link', { name: /Luyện thêm Speaking/ })).toHaveAttribute('href', '/practice-tests?skill=speaking')
-    expect(screen.getByRole('link', { name: 'Xem lịch sử bài Speaking' })).toHaveAttribute('href', '/submission-history?tab=practice&skill=speaking')
+    expect(screen.queryByRole('link', { name: /Luyện thêm Speaking/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Xem lịch sử bài Speaking' })).not.toBeInTheDocument()
   })
 
   it('keeps the teacher card with a general line when the profile of the teacher cannot be read', async () => {
