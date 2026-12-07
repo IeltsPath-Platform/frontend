@@ -6,6 +6,8 @@ const ERROR_TEXT: Record<string, string> = {
     'Bài học đã xuất bản nên không đổi được bộ câu hỏi của block bài tập (học viên đã có tiến độ theo block). ' +
     'Muốn thay câu hỏi, hãy tạo block mới trong một bài ở trạng thái nháp.',
   LESSON_BLOCK_INVALID: 'Nội dung block chưa hợp lệ.',
+  ESSAY_SHORT_INVALID: 'Block viết ngắn chưa hợp lệ: kiểm tra dạng bài, số từ tối thiểu và tối đa của câu hỏi.',
+  ESSAY_CHECKLIST_INVALID: 'Checklist của block viết ngắn chưa hợp lệ: cần ít nhất một mục, mã mục không trùng, KP thuộc câu hỏi và tối đa 4 KP khác nhau.',
   QUESTION_ALREADY_OWNED: 'Có câu hỏi đã thuộc bài học hoặc gói khác. Mỗi câu chỉ dùng ở một nơi, hãy chọn câu khác.',
   LESSON_SORT_CONFLICT: 'Thứ tự bị xung đột với thay đổi khác. Hãy tải lại trang rồi sắp xếp lại.',
 }
@@ -26,6 +28,8 @@ const ISSUE_TEXT: Record<string, string> = {
   EXERCISE_QUESTION_PURPOSE_INVALID: 'Có câu hỏi trong bài tập không dành cho bài học (purpose khác LEARNING).',
   EXERCISE_QUESTION_ALREADY_OWNED: 'Có câu hỏi đang thuộc bài học hoặc gói đề khác.',
   ESSAY_TASK_INVALID: 'Block bài viết chưa hợp lệ (thiếu Task, hoặc Task 1 thiếu dữ kiện biểu đồ hay ảnh).',
+  ESSAY_SHORT_INVALID: 'Block viết ngắn chưa hợp lệ: kiểm tra dạng bài, số từ tối thiểu và tối đa của câu hỏi.',
+  ESSAY_CHECKLIST_INVALID: 'Checklist của block viết ngắn chưa hợp lệ: cần ít nhất một mục, mã mục không trùng, KP thuộc câu hỏi và tối đa 4 KP khác nhau.',
   VOCABULARY_SENSE_UNAVAILABLE: 'Có nghĩa từ vựng không còn tồn tại hoặc đã bị ẩn.',
 }
 

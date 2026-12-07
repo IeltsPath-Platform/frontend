@@ -58,6 +58,8 @@
 .adm-pv-options li.is-correct strong { color: var(--adm-ok); }
 .adm-pv-answer { display: grid; gap: 4px; padding: 8px 12px; border-left: 3px solid var(--adm-ok); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--adm-ok) 9%, var(--adm-surface)); }
 .adm-pv-answer p { margin: 0; }
+.adm-pv-checklist { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+.adm-pv-checklist code { color: var(--adm-muted); font-size: .85rem; }
 .adm-pv-answer__text { font-weight: 600; color: var(--adm-ok); }
 .adm-pv-answer__explanation { color: var(--adm-muted); white-space: pre-wrap; }
 .adm-pv-transcript { border-top: 1px solid var(--adm-border); padding-top: 12px; }

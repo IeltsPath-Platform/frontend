@@ -21,6 +21,7 @@ import { PackagesPage } from './packages/pages/PackagesPage'
 import { PackageEditorPage } from './packages/pages/PackageEditorPage'
 import { PracticeLibraryPage } from './packages/pages/PracticeLibraryPage'
 import { PlacementTestsPage } from './packages/pages/PlacementTestsPage'
+import { WritingReviewSetsPage } from './packages/pages/WritingReviewSetsPage'
 import { AiDraftsPage } from './ai-drafts/pages/AiDraftsPage'
 import { AiDraftDetailPage } from './ai-drafts/pages/AiDraftDetailPage'
 import { CourseImportPage } from './course-import/pages/CourseImportPage'
@@ -104,6 +105,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
             <Route element={<PackageEditorPage />} path=":packageId" />
           </Route>
           <Route element={<PracticeLibraryPage />} path="practice-tests" />
+          <Route element={<WritingReviewSetsPage />} path="writing-review-sets" />
           <Route element={<PlacementTestsPage />} path="placement-tests" />
           <Route element={<AdminVocabularyPage />} path="vocabulary" />
           <Route element={<CourseImportPage />} path="course-import" />

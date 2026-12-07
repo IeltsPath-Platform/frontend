@@ -216,6 +216,36 @@ describe('WorkQueuePage for the examiner queue', () => {
     expect(within(dialog).getByText('Band Task 2 quá thấp')).toBeInTheDocument()
   })
 
+  it('shows the checklist of a short writing result in place of the band and the criteria', async () => {
+    backend([queueItem({ detail: '{"subjectType":"WRITING_SUBMISSION"}' })], {
+      report: () => json(detail({
+        overallBand: null,
+        result: {
+          overallBand: null,
+          summary: 'Bài viết ngắn nêu được xu hướng.',
+          checklist: [
+            { code: 'OV_TREND', judgment: 'PASS', excerpt: 'sales rose sharply', reason: 'Nêu đúng xu hướng tăng.' },
+            { code: 'OV_COMPARE', judgment: 'FAIL', excerpt: null, reason: 'Chưa so sánh hai mốc.' },
+            { code: 'OV_DATA', judgment: 'NOT_ASSESSED', excerpt: null, reason: null },
+          ],
+        },
+      })),
+    })
+    show()
+    const dialog = await openReport()
+
+    const table = await within(dialog).findByRole('table', { name: 'Checklist viết ngắn' })
+    const rows = within(table).getAllByRole('row').slice(1).map((row) => row.textContent)
+    expect(rows).toEqual([
+      'OV_TRENDĐạtsales rose sharplyNêu đúng xu hướng tăng.',
+      'OV_COMPAREChưa đạt—Chưa so sánh hai mốc.',
+      'OV_DATAChưa xác định——',
+    ])
+    expect(within(dialog).getByText('Bài viết ngắn nêu được xu hướng.')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/^Band \d/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('table', { name: 'Điểm từng tiêu chí' })).not.toBeInTheDocument()
+  })
+
   it('needs a note: the red star, the message under the field, and nothing sent', async () => {
     backend([queueItem({ detail: '{"subjectType":"WRITING_SUBMISSION"}' })])
     show()
