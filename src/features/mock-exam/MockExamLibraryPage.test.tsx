@@ -34,6 +34,7 @@ describe('MockExamLibraryPage', () => {
 
     expect(await screen.findByText(/tốn 12 điểm, tối đa 1 lượt trong 24 giờ/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cần Premium' })).toBeDisabled()
+    expect(screen.getByText('Đề này chỉ dành cho tài khoản Premium.')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Bắt đầu' })).toHaveLength(1)
   })
 

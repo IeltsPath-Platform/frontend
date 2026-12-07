@@ -91,8 +91,13 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
               <h2>{exam.title}</h2>
               {exam.premiumOnly ? <span className="mock-card__tag"><Crown aria-hidden="true" size={12} /> Premium</span> : null}
               {locked
-                ? <Button aria-label="Cần Premium" disabled type="button" variant="outline"><Lock aria-hidden="true" size={15} />Cần Premium</Button>
-                : <Button disabled={starting} onClick={() => { setError(null); setChosen(exam) }} type="button">Bắt đầu</Button>}
+                ? (
+                  <>
+                    <p className="mock-card__note">Đề này chỉ dành cho tài khoản Premium.</p>
+                    <Button aria-label="Cần Premium" disabled type="button" variant="outline"><Lock aria-hidden="true" size={15} />Cần Premium</Button>
+                  </>
+                )
+                :<Button disabled={starting} onClick={() => { setError(null); setChosen(exam) }} type="button">Bắt đầu</Button>}
             </li>
           )
         })}

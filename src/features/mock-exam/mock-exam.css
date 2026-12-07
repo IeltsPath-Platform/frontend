@@ -17,6 +17,7 @@
 .mock-card { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #fff; }
 .mock-card h2 { flex: 1 1 14rem; margin: 0; font-size: 1.05rem; font-weight: 800; }
 .mock-card__tag { padding: .2rem .65rem; border-radius: 999px; background: #fde68a; color: #78350f; font-size: .75rem; font-weight: 800; }
+.mock-card__note { margin: 0; color: #667085; font-size: .85rem; }
 .mock-error { margin: 0; color: #b42318; font-weight: 700; }
 .mock-open { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem; border: 1px solid #bfd1fb; border-radius: 12px; background: #eef3ff; }
 .mock-open p { flex: 1 1 14rem; margin: 0; font-weight: 700; }
