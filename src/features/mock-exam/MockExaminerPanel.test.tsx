@@ -1,6 +1,6 @@
-import { render, screen } from '@/test/render'
+import { act, render, screen } from '@/test/render'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockExaminerPanel } from './MockExaminerPanel'
 
 const api = vi.hoisted(() => ({ getMockExaminer: vi.fn(), askMockExaminer: vi.fn(), cancelMockExaminer: vi.fn() }))
@@ -21,6 +21,43 @@ const overview = (skills: unknown[], premium = true) => ({ premium, requestableU
 
 describe('MockExaminerPanel', () => {
   beforeEach(() => vi.clearAllMocks())
+  afterEach(() => vi.useRealTimers())
+
+  it('keeps checking a cancelled request until its credit has been returned', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    api.getMockExaminer
+      .mockResolvedValueOnce(overview([option({ status: 'CANCELLED', refundPending: true })]))
+      .mockResolvedValue(overview([option({ status: 'CANCELLED', refundPending: false })]))
+    render(<MockExaminerPanel attemptId="a1" />)
+
+    expect(await screen.findByText(/Lượt chấm đang được hoàn lại/)).toBeInTheDocument()
+    expect(screen.queryByText(/lượt chấm được hoàn lại\./)).not.toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+
+    expect(await screen.findByText(/Yêu cầu đã hủy, lượt chấm được hoàn lại\./)).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(api.getMockExaminer).toHaveBeenCalledTimes(2)
+  })
+
+  it('refreshes a pending review and notifies the report once when grading finishes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const onResultChanged = vi.fn()
+    api.getMockExaminer
+      .mockResolvedValueOnce(overview([option({ status: 'PENDING' })]))
+      .mockResolvedValue(overview([option({ status: 'DONE', reviews: [
+        { jobId: 'j1', task: 'TASK_1', status: 'COMPLETED', band: 7, feedback: null, examinerId: 'e', overdue: false },
+      ] })]))
+    render(<MockExaminerPanel attemptId="a1" onResultChanged={onResultChanged} />)
+
+    expect(await screen.findByText('Đang chờ giám khảo chấm.')).toBeInTheDocument()
+    expect(onResultChanged).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+
+    expect(await screen.findByText('Task 1: 7.0')).toBeInTheDocument()
+    expect(onResultChanged).toHaveBeenCalledTimes(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(api.getMockExaminer).toHaveBeenCalledTimes(2)
+  })
 
   it('sends the skill to the chosen examiner and reads the state again', async () => {
     api.getMockExaminer
@@ -48,14 +85,16 @@ describe('MockExaminerPanel', () => {
   })
 
   it('shows what the examiner gave each essay', async () => {
+    const onResultChanged = vi.fn()
     api.getMockExaminer.mockResolvedValue(overview([option({
       status: 'DONE',
       reviews: [{ jobId: 'j1', task: 'TASK_1', status: 'COMPLETED', band: 7, feedback: 'Bố cục rõ.', examinerId: 'e', overdue: false }],
     })]))
-    render(<MockExaminerPanel attemptId="a1" />)
+    render(<MockExaminerPanel attemptId="a1" onResultChanged={onResultChanged} />)
 
     expect(await screen.findByText('Task 1: 7.0')).toBeInTheDocument()
     expect(screen.getByText(/Bố cục rõ\./)).toBeInTheDocument()
+    expect(onResultChanged).toHaveBeenCalledTimes(1)
   })
 
   it('asks for consent before an examiner hears the recordings', async () => {

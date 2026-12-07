@@ -54,7 +54,16 @@ function Result({ attemptId }: { attemptId: string }) {
 function Grading({ attemptId }: { attemptId: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'waiting' })
   const [round, setRound] = useState(0)
+  const [refreshError, setRefreshError] = useState('')
   const showReady = useEffectEvent((result: PlacementResult) => setPhase({ kind: 'ready', result }))
+  const showFailure = useEffectEvent((message: string) => {
+    if (phase.kind === 'ready') setRefreshError(message)
+    else setPhase({ kind: 'failed', message })
+  })
+  const showSlow = useEffectEvent(() => {
+    if (phase.kind === 'ready') setRefreshError('Việc cập nhật đang lâu hơn bình thường. Hãy thử lại sau ít phút.')
+    else setPhase({ kind: 'slow' })
+  })
 
   useEffect(() => {
     let live = true
@@ -68,13 +77,13 @@ function Grading({ attemptId }: { attemptId: string }) {
           const failure = toApiError(reason)
           // Not found means the grading has not finished; anything else is a real failure.
           if (failure.code !== 'NOT_FOUND') {
-            if (live) setPhase({ kind: 'failed', message: failure.message })
+            if (live) showFailure(failure.message)
             return
           }
         }
         await sleep(POLL_MS)
       }
-      if (live) setPhase({ kind: 'slow' })
+      if (live) showSlow()
     })()
     return () => { live = false }
   }, [attemptId, round])
@@ -82,8 +91,14 @@ function Grading({ attemptId }: { attemptId: string }) {
   if (phase.kind === 'ready') {
     return (
       <>
+        {refreshError ? (
+          <div role="alert">
+            <p>Chưa cập nhật được điểm mới: {refreshError}</p>
+            <Button onClick={() => { setRefreshError(''); setRound((value) => value + 1) }} type="button" variant="outline">Thử cập nhật lại</Button>
+          </div>
+        ) : null}
         <Report result={phase.result} />
-        <MockExaminerPanel attemptId={attemptId} />
+        <MockExaminerPanel attemptId={attemptId} onResultChanged={() => { setRefreshError(''); setRound((value) => value + 1) }} />
       </>
     )
   }

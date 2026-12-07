@@ -7,7 +7,11 @@ import { MockExamResultPage } from './MockExamResultPage'
 const api = vi.hoisted(() => ({ getMockAttempt: vi.fn(), getMockResult: vi.fn() }))
 vi.mock('./mockExamApi', () => api)
 vi.mock('@/components/SiteNavbar', () => ({ SiteNavbar: () => null }))
-vi.mock('./MockExaminerPanel', () => ({ MockExaminerPanel: () => null }))
+vi.mock('./MockExaminerPanel', () => ({
+  MockExaminerPanel: ({ onResultChanged }: { onResultChanged: () => void }) => (
+    <button onClick={onResultChanged} type="button">Giám khảo đã chấm xong</button>
+  ),
+}))
 vi.mock('@/features/learning-path/placement/ReportSkillPanels', () => ({
   ObjectiveReport: ({ skill }: { skill: string }) => <p>{skill} report</p>,
   WritingReport: () => <p>WRITING report</p>,
@@ -46,6 +50,42 @@ describe('MockExamResultPage', () => {
     api.getMockAttempt.mockResolvedValue({ id: 'a1', status: 'COMPLETED' })
   })
   afterEach(() => { vi.useRealTimers() })
+
+  it('keeps the report when refreshing examiner bands fails and lets the learner retry', async () => {
+    api.getMockResult.mockResolvedValueOnce(result())
+      .mockRejectedValueOnce(new HttpError(503, 'Máy chủ đang bận.'))
+      .mockResolvedValue(result({ overallBand: 7 }))
+    renderPage()
+    expect(await screen.findByText('6.5', { selector: '.mock-bands__overall strong' })).toBeInTheDocument()
+
+    await act(async () => { screen.getByRole('button', { name: 'Giám khảo đã chấm xong' }).click() })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa cập nhật được điểm mới')
+    expect(screen.getByText('6.5', { selector: '.mock-bands__overall strong' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Giám khảo đã chấm xong' })).toBeInTheDocument()
+    await act(async () => { screen.getByRole('button', { name: 'Thử cập nhật lại' }).click() })
+    expect(await screen.findByText('7.0', { selector: '.mock-bands__overall strong' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('refreshes skill and overall bands when the examiner finishes, keeping the report visible', async () => {
+    api.getMockResult.mockResolvedValueOnce(result()).mockResolvedValue(result({
+      overallBand: 7,
+      skills: [
+        { skill: 'LISTENING', band: 7 }, { skill: 'READING', band: 6.5 },
+        { skill: 'WRITING', band: 8 }, { skill: 'SPEAKING', band: 6.5 },
+      ],
+    }))
+    renderPage()
+    expect(await screen.findByText('6.5', { selector: '.mock-bands__overall strong' })).toBeInTheDocument()
+
+    await act(async () => { screen.getByRole('button', { name: 'Giám khảo đã chấm xong' }).click() })
+
+    expect(await screen.findByText('7.0', { selector: '.mock-bands__overall strong' })).toBeInTheDocument()
+    expect(screen.getByText('8.0', { selector: '.mock-bands strong' })).toBeInTheDocument()
+    expect(screen.queryByText('Đang chấm bài thi thử')).not.toBeInTheDocument()
+    expect(api.getMockResult).toHaveBeenCalledTimes(2)
+  })
 
   it('waits while grading is not finished, then shows the overall band and every skill', async () => {
     api.getMockResult.mockRejectedValueOnce(new HttpError(404, 'Chưa có kết quả.')).mockResolvedValue(result())

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/features/learning-path/api/apiError'
 import { useApiResource } from '@/features/learning-path/lib/useApiResource'
@@ -18,12 +18,29 @@ const BLOCKED_TEXT = {
 const taskLabel = (task: string | null) => (task === 'TASK_1' ? 'Task 1' : task === 'TASK_2' ? 'Task 2' : 'Cả phần thi')
 
 /** Asking an examiner to grade Writing or Speaking again, and where each request stands. */
-export function MockExaminerPanel({ attemptId }: { attemptId: string }) {
+export function MockExaminerPanel({ attemptId, onResultChanged }: { attemptId: string; onResultChanged?: () => void }) {
   const overview = useApiResource(`mock-examiner:${attemptId}`, () => getMockExaminer(attemptId))
   const [choosing, setChoosing] = useState<MockExaminerOption | null>(null)
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const previous = useRef({ attemptId, statuses: new Map<string, string>() })
+  const notifyResultChanged = useEffectEvent(() => onResultChanged?.())
+  const pending = overview.data?.skills.some((option) => option.status === 'PENDING' || option.refundPending) ?? false
+
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setInterval(overview.reload, 15_000)
+    return () => window.clearInterval(timer)
+  }, [pending, overview.reload])
+
+  useEffect(() => {
+    if (!overview.data) return
+    const before = previous.current.attemptId === attemptId ? previous.current.statuses : new Map<string, string>()
+    if (overview.data.skills.some((option) => (option.status === 'DONE' && before.get(option.skill) !== 'DONE')
+      || (option.status === 'CANCELLED' && before.get(option.skill) === 'PENDING'))) notifyResultChanged()
+    previous.current = { attemptId, statuses: new Map(overview.data.skills.map((option) => [option.skill, option.status])) }
+  }, [attemptId, overview.data])
 
   if (overview.status === 'error') {
     return (
@@ -102,10 +119,13 @@ function SkillState({ attemptId, option, premium, onAsk, onChanged }: {
     if (!premium) return <p className="mock-card__note">Nhờ giám khảo chấm chỉ dành cho tài khoản Premium.</p>
     return <Button aria-label={`Nhờ giám khảo chấm ${SKILL_LABEL[option.skill]}`} onClick={onAsk} type="button">Nhờ giám khảo chấm · {option.credits} lượt</Button>
   }
-  if (option.status === 'CANCELLED') return <p className="mock-card__note">Yêu cầu đã hủy, lượt chấm được hoàn lại. Điểm chấm tự động được giữ.</p>
+  if (option.status === 'CANCELLED') return <p className="mock-card__note">{option.refundPending
+    ? 'Yêu cầu đã hủy. Lượt chấm đang được hoàn lại, bạn không cần gửi lại yêu cầu.'
+    : 'Yêu cầu đã hủy, lượt chấm được hoàn lại. Điểm chấm tự động được giữ.'}</p>
   return (
     <div className="mock-examiner__reviews">
       <p className="mock-card__note" role="status">{option.status === 'DONE' ? 'Giám khảo đã chấm.' : 'Đang chờ giám khảo chấm.'}</p>
+      {option.refundPending ? <p className="mock-card__note">Lượt chấm của phần đã hủy đang được hoàn lại.</p> : null}
       {option.reviews.filter((review) => review.band !== null).map((review) => (
         <p key={review.jobId}><strong>{taskLabel(review.task)}: {review.band!.toFixed(1)}</strong>{review.feedback ? ` · ${review.feedback}` : ''}</p>
       ))}
