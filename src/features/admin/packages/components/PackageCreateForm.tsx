@@ -16,14 +16,16 @@ import type { CreatePackageRequest } from '../types'
 import type { PlacementPool } from '~types/learningPath'
 import { useAdminError } from '../../lib/useAdminError'
 
-/** The types made in "Đề & gói câu hỏi". Practice tests and placement tests have their own screens (`fixedType`). */
-const CREATE_TYPES = ['PRACTICE_SET', 'MOCK_TEST', 'TOPIC_TEST', 'COURSE_TEST'] as const
-type CreateType = (typeof CREATE_TYPES)[number] | 'PRACTICE_TEST' | 'PLACEMENT_TEST'
+/** The types made in "Đề & gói câu hỏi". */
+const CREATE_TYPES = ['PRACTICE_SET', 'TOPIC_TEST', 'COURSE_TEST'] as const
+/** Practice, placement and mock tests are made on their own screens, which fix the type. */
+type FixedType = 'PRACTICE_TEST' | 'PLACEMENT_TEST' | 'MOCK_TEST'
+type CreateType = (typeof CREATE_TYPES)[number] | FixedType
 
 export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType, initialPool }: {
   onCreated: (packageId: string) => void; onCancel: () => void; initialType?: string
   /** Set by the screen that owns the type: the form makes only that type. */
-  fixedType?: 'PRACTICE_TEST' | 'PLACEMENT_TEST'
+  fixedType?: FixedType
   initialPool?: PlacementPool
 }) {
   const [title, setTitle] = useState('')

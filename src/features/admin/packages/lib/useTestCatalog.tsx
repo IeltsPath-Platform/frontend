@@ -19,7 +19,7 @@ export interface HideCopy {
  * restoring one (with a confirmation before hiding). Statistics are read from Assessment; if that fails the screen
  * still works and shows dashes.
  */
-export function useTestCatalog(type: 'PRACTICE_TEST' | 'PLACEMENT_TEST', hide: HideCopy) {
+export function useTestCatalog(type: 'PRACTICE_TEST' | 'PLACEMENT_TEST' | 'MOCK_TEST', hide: HideCopy) {
   const tests = useAdminResource(`test-catalog:${type}`, (signal) => listAllPackages({ type }, signal))
   const rows = useMemo(() => tests.data ?? [], [tests.data])
   const ids = rows.map((row) => row.id).join(',')

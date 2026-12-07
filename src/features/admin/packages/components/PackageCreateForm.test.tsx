@@ -49,19 +49,27 @@ describe('PackageCreateForm', () => {
     expect(api.createDraftVersion.mock.invocationCallOrder[0]).toBeLessThan(onCreated.mock.invocationCallOrder[0]!)
   })
 
-  it('offers the five general types, without LESSON and without the two types their own screens make', async () => {
+  it('offers the three general types, without LESSON and without the types their own screens make', async () => {
     render(<PackageCreateForm initialType="COURSE_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
     const types = within(screen.getByLabelText('Loại gói')).getAllByRole('option')
-    expect(types).toHaveLength(4)
+    expect(types).toHaveLength(3)
+    expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Thi thử' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Bài học' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Đề luyện tập' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Kiểm tra đầu vào' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Khóa học')).toBeInTheDocument()
     expect(screen.queryByLabelText('Chủ đề')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Loại gói'), { target: { value: 'MOCK_TEST' } })
+  })
+
+  it('makes a mock test with no course, topic, lesson or source to pick', async () => {
+    render(<PackageCreateForm fixedType="MOCK_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByLabelText('Loại gói')).toBeDisabled()
     expect(screen.queryByLabelText('Khóa học')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Bài học')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Nguồn đề (tùy chọn)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Nguồn đề')).not.toBeInTheDocument()
+    titleAndCode()
+    submit()
+    await waitFor(() => expect(api.createPackage).toHaveBeenCalledWith(expect.objectContaining({ packageType: 'MOCK_TEST', lessonId: null, topicId: null, courseId: null, sourceCode: null })))
   })
 
   it('makes only the type its screen owns and preselects the pool it was opened on', () => {
@@ -111,7 +119,7 @@ describe('PackageCreateForm', () => {
   it('keeps a created package available when draft creation fails without creating it twice', async () => {
     const onCreated = vi.fn()
     api.createDraftVersion.mockRejectedValue(new Error('Không tạo được bản nháp'))
-    render(<PackageCreateForm initialType="MOCK_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
+    render(<PackageCreateForm fixedType="MOCK_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
     titleAndCode()
     submit()
     expect(await screen.findByRole('alert')).toHaveTextContent('Gói đã được tạo nhưng chưa tạo được phiên bản nháp')
@@ -125,7 +133,7 @@ describe('PackageCreateForm', () => {
   it('retains input values after a failed create and ignores navigation after unmount', async () => {
     const onCreated = vi.fn()
     api.createPackage.mockRejectedValueOnce(new Error('Mất kết nối'))
-    const { unmount } = render(<PackageCreateForm initialType="MOCK_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
+    const { unmount } = render(<PackageCreateForm fixedType="MOCK_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
     titleAndCode()
     submit()
     expect(await screen.findByRole('alert')).toBeInTheDocument()

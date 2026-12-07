@@ -16,7 +16,7 @@ export interface TestRowActions {
  * Attempt counts come from Assessment; when that call fails the two columns show a dash and the table still works.
  */
 export function PackageTestTable({ kind, rows, stats, sourceNames, busy, actions }: {
-  kind: 'practice' | 'placement'
+  kind: 'practice' | 'placement' | 'mock'
   rows: readonly PackageListItem[]
   /** Keyed by package id; undefined while loading or when the call failed. */
   stats: ReadonlyMap<string, PackageStats> | undefined
@@ -25,15 +25,18 @@ export function PackageTestTable({ kind, rows, stats, sourceNames, busy, actions
   actions: TestRowActions
 }) {
   const practice = kind === 'practice'
+  const mock = kind === 'mock'
+  const caption = practice ? 'Đề luyện tập' : mock ? 'Đề thi thử' : 'Đề đầu vào'
   return (
     <div className="adm-table-wrap">
       <table className="adm-table">
-        <caption className="adm-sr-only">{practice ? 'Đề luyện tập' : 'Đề đầu vào'}</caption>
+        <caption className="adm-sr-only">{caption}</caption>
         <thead><tr>
           <th className="adm-stt" scope="col">STT</th>
           <th scope="col">Mã và tiêu đề</th>
           {practice ? <><th scope="col">Phần</th><th scope="col">Số câu</th><th scope="col">Nguồn</th><th scope="col">Truy cập</th></>
-            : <><th scope="col">Kho band</th><th scope="col">Số phần</th><th scope="col">Số câu</th></>}
+            : mock ? <><th scope="col">Số phần</th><th scope="col">Số câu</th><th scope="col">Truy cập</th></>
+              : <><th scope="col">Kho band</th><th scope="col">Số phần</th><th scope="col">Số câu</th></>}
           <th scope="col">Trạng thái</th>
           <th scope="col">Lượt làm</th>
           <th scope="col">Điểm TB</th>
@@ -53,6 +56,10 @@ export function PackageTestTable({ kind, rows, stats, sourceNames, busy, actions
                   <td>{pkg.questionCount ?? '—'}</td>
                   <td>{pkg.sourceCode ? (sourceNames.get(pkg.sourceCode) ?? pkg.sourceCode) : <span className="adm-muted">Nội bộ, không hiện cho học viên</span>}</td>
                   <td>{pkg.accessLevel === 'PREMIUM' ? <span className="adm-badge adm-badge--warn">Premium</span> : <span className="adm-badge adm-badge--muted">Miễn phí</span>}</td>
+                </> : mock ? <>
+                  <td>{pkg.sectionCount ?? '—'}</td>
+                  <td>{pkg.questionCount ?? '—'}</td>
+                  <td>{pkg.accessLevel === 'PREMIUM' ? <span className="adm-badge adm-badge--warn">Premium</span> : <span className="adm-badge adm-badge--muted">Miễn phí</span>}</td>
                 </> : <>
                   <td>{placementPoolLabel(pkg.placementPool)}</td>
                   <td>{pkg.sectionCount ?? '—'}</td>
@@ -67,7 +74,7 @@ export function PackageTestTable({ kind, rows, stats, sourceNames, busy, actions
                     { key: 'edit', label: 'Sửa thông tin', ariaLabel: `Sửa thông tin ${pkg.title}`, icon: <Eye aria-hidden="true" size={16} />, onSelect: () => actions.onEdit(pkg) },
                     archived
                       ? { key: 'restore', label: 'Khôi phục', ariaLabel: `Khôi phục ${pkg.title}`, icon: <ArchiveRestore aria-hidden="true" size={16} />, separatorBefore: true, onSelect: () => actions.onToggleVisibility(pkg) }
-                      : { key: 'hide', label: practice ? 'Ẩn khỏi thư viện' : 'Gỡ khỏi đề đầu vào', ariaLabel: `${practice ? 'Ẩn' : 'Gỡ'} ${pkg.title}`, icon: <Archive aria-hidden="true" size={16} />, separatorBefore: true, tone: 'danger', onSelect: () => actions.onToggleVisibility(pkg) },
+                      : { key: 'hide', label: practice ? 'Ẩn khỏi thư viện' : mock ? 'Ẩn khỏi đề thi thử' : 'Gỡ khỏi đề đầu vào', ariaLabel: `${practice || mock ? 'Ẩn' : 'Gỡ'} ${pkg.title}`, icon: <Archive aria-hidden="true" size={16} />, separatorBefore: true, tone: 'danger', onSelect: () => actions.onToggleVisibility(pkg) },
                   ]} />
                 </td>
               </tr>
