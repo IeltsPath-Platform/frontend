@@ -19,6 +19,7 @@ import { PromptCard } from '../components/PromptCard'
 import { SplitPane } from '../components/SplitPane'
 import { CRITERION_HINTS, CRITERION_PHRASES, OVERALL_PHRASES } from '../lib/commentPhrases'
 import { usedCodes, type Range } from '../lib/annotations'
+import { isSpeakingErrorCode } from '../lib/speakingCriteria'
 import { BLIND_NOTE, UNSUPPORTED_NOTE, checklist, emptyComments, emptyScores, overallWorking, timeOfDay, type Comments, type Scores } from '../lib/gradingLabels'
 import { completionSchema, draftPayloadSchema, type Annotation, type Draft, type GradingEssay } from '../types'
 import '../examiner-grading.css'
@@ -33,7 +34,8 @@ interface Workspace { essay: GradingEssay; draft: Draft | null; errorTypes: Erro
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
   await claimGradingJob(jobId)
   const [essay, draft, errorTypes] = await Promise.all([getGradingEssay(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
-  return { essay, draft, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && WRITING_CATEGORIES.includes(type.category)) }
+  // The catalogue shares its categories with Speaking: a Speaking code is heard in a recording, never marked in an essay.
+  return { essay, draft, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && WRITING_CATEGORIES.includes(type.category) && !isSpeakingErrorCode(type.code)) }
 }
 
 /** What the examiner had filled in when the draft was saved. Anything that does not fit the essay any more is dropped. */

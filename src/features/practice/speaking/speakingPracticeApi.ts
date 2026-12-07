@@ -61,9 +61,13 @@ export function createSpeakingSubmission(input: {
 
 /**
  * Opens the recorded answer of a lesson's practice attempt. Same checks as above, and the submission keeps the lesson and
- * the attempt: its grade reaches mastery when the attempt is submitted. 409 when the attempt already has a graded answer.
+ * the attempt: its grade reaches mastery when the attempt is submitted. 409 when the attempt already has a graded answer
+ * (SPEAKING_ALREADY_GRADED) or an examiner still has it (EXAMINER_REVIEW_PENDING). With `gradingMode` EXAMINER (Premium, no
+ * points) the examiner the learner picks afterwards grades it, and that grade counts the same way.
  */
-export function createLessonSpeakingSubmission(attemptId: string, input: { requestId: string; consent: boolean }) {
+export function createLessonSpeakingSubmission(attemptId: string, input: {
+  requestId: string; consent: boolean; gradingMode?: SpeakingGradingMode
+}) {
   return apiRequest<SpeakingSubmission>(`/api/learning/practice-attempts/${attemptId}/speaking-submissions`, {
     method: 'POST', auth: true, body: input,
   })

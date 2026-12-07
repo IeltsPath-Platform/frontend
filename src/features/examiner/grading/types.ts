@@ -102,6 +102,8 @@ export const draftPayloadSchema = z.object({
   criteria: z.array(z.object({ criterion: z.string(), band: z.number().nullish(), comment: z.string().nullish() })).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),
+  /** Speaking only: the error codes chosen so far. Writing keeps its codes in the marked errors instead. */
+  errorCodes: z.array(z.string()).nullish(),
   speakingDetail: speakingDetailSchema.nullish(),
 })
 export const draftSchema = z.object({ payload: z.unknown(), savedAt: z.string() })

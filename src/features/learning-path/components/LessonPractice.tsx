@@ -60,7 +60,9 @@ const PRACTICE_STATUS_TEXT: Record<string, string> = {
   PASSED: 'Đã đạt phần luyện tập của bài, bài tiếp theo đã mở. Các bộ còn lại là tùy chọn để luyện thêm.',
   LOCKED: 'Chưa mở',
 }
-const SOFT_PASS_TEXT = 'Bài tiếp theo đã mở. Nên làm các bài ôn gợi ý để củng cố điểm còn yếu.'
+/** Shown on a set the learner has already handed in: the redo is practice only, it moves neither mastery nor XP. */
+const REDO_NOTE = 'Bạn đã làm bộ này trước đó, nên lần làm lại này chỉ để luyện thêm: kết quả không được ghi vào mức thành thạo và không tính XP.'
+const SOFT_PASS_TEXT ='Bài tiếp theo đã mở. Nên làm các bài ôn gợi ý để củng cố điểm còn yếu.'
 
 /** The Practice of a lesson: the pending reviews it created, then its sets. */
 export function LessonPractice({ lessonId, onChanged, reviewOrigin }: {
@@ -221,7 +223,7 @@ function PracticeView({ catalog, onReload, reviewOrigin, reviews }: {
         {recordedOnly ? (
           // The lesson's own title is already on the page, and the prompt is the heading of the answer.
           active.item.revealed ? <p className="lp-hint lp-hint--warn" role="status">
-              <AlertTriangle aria-hidden="true" size={16} /> Bộ này đã lộ đáp án trước đó nên lần nộp này không được tính.
+              <AlertTriangle aria-hidden="true" size={16} /> {REDO_NOTE}
             </p> : null
         ) : (
         <header className="lp-lesson-head lp-practice-attempt-head">
@@ -229,7 +231,7 @@ function PracticeView({ catalog, onReload, reviewOrigin, reviews }: {
           <h2 id="lp-practice-attempt-title">{active.item.title}</h2>
           {active.item.revealed ? (
             <p className="lp-hint lp-hint--warn" role="status">
-              <AlertTriangle aria-hidden="true" size={16} /> Bộ này đã lộ đáp án trước đó nên lần nộp này không được tính.
+              <AlertTriangle aria-hidden="true" size={16} /> {REDO_NOTE}
             </p>
           ) : null}
         </header>

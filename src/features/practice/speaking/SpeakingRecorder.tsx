@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { LoaderCircle, Mic, Play, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AudioVisualizer } from '../components/AudioVisualizer'
@@ -15,7 +15,9 @@ export const MIN_ANSWER_SECONDS = 3
  * `onStart` runs just before recording begins, so the examiner's voice can be silenced and not recorded. A recording made
  * earlier for the question (`saved`) is shown ready to play, and each new one goes to `onSaved`.
  */
-export function SpeakingRecorder({ saved, onSaved, onStart, locked = false }: {
+export function SpeakingRecorder({ saved, onSaved, onStart, locked = false, meta }: {
+  /** A note on the question (its length, say), shown in the card's top line beside the state. */
+  meta?: ReactNode
   saved?: SavedRecording | null
   onSaved?: (recording: SavedRecording) => void
   onStart?: () => void
@@ -52,6 +54,7 @@ export function SpeakingRecorder({ saved, onSaved, onStart, locked = false }: {
     <section className={`sr-card${isRecording ? ' is-recording' : ''}`} aria-labelledby="recording-heading">
       <div className="sr-top">
         <p className="sr-eyebrow">RECORDING STUDIO</p>
+        {meta}
         <span className="sr-state">{state}</span>
       </div>
 
