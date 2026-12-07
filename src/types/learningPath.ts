@@ -238,9 +238,45 @@ export interface WritingSubmissionResult {
   failureCode?: string
 }
 
+/** What a short writing prompt asks the learner to do. */
+export type ShortWritingFormat = 'PARAGRAPH' | 'REWRITE' | 'CORRECT' | 'OUTLINE' | 'COMPLETE'
+
+/** `SHORT` is a small answer judged item by item; Task 1 and Task 2 are whole essays judged by band. */
+export type EssayBlockTask = 'TASK_1' | 'TASK_2' | 'SHORT'
+
+/** One thing a short answer is checked for, shown before the learner writes. */
+export interface EssayChecklistItem {
+  code: string
+  criterion: string
+}
+
+/** The newest submission the server holds for an essay block; its band and verdict show only once it is GRADED. */
+export interface EssayLatestSubmission {
+  id: string
+  status: string
+  overallBand: number | null
+  passed: boolean | null
+}
+
+/** A writing block of a lesson: one prompt answered with an essay or, for `SHORT`, a small checked answer. */
+export interface EssayBlockData extends RawBlock {
+  type: 'ESSAY'
+  questionVersionId: string
+  prompt: string
+  task: EssayBlockTask
+  format: ShortWritingFormat | null
+  minWords: number | null
+  maxWords: number | null
+  passBand: number | null
+  checklist: EssayChecklistItem[]
+  images: Array<{ mediaUrl: string; altText: string | null }>
+  sampleAnswer: string | null
+  latest: EssayLatestSubmission | null
+}
+
 /** A lesson and its status. Its summary, slides and documents are read separately (see `types/lesson.ts`). */
-/** The lesson content: lecture text, passages, audio, vocabulary and auto-graded exercises. */
-export type LessonBlock = PassageBlockData | AudioBlockData | VocabularyBlockData | ExerciseBlockData | TextBlockData
+/** The lesson content: lecture text, passages, audio, vocabulary, auto-graded exercises and writing blocks. */
+export type LessonBlock = PassageBlockData | AudioBlockData | VocabularyBlockData | ExerciseBlockData | TextBlockData | EssayBlockData
 
 export interface LessonDetail {
   id: string
@@ -530,6 +566,18 @@ export interface EssayStudyPoint {
   practiceKnowledgePointId?: string | null
 }
 
+/** How one checklist item of a short answer came out; `NOT_ASSESSED` is neutral, not a fail. */
+export interface EssayChecklistResult {
+  code: string
+  /** The wording of the item; absent when the server leaves it to the prompt's checklist. */
+  criterion: string | null
+  judgment: EssayJudgment
+  excerpt: string | null
+  reason: string | null
+  fix: string | null
+  knowledgePointId: string | null
+}
+
 /**
  * The result of sending one essay. Only a GRADED result carries the grade; other statuses are a failure the learner
  * can retry, with `failureCode` saying why.
@@ -537,6 +585,14 @@ export interface EssayStudyPoint {
 export interface EssayGrade {
   submissionId: string
   status: string
+  /** What the learner wrote, when the server returns it (a read of a stored submission). */
+  essayText?: string | null
+  /** Short writing only: one entry per checklist item, in checklist order. */
+  checklist?: EssayChecklistResult[]
+  /** Short writing only: the answer rewritten in English. */
+  rewrite?: string | null
+  /** False when an earlier essay already counts for this prompt, so this one is practice and feedback only. */
+  countsForMastery?: boolean | null
   wordCount: number | null
   overallBand: number | null
   passed: boolean | null

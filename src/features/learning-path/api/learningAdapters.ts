@@ -23,8 +23,12 @@ import type {
   TopicLessonsResponse,
   CourseSummary,
   CourseUnlockTarget,
+  EssayBlockData,
+  EssayBlockTask,
+  EssayChecklistResult,
   EssayKnowledgeJudgment,
   EssayStudyPoint,
+  ShortWritingFormat,
   TopicStatus,
   TopicSummary,
 } from '~types/learningPath'
@@ -134,6 +138,22 @@ export type LessonBlockDto = {
   passed?: boolean
   questions?: QuestionDto[] | null
   solutions?: Array<{ questionVersionId: string; correctAnswer: string; explanation?: string }> | null
+  /** The prompt of a writing block (`blockKind = ESSAY`). */
+  question?: EssayQuestionDto | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  sampleAnswer?: string | null
+}
+
+export type EssayQuestionDto = {
+  questionVersionId: string
+  stem: string
+  task?: string | null
+  format?: string | null
+  minWords?: number | null
+  maxWords?: number | null
+  passBand?: number | null
+  checklist?: Array<{ code: string; criterion: string }> | null
+  images?: Array<{ mediaUrl: string; altText?: string | null }> | null
 }
 
 export type LessonDetailDto = {
@@ -338,9 +358,24 @@ export type EssayStudyPointDto = {
   practiceKnowledgePointId?: string | null
 }
 
+export type EssayChecklistResultDto = {
+  code: string
+  criterion?: string | null
+  judgment?: string
+  excerpt?: string | null
+  reason?: string | null
+  fix?: string | null
+  knowledgePointId?: string | null
+}
+
 export type EssayGradeDto = {
   submissionId: string
   status: string
+  essayText?: string | null
+  /** Short writing only; one item per checklist entry. */
+  checklist?: EssayChecklistResultDto[]
+  rewrite?: string | null
+  countsForMastery?: boolean | null
   wordCount?: number | null
   overallBand?: number | null
   passed?: boolean | null
@@ -598,9 +633,41 @@ export function mapLessonBlocks(blocks: LessonBlockDto[] | undefined): LessonBlo
           : null,
         solutions,
       })
+    } else if (block.blockType === 'EXERCISE' && block.blockKind === 'ESSAY' && block.question) {
+      mapped.push(mapEssayBlock(block, block.question))
     }
   }
   return mapped
+}
+
+const SHORT_FORMATS: readonly ShortWritingFormat[] = ['PARAGRAPH', 'REWRITE', 'CORRECT', 'OUTLINE', 'COMPLETE']
+
+function mapEssayBlock(block: LessonBlockDto, question: EssayQuestionDto): EssayBlockData {
+  const task: EssayBlockTask = question.task === 'SHORT' || question.task === 'TASK_1' ? question.task : 'TASK_2'
+  const format = SHORT_FORMATS.find((candidate) => candidate === question.format) ?? null
+  return {
+    id: block.blockId,
+    sortOrder: block.sortOrder,
+    type: 'ESSAY',
+    questionVersionId: question.questionVersionId,
+    prompt: question.stem,
+    task,
+    format: task === 'SHORT' ? format : null,
+    minWords: question.minWords ?? null,
+    maxWords: question.maxWords ?? null,
+    passBand: question.passBand ?? null,
+    checklist: (question.checklist ?? []).map((item) => ({ code: item.code, criterion: item.criterion })),
+    images: (question.images ?? []).map((image) => ({ mediaUrl: image.mediaUrl, altText: image.altText ?? null })),
+    sampleAnswer: block.sampleAnswer ?? null,
+    latest: block.latestSubmission
+      ? {
+          id: block.latestSubmission.id,
+          status: block.latestSubmission.status,
+          overallBand: block.latestSubmission.overallBand ?? null,
+          passed: block.latestSubmission.passed ?? null,
+        }
+      : null,
+  }
 }
 
 export function mapLessonExerciseResult(dto: LessonExerciseResultDto): LessonExerciseResult {
@@ -815,10 +882,29 @@ export function mapStudyPoints(items: EssayStudyPointDto[] | null | undefined): 
     : Boolean(point.title?.trim()))
 }
 
+/** An item of a short answer's checklist; one without a code cannot be matched to the prompt and is dropped. */
+export function mapChecklistResults(items: EssayChecklistResultDto[] | null | undefined): EssayChecklistResult[] {
+  return (items ?? [])
+    .filter((item) => Boolean(item.code))
+    .map((item) => ({
+      code: item.code,
+      criterion: item.criterion ?? null,
+      judgment: item.judgment === 'PASS' || item.judgment === 'FAIL' ? item.judgment : 'NOT_ASSESSED',
+      excerpt: item.excerpt ?? null,
+      reason: item.reason ?? null,
+      fix: item.fix ?? null,
+      knowledgePointId: item.knowledgePointId ?? null,
+    }))
+}
+
 export function mapEssayGrade(dto: EssayGradeDto): import('~types/learningPath').EssayGrade {
   return {
     submissionId: dto.submissionId,
     status: dto.status,
+    ...(dto.essayText === undefined ? {} : { essayText: dto.essayText }),
+    ...(dto.checklist === undefined ? {} : { checklist: mapChecklistResults(dto.checklist) }),
+    ...(dto.rewrite === undefined ? {} : { rewrite: dto.rewrite }),
+    ...(dto.countsForMastery === undefined ? {} : { countsForMastery: dto.countsForMastery }),
     wordCount: dto.wordCount ?? null,
     overallBand: dto.overallBand ?? null,
     passed: dto.passed ?? null,

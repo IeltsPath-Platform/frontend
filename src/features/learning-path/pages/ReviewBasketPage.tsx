@@ -9,7 +9,7 @@ import { LearnTrail } from '../components/LearnTrail'
 import { ApiErrorState } from '../components/PageState'
 import { skillLabel } from '../lib/courseMeta'
 import { dueLabel, reviewPath } from '../lib/masteryGuide'
-import { tierMeta } from '../lib/treeMeta'
+import { pointTierMeta } from '../lib/treeMeta'
 import { useApiResource } from '../lib/useApiResource'
 import { useStartBasketReview } from '../lib/useStartBasketReview'
 
@@ -185,7 +185,7 @@ function OptionalRow({ item, now, busyId, onStart }: {
   busyId: string | null
   onStart: (knowledgePointId: string) => Promise<unknown>
 }) {
-  const tier = tierMeta(item.tier)
+  const tier = pointTierMeta(item)
   const skill = skillLabel(item.skill)
   const due = dueLabel(item.dueAt, now)
   const busy = busyId === item.knowledgePointId
@@ -194,7 +194,7 @@ function OptionalRow({ item, now, busyId, onStart }: {
 
   return (
     <li className="lp-brow">
-      <MasteryRing mastery={item.mastery} tier={item.tier} />
+      <MasteryRing mastery={item.mastery} skill={item.skill} tier={item.tier} />
       <div className="lp-brow__main">
         <p className="lp-brow__name">{item.name}</p>
         <p className="lp-brow__meta">

@@ -22,8 +22,8 @@ import { knowledgeTreePath } from '../lib/routes'
 import { TIER_ICON } from '../lib/tierIcon'
 import { defaultSelection, dependentsOf, learningOrder } from '../lib/treeChart'
 import {
-  chapterLabel, countByTierGroup, EVERY_SKILL, masteryPercent, orderedTreeSkills, pointSkill, prerequisiteNames, prerequisiteSteps, referenceAsPoint,
-  TIER_GROUPS, tierGroup, tierMeta, visiblePoints,
+  chapterLabel, countByTierGroup, EVERY_SKILL, masteryPercent, orderedTreeSkills, pointMasteryPercent, pointSkill, pointTierMeta, prerequisiteNames,
+  prerequisiteSteps, referenceAsPoint, TIER_GROUPS, tierGroup, tierMeta, visiblePoints,
 } from '../lib/treeMeta'
 import { useApiResource } from '../lib/useApiResource'
 import { useHeartsResource } from '../lib/useHeartsResource'
@@ -376,8 +376,8 @@ function PointRow({ point, prerequisites, backTo, courseId, depleted, onHeartsCh
   const review = useBlockingReview(point.knowledgePointId)
   const group = tierGroup(point)
   const TierIcon = TIER_ICON[group]
-  const tier = tierMeta(point.tier)
-  const percent = masteryPercent(point.mastery)
+  const tier = pointTierMeta(point)
+  const percent = pointMasteryPercent(point)
   const traps = point.errorTraps ?? []
   const panelId = `${point.knowledgePointId}-detail`
   const noteId = `${point.knowledgePointId}-note`

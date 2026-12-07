@@ -1,0 +1,174 @@
+/* Writing blocks of a lesson: a short answer or a whole essay, written, graded and revised in place. */
+.lp-short {
+  display: grid;
+  gap: 1rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--lp-line);
+  border-radius: 14px;
+  background: var(--lp-surface);
+}
+.lp-short__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.lp-short__head h3 {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: 1.05rem;
+}
+.lp-short__checklist {
+  padding: .8rem 1rem;
+  border-radius: 12px;
+  background: var(--lp-soft);
+}
+.lp-short__checklist h4 {
+  margin: 0 0 .4rem;
+  color: var(--lp-ink);
+  font-size: .9rem;
+}
+.lp-short__checklist ul {
+  display: grid;
+  gap: .3rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--lp-ink);
+  font-size: .92rem;
+  line-height: 1.5;
+}
+.lp-short__editor {
+  display: grid;
+  gap: .8rem;
+}
+.lp-short__text {
+  min-height: 7rem;
+}
+.lp-short__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+}
+.lp-short__foot .lp-essay__count:first-child {
+  margin-right: auto;
+}
+.lp-short__awaiting,
+.lp-short__revise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1rem;
+}
+
+/* Result of a short answer */
+.lp-short-result__verdict {
+  margin: 0;
+  padding: .8rem 1rem;
+  border-radius: 12px;
+  background: var(--lp-accent-soft);
+  color: var(--lp-ink);
+  font-weight: 650;
+}
+.lp-short-result.is-passed .lp-short-result__verdict {
+  background: var(--lp-success-soft);
+}
+.lp-short-result__practice {
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: .85rem;
+}
+.lp-short-result__items {
+  display: grid;
+  gap: .7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-short-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .7rem;
+  padding: .75rem .9rem;
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
+}
+.lp-short-item__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 1.7rem;
+  block-size: 1.7rem;
+  border-radius: 999px;
+  background: var(--lp-locked-soft);
+  color: var(--lp-muted);
+  font-weight: 800;
+}
+.lp-short-item.is-pass .lp-short-item__mark {
+  background: var(--lp-success-soft);
+  color: var(--lp-success);
+}
+.lp-short-item.is-fail .lp-short-item__mark {
+  background: var(--lp-danger-soft);
+  color: var(--lp-danger);
+}
+.lp-short-item__body {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+}
+.lp-short-item__body p {
+  margin: 0;
+}
+.lp-short-item__criterion {
+  color: var(--lp-ink);
+  font-weight: 650;
+}
+.lp-short-item__verdict {
+  color: var(--lp-muted);
+  font-size: .82rem;
+  font-weight: 650;
+}
+.lp-short-item.is-pass .lp-short-item__verdict {
+  color: var(--lp-success);
+}
+.lp-short-item.is-fail .lp-short-item__verdict {
+  color: var(--lp-danger);
+}
+.lp-short-item__excerpt {
+  overflow-wrap: anywhere;
+  color: var(--lp-ink);
+  font-size: .9rem;
+}
+.lp-short-item__reason,
+.lp-short-item__fix {
+  color: var(--lp-muted);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.lp-short-result__answer h4,
+.lp-short-result__rewrite h4 {
+  margin: 0 0 .4rem;
+  color: var(--lp-ink);
+  font-size: .9rem;
+}
+.lp-short-result__text,
+.lp-short-result__rewrite p {
+  margin: 0;
+  padding: .8rem 1rem;
+  border-radius: 12px;
+  background: var(--lp-soft);
+  color: var(--lp-ink);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+.lp-short-result__text mark {
+  border-radius: 4px;
+  padding: 0 .15rem;
+}
+.lp-short-result__text mark.is-pass {
+  background: var(--lp-success-soft);
+}
+.lp-short-result__text mark.is-fail {
+  background: var(--lp-danger-soft);
+}

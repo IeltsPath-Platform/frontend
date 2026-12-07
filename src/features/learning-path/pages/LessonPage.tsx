@@ -12,20 +12,22 @@ import {
   Loader2,
   Languages,
   MonitorPlay,
+  PencilLine,
   ShieldAlert,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { LessonCompletionResult, LessonDetail, ReviewRef } from '~types/learningPath'
 import type { LessonResourcesResponse, LessonTab } from '~types/lesson'
-import { learningApi, toApiError } from '../api'
+import { learningApi, toApiError, userMessage } from '../api'
 import { USE_MOCK_LEARNING } from '@/lib/env'
 import { LearnTrail } from '../components/LearnTrail'
 import { LessonExercises } from '../components/LessonExercises'
 import { LessonVocabulary } from '../components/LessonVocabulary'
 import { LessonPractice } from '../components/LessonPractice'
 import { courseTopicPath, topicPagePath, type ReviewOrigin } from '../lib/routes'
-import { hasRequiredPractice, lessonPath, lessonPracticePath } from '../lib/lessonPractice'
+import { hasRequiredPractice, lessonPath, lessonPracticePath, showsPracticeTab } from '../lib/lessonPractice'
+import { isWritingDone } from '../lib/lessonWriting'
 import { NoticeBanner } from '../components/NoticeBanner'
 import { ApiErrorState, LoadingState, PageSkeleton } from '../components/PageState'
 import { LessonDocuments } from '../components/resources/LessonDocuments'
@@ -64,7 +66,7 @@ export function LessonPage() {
   return <LessonView key={resource.data.id} lesson={resource.data} onLessonChanged={resource.reload} />
 }
 
-type LessonState = 'review' | 'exercises' | 'practice' | 'done' | 'reading'
+type LessonState = 'review' | 'exercises' | 'writing' | 'practice' | 'done' | 'reading'
 
 interface StateCopy {
   label: string
@@ -73,7 +75,7 @@ interface StateCopy {
   icon: LucideIcon
 }
 
-function stateCopy(state: LessonState, review: ReviewRef | undefined, hasNext: boolean | null): StateCopy {
+function stateCopy(state: LessonState, review: ReviewRef | undefined, hasNext: boolean | null, hasWriting: boolean): StateCopy {
   switch (state) {
     case 'review':
       return {
@@ -85,9 +87,19 @@ function stateCopy(state: LessonState, review: ReviewRef | undefined, hasNext: b
     case 'exercises':
       return {
         label: 'Cần làm bài tập',
-        hint: 'Làm đạt các bài tập của bài để hoàn thành bài và mở phần tiếp theo.',
+        hint: hasWriting
+          ? 'Làm đạt các bài tập và nộp phần viết của bài để hoàn thành bài và mở phần tiếp theo.'
+          : 'Làm đạt các bài tập của bài để hoàn thành bài và mở phần tiếp theo.',
         tone: 'warning',
         icon: ClipboardList,
+      }
+    case 'writing':
+      return {
+        label: 'Cần viết bài',
+        hint: 'Viết và nộp bài (AI chấm hoặc giám khảo chấm) để hoàn thành bài và mở bài tiếp theo. '
+          + 'Nếu bài gửi giám khảo bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giám khảo.',
+        tone: 'warning',
+        icon: PencilLine,
       }
     case 'practice':
       return { label: 'Cần đạt phần Luyện tập', hint: 'Đạt phần Luyện tập để hoàn thành bài và mở bài tiếp theo.', tone: 'warning', icon: ShieldAlert }
@@ -139,6 +151,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
     ?? lesson.nextLessonId
     ?? ordered.find((item) => item.sortOrder > lesson.sortOrder)?.id
     ?? null
+  const skill = (practiceSets.data?.skill ?? siblings.data?.topic.skill ?? '').toUpperCase()
   const requiresPractice = self ? hasRequiredPractice(self) : null
   const hasNext = nextLessonId ? true : siblings.status === 'loading' ? null : false
   const topicPath = topicPagePath(lesson.topicId)
@@ -163,16 +176,24 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
   const theoryTexts = (lesson.blocks ?? []).flatMap((block) => (block.type === 'TEXT' ? [block.text] : []))
   const exerciseCount = (lesson.blocks ?? []).filter((block) => block.type === 'EXERCISE').length
   const hasExercises = exerciseCount > 0
+  // Writing blocks sit with the exercises. A lesson with one is completed by writing, not by the confirmation button.
+  const writingBlocks = (lesson.blocks ?? []).flatMap((block) => (block.type === 'ESSAY' ? [block] : []))
+  const hasWriting = writingBlocks.length > 0
+  const writingPending = writingBlocks.some((block) => !isWritingDone(block))
   const exercisesPath = `${path}?view=exercises`
+  // A Writing lesson is practised by writing inside it: without Practice sets there is no Practice to pass or to open.
+  const hasNoPractice = skill === 'WRITING' && practiceSets.status === 'success' && !hasPracticeSets
   // The Practice opens once the lesson is completed, so a locked Practice is no reason to hold back "Hoàn thành bài":
   // without that button a lesson with Practice sets and no exercises could never be completed, nor its Practice opened.
-  const practiceIsOpen = requiresPractice === true && self?.practiceStatus !== 'LOCKED'
+  const practiceIsOpen = requiresPractice === true && !hasNoPractice && self?.practiceStatus !== 'LOCKED'
   const state: LessonState = activeReview ? 'review' : done ? 'done'
-    : hasExercises ? 'exercises' : practiceIsOpen ? 'practice' : 'reading'
-  const copy = stateCopy(state, activeReview, hasNext)
+    : hasExercises ? 'exercises' : writingPending ? 'writing' : practiceIsOpen ? 'practice' : 'reading'
+  const copy = stateCopy(state, activeReview, hasNext, hasWriting)
   // Practice and review actions are available in the lesson's Practice section, and a completed lesson needs no card:
-  // the card only carries the "Hoàn thành bài" action of a lesson being read. Exercises are reached from the side menu.
-  const showProgress = state === 'reading'
+  // the card only carries the "Hoàn thành bài" action of a lesson being read, or says that the writing is still to do.
+  // Exercises are reached from the side menu.
+  const showProgress = state === 'reading' || state === 'writing'
+  const showPractice = showsPracticeTab({ skill, hasPracticeSets, requiresPractice, active: tab === 'practice' })
   const StateIcon = copy.icon
 
   async function completeLesson() {
@@ -191,6 +212,14 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
         return
       }
       if (apiError.code === 'LESSON_HAS_EXERCISES') {
+        navigate(exercisesPath)
+        return
+      }
+      if (apiError.code === 'LESSON_HAS_WRITING') {
+        // The writing is not done (or lost its "done" because an examiner's review ended): take the learner to it.
+        onLessonChanged?.()
+        setError(userMessage(apiError))
+        completeInFlight.current = false
         navigate(exercisesPath)
         return
       }
@@ -259,7 +288,9 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
     return <LessonSlides slides={resources.data.slides} onRefresh={resources.reload} />
   }
 
-  const current = TABS.find((entry) => entry.tab === tab) ?? { label: tab === 'vocabulary' ? 'Từ vựng' : tab === 'exercises' ? 'Bài tập' : 'Luyện tập' }
+  // A lesson that is only writing calls its tab so, rather than "Bài tập".
+  const workLabel = hasWriting && !hasExercises ? 'Bài viết' : 'Bài tập'
+  const current = TABS.find((entry) => entry.tab === tab) ?? { label: tab === 'vocabulary' ? 'Từ vựng' : tab === 'exercises' ? workLabel : 'Luyện tập' }
 
   return (
     <article className="lp-page lp-lesson-page lp-res-page" aria-labelledby="lp-lesson-title">
@@ -321,7 +352,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
               <span>Từ vựng</span>
               {vocabularySenseIds.length ? <small>{vocabularySenseIds.length}</small> : null}
             </Link>
-            {hasExercises || tab === 'exercises' ? (
+            {hasExercises || hasWriting || tab === 'exercises' ? (
               <Link
                 className={`lp-res-nav__link${tab === 'exercises' ? ' is-active' : ''}`}
                 to={exercisesPath}
@@ -329,11 +360,11 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
                 aria-current={tab === 'exercises' ? 'page' : undefined}
               >
                 <ClipboardList aria-hidden="true" size={17} />
-                <span>Bài tập</span>
-                {exerciseCount ? <small>{exerciseCount}</small> : null}
+                <span>{workLabel}</span>
+                {exerciseCount + writingBlocks.length ? <small>{exerciseCount + writingBlocks.length}</small> : null}
               </Link>
             ) : null}
-            {requiresPractice || hasPracticeSets || tab === 'practice' ? (
+            {showPractice ? (
               <Link
                 className={`lp-res-nav__link${tab === 'practice' ? ' is-active' : ''}${hasReview ? ' has-review' : ''}`}
                 to={practicePath}
@@ -416,6 +447,17 @@ function PrimaryAction({
       <Button asChild className="lp-btn lp-btn--accent lp-btn--cta lp-btn--block">
         <Link to={exercisesPath}>
           Làm bài tập
+          <ArrowRight aria-hidden="true" size={16} />
+        </Link>
+      </Button>
+    )
+  }
+
+  if (state === 'writing') {
+    return (
+      <Button asChild className="lp-btn lp-btn--accent lp-btn--cta lp-btn--block">
+        <Link to={exercisesPath}>
+          Viết bài
           <ArrowRight aria-hidden="true" size={16} />
         </Link>
       </Button>

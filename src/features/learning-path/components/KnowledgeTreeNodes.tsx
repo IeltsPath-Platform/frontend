@@ -6,7 +6,7 @@ import { holdsBack, kindOf, useBlockingReview } from '../lib/blockingReviews'
 import { skillLabel } from '../lib/courseMeta'
 import { reviewPath } from '../lib/masteryGuide'
 import { TIER_ICON } from '../lib/tierIcon'
-import { chapterLabel, masteryPercent, pointSkill, tierGroup, tierMeta } from '../lib/treeMeta'
+import { chapterLabel, pointMasteryPercent, pointSkill, pointTierMeta, tierGroup } from '../lib/treeMeta'
 import {
   useTreeFocus,
   type ContextFlowNode,
@@ -39,9 +39,9 @@ export const PointNode = memo(function PointNode({ data }: NodeProps<PointFlowNo
   const { point, column } = data
   const { selectedId, related, focus } = useTreeFocus()
   const group = tierGroup(point)
-  const tier = tierMeta(point.tier)
+  const tier = pointTierMeta(point)
   const TierIcon = point.locked ? Lock : TIER_ICON[group]
-  const percent = masteryPercent(point.mastery)
+  const percent = pointMasteryPercent(point)
   // Only a review that still holds the learner back marks the box; a finished or suggested one is shown by its own node.
   const review = holdsBack(useBlockingReview(point.knowledgePointId))
   return (
