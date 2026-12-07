@@ -343,6 +343,24 @@ export interface ReviewDetail {
   waitingOnReviewIds?: string[]
   /** `NO_LESSON` when no lesson of the learner teaches the point, so there is no theory to read. */
   theoryScope?: string | null
+  /** Only a Writing criterion review (`triggerKind = WRITING_CRITERION`): the reminder's failed sentence and the short prompt. */
+  writing?: ReviewWriting
+}
+
+/** The learner's own words that failed the point; `reason` and `fix` are null when the grade gave none. */
+export interface FailedSentence {
+  excerpt: string
+  reason: string | null
+  fix: string | null
+}
+
+/**
+ * The Writing part of a review. `attempt` is the open attempt on one short prompt at the practice stage and null at the
+ * reminder; `failedSentence` is null when the grade quoted nothing (a band, for example).
+ */
+export interface ReviewWriting {
+  attempt: PracticeAttemptView | null
+  failedSentence: FailedSentence | null
 }
 
 export type ReviewState = 'ACTIVE' | 'DIAGNOSING' | 'WAITING_ON_PREREQUISITES'
@@ -445,6 +463,8 @@ export interface ReviewSubmissionResult {
   gamification: GamificationSummary | null
   /** Whether the review still blocks after this set; `false` means it moved to the review basket. Null when unknown. */
   blocking: boolean | null
+  /** Writing reviews: whether the first graded essay of the prompt passed. Absent for a multiple-choice review. */
+  setPassed?: boolean
 }
 
 export interface TheoryCheckRequest {
@@ -496,6 +516,12 @@ export interface PracticeEssay {
   images?: Array<{ mediaUrl: string; altText: string | null }>
   /** The model answer the learner may switch on while writing; paragraphs split by a blank line, `**phrase**` marks vocabulary. */
   sampleAnswer?: string | null
+  /** True for a short writing prompt (`task = SHORT`); `task` is then null and the fields below are set. */
+  short?: boolean
+  format?: ShortWritingFormat | null
+  maxWords?: number | null
+  /** What a short answer is checked for; empty for a whole essay. */
+  checklist?: EssayChecklistItem[]
   latest: { id: string; status: string; overallBand: number | null; passed: boolean | null } | null
 }
 

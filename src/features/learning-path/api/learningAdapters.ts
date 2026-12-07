@@ -16,6 +16,7 @@ import type {
   ReviewRef,
   ReviewStatus,
   ReviewSubmissionResult,
+  ReviewWriting,
   SaveItemResponseRequest,
   StartAttemptRequest,
   TestAssignment,
@@ -222,6 +223,13 @@ export type ReviewDetailDto = {
   state?: 'ACTIVE' | 'DIAGNOSING' | 'WAITING_ON_PREREQUISITES'
   diagnosticSessionId?: string | null
   waitingOnReviewIds?: string[] | null
+  /** Writing criterion reviews only. */
+  writing?: ReviewWritingDto | null
+}
+
+export type ReviewWritingDto = {
+  attempt?: PracticeAttemptViewDto | null
+  failedSentence?: { excerpt?: string | null; reason?: string | null; fix?: string | null } | null
 }
 
 /** `gamification` of a submission response; the hearts fields are null or absent for a submission that costs no hearts. */
@@ -256,6 +264,8 @@ export type ReviewSubmissionResultDto = {
   failedSets?: number
   /** Whether the review still blocks after the set; absent in answers saved before this field existed. */
   blocking?: boolean | null
+  /** Writing reviews: the first graded essay of the prompt passed. */
+  setPassed?: boolean
   gamification?: GamificationDto | null
   results: Array<{
     questionVersionId: string
@@ -333,6 +343,10 @@ export type PracticeEssayDto = {
   guide?: string | null
   images?: Array<{ mediaUrl: string; altText?: string | null }> | null
   sampleAnswer?: string | null
+  /** Short writing prompts only (`task = SHORT`). */
+  format?: string | null
+  maxWords?: number | null
+  checklist?: Array<{ code: string; criterion: string }> | null
   latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
 }
 
@@ -785,6 +799,22 @@ export function mapReviewDetail(dto: ReviewDetailDto, topicId: string): ReviewDe
     diagnosticSessionId: dto.diagnosticSessionId ?? null,
     waitingOnReviewIds: dto.waitingOnReviewIds ?? [],
     theoryScope: dto.theoryScope ?? null,
+    ...(dto.writing ? { writing: mapReviewWriting(dto.writing) } : {}),
+  }
+}
+
+/** The excerpt is what the whole reminder rests on, so a failed sentence without one is dropped. */
+export function mapReviewWriting(dto: ReviewWritingDto): ReviewWriting {
+  const excerpt = dto.failedSentence?.excerpt?.trim() ?? ''
+  return {
+    attempt: dto.attempt ? mapPracticeAttemptView(dto.attempt) : null,
+    failedSentence: excerpt
+      ? {
+          excerpt,
+          reason: dto.failedSentence?.reason?.trim() || null,
+          fix: dto.failedSentence?.fix?.trim() || null,
+        }
+      : null,
   }
 }
 
@@ -839,6 +869,14 @@ function mapPracticeEssay(dto: PracticeEssayDto): import('~types/learningPath').
     guide: dto.guide ?? null,
     images: (dto.images ?? []).map((image) => ({ mediaUrl: image.mediaUrl, altText: image.altText ?? null })),
     sampleAnswer: dto.sampleAnswer ?? null,
+    ...(dto.task === 'SHORT'
+      ? {
+          short: true,
+          format: SHORT_FORMATS.find((candidate) => candidate === dto.format) ?? null,
+          maxWords: dto.maxWords ?? null,
+          checklist: (dto.checklist ?? []).map((item) => ({ code: item.code, criterion: item.criterion })),
+        }
+      : {}),
     latest: dto.latestSubmission
       ? {
           id: dto.latestSubmission.id,
@@ -1017,6 +1055,7 @@ export function mapReviewSubmission(
     topicId,
     gamification: mapGamification(dto.gamification),
     blocking: dto.blocking ?? null,
+    ...(dto.setPassed === undefined ? {} : { setPassed: dto.setPassed }),
   }
 }
 

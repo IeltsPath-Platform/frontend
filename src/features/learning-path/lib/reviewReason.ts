@@ -5,7 +5,7 @@ export function reviewReasonText(review: { blocking?: boolean; triggerKind?: str
   switch (review.triggerKind) {
     case 'WRITING_CRITERION':
       return required
-        ? 'Examiner chấm lại tiêu chí này vẫn chưa đạt, ở một bài viết khác. Hoàn thành bài ôn để mở lại các bài Writing.'
+        ? 'Tiêu chí này vẫn chưa đạt ở một bài viết khác được tính (AI hoặc Examiner chấm). Hoàn thành bài ôn để mở lại các bài Writing.'
         : 'Tiêu chí này chưa đạt trong bài viết của bạn. Bạn vẫn học tiếp được.'
     case 'SPEAKING_CRITERION':
       // A grade by AI never blocks, so this is always a suggestion.
