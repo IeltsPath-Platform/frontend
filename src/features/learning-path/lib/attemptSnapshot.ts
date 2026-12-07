@@ -136,7 +136,13 @@ function toQuestion(itemId: string, raw: string, sortOrderFallback = 0): Questio
       : value.options,
   )
   if (options === undefined) return null
+  const images = Array.isArray(value.images)
+    ? value.images.flatMap((image) => (isRecord(image) && typeof image.url === 'string'
+      ? [{ url: image.url, altText: typeof image.altText === 'string' ? image.altText : null }]
+      : []))
+    : []
   return {
+    ...(images.length > 0 ? { images } : {}),
     id: itemId,
     number,
     prompt,

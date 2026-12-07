@@ -124,6 +124,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
         <section className="pl-panel pl-writing__task" aria-label="Đề bài">
           <div className="pl-panel__scroll">
             <p className="pl-writing__prompt">{item.question?.prompt}</p>
+            {item.question?.images?.map((image) => <img alt={image.altText ?? 'Biểu đồ của đề bài'} className="pl-writing__chart" key={image.url} src={image.url} />)}
             {data ? <TaskData passage={data} title={dataTitle} /> : null}
           </div>
         </section>

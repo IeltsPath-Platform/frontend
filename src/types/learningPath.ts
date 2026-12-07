@@ -117,6 +117,8 @@ export interface Question {
   hint?: string | null
   /** Content group identifier used to reconstruct question-format headings in practice tests. */
   groupId?: string | null
+  /** Pictures of the question, such as the chart of a Writing Task 1. */
+  images?: Array<{ url: string; altText: string | null }>
 }
 
 export type AnswerMap = Record<string, string>

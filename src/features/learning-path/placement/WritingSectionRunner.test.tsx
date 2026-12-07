@@ -59,3 +59,14 @@ describe('WritingSectionRunner when the exam time is up', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('WritingSectionRunner Task 1', () => {
+  it('shows the chart that came with the question', () => {
+    const base = props('', vi.fn())
+    const question = { number: 1, prompt: 'The chart shows sales.', images: [{ url: 'https://media.example/chart.webp', altText: 'Sales chart' }] }
+    base.group.sections[0].items = [{ ...item, question }] as unknown as typeof base.group.sections[0]['items']
+    const view = render(<WritingSectionRunner {...base} />)
+
+    expect(view.getByRole('img', { name: 'Sales chart' })).toHaveAttribute('src', 'https://media.example/chart.webp')
+  })
+})
