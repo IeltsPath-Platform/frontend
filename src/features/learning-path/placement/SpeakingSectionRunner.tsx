@@ -147,6 +147,14 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     }
   }
 
+  // The time of a mock exam skill ran out: send the takes recorded so far and hand in, without the review step.
+  const handInOnTimeUp = useEffectEvent(() => { if (!finishing) void finish() })
+  useEffect(() => {
+    if (!props.timeUp) return
+    const timer = window.setTimeout(handInOnTimeUp, 0)
+    return () => window.clearTimeout(timer)
+  }, [props.timeUp])
+
   // Each question starts recording by itself once its countdown ends.
   useEffect(() => {
     if (phase.kind !== 'question' || phase.stage !== 'countdown') return
