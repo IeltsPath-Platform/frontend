@@ -52,13 +52,13 @@ describe('PackageCreateForm', () => {
   it('offers the five general types, without LESSON and without the two types their own screens make', async () => {
     render(<PackageCreateForm initialType="COURSE_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
     const types = within(screen.getByLabelText('Loại gói')).getAllByRole('option')
-    expect(types).toHaveLength(5)
+    expect(types).toHaveLength(4)
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Bài học' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Đề luyện tập' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Kiểm tra đầu vào' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Khóa học')).toBeInTheDocument()
     expect(screen.queryByLabelText('Chủ đề')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Loại gói'), { target: { value: 'QUIZ' } })
+    fireEvent.change(screen.getByLabelText('Loại gói'), { target: { value: 'MOCK_TEST' } })
     expect(screen.queryByLabelText('Khóa học')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Bài học')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Nguồn đề (tùy chọn)')).not.toBeInTheDocument()
@@ -111,7 +111,7 @@ describe('PackageCreateForm', () => {
   it('keeps a created package available when draft creation fails without creating it twice', async () => {
     const onCreated = vi.fn()
     api.createDraftVersion.mockRejectedValue(new Error('Không tạo được bản nháp'))
-    render(<PackageCreateForm initialType="QUIZ" onCreated={onCreated} onCancel={vi.fn()} />)
+    render(<PackageCreateForm initialType="MOCK_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
     titleAndCode()
     submit()
     expect(await screen.findByRole('alert')).toHaveTextContent('Gói đã được tạo nhưng chưa tạo được phiên bản nháp')
@@ -125,7 +125,7 @@ describe('PackageCreateForm', () => {
   it('retains input values after a failed create and ignores navigation after unmount', async () => {
     const onCreated = vi.fn()
     api.createPackage.mockRejectedValueOnce(new Error('Mất kết nối'))
-    const { unmount } = render(<PackageCreateForm initialType="QUIZ" onCreated={onCreated} onCancel={vi.fn()} />)
+    const { unmount } = render(<PackageCreateForm initialType="MOCK_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
     titleAndCode()
     submit()
     expect(await screen.findByRole('alert')).toBeInTheDocument()

@@ -17,7 +17,7 @@ import type { PlacementPool } from '~types/learningPath'
 import { useAdminError } from '../../lib/useAdminError'
 
 /** The types made in "Đề & gói câu hỏi". Practice tests and placement tests have their own screens (`fixedType`). */
-const CREATE_TYPES = ['PRACTICE_SET', 'MOCK_TEST', 'QUIZ', 'TOPIC_TEST', 'COURSE_TEST'] as const
+const CREATE_TYPES = ['PRACTICE_SET', 'MOCK_TEST', 'TOPIC_TEST', 'COURSE_TEST'] as const
 type CreateType = (typeof CREATE_TYPES)[number] | 'PRACTICE_TEST' | 'PLACEMENT_TEST'
 
 export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType, initialPool }: {
