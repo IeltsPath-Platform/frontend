@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@/test/render'
-import { answerConfirm } from '@/test/confirm'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { UsersPage } from './UsersPage'
@@ -8,7 +7,7 @@ import { HttpError } from '@/lib/httpClient'
 import type { User } from '../types'
 
 const { api, auth, search } = vi.hoisted(() => ({
-  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), deleteUser: vi.fn() },
+  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), listAuthEvents: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
 }))
@@ -54,10 +53,9 @@ describe('UsersPage', () => {
     actor.root = true
     search.query = ''
     api.createUser.mockResolvedValue(fixture('new-user', 'new@example.com', 'CONTENT_AUTHOR'))
-    api.updateUser.mockResolvedValue(fixture('user-id', 'user@example.com'))
     api.updateUserRoles.mockResolvedValue(fixture('user-id', 'user@example.com'))
     api.updateUserStatus.mockResolvedValue(fixture('user-id', 'user@example.com'))
-    api.deleteUser.mockResolvedValue(fixture('user-id', 'user@example.com', 'CUSTOMER', 'INACTIVE'))
+    api.listAuthEvents.mockResolvedValue({ items: [], total: 0 })
   })
 
   it('lists users and filters by search text, role, and status', async () => {
@@ -95,8 +93,7 @@ describe('UsersPage', () => {
     const roles = screen.getByRole('group', { name: 'Vai trò' })
     await user.click(within(roles).getByLabelText('Quản trị hệ thống'))
     expect(within(roles).getByLabelText('Quản trị hệ thống')).toBeChecked()
-    expect(within(roles).getByLabelText('Learner')).not.toBeChecked()
-    expect(within(roles).getByLabelText('Content Author')).toBeEnabled()
+    expect(within(roles).getByLabelText('Tác giả nội dung')).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     await waitFor(() => expect(api.createUser).toHaveBeenCalledWith({ email: 'author@example.com', fullName: 'Nội dung viên', password: 'secret123', roles: ['ADMIN'] }))
     expect(api.listUsers).toHaveBeenCalledTimes(2)
@@ -104,8 +101,8 @@ describe('UsersPage', () => {
 
   it.each([
     ['ROLE_CONFLICT', 'Mỗi tài khoản chỉ được giữ đúng một vai trò.'],
-    ['SELF_ACCOUNT_CHANGE', 'Bạn không thể tự khóa hoặc xóa tài khoản đang dùng.'],
-    ['LAST_ADMIN', 'Đây là tài khoản quản trị cuối cùng đang hoạt động, không thể gỡ, khóa hay xóa.'],
+    ['SELF_ACCOUNT_CHANGE', 'Bạn không thể tự khóa tài khoản đang dùng.'],
+    ['LAST_ADMIN', 'Đây là tài khoản quản trị cuối cùng đang hoạt động, không thể gỡ hay khóa.'],
   ])('shows the %s rule returned by the server', async (code, message) => {
     api.createUser.mockRejectedValue(new HttpError(409, 'Conflict', { details: { code } }, code))
     renderUsers([])
@@ -113,6 +110,7 @@ describe('UsersPage', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'author@example.com')
     await userEvent.type(screen.getByLabelText('Họ tên'), 'Nội dung viên')
     await userEvent.type(screen.getByLabelText(/Mật khẩu tạm thời/), 'secret123')
+    await userEvent.click(screen.getByLabelText('Tác giả nội dung'))
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
@@ -124,82 +122,70 @@ describe('UsersPage', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'used@example.com')
     await userEvent.type(screen.getByLabelText('Họ tên'), 'Người dùng cũ')
     await userEvent.type(screen.getByLabelText(/Mật khẩu tạm thời/), 'secret123')
+    await userEvent.click(screen.getByLabelText('Tác giả nội dung'))
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Email đã được dùng.')
   })
 
-  it('disables self-lock and self-delete, and keeps the self ADMIN role', async () => {
+  it('offers no lock on the own row and protects the self ADMIN role', async () => {
     renderUsers()
     await screen.findByText('admin@example.com')
     const row = screen.getByText('admin@example.com').closest('tr')
     if (!row) throw new Error('Current user row is missing')
-    await chooseAction(row, 'admin@example.com', 'Chỉnh sửa')
-    const editor = screen.getByRole('region', { name: 'Quản lý admin@example.com' })
-    expect(within(editor).getByRole('option', { name: 'Bị khóa' })).toBeDisabled()
-    expect(within(editor).queryByRole('button', { name: 'Xóa tài khoản' })).not.toBeInTheDocument()
-    expect(within(editor).getByRole('button', { name: 'Lưu trạng thái' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Hành động của admin@example.com' }))
+    expect(screen.getByRole('menuitem', { name: 'Khóa' })).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
     await chooseAction(row, 'admin@example.com', 'Phân quyền')
-    const ownRoles = within(screen.getByRole('region', { name: 'Quản lý admin@example.com' }))
+    const ownRoles = within(screen.getByRole('form', { name: 'Quản lý admin@example.com' }))
     expect(ownRoles.getByLabelText('Quản trị hệ thống')).toBeChecked()
     expect(ownRoles.getByLabelText('Quản trị hệ thống')).toBeEnabled()
-    expect(ownRoles.getByLabelText('Learner')).toBeDisabled()
+    expect(ownRoles.getByLabelText('Học viên')).toBeDisabled()
   })
 
-  it('asks for confirmation before deleting another account', async () => {
-    renderUsers()
-    await screen.findByText('user@example.com')
-    const row = screen.getByText('user@example.com').closest('tr')
-    if (!row) throw new Error('User row is missing')
-    await chooseAction(row, 'user@example.com', 'Chỉnh sửa')
-    await userEvent.click(await screen.findByRole('button', { name: 'Xóa tài khoản' }))
-    const popup = await answerConfirm(false)
-    expect(popup).toHaveTextContent('Xóa user@example.com? Thao tác này không thể hoàn tác.')
-    expect(api.deleteUser).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản' }))
-    await answerConfirm(true)
-    await waitFor(() => expect(api.deleteUser).toHaveBeenCalledWith('user-id'))
-  })
-
-  it('asks before locking an account and locks it only when confirmed', async () => {
-    renderUsers()
-    const row = (await screen.findByText('user@example.com')).closest('tr')!
-    await chooseAction(row, 'user@example.com', 'Chỉnh sửa')
-    const editor = await screen.findByRole('region', { name: 'Quản lý user@example.com' })
-    await userEvent.selectOptions(within(editor).getByLabelText('Trạng thái'), 'LOCKED')
-    await userEvent.click(within(editor).getByRole('button', { name: 'Lưu trạng thái' }))
-    const popup = await answerConfirm(false)
-    expect(popup).toHaveTextContent('Khóa tài khoản?')
-    expect(api.updateUserStatus).not.toHaveBeenCalled()
-    await userEvent.click(within(editor).getByRole('button', { name: 'Lưu trạng thái' }))
-    await answerConfirm(true)
-    await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('user-id', 'LOCKED'))
-  })
-
-  it('opens create in a right drawer and edit in a centred modal', async () => {
+  it('opens create in a right drawer', async () => {
     renderUsers()
     await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản mới' }))
     const create = screen.getByRole('dialog', { name: 'Tài khoản nhân sự mới' })
     expect(create).toHaveClass('adm-drawer')
     await userEvent.click(within(create).getByRole('button', { name: 'Hủy' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    const row = screen.getByText('user@example.com').closest('tr')!
-    await chooseAction(row, 'user@example.com', 'Chỉnh sửa')
-    expect(screen.getByRole('dialog', { name: 'user' })).toHaveClass('adm-modal')
-    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows a user in a centred modal and moves to the edit form from it', async () => {
+  it('creates staff accounts only, with no role chosen in advance', async () => {
+    renderUsers([])
+    await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản mới' }))
+    const roles = screen.getByRole('group', { name: 'Vai trò' })
+    expect(within(roles).queryByLabelText('Học viên')).not.toBeInTheDocument()
+    expect(within(roles).queryByRole('radio', { checked: true })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tạo tài khoản' })).toBeDisabled()
+  })
+
+  it('shows the account facts and its log with the administrator who acted', async () => {
+    api.listAuthEvents.mockResolvedValue({ total: 2, items: [
+      { id: 'e1', eventType: 'ACCOUNT_STATUS_CHANGED', detail: { reason: 'LOCKED', lockReason: 'SPAM', actorId: 'self-id' }, createdAt: '2026-10-02T10:00:00' },
+      { id: 'e2', eventType: 'ROLE_CHANGED', detail: { reason: 'ADMIN', previousRole: 'CUSTOMER', role: 'SALES_STAFF', actorId: 'self-id' }, createdAt: '2026-10-01T10:00:00' },
+    ] })
+    renderUsers()
+    const row = (await screen.findByText('user@example.com')).closest('tr')!
+    await chooseAction(row, 'user@example.com', 'Chi tiết')
+    const modal = screen.getByRole('dialog', { name: 'user' })
+    const log = await within(modal).findByRole('region', { name: 'Nhật ký tài khoản' })
+    expect(log).toHaveTextContent('Khóa: Spam')
+    expect(log).toHaveTextContent('Học viên → Nhân viên bán hàng')
+    expect(log).toHaveTextContent('admin@example.com')
+    expect(modal).toHaveTextContent('Quản trị viên gốc')
+    expect(modal).toHaveTextContent('Email đã xác minh')
+    expect(api.listAuthEvents).toHaveBeenCalledWith('user-id', 0, 20, expect.any(AbortSignal))
+  })
+
+  it('shows a user in a centred modal with no way to edit from it', async () => {
     renderUsers()
     const row = (await screen.findByText('user@example.com')).closest('tr')!
     await chooseAction(row, 'user@example.com', 'Chi tiết')
     const modal = screen.getByRole('dialog', { name: 'user' })
     expect(modal).toHaveClass('adm-modal')
     expect(modal).toHaveTextContent('user@example.com')
-    expect(modal).toHaveTextContent('Learner')
-    await userEvent.click(within(modal).getByRole('button', { name: 'Sửa' }))
-    expect(screen.getByRole('dialog', { name: 'user' })).toHaveClass('adm-modal')
-    expect(screen.getByRole('region', { name: 'Quản lý user@example.com' })).toBeInTheDocument()
+    expect(modal).toHaveTextContent('Học viên')
+    expect(within(modal).queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument()
   })
 })

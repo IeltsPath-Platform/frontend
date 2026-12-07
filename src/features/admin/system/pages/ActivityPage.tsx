@@ -5,19 +5,9 @@ import { AdminPage } from '../../pages/AdminPage'
 import { fetchActivityStats } from '../api/systemAdminApi'
 import { HttpError } from '@/lib/httpClient'
 import { activityErrorText } from '../lib/activityErrors'
+import { lastDays, VIETNAM_ZONE } from '../lib/vietnamDay'
 import type { DateRange, DailyActivity, Retention } from '../types'
 import '../system.css'
-
-function utcDate(date: Date) {
-  return date.toISOString().slice(0, 10)
-}
-
-function rangeFor(days: number): DateRange {
-  const end = new Date()
-  const start = new Date(end)
-  start.setUTCDate(start.getUTCDate() - days + 1)
-  return { from: utcDate(start), to: utcDate(end) }
-}
 
 function shortDay(day: string) {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
@@ -59,7 +49,7 @@ function DailyChart({ rows }: { rows: DailyActivity[] }) {
           return <g key={row.day}><rect className="sys-chart__bar" height={Math.max(row.dau ? 2 : 0, barHeight)} rx="2" width={barWidth} x={x} y={y}><title>{`${row.day}: ${row.dau} người học`}</title></rect>{showLabel ? <text className="sys-chart__axis" textAnchor="middle" x={x + barWidth / 2} y={height - 12}>{shortDay(row.day)}</text> : null}</g>
         })}
       </svg>
-      <table className="adm-sr-only"><caption>DAU theo ngày</caption><thead><tr><th>Ngày UTC</th><th>DAU</th></tr></thead><tbody>{rows.map((row) => <tr key={row.day}><td>{row.day}</td><td>{row.dau}</td></tr>)}</tbody></table>
+      <table className="adm-sr-only"><caption>DAU theo ngày</caption><thead><tr><th>Ngày</th><th>DAU</th></tr></thead><tbody>{rows.map((row) => <tr key={row.day}><td>{row.day}</td><td>{row.dau}</td></tr>)}</tbody></table>
     </div>
   )
 }
@@ -69,16 +59,16 @@ function RetentionTable({ rows }: { rows: Retention[] }) {
   return (
     <div className="adm-table-wrap">
       <table className="adm-table">
-        <caption className="adm-sr-only">Retention theo cohort tuần, tuần bắt đầu tính theo UTC</caption>
+        <caption className="adm-sr-only">Retention theo cohort tuần, tuần bắt đầu tính theo giờ Việt Nam</caption>
         <thead><tr><th className="adm-stt" scope="col">STT</th><th scope="col">Tuần bắt đầu</th><th scope="col">Cỡ cohort</th><th scope="col">Tuần 1</th><th scope="col">Tuần 2</th><th scope="col">Tuần 4</th><th scope="col">Tuần 8</th></tr></thead>
-        <tbody>{rows.map((row, index) => <tr key={row.weekStart}><td className="adm-stt">{index + 1}</td><th scope="row">{new Date(row.weekStart).toLocaleDateString('vi-VN', { timeZone: 'UTC' })}</th><td>{row.size}</td><td>{percent(row.week1)}</td><td>{percent(row.week2)}</td><td>{percent(row.week4)}</td><td>{percent(row.week8)}</td></tr>)}</tbody>
+        <tbody>{rows.map((row, index) => <tr key={row.weekStart}><td className="adm-stt">{index + 1}</td><th scope="row">{new Date(row.weekStart).toLocaleDateString('vi-VN', { timeZone: VIETNAM_ZONE })}</th><td>{row.size}</td><td>{percent(row.week1)}</td><td>{percent(row.week2)}</td><td>{percent(row.week4)}</td><td>{percent(row.week8)}</td></tr>)}</tbody>
       </table>
     </div>
   )
 }
 
 export function ActivityPage() {
-  const [draft, setDraft] = useState<DateRange>(() => rangeFor(30))
+  const [draft, setDraft] = useState<DateRange>(() => lastDays(30))
   const [range, setRange] = useState<DateRange>(draft)
   const resource = useAdminResource(`activity|${range.from}|${range.to}`, async (signal) => {
     try {
@@ -93,9 +83,9 @@ export function ActivityPage() {
   const latest = resource.data?.daily.at(-1)
 
   return (
-    <AdminPage subtitle="Ngày tính theo UTC; hoạt động là có trả lời câu hỏi, không phải đăng nhập." title="Hoạt động">
+    <AdminPage subtitle="Ngày tính theo giờ Việt Nam; hoạt động là có trả lời câu hỏi, không phải đăng nhập." title="Thống kê học viên">
       <div className="sys-activity-controls">
-        {[7, 30, 90].map((days) => <button className="adm-btn adm-btn--small" key={days} onClick={() => applyRange(rangeFor(days))} type="button">{days} ngày</button>)}
+        {[7, 30, 90].map((days) => <button className="adm-btn adm-btn--small" key={days} onClick={() => applyRange(lastDays(days))} type="button">{days} ngày</button>)}
         <form className="sys-date-range" onSubmit={(event) => { event.preventDefault(); setRange(draft) }}>
           <label className="adm-field"><span>Từ ngày</span><input className="adm-input" onChange={(event) => setDraft((current) => ({ ...current, from: event.target.value }))} type="date" value={draft.from} /></label>
           <label className="adm-field"><span>Đến ngày</span><input className="adm-input" onChange={(event) => setDraft((current) => ({ ...current, to: event.target.value }))} type="date" value={draft.to} /></label>

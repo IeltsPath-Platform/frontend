@@ -23,7 +23,7 @@ describe('menuEntriesFor', () => {
   })
 
   it('shows an administrator the four system screens as plain links', () => {
-    expect(summary(['ADMIN'])).toEqual(['Tổng quan hệ thống', 'Người dùng', 'Dịch vụ', 'Hoạt động'])
+    expect(summary(['ADMIN'])).toEqual(['Tổng quan hệ thống', 'Người dùng', 'Dịch vụ', 'Thống kê học viên'])
   })
 
   it('shows an examiner every screen as a plain link, Writing and Speaking grading included, with nothing hidden in a flyout', () => {
