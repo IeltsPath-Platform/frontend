@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
@@ -54,7 +55,7 @@ function CreateBatchForm({ products }: { products: Awaited<ReturnType<typeof loa
   const [confirming, setConfirming] = useState(false)
   const [checked, setChecked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [submitError, setSubmitError] = useState('')
+  const notifyError = useAdminErrorToast()
 
   const quantity = parseQuantity(quantityText)
   const schema = useMemo(() => batchSchema(noExpiry), [noExpiry])
@@ -67,20 +68,18 @@ function CreateBatchForm({ products }: { products: Awaited<ReturnType<typeof loa
   function review() {
     if (!form.validate()) return
     setChecked(false)
-    setSubmitError('')
     setConfirming(true)
   }
 
   async function confirm() {
     setSubmitting(true)
-    setSubmitError('')
     try {
       const batch = await managerApi.createBatch({
         productId, quantity, expiresOn: noExpiry ? null : expiresAt,
       })
       navigate(`${MANAGER_BASE}/batches/${batch.code}/created`)
     } catch (cause) {
-      setSubmitError(cause instanceof Error ? cause.message : 'Chưa tạo được đợt key. Vui lòng thử lại.')
+      notifyError(cause instanceof Error ? cause.message : 'Chưa tạo được đợt key. Vui lòng thử lại.')
     } finally {
       setSubmitting(false)
     }
@@ -209,7 +208,6 @@ function CreateBatchForm({ products }: { products: Awaited<ReturnType<typeof loa
               <input checked={checked} onChange={(event) => setChecked(event.target.checked)} type="checkbox" />
               Tôi đã kiểm tra sản phẩm, số lượng và hạn dùng
             </label>
-            {submitError ? <p className="adm-field__error" role="alert">{submitError}</p> : null}
             <div className="pm-dialog__actions">
               <button className="adm-btn" disabled={submitting} onClick={() => setConfirming(false)} type="button">Quay lại sửa</button>
               <button className="adm-btn adm-btn--primary" disabled={!checked || submitting} onClick={() => void confirm()} type="button">

@@ -25,6 +25,7 @@ import { accountChangeBlock, canChangeRoles, useActorIsRoot } from '../lib/admin
 import { ASSIGNABLE_USER_ROLES, CHANGEABLE_USER_STATUSES, USER_STATUSES, type CreateUserInput, type User, type UserRole, type UserStatus } from '../types'
 import '../users.css'
 import { useAdminError } from '../../lib/useAdminError'
+import { useToast } from '@/components/toast/toastContext'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
 import { useInfiniteList } from '../../lib/useInfiniteList'
 
@@ -229,7 +230,8 @@ export function UsersPage() {
   const [pointsId, setPointsId] = useState<string | null>(null)
   const [passwordId, setPasswordId] = useState<string | null>(null)
   const navigate = useNavigate()
-  const [notice, setNotice] = useState('')
+  const { toast } = useToast()
+  const done = (message: string) => toast({ title: 'Thành công', description: message, tone: 'success' })
   const search = query.trim()
   const filterKey = `admin-users:${roleFilter}:${statusFilter}:${search}`
   const list = useInfiniteList(filterKey, (page, signal) => listUsers({ page, size: PAGE_SIZE, role: roleFilter || undefined, status: statusFilter || undefined, search: search || undefined }, signal))
@@ -262,7 +264,6 @@ export function UsersPage() {
         <label className="adm-field"><span>Trạng thái</span><select className="adm-select" onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}><option value="">Tất cả trạng thái</option>{USER_STATUSES.map((status) => <option key={status} value={status}>{USER_STATUS_LABEL[status]}</option>)}</select></label>
       </div>
 
-      {notice ? <p className="adm-alert" role="status">{notice}</p> : null}
       {list.status === 'loading' ? <AdminLoading label="Đang tải người dùng…" /> : null}
       {list.status === 'error' ? <AdminError message={list.error ?? 'Không tải được người dùng.'} onRetry={list.reload} /> : null}
       {list.status === 'success' && rows.length === 0 ? <AdminEmpty title="Không tìm thấy người dùng">Thử đổi từ khóa hoặc bộ lọc.</AdminEmpty> : null}
@@ -286,10 +287,9 @@ export function UsersPage() {
                     onHistory={() => setHistoryId(user.id)}
                     onRoles={() => openEditor(user.id, 'roles')}
                     onToggleLock={() => void toggleLock(user)}
-                    onAdjustPoints={() => { setNotice(''); setPointsId(user.id) }}
+                    onAdjustPoints={() => setPointsId(user.id)}
                     onPassword={() => {
                       if (isCurrentUser(user, userId, email)) return void navigate('/overview?tab=profile')
-                      setNotice('')
                       setPasswordId(user.id)
                     }}
                     onView={() => setViewingId(user.id)}
@@ -308,10 +308,10 @@ export function UsersPage() {
           </AdminModal> : null}
           {historyUser ? <LoginHistoryModal onClose={() => setHistoryId(null)} user={historyUser} /> : null}
           {pointsUser ? <AdminModal title="Điều chỉnh điểm" description={pointsUser.email} onClose={() => setPointsId(null)}>
-            {(close) => <AdjustPointsForm onCancel={close} onDone={(message) => { setNotice(message); close() }} user={pointsUser} />}
+            {(close) => <AdjustPointsForm onCancel={close} onDone={(message) => { done(message); close() }} user={pointsUser} />}
           </AdminModal> : null}
           {passwordUser ? <AdminDrawer title="Đặt lại mật khẩu" description={passwordUser.email} onClose={() => setPasswordId(null)}>
-            {(close) => <ResetPasswordForm onCancel={close} onDone={(message) => { setNotice(message); close() }} user={passwordUser} />}
+            {(close) => <ResetPasswordForm onCancel={close} onDone={(message) => { done(message); close() }} user={passwordUser} />}
           </AdminDrawer> : null}
           {viewing ? <AdminModal title={viewing.fullName || viewing.email} description={viewing.email} onClose={() => setViewingId(null)}>
             {(close) => <>
