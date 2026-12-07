@@ -19,6 +19,19 @@ export interface MockExamCatalog {
   exams: MockExam[]
 }
 
+export interface MockAllowance {
+  limit: number
+  used: number
+  left: number
+  /** When a slot comes back (ISO time); null while one is free. */
+  nextAt: string | null
+}
+
+/** What the learner has left of the 24-hour limit. */
+export function getMockAllowance(signal?: AbortSignal) {
+  return apiRequest<MockAllowance>('/api/assessments/mock-exams/allowance', { auth: true, signal })
+}
+
 export interface MockExamStart {
   attemptId: string
   /** True when the exam was already open: nothing was charged and the learner is taken back to it. */

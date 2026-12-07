@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
 import { MockExamLibraryPage } from './MockExamLibraryPage'
 
-const api = vi.hoisted(() => ({ getMockExamCatalog: vi.fn(), startMockExam: vi.fn() }))
+const api = vi.hoisted(() => ({ getMockExamCatalog: vi.fn(), startMockExam: vi.fn(), getMockAllowance: vi.fn() }))
 vi.mock('./mockExamApi', () => api)
 vi.mock('@/components/SiteNavbar', () => ({ SiteNavbar: () => null }))
 
@@ -26,7 +26,35 @@ function renderPage() {
 }
 
 describe('MockExamLibraryPage', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.getMockAllowance.mockResolvedValue({ limit: 1, used: 0, left: 1, nextAt: null })
+  })
+
+  it('tells the learner how many exams are left in the last 24 hours', async () => {
+    api.getMockExamCatalog.mockResolvedValue({ premium: true, pointCost: 0, exams })
+    api.getMockAllowance.mockResolvedValue({ limit: 3, used: 1, left: 2, nextAt: null })
+    renderPage()
+
+    expect(await screen.findByText('Hôm nay bạn còn 2/3 lượt thi thử trong 24 giờ.')).toBeInTheDocument()
+  })
+
+  it('says when the next slot opens once the limit is used', async () => {
+    api.getMockExamCatalog.mockResolvedValue({ premium: false, pointCost: 12, exams })
+    api.getMockAllowance.mockResolvedValue({ limit: 1, used: 1, left: 0, nextAt: '2026-12-08T09:30:00Z' })
+    renderPage()
+
+    expect(await screen.findByText(/Bạn đã dùng hết lượt thi thử trong 24 giờ qua\. Lượt tiếp theo mở lại lúc/)).toBeInTheDocument()
+  })
+
+  it('still lists the exams when the allowance cannot be read', async () => {
+    api.getMockExamCatalog.mockResolvedValue({ premium: false, pointCost: 12, exams })
+    api.getMockAllowance.mockRejectedValue(new HttpError(503, 'Máy chủ bận.', { message: 'Máy chủ bận.' }))
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Bắt đầu' })).toBeInTheDocument()
+    expect(screen.queryByText(/lượt thi thử trong 24 giờ\./)).not.toBeInTheDocument()
+  })
 
   it('says what a free learner pays and locks Premium exams', async () => {
     api.getMockExamCatalog.mockResolvedValue({ premium: false, pointCost: 12, exams })

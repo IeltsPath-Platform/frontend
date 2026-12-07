@@ -13,6 +13,7 @@
 .mock-rules li { position: relative; padding-left: 1.2rem; line-height: 1.5; }
 .mock-rules li::before { content: ''; position: absolute; top: .6em; left: 0; width: .45rem; height: .45rem; border-radius: 50%; background: var(--pl-blue, #0e44cf); }
 .mock-fee { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; padding: .8rem 1.1rem; border-radius: 12px; background: #fff7ed; color: #9a3412; font-weight: 700; }
+.mock-allowance { margin: 0; color: #344054; font-weight: 700; }
 .mock-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 .mock-card { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #fff; }
 .mock-card h2 { flex: 1 1 14rem; margin: 0; font-size: 1.05rem; font-weight: 800; }

@@ -8,7 +8,7 @@ import { toApiError } from '@/features/learning-path/api/apiError'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { ApiErrorState, EmptyState, PageSkeleton } from '@/features/learning-path/components/PageState'
 import { useApiResource } from '@/features/learning-path/lib/useApiResource'
-import { getMockExamCatalog, startMockExam, type MockExam, type MockExamCatalog } from './mockExamApi'
+import { getMockAllowance, getMockExamCatalog, startMockExam, type MockAllowance, type MockExam, type MockExamCatalog } from './mockExamApi'
 import '@/features/learning-path/learning-path.css'
 import './mock-exam.css'
 
@@ -39,8 +39,18 @@ function Library() {
   return <Exams catalog={catalog.data} />
 }
 
+/** "Còn 2/3 lượt" while a slot is free, otherwise when the next one opens. Nothing when the count could not be read. */
+function allowanceText(allowance: MockAllowance) {
+  if (allowance.left > 0) return `Hôm nay bạn còn ${allowance.left}/${allowance.limit} lượt thi thử trong 24 giờ.`
+  const when = allowance.nextAt ? new Date(allowance.nextAt) : null
+  if (!when || Number.isNaN(when.getTime())) return 'Bạn đã dùng hết lượt thi thử trong 24 giờ qua.'
+  const at = when.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+  return `Bạn đã dùng hết lượt thi thử trong 24 giờ qua. Lượt tiếp theo mở lại lúc ${at}.`
+}
+
 function Exams({ catalog }: { catalog: MockExamCatalog }) {
   const navigate = useNavigate()
+  const allowance = useApiResource('mock-allowance', () => getMockAllowance())
   const [chosen, setChosen] = useState<MockExam | null>(null)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -83,6 +93,7 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
         <Timer aria-hidden="true" size={18} />
         {catalog.premium ? 'Tài khoản Premium: thi thử miễn phí, tối đa 3 lượt trong 24 giờ.' : `Mỗi lượt thi thử tốn ${catalog.pointCost} điểm, tối đa 1 lượt trong 24 giờ.`}
       </p>
+      {allowance.data ? <p className="mock-allowance">{allowanceText(allowance.data)}</p> : null}
       <ul className="mock-list">
         {catalog.exams.map((exam) => {
           const locked = exam.premiumOnly && !catalog.premium
