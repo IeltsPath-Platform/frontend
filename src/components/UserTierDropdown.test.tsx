@@ -24,7 +24,7 @@ describe('UserTierDropdown', () => {
   it('puts the profile first, then the achievements, and no longer offers the demo plan switch', () => {
     renderDropdown()
     const links = screen.getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/overview?tab=profile', '/overview?tab=achievements'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/overview?tab=profile', '/overview?tab=achievements', '/points'])
     expect(links[0]).toHaveTextContent('Hồ sơ của tôi')
     expect(screen.queryByRole('button', { name: /Chuyển sang/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Chỉ mô phỏng/)).not.toBeInTheDocument()
