@@ -24,6 +24,11 @@
 .mock-open p { flex: 1 1 14rem; margin: 0; font-weight: 700; }
 
 /* Result */
+.mock-examiner { display: grid; gap: .75rem; }
+.mock-examiner h2 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+.mock-card h3 { flex: 1 1 8rem; margin: 0; font-size: 1.05rem; font-weight: 800; }
+.mock-examiner__reviews { display: grid; flex: 1 1 100%; gap: .4rem; }
+.mock-examiner__reviews p { margin: 0; }
 .mock-result { display: grid; gap: 1.5rem; }
 .mock-bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
 .mock-bands li { display: grid; gap: .15rem; padding: .9rem 1rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #fff; text-align: center; }

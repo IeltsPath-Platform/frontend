@@ -77,6 +77,51 @@ export function getMockAttemptResponses(attemptId: string, signal?: AbortSignal)
   return apiRequest<AttemptItemResponse[]>(`/api/assessments/attempts/${encodeURIComponent(attemptId)}/responses`, { auth: true, signal })
 }
 
+export type MockExaminerSkill = 'WRITING' | 'SPEAKING'
+
+export interface MockExaminerReview {
+  jobId: string
+  /** TASK_1 or TASK_2 for a Writing essay; null for Speaking. */
+  task: string | null
+  status: string
+  band: number | null
+  feedback: string | null
+  examinerId: string | null
+  overdue: boolean
+}
+
+export interface MockExaminerOption {
+  skill: MockExaminerSkill
+  status: 'NONE' | 'PENDING' | 'DONE' | 'CANCELLED'
+  /** Premium examiner credits a request takes: one per essay, one for Speaking. */
+  credits: number
+  /** Why the skill cannot be asked for; null when it can, or already was. */
+  blocked: 'NOT_GRADED' | 'EXPIRED' | 'TOO_SHORT' | null
+  cancellable: boolean
+  reviews: MockExaminerReview[]
+}
+
+export interface MockExaminerOverview {
+  premium: boolean
+  requestableUntil: string | null
+  skills: MockExaminerOption[]
+}
+
+const examinerPath = (attemptId: string) => `/api/assessments/attempts/${encodeURIComponent(attemptId)}/mock-examiner`
+
+export function getMockExaminer(attemptId: string, signal?: AbortSignal) {
+  return apiRequest<MockExaminerOverview>(examinerPath(attemptId), { auth: true, signal })
+}
+
+/** Asking again for the same skill never spends a second credit. */
+export function askMockExaminer(attemptId: string, skill: MockExaminerSkill, examinerId: string) {
+  return apiRequest<MockExaminerOverview>(`${examinerPath(attemptId)}/${skill}`, { auth: true, method: 'POST', body: { examinerId } })
+}
+
+export function cancelMockExaminer(attemptId: string, skill: MockExaminerSkill) {
+  return apiRequest<MockExaminerOverview>(`${examinerPath(attemptId)}/${skill}/cancel`, { auth: true, method: 'POST' })
+}
+
 /** The graded exam; a 404 means grading has not completed yet. */
 export function getMockResult(attemptId: string, signal?: AbortSignal) {
   return apiRequest<PlacementResult>(`/api/assessments/attempts/${encodeURIComponent(attemptId)}/mock-result`, { auth: true, signal })

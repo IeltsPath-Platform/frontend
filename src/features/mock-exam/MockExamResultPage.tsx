@@ -12,6 +12,7 @@ import { SKILL_META } from '@/features/learning-path/placement/placementSkills'
 import { NotGradedReport, ObjectiveReport, SpeakingReport, WritingReport } from '@/features/learning-path/placement/ReportSkillPanels'
 import type { PlacementResult, PlacementSkill } from '~types/learningPath'
 import { getMockAttempt, getMockResult } from './mockExamApi'
+import { MockExaminerPanel } from './MockExaminerPanel'
 import '@/features/learning-path/learning-path.css'
 import '@/features/learning-path/placement/placement.css'
 import './mock-exam.css'
@@ -78,7 +79,14 @@ function Grading({ attemptId }: { attemptId: string }) {
     return () => { live = false }
   }, [attemptId, round])
 
-  if (phase.kind === 'ready') return <Report result={phase.result} />
+  if (phase.kind === 'ready') {
+    return (
+      <>
+        <Report result={phase.result} />
+        <MockExaminerPanel attemptId={attemptId} />
+      </>
+    )
+  }
   if (phase.kind === 'waiting') {
     return (
       <AiWaitPanel

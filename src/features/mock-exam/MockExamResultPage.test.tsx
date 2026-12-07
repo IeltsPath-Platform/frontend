@@ -7,6 +7,7 @@ import { MockExamResultPage } from './MockExamResultPage'
 const api = vi.hoisted(() => ({ getMockAttempt: vi.fn(), getMockResult: vi.fn() }))
 vi.mock('./mockExamApi', () => api)
 vi.mock('@/components/SiteNavbar', () => ({ SiteNavbar: () => null }))
+vi.mock('./MockExaminerPanel', () => ({ MockExaminerPanel: () => null }))
 vi.mock('@/features/learning-path/placement/ReportSkillPanels', () => ({
   ObjectiveReport: ({ skill }: { skill: string }) => <p>{skill} report</p>,
   WritingReport: () => <p>WRITING report</p>,

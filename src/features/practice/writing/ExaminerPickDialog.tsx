@@ -9,7 +9,9 @@ import './writing-examiner.css'
  * The examiners who take new work. The learner picks one and sends the essay; the server decides again when it is sent
  * (the examiner may have filled up meanwhile), so a refusal comes back as {@code error} and the list is read again.
  */
-export function ExaminerPickDialog({ words, minWords, busy, error, onSend, onBack, onClose, consent, note }: {
+export function ExaminerPickDialog({ words, minWords, busy, error, onSend, onBack, onClose, consent, note, credits = 1 }: {
+  /** How many examiner credits sending takes. */
+  credits?: number
   /** An essay's word count and the least that can be sent; leave both out for an answer that has no length to check. */
   words?: number
   minWords?: number
@@ -53,7 +55,7 @@ export function ExaminerPickDialog({ words, minWords, busy, error, onSend, onBac
         <div className="ww-dialog-actions">
           <button type="button" className="ww-secondary" disabled={busy} onClick={onBack}>Quay lại</button>
           <button type="button" className="ww-primary" disabled={busy || !picked || !longEnough || !agreed} onClick={() => picked && onSend(picked.id)}>
-            {busy ? 'Đang gửi…' : picked ? `Gửi cho ${picked.displayName} · 1 lượt` : 'Chọn một giáo viên'}
+            {busy ? 'Đang gửi…' : picked ? `Gửi cho ${picked.displayName} · ${credits} lượt` : 'Chọn một giáo viên'}
           </button>
         </div>
         <p className="ww-dialog-note">{note ?? 'Gửi giáo viên chấm dùng 1 lượt của gói Premium, không trừ point. Bài sẽ được khóa sau khi gửi.'}</p>
