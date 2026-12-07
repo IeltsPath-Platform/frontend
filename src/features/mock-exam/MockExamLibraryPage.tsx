@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Crown, Loader2, Lock, Timer } from 'lucide-react'
+import { Crown, FileText, Loader2, Lock, Timer } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -94,21 +94,22 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
         {catalog.premium ? 'Tài khoản Premium: thi thử miễn phí, tối đa 3 lượt trong 24 giờ.' : `Mỗi lượt thi thử tốn ${catalog.pointCost} điểm, tối đa 1 lượt trong 24 giờ.`}
       </p>
       {allowance.data ? <p className="mock-allowance">{allowanceText(allowance.data)}</p> : null}
-      <ul className="mock-list">
+      <ul className="mock-grid">
         {catalog.exams.map((exam) => {
           const locked = exam.premiumOnly && !catalog.premium
           return (
-            <li className="mock-card" key={exam.packageId}>
+            <li className="mock-tile" key={exam.packageId}>
+              <div className="mock-tile__top">
+                <span aria-hidden="true" className="mock-tile__icon"><FileText size={22} /></span>
+                {exam.premiumOnly ? <span className="mock-card__tag"><Crown aria-hidden="true" size={12} /> Premium</span> : null}
+              </div>
               <h2>{exam.title}</h2>
-              {exam.premiumOnly ? <span className="mock-card__tag"><Crown aria-hidden="true" size={12} /> Premium</span> : null}
+              <p className="mock-card__note">
+                {locked ? 'Đề này chỉ dành cho tài khoản Premium.' : '4 kỹ năng · khoảng 2 giờ 45 phút'}
+              </p>
               {locked
-                ? (
-                  <>
-                    <p className="mock-card__note">Đề này chỉ dành cho tài khoản Premium.</p>
-                    <Button aria-label="Cần Premium" disabled type="button" variant="outline"><Lock aria-hidden="true" size={15} />Cần Premium</Button>
-                  </>
-                )
-                :<Button disabled={starting} onClick={() => { setError(null); setChosen(exam) }} type="button">Bắt đầu</Button>}
+                ? <Button aria-label="Cần Premium" disabled type="button" variant="outline"><Lock aria-hidden="true" size={15} />Cần Premium</Button>
+                : <Button disabled={starting} onClick={() => { setError(null); setChosen(exam) }} type="button">Bắt đầu</Button>}
             </li>
           )
         })}
