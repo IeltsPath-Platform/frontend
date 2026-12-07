@@ -44,7 +44,7 @@ import { VocabularyNotebookPage } from '@/features/vocabulary/pages/VocabularyNo
 import { NotebookReviewPage } from '@/features/vocabulary/pages/NotebookReviewPage'
 import { AuthPage } from '@/features/auth/pages/AuthPage'
 import { useAuthSession } from '@/features/auth/authSession'
-import { signInDestination } from '@/features/auth/staffRoles'
+import { hasAnyRole, signInDestination } from '@/features/auth/staffRoles'
 import { SiteFooter } from '@/components/SiteFooter'
 import { OwlMascot } from '@/components/OwlMascot'
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage'
@@ -226,7 +226,8 @@ function AppContent() {
       <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {inAdminArea ? null : <SiteFooter />}
-      {inAdminArea ? null : <OwlMascot />}
+      {/* The owl reads hearts, quests and badges, which only a learner has: a staff account is refused them. */}
+      {inAdminArea || (isLoggedIn && !hasAnyRole(roles, ['CUSTOMER'])) ? null : <OwlMascot />}
     </>
   )
 }
