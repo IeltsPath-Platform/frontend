@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AdminField } from '../../components/AdminField'
 import { AdminModal } from '../../components/AdminLayer'
+import { useAdminErrorToast } from '../../lib/useAdminError'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { getAiAllowance, requestSectionQuestions } from '../api/sectionDraftApi'
 import { sectionQuestionRequestSchema } from '../../ai-drafts/types'
@@ -22,14 +23,14 @@ export function SectionAiRequestModal({ packageId, versionId, section, onClose, 
   const [instructions, setInstructions] = useState('')
   const [allowance, setAllowance] = useState<{ limit: number; used: number; remaining: number } | null>(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const notifyError = useAdminErrorToast()
   const schema = useMemo(() => sectionQuestionRequestSchema.pick({ questionType: true, count: true, instructions: true }), [])
   const form = useFormErrors(schema, { questionType, count, instructions })
   useEffect(() => { const controller = new AbortController(); void getAiAllowance(controller.signal).then(setAllowance).catch(() => setAllowance(null)); return () => controller.abort() }, [])
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (pending || !form.validate()) return
-    setPending(true); setError(null)
+    setPending(true)
     try {
       const parsed = sectionQuestionRequestSchema.parse({ packageId, versionId, sectionId: section.id,
         questionType, count, instructions: instructions.trim() || null })
@@ -43,7 +44,7 @@ export function SectionAiRequestModal({ packageId, versionId, section, onClose, 
           return
         }
       }
-      setError(aiDraftError(reason))
+      notifyError(aiDraftError(reason))
     } finally { setPending(false) }
   }
   return <AdminModal onClose={onClose} title="Sinh câu hỏi bằng AI" stacked top>
@@ -62,7 +63,6 @@ export function SectionAiRequestModal({ packageId, versionId, section, onClose, 
         </AdminField>
       </fieldset>
       <p className="adm-ai-allowance">Còn {allowance?.remaining ?? '—'}/{allowance?.limit ?? 20} lượt hôm nay</p>
-      {error ? <p className="adm-alert adm-alert--error" role="alert">{error}</p> : null}
       <div className="adm-form-footer">
         <button className="adm-btn" type="button" disabled={pending} onClick={onClose}>Hủy</button>
         <button className="adm-btn adm-btn--primary" type="submit" disabled={pending || allowance?.remaining === 0 || !options.length}>{pending ? 'Đang gửi…' : 'Sinh câu hỏi'}</button>

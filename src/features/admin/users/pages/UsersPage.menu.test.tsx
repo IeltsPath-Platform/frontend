@@ -95,7 +95,7 @@ describe('user row menu', () => {
     expect(within(menu).queryByRole('menuitem', { name: /Xóa/ })).not.toBeInTheDocument()
   })
 
-  it('adjusts points with a reason and reports the new balance', async () => {
+  it('adjusts points with a reason and says whose points changed', async () => {
     access.adjustPoints.mockResolvedValue({ id: 'ledger-1', delta: -20, balanceAfter: 80 })
     renderUsers([fixture('user-id', 'user@example.com')])
 
@@ -103,15 +103,30 @@ describe('user row menu', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '-20')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nhập lý do')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Lý do không được để trống.')
     expect(access.adjustPoints).not.toHaveBeenCalled()
 
     await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Thu hồi điểm tặng nhầm')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
 
-    expect(await screen.findByText('Đã trừ 20 điểm. Số dư mới: 80.')).toHaveAttribute('role', 'status')
+    expect((await screen.findByText('Đã trừ 20 điểm của user@example.com.')).closest('[role="status"]')).not.toBeNull()
     expect(access.adjustPoints).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-id', delta: -20, reason: 'Thu hồi điểm tặng nhầm' }))
     expect(access.adjustPoints.mock.calls[0]![0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('reports a refused point change as a toast, not inside the form', async () => {
+    access.adjustPoints.mockRejectedValue(new HttpError(400, 'Ví chỉ giữ tối đa 1000 point.'))
+    renderUsers([fixture('user-id', 'user@example.com')])
+
+    await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Điều chỉnh điểm' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '5000')
+    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Tặng điểm')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
+
+    const message = await screen.findByText('Ví chỉ giữ tối đa 1000 point.')
+    expect(message.closest('.toast')).not.toBeNull()
+    expect(dialog).not.toContainElement(message)
   })
 
   it('resets the password of another account and says so', async () => {
@@ -129,7 +144,7 @@ describe('user row menu', () => {
     await userEvent.type(within(drawer).getByLabelText('Mật khẩu mới'), 'Moi-Matkhau-2026')
     await userEvent.click(within(drawer).getByRole('button', { name: 'Lưu' }))
 
-    expect(await screen.findByText('Đã đặt lại mật khẩu cho user@example.com.')).toHaveAttribute('role', 'status')
+    expect((await screen.findByText('Đã đặt lại mật khẩu cho user@example.com.')).closest('[role="status"]')).not.toBeNull()
     expect(api.resetUserPassword).toHaveBeenCalledWith('user-id', 'Moi-Matkhau-2026')
   })
 

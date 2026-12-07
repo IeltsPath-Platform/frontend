@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import type { KeyDto } from '../data/types'
 import { copyText } from './copy-text'
 import { formatDate, formatDateTime } from './format'
@@ -12,7 +13,7 @@ function Body({ keyRecord, saleName, reveal }: {
 }) {
   const [code, setCode] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   const [pending, setPending] = useState(false)
   const rows: [string, string | null][] = [
     ['Sản phẩm', keyRecord.productName],
@@ -27,11 +28,10 @@ function Body({ keyRecord, saleName, reveal }: {
 
   async function showCode() {
     setPending(true)
-    setError('')
     try {
       setCode(await reveal(keyRecord.id))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Chưa xem được mã. Vui lòng thử lại.')
+      notifyError(cause instanceof Error ? cause.message : 'Chưa xem được mã. Vui lòng thử lại.')
     } finally {
       setPending(false)
     }
@@ -61,7 +61,6 @@ function Body({ keyRecord, saleName, reveal }: {
         )}
         <SaleStatusBadge status={keyRecord.state} />
       </div>
-      {error ? <p className="adm-field__error" role="alert">{error}</p> : null}
       <dl className="pm-dl">
         {rows.filter(([, value]) => value).map(([label, value]) => (
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>

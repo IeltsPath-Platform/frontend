@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { HttpError } from '@/lib/httpClient'
 import { loadProducts, saleApi } from '../api/pointApi'
@@ -31,7 +32,7 @@ export function IssuePage() {
   const products = useAdminResource('point-products', (signal) => loadProducts(signal))
   const stock = useAdminResource('point-sale-stock', (signal) => saleApi.stock(signal))
   const [issued, setIssued] = useState<IssuedCode | null>(null)
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   /** One request at a time: a second press while the first is in flight is ignored, even before the screen re-renders. */
   const inFlight = useRef(false)
   /** The key of a press whose answer never arrived. Trying again reuses it, so the server gives back the same key, not a second one. */
@@ -48,7 +49,6 @@ export function IssuePage() {
   async function issue(product: Product) {
     if (inFlight.current) return
     inFlight.current = true
-    setError('')
     const key = unanswered.current?.productId === product.id ? unanswered.current.key : crypto.randomUUID()
     unanswered.current = { productId: product.id, key }
     try {
@@ -60,7 +60,7 @@ export function IssuePage() {
       // Only a lost connection leaves the answer unknown; a refusal from the server is final, so the next press is a new key.
       const unknown = !(cause instanceof HttpError) || cause.isNetworkError
       if (!unknown) unanswered.current = null
-      setError(cause instanceof Error ? cause.message : 'Chưa phát hành được key. Vui lòng thử lại.')
+      notifyError(cause instanceof Error ? cause.message : 'Chưa phát hành được key. Vui lòng thử lại.')
     } finally {
       inFlight.current = false
     }
@@ -74,8 +74,6 @@ export function IssuePage() {
           <p>Chỉ hiển thị key quản lý đã phân bổ cho bạn. Chọn gói để lấy một key, rồi sao chép gửi cho học viên.</p>
         </div>
       </section>
-
-      {error ? <p className="adm-field__error" role="alert">{error}</p> : null}
 
       <AsyncBlock resource={products} label="Đang tải sản phẩm">
         {(list) => (
