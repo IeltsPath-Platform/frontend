@@ -102,10 +102,10 @@ describe('sending a lesson essay to an examiner', () => {
     expect(sent).toEqual({ submissionId: 'sub-9', status: 'AWAITING_EXAMINER' })
   })
 
-  it('says a short answer cannot go to an examiner', async () => {
-    request.mockRejectedValueOnce(new HttpError(409, 'No', { code: 'EXAMINER_NOT_AVAILABLE_FOR_SHORT', detail: 'No' }, 'EXAMINER_NOT_AVAILABLE_FOR_SHORT'))
+  it('keeps the code of a refusal so the screen can explain it', async () => {
+    request.mockRejectedValueOnce(new HttpError(409, 'Full', { code: 'EXAMINER_UNAVAILABLE', detail: 'Full' }, 'EXAMINER_UNAVAILABLE'))
     const failure = await submitLessonEssayToExaminer('lesson-1', 'block-1', { requestId: 'r', essayText: 'x', examinerId: 'e' }).catch((reason: unknown) => reason)
-    expect(failure).toMatchObject({ status: 409, code: 'EXAMINER_NOT_AVAILABLE_FOR_SHORT' })
+    expect(failure).toMatchObject({ status: 409, code: 'EXAMINER_UNAVAILABLE' })
   })
 })
 

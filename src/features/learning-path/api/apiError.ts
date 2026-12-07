@@ -55,8 +55,6 @@ export type ApiErrorCode =
   | 'ESSAY_ALREADY_GRADED'
   | 'HUMAN_REVIEW_UNAVAILABLE'
   | 'USER_SERVICE_UNAVAILABLE'
-  /** A short answer cannot be sent to an examiner; nothing is spent. */
-  | 'EXAMINER_NOT_AVAILABLE_FOR_SHORT'
   /** A graded essay can be rewritten and sent again only three times, and only from its newest version. */
   | 'REVISION_LIMIT'
   | 'REVISION_NOT_LATEST'
@@ -139,8 +137,6 @@ export function userMessage(error: ApiError): string {
       return 'Bạn chưa đủ điểm.'
     case 'LESSON_HAS_WRITING':
       return 'Bài này có phần viết. Hãy viết và nộp bài để hoàn thành bài học.'
-    case 'EXAMINER_NOT_AVAILABLE_FOR_SHORT':
-      return 'Bài viết ngắn chưa gửi giáo viên chấm được. Hãy chọn AI chấm; bạn chưa bị trừ điểm hay lượt chấm.'
     case 'REVISION_LIMIT':
       return 'Bạn đã dùng hết 3 lượt sửa của bài này.'
     case 'REVISION_NOT_LATEST':
@@ -210,7 +206,6 @@ const CODE_MAP: Record<string, ApiErrorCode> = {
   ESSAY_ALREADY_GRADED: 'ESSAY_ALREADY_GRADED',
   HUMAN_REVIEW_UNAVAILABLE: 'HUMAN_REVIEW_UNAVAILABLE',
   USER_SERVICE_UNAVAILABLE: 'USER_SERVICE_UNAVAILABLE',
-  EXAMINER_NOT_AVAILABLE_FOR_SHORT: 'EXAMINER_NOT_AVAILABLE_FOR_SHORT',
   REVISION_LIMIT: 'REVISION_LIMIT',
   REVISION_NOT_LATEST: 'REVISION_NOT_LATEST',
 }

@@ -54,6 +54,7 @@ describe('the learner list of essays sent to a teacher', () => {
 
   it('names the task and the source in the learner words', () => {
     expect(taskText('TASK_1')).toBe('Task 1')
+    expect(taskText('SHORT')).toBe('Viết ngắn')
     expect(taskText(null)).toBe('Writing')
     expect(sourceText('FREE_WRITING')).toBe('Luyện viết tự do')
     expect(sourceText('LESSON_BLOCK')).toBe('Bài học')

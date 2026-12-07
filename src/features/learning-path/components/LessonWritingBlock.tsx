@@ -6,7 +6,7 @@ import { essayWaitNote } from '@/components/loading/aiWaitNotes'
 import { Button } from '@/components/ui/button'
 import { ExaminerPickDialog } from '@/features/practice/writing/ExaminerPickDialog'
 import { gradeOptions } from '@/features/practice/writing/gradeOptions'
-import { countWords, essaySections, joinSections } from '@/features/practice/writing/writingText'
+import { countWords, essaySections, joinSections, storeResultContext } from '@/features/practice/writing/writingText'
 import type { EssayBlockData, EssayGrade } from '~types/learningPath'
 import { toApiError, userMessage, type ApiError } from '../api/apiError'
 import {
@@ -103,8 +103,9 @@ interface LessonWritingBlockProps {
 /**
  * A writing block of a lesson. A short answer is a small editor with a word range, the list of what will be checked, and a
  * result item by item; a whole essay (Task 1 or Task 2) keeps its four parts and its band result. The learner chooses
- * who grades before anything is sent, and a rewrite of a graded essay costs like a first grading and counts for nothing,
- * so it asks for a confirmation first.
+ * who grades before anything is sent (the AI, or a teacher for a short answer and a whole essay alike; a teacher judges a
+ * short answer item by item), and a rewrite of a graded essay costs like a first grading and counts for nothing, so it asks
+ * for a confirmation first. A rewrite is only graded by the AI.
  */
 export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWritingBlockProps) {
   const short = block.task === 'SHORT'
@@ -222,6 +223,14 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
     }
   }
 
+  /** The teacher's result names a short answer's items by code only: the wording is kept here for the result page. */
+  function rememberChecklist(submissionId: string) {
+    if (!short) return
+    storeResultContext(submissionId, {
+      seconds: 0, timeLimitSeconds: null, title, mode: 'practice', retryPath: window.location.pathname, checklist: block.checklist,
+    })
+  }
+
   function startRevision() {
     setParagraphs(block.task === 'SHORT' ? [learnerText] : splitEssayParts(learnerText, sections.length))
     setError(null)
@@ -276,7 +285,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
           </p>
           {awaitingId !== null ? (
             <Button asChild className="lp-btn">
-              <Link to={examinerResultPath(awaitingId)}>Xem bài đã gửi</Link>
+              <Link onClick={() => rememberChecklist(awaitingId)} to={examinerResultPath(awaitingId)}>Xem bài đã gửi</Link>
             </Button>
           ) : null}
         </div>
@@ -369,7 +378,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
 
       {dialog === 'grade' ? (
         <LessonGradeDialog
-          canChooseTeacher={block.task !== 'SHORT' && !revising}
+          canChooseTeacher={!revising}
           context={title}
           costLabel={costLabel}
           onAi={() => void sendToAi()}
@@ -384,7 +393,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
         <ExaminerPickDialog
           busy={examinerBusy}
           error={examinerError}
-          minWords={grading.terms?.minWords}
+          minWords={short ? undefined : grading.terms?.minWords}
           onBack={() => { setExaminerError(''); setDialog('grade') }}
           onClose={() => { setExaminerError(''); setDialog(null) }}
           onSend={(examinerId) => void sendToExaminer(examinerId)}

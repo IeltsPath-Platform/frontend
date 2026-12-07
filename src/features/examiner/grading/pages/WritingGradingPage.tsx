@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, Circle } from 'lucide-react'
 import { z } from 'zod'
 import { AdminError, AdminLoading } from '@/features/admin/components/AdminState'
-import { ERROR_CATEGORY_LABEL } from '@/features/admin/error-types/lib/errorTypeLabels'
 import type { ErrorType } from '@/features/admin/error-types/types'
 import { sourceLabel, taskLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
 import { CRITERIA, type CriterionKey } from '@/features/admin/examiner-review/types'
@@ -11,15 +10,16 @@ import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingEssay, saveGradingDraft } from '../api/examinerGradingApi'
-import { AnnotatedEssay } from '../components/AnnotatedEssay'
 import { BandStepper } from '../components/BandStepper'
 import { CommentBox } from '../components/CommentBox'
-import { ErrorForm } from '../components/ErrorForm'
-import { PromptCard } from '../components/PromptCard'
+import { EssayMarkingPane } from '../components/EssayMarkingPane'
+import { GradingActionBar } from '../components/GradingActionBar'
+import { ShortGradingForm } from '../components/ShortGradingForm'
 import { SplitPane } from '../components/SplitPane'
 import { CRITERION_HINTS, CRITERION_PHRASES, OVERALL_PHRASES } from '../lib/commentPhrases'
-import { usedCodes, type Range } from '../lib/annotations'
-import { BLIND_NOTE, UNSUPPORTED_NOTE, checklist, emptyComments, emptyScores, overallWorking, timeOfDay, type Comments, type Scores } from '../lib/gradingLabels'
+import { usedCodes } from '../lib/annotations'
+import { BLIND_NOTE, UNSUPPORTED_NOTE, checklist, emptyComments, emptyScores, overallWorking, type Comments, type Scores } from '../lib/gradingLabels'
+import { NO_CHECKLIST_NOTE, SHORT_BLIND_NOTE } from '../lib/shortChecklist'
 import { completionSchema, draftPayloadSchema, type Annotation, type Draft, type GradingEssay } from '../types'
 import '../examiner-grading.css'
 
@@ -70,7 +70,6 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
   const [comments, setComments] = useState<Comments>(initial.comments)
   const [feedback, setFeedback] = useState(initial.feedback)
   const [annotations, setAnnotations] = useState<Annotation[]>(initial.annotations)
-  const [selection, setSelection] = useState<Range | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null)
   const [busy, setBusy] = useState<'save' | 'complete' | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -81,7 +80,6 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
   const working = overallWorking(scores)
   const band = working?.band ?? null
   const check = checklist(scores, comments, feedback)
-  const typeOf = (code: string) => errorTypes.find((type) => type.code === code)
 
   const criteria = () => CRITERIA.map(({ key }) => ({ criterion: key, band: scores[key], comment: comments[key] }))
 
@@ -123,41 +121,7 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
     setScores({ ...scores, [key]: value })
   }
 
-  const essayPane = (
-    <>
-      <PromptCard images={essay.images} prompt={essay.prompt} />
-      <section className="adm-card">
-        <h2>Bài làm của học viên</h2>
-        <p className="adm-muted">Bôi đen đoạn có lỗi rồi điền form bên dưới. Chỉ đọc: bạn không sửa được nội dung bài làm.</p>
-        <AnnotatedEssay annotations={annotations} essay={essay.essay} onSelect={setSelection} />
-      </section>
-      <section className="adm-card">
-        <h2>Lỗi đã ghi nhận ({annotations.length})</h2>
-        <ErrorForm
-          annotations={annotations}
-          errorTypes={errorTypes}
-          essay={essay.essay}
-          key={selection ? `${selection.start}-${selection.end}` : 'manual'}
-          onAdd={(annotation) => { setAnnotations([...annotations, annotation]); setSelection(null); window.getSelection()?.removeAllRanges() }}
-          selection={selection} />
-        {annotations.length === 0 ? <p className="adm-muted">Chưa ghi nhận lỗi nào.</p> : (
-          <ol className="adm-eg-errors">
-            {annotations.map((item, index) => {
-              const type = typeOf(item.errorCode)
-              return (
-                <li key={`${item.start}-${item.end}`}>
-                  <span className="adm-eg-errors__n">{index + 1}</span>
-                  <span className="adm-badge" title={type ? ERROR_CATEGORY_LABEL[type.category] : undefined}>{type?.name ?? item.errorCode}</span>
-                  <span className="adm-eg-errors__text"><s>{item.excerpt}</s> → <strong>{item.suggestion}</strong></span>
-                  <button aria-label={`Xóa lỗi ${index + 1}`} className="adm-btn adm-btn--small" onClick={() => setAnnotations(annotations.filter((_, at) => at !== index))} type="button">Xóa</button>
-                </li>
-              )
-            })}
-          </ol>
-        )}
-      </section>
-    </>
-  )
+  const essayPane = <EssayMarkingPane annotations={annotations} errorTypes={errorTypes} essay={essay} onChange={setAnnotations} />
 
   const scoringPane = (
     <>
@@ -214,24 +178,16 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
           <Step done={check.hasFeedback}>Có nhận xét chung</Step>
         </ul>
       </section>
-      <footer className="eg-actionbar">
-        {error ? <p className="adm-alert adm-alert--error" role="alert">{error}</p> : null}
-        {confirming ? (
-          <div aria-label="Xác nhận hoàn tất" className="adm-alert" role="group">
-            <p>Sau khi hoàn tất, học viên nhận kết quả và bạn không sửa được nữa.</p>
-            <div className="adm-eg-actions">
-              <button className="adm-btn adm-btn--primary ex-action" disabled={busy !== null} onClick={() => void complete()} type="button">{busy === 'complete' ? 'Đang gửi…' : 'Xác nhận hoàn tất'}</button>
-              <button className="adm-btn ex-action" disabled={busy !== null} onClick={() => setConfirming(false)} type="button">Quay lại chấm</button>
-            </div>
-          </div>
-        ) : (
-          <div className="adm-eg-actions">
-            <button className="adm-btn ex-action" disabled={busy !== null} onClick={() => void saveDraft()} type="button">{busy === 'save' ? 'Đang lưu…' : 'Lưu nháp'}</button>
-            <button className="adm-btn adm-btn--primary ex-action" disabled={busy !== null || !check.ready} onClick={() => setConfirming(true)} type="button">Hoàn tất chấm</button>
-          </div>
-        )}
-        {savedAt ? <p className="adm-muted" role="status">Đã lưu nháp lúc {timeOfDay(savedAt)}</p> : null}
-      </footer>
+      <GradingActionBar
+        busy={busy}
+        confirming={confirming}
+        error={error}
+        onAskConfirm={() => setConfirming(true)}
+        onBack={() => setConfirming(false)}
+        onConfirm={() => void complete()}
+        onSave={() => void saveDraft()}
+        ready={check.ready}
+        savedAt={savedAt} />
     </>
   )
 
@@ -241,14 +197,21 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
 function GradingWorkspace({ jobId }: { jobId: string }) {
   const workspace = useAdminResource(`grading-workspace:${jobId}`, (signal) => loadWorkspace(jobId, signal))
   const essay = workspace.data?.essay
-  const subtitle = essay ? `${taskLabel(essay.task)} · ${sourceLabel({ attemptType: null, source: essay.source })}. ${BLIND_NOTE}` : undefined
+  const short = essay?.task === 'SHORT'
+  const checklistItems = essay?.checklist ?? []
+  const subtitle = essay ? `${taskLabel(essay.task)} · ${sourceLabel({ attemptType: null, source: essay.source })}. ${short ? SHORT_BLIND_NOTE : BLIND_NOTE}` : undefined
+  const open = workspace.data && essay && !essay.attemptId ? { data: workspace.data, essay } : null
   return (
     <AdminPage actions={<Link className="adm-btn" to={QUEUE}>Danh sách bài</Link>} subtitle={subtitle} title="Chấm bài Writing">
       {workspace.status === 'loading' ? <AdminLoading /> : null}
       {workspace.status === 'error' ? <AdminError message={workspace.error!} onRetry={workspace.reload} /> : null}
       {workspace.data && essay?.attemptId ? <p className="adm-alert" role="alert">{UNSUPPORTED_NOTE}</p> : null}
-      {workspace.data && essay && !essay.attemptId
-        ? <GradingForm draft={workspace.data.draft} errorTypes={workspace.data.errorTypes} essay={essay} jobId={jobId} />
+      {open && short && checklistItems.length === 0 ? <p className="adm-alert" role="alert">{NO_CHECKLIST_NOTE}</p> : null}
+      {open && short && checklistItems.length > 0
+        ? <ShortGradingForm draft={open.data.draft} errorTypes={open.data.errorTypes} essay={open.essay} items={checklistItems} jobId={jobId} />
+        : null}
+      {open && !short
+        ? <GradingForm draft={open.data.draft} errorTypes={open.data.errorTypes} essay={open.essay} jobId={jobId} />
         : null}
     </AdminPage>
   )

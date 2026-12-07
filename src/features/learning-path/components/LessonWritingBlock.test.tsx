@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Subscription } from '@/features/home/accessApi'
+import { loadResultContext } from '@/features/practice/writing/writingText'
 import type { EssayBlockData, EssayGrade } from '~types/learningPath'
 import { ApiError } from '../api/apiError'
 import { LessonWritingBlock } from './LessonWritingBlock'
@@ -136,19 +137,20 @@ describe('short writing block before writing', () => {
 })
 
 describe('short writing block: choosing the grader', () => {
-  it('shows the price before anything is sent, offers only the AI and does not warn on a first answer', async () => {
+  it('shows the price before anything is sent, offers the AI and a teacher that needs Premium, and does not warn on a first answer', async () => {
     renderBlock()
     write(ANSWER)
     await pressSubmit()
 
     const dialog = await screen.findByRole('dialog', { name: 'Chọn cách chấm bài' })
     expect(await within(dialog).findByRole('button', { name: 'Chấm bằng AI · 3 điểm' })).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: 'Chọn giáo viên' })).not.toBeInTheDocument()
+    expect(await within(dialog).findByText('Cần gói Premium để gửi giáo viên chấm.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
     expect(within(dialog).queryByText(/không tính vào mastery/)).not.toBeInTheDocument()
     expect(api.submit).not.toHaveBeenCalled()
   })
 
-  it('still offers no teacher to a Premium learner, and says the AI is free', async () => {
+  it('lets a Premium learner choose a teacher for a short answer, and says the AI is free', async () => {
     api.access.mockResolvedValue({ balance: 0, subscription: PREMIUM })
     renderBlock()
     write(ANSWER)
@@ -156,7 +158,7 @@ describe('short writing block: choosing the grader', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Chọn cách chấm bài' })
     expect(await within(dialog).findByRole('button', { name: 'Chấm bằng AI · Miễn phí' })).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: 'Chọn giáo viên' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Chọn giáo viên' })).toBeEnabled()
   })
 
   it('sends nothing when the learner closes the dialog', async () => {
@@ -270,6 +272,8 @@ describe('short writing block: revising', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Xác nhận nộp bài' })
     expect(within(dialog).getByText('Bài này mất 3 điểm và không tính vào mastery — chỉ để luyện và nhận nhận xét.')).toBeInTheDocument()
+    // A rewrite is graded by the AI only.
+    expect(within(dialog).queryByRole('button', { name: 'Chọn giáo viên' })).not.toBeInTheDocument()
     expect(api.revise).not.toHaveBeenCalled()
 
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Vẫn nộp bài · 3 điểm' }))
@@ -387,16 +391,6 @@ describe('whole essay block: sending to an examiner', () => {
     expect(screen.queryByText('Chờ giám khảo')).not.toBeInTheDocument()
   })
 
-  it('tells a learner that a short answer cannot go to an examiner, in case the server says so', async () => {
-    api.examiner.mockRejectedValue(new ApiError(409, 'EXAMINER_NOT_AVAILABLE_FOR_SHORT', 'No'))
-    renderBlock(ESSAY)
-
-    await chooseTeacher()
-    await userEvent.click(screen.getByRole('button', { name: /Gửi cho Examiner 1/ }))
-
-    expect(await screen.findByText(/Bài viết ngắn chưa gửi giáo viên chấm được/)).toBeInTheDocument()
-  })
-
   it('shows an essay sent on an earlier visit as waiting for the examiner, without an editor', () => {
     renderBlock({ ...ESSAY, latest: { id: 'sub-7', status: 'AWAITING_EXAMINER', overallBand: null, passed: null } })
 
@@ -404,5 +398,61 @@ describe('whole essay block: sending to an examiner', () => {
     expect(screen.getByRole('link', { name: 'Xem bài đã gửi' })).toHaveAttribute('href', '/practice/writing/submissions/sub-7/result')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(api.read).not.toHaveBeenCalled()
+  })
+})
+
+describe('short writing block: sending to an examiner', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    api.access.mockResolvedValue({ balance: 30, subscription: PREMIUM })
+  })
+
+  it('sends a short answer inside its own word range to the chosen teacher, then waits for them', async () => {
+    api.examiner.mockResolvedValue({ submissionId: 'sub-11', status: 'AWAITING_EXAMINER' })
+    const onChanged = renderBlock()
+    write(ANSWER)
+    await pressSubmit()
+    await userEvent.click(await screen.findByRole('button', { name: 'Chọn giáo viên' }))
+    await userEvent.click(await screen.findByRole('radio', { name: /Examiner 1/ }))
+    // The word minimum of a whole essay does not apply to a four-word answer.
+    expect(screen.queryByText(/Cần ít nhất/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Gửi cho Examiner 1/ }))
+
+    expect(api.examiner).toHaveBeenCalledWith('lesson-1', 'block-short', { requestId: expect.any(String), essayText: ANSWER, examinerId: 'examiner-1' })
+    expect(api.submit).not.toHaveBeenCalled()
+    expect(await screen.findByText('Chờ giám khảo')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the wording of the items for the result page when the learner opens the sent answer', async () => {
+    api.examiner.mockResolvedValue({ submissionId: 'sub-11', status: 'AWAITING_EXAMINER' })
+    renderBlock()
+    write(ANSWER)
+    await pressSubmit()
+    await userEvent.click(await screen.findByRole('button', { name: 'Chọn giáo viên' }))
+    await userEvent.click(await screen.findByRole('radio', { name: /Examiner 1/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Gửi cho Examiner 1/ }))
+    const link = await screen.findByRole('link', { name: 'Xem bài đã gửi' })
+    expect(link).toHaveAttribute('href', '/practice/writing/submissions/sub-11/result')
+
+    await userEvent.click(link)
+
+    expect(loadResultContext('sub-11')).toMatchObject({ title: 'Viết ngắn · Viết lại câu', checklist: SHORT.checklist })
+  })
+
+  it('does the same for a short answer sent on an earlier visit, and stores nothing for a whole essay', async () => {
+    const first = render(
+      <MemoryRouter>
+        <LessonWritingBlock block={{ ...SHORT, latest: { id: 'sub-12', status: 'AWAITING_EXAMINER', overallBand: null, passed: null } }} lessonId="lesson-1" onChanged={vi.fn()} />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('link', { name: 'Xem bài đã gửi' }))
+    expect(loadResultContext('sub-12')?.checklist).toEqual(SHORT.checklist)
+    first.unmount()
+
+    renderBlock({ ...ESSAY, latest: { id: 'sub-13', status: 'AWAITING_EXAMINER', overallBand: null, passed: null } })
+    await userEvent.click(screen.getByRole('link', { name: 'Xem bài đã gửi' }))
+    expect(loadResultContext('sub-13')).toBeNull()
   })
 })

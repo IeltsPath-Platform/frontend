@@ -10,6 +10,7 @@ export function overallBand(criteria: Record<CriterionKey, number>) {
 }
 
 export function taskLabel(task: string | null | undefined) {
+  if (task === 'SHORT') return 'Viết ngắn'
   return task === 'TASK_1' ? 'Task 1' : task === 'TASK_2' ? 'Task 2' : 'Chưa rõ Task'
 }
 

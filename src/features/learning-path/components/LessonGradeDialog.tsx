@@ -4,9 +4,10 @@ import '@/features/practice/writing/writing-workspace.css'
 import '@/features/practice/writing/writing-examiner.css'
 
 /**
- * Asks how a lesson essay is graded and what it costs, before anything is sent. A short answer can only go to the AI,
- * so it has no teacher button. When the essay will not count toward mastery (a revision, or a prompt that already
- * counted) the dialog says so and the learner has to confirm: nothing is spent until they press the button.
+ * Asks how a lesson essay is graded and what it costs, before anything is sent. A short answer and a whole essay can both
+ * go to a teacher; a revision only goes to the AI, so it has no teacher button. When the essay will not count toward mastery
+ * (a revision, or a prompt that already counted) the dialog says so and the learner has to confirm: nothing is spent until
+ * they press the button.
  */
 export function LessonGradeDialog({ context, costLabel, premium, warning, options, canChooseTeacher, onAi, onTeacher, onClose }: {
   /** The line under the title, such as "Viết ngắn · Viết lại câu". */
@@ -19,7 +20,7 @@ export function LessonGradeDialog({ context, costLabel, premium, warning, option
   warning: string | null
   /** What the learner can pay with; the teacher entry is read from it. */
   options: GradeOptions
-  /** False for a short answer and for a revision, which only the AI grades. */
+  /** False for a revision, which only the AI grades. */
   canChooseTeacher: boolean
   onAi: () => void
   onTeacher: () => void

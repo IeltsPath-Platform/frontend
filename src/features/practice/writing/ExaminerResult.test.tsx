@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { WritingResultPage } from './WritingResultPage'
+import { storeResultContext } from './writingText'
 
 vi.mock('@/components/SiteNavbar', () => ({ SiteNavbar: () => null }))
 
@@ -381,5 +382,81 @@ describe('the result of an essay sent to a teacher', () => {
 
     expect(await screen.findByLabelText('Band Score')).toHaveTextContent('6.5')
     expect(screen.queryByRole('region', { name: 'Cần ôn' })).not.toBeInTheDocument()
+  })
+
+  describe('a short answer the teacher judged item by item', () => {
+    const point = '70000000-0000-4000-8000-000000000002'
+    const items = [{ code: 'C1', criterion: 'Dùng đúng cấu trúc There are' }, { code: 'C2', criterion: 'Giữ nguyên nghĩa câu gốc' }]
+    const shortDone = (overrides = {}) => ({
+      ...pending, status: 'DONE', errorCodes: [], feedback: 'Cần dùng There are.', annotations: [], studyPoints: [],
+      checklist: [{ code: 'C1', judgment: 'FAIL' }, { code: 'C2', judgment: 'PASS' }], ...overrides,
+    })
+    const remember = () => storeResultContext(submissionId, {
+      seconds: 0, timeLimitSeconds: null, title: 'Viết ngắn · Viết lại câu', mode: 'practice', retryPath: '/learn', checklist: items,
+    })
+    beforeEach(() => window.sessionStorage.clear())
+    afterEach(() => window.sessionStorage.clear())
+
+    it('lists each item with its verdict and no band, using the wording kept by the lesson that sent it', async () => {
+      remember()
+      server(() => json(shortDone()))
+      show()
+
+      const list = await screen.findByRole('list', { name: 'Kết quả theo từng mục kiểm tra' })
+      const rows = within(list).getAllByRole('listitem')
+      expect(rows).toHaveLength(2)
+      expect(rows[0]).toHaveTextContent('Dùng đúng cấu trúc There are')
+      expect(rows[0]).toHaveTextContent('Chưa đạt')
+      expect(rows[1]).toHaveTextContent('Giữ nguyên nghĩa câu gốc')
+      expect(rows[1]).toHaveTextContent('Đạt')
+      expect(within(screen.getByRole('region', { name: 'Kết quả chấm bài viết ngắn' })).getByRole('status')).toHaveTextContent('Chưa đạt: còn mục cần sửa')
+      expect(screen.queryByLabelText('Band Score')).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Band từng tiêu chí' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Nhận xét theo từng tiêu chí')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: 'Kết quả chấm bài' })).getByLabelText('Nhận xét chung')).toHaveTextContent('Cần dùng There are.')
+      expect(screen.getByRole('heading', { level: 1, name: 'Viết ngắn · Viết lại câu' })).toBeInTheDocument()
+    })
+
+    it('says the answer passed only when every item passed', async () => {
+      remember()
+      server(() => json(shortDone({ checklist: [{ code: 'C1', judgment: 'PASS' }, { code: 'C2', judgment: 'PASS' }] })))
+      show()
+
+      const result = await screen.findByRole('region', { name: 'Kết quả chấm bài viết ngắn' })
+      expect(within(result).getByRole('status')).toHaveTextContent('Đạt: giáo viên đánh giá mọi mục đều đạt.')
+    })
+
+    it('shows the code of an item when its wording was not kept, and still shows every verdict', async () => {
+      server(() => json(shortDone()))
+      show()
+
+      const rows = within(await screen.findByRole('list', { name: 'Kết quả theo từng mục kiểm tra' })).getAllByRole('listitem')
+      expect(rows[0]).toHaveTextContent('C1')
+      expect(rows[0]).toHaveTextContent('Chưa đạt')
+      expect(rows[1]).toHaveTextContent('C2')
+    })
+
+    it('reads the wording the server gives for an item before the one kept in the browser', async () => {
+      remember()
+      server(() => json(shortDone({ checklist: [{ code: 'C1', judgment: 'FAIL', criterion: 'Từ server' }, { code: 'C2', judgment: 'PASS' }] })))
+      show()
+
+      const rows = within(await screen.findByRole('list', { name: 'Kết quả theo từng mục kiểm tra' })).getAllByRole('listitem')
+      expect(rows[0]).toHaveTextContent('Từ server')
+      expect(rows[1]).toHaveTextContent('Giữ nguyên nghĩa câu gốc')
+    })
+
+    it('lists the knowledge point of a failed item among what to study', async () => {
+      remember()
+      server(() => json(shortDone({
+        studyPoints: [{ kind: 'KNOWLEDGE_POINT', knowledgePointId: point, practiceKnowledgePointId: point, name: 'Cấu trúc There are' }],
+      })))
+      show()
+
+      const study = await screen.findByRole('region', { name: 'Cần ôn' })
+      expect(within(study).getByText('Cấu trúc There are')).toBeInTheDocument()
+      expect(within(study).getByText('Có mục chưa đạt trong danh sách kiểm tra')).toBeInTheDocument()
+      expect(within(study).getByRole('button', { name: 'Luyện tập Cấu trúc There are' })).toBeInTheDocument()
+    })
   })
 })

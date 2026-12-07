@@ -123,6 +123,11 @@ export interface WritingResultContext {
   title: string
   mode: 'practice' | 'exam'
   retryPath: string
+  /**
+   * Short writing only: the items the answer was judged on. The examiner's result names an item by its code alone, so the page
+   * that sent the answer keeps the wording here for the result page to read.
+   */
+  checklist?: ReadonlyArray<{ code: string; criterion: string }>
 }
 
 export function storeResultContext(submissionId: string, context: WritingResultContext) {

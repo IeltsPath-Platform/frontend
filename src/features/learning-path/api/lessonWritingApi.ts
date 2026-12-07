@@ -71,8 +71,8 @@ export async function reviseLessonEssay(submissionId: string, input: EssayInput)
 }
 
 /**
- * Sends the essay of a lesson writing block to the examiner the learner chose instead of the AI. Rejects with
- * `EXAMINER_NOT_AVAILABLE_FOR_SHORT` for a short answer. The same `requestId` continues the same essay.
+ * Sends the essay of a lesson writing block to the examiner the learner chose instead of the AI; a short answer goes the
+ * same way and is judged against its checklist. The same `requestId` continues the same essay.
  */
 export async function submitLessonEssayToExaminer(
   lessonId: string,
