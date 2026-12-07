@@ -56,6 +56,20 @@ describe('MockExamLibraryPage', () => {
     expect(screen.queryByText(/lượt thi thử trong 24 giờ\./)).not.toBeInTheDocument()
   })
 
+  it('filters the exams by the quarter their author gave them', async () => {
+    api.getMockExamCatalog.mockResolvedValue({ premium: true, pointCost: 0, exams: [
+      { ...exams[0], examQuarter: '2026-Q4' }, { ...exams[1], examQuarter: '2026-Q3' },
+    ] })
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Quý 3/2026' }))
+
+    expect(screen.getByRole('heading', { name: 'Đề thi thử Premium' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Đề thi thử 1' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tất cả' }))
+    expect(screen.getByRole('heading', { name: 'Đề thi thử 1' })).toBeInTheDocument()
+  })
+
   it('says what a free learner pays and locks Premium exams', async () => {
     api.getMockExamCatalog.mockResolvedValue({ premium: false, pointCost: 12, exams })
     renderPage()

@@ -10,6 +10,8 @@ export interface MockExam {
   title: string
   /** Only a Premium learner may start it. */
   premiumOnly: boolean
+  /** `2026-Q4`, chosen by the content author; absent when the exam has none. */
+  examQuarter?: string | null
 }
 
 export interface MockExamCatalog {

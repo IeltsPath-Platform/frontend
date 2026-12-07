@@ -11,6 +11,7 @@ import { useApiResource } from '@/features/learning-path/lib/useApiResource'
 import { getMockAllowance, getMockExamCatalog, startMockExam, type MockAllowance, type MockExam, type MockExamCatalog } from './mockExamApi'
 import '@/features/learning-path/learning-path.css'
 import './mock-exam.css'
+import { examQuarterLabel } from './examQuarter'
 
 /** The mock exams a learner can sit: the whole test in one go, with the rules and the cost said before it starts. */
 export function MockExamLibraryPage() {
@@ -54,6 +55,8 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
   const [chosen, setChosen] = useState<MockExam | null>(null)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // null shows every exam; an empty string the ones without a quarter.
+  const [quarter, setQuarter] = useState<string | null>(null)
   // The same request key is kept until the start is settled, so a retry after a dropped connection never pays twice.
   const requestKey = useRef<{ exam: string; key: string } | null>(null)
 
@@ -81,6 +84,15 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
     return <EmptyState title="Chưa có đề thi thử" description="Các đề thi thử sẽ xuất hiện ở đây khi được xuất bản." />
   }
 
+  const quarters = [...new Set(catalog.exams.flatMap((exam) => exam.examQuarter ?? []))].sort().reverse()
+  const unlabelled = catalog.exams.some((exam) => !exam.examQuarter)
+  const filters = quarters.length === 0 ? [] : [
+    { value: null, label: 'Tất cả' },
+    ...quarters.map((value) => ({ value, label: examQuarterLabel(value) })),
+    ...(unlabelled ? [{ value: '', label: 'Khác' }] : []),
+  ]
+  const shown = quarter === null ? catalog.exams : catalog.exams.filter((exam) => (exam.examQuarter ?? '') === quarter)
+
   return (
     <>
       <ul className="mock-rules" aria-label="Quy định thi thử">
@@ -94,8 +106,15 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
         {catalog.premium ? 'Tài khoản Premium: thi thử miễn phí, tối đa 3 lượt trong 24 giờ.' : `Mỗi lượt thi thử tốn ${catalog.pointCost} điểm, tối đa 1 lượt trong 24 giờ.`}
       </p>
       {allowance.data ? <p className="mock-allowance">{allowanceText(allowance.data)}</p> : null}
+      {filters.length > 0 ? (
+        <div aria-label="Lọc theo quý" className="mock-filter" role="group">
+          {filters.map((filter) => (
+            <button aria-pressed={quarter === filter.value} key={filter.label} onClick={() => setQuarter(filter.value)} type="button">{filter.label}</button>
+          ))}
+        </div>
+      ) : null}
       <ul className="mock-grid">
-        {catalog.exams.map((exam) => {
+        {shown.map((exam) => {
           const locked = exam.premiumOnly && !catalog.premium
           return (
             <li className="mock-tile" key={exam.packageId}>
@@ -104,6 +123,7 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
                 {exam.premiumOnly ? <span className="mock-card__tag"><Crown aria-hidden="true" size={12} /> Premium</span> : null}
               </div>
               <h2>{exam.title}</h2>
+              {exam.examQuarter ? <span className="mock-tile__quarter">{examQuarterLabel(exam.examQuarter)}</span> : null}
               <p className="mock-card__note">
                 {locked ? 'Đề này chỉ dành cho tài khoản Premium.' : '4 kỹ năng · khoảng 2 giờ 45 phút'}
               </p>

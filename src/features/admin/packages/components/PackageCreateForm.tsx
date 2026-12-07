@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { setExamQuarter } from '../api/examQuarterApi'
+import { ExamQuarterSelect } from './ExamQuarterSelect'
 import { z } from 'zod'
 import { AdminField } from '../../components/AdminField'
 import { AdminSwitch } from '../../components/AdminSwitch'
@@ -36,6 +38,7 @@ export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType,
   const [lessonId, setLessonId] = useState('')
   const [sourceCode, setSourceCode] = useState('')
   const [placementPool, setPlacementPool] = useState<PlacementPool | ''>(initialPool ?? '')
+  const [examQuarter, setQuarter] = useState('')
   const [pending, setPending] = useState(false)
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [, setError] = useAdminError()
@@ -109,6 +112,8 @@ export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType,
       if (mounted.current) setCreatedId(pkg.id)
       try {
         await createDraftVersion(pkg.id, '{}')
+        // A quarter that fails to save can be set again from the package's information, so it does not stop the author.
+        if (type === 'MOCK_TEST' && examQuarter) await setExamQuarter(pkg.id, examQuarter).catch((reason) => setError(`Chưa lưu được quý ra đề. ${packageError(reason)} Bạn có thể chọn lại ở phần sửa thông tin gói.`))
         if (mounted.current) onCreated(pkg.id)
       } catch (reason) {
         if (mounted.current) setError(`Gói đã được tạo nhưng chưa tạo được phiên bản nháp. ${packageError(reason)} Mở gói để tạo bản nháp; không gửi lại yêu cầu tạo gói.`)
@@ -126,6 +131,7 @@ export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType,
       </div>
       <AdminField label="Tiêu đề gói" {...form.field('title')}><input className="adm-input" maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} /></AdminField>
       <AdminField label="Mã gói" {...form.field('code')}><input className="adm-input" disabled={generated.locked} maxLength={100} value={code} onChange={(event) => generated.onType(event.target.value)} /></AdminField>
+      {type === 'MOCK_TEST' ? <ExamQuarterSelect value={examQuarter} onChange={setQuarter} /> : null}
       {type === 'PLACEMENT_TEST' || needsCourse || type === 'PRACTICE_TEST' ? <h3 className="adm-pc__heading">Gắn với</h3> : null}
       <div className="adm-pc__group">
       {type === 'PLACEMENT_TEST' ? <AdminField label="Kho đề đầu vào" {...form.field('placementPool')} required><select className="adm-select" value={placementPool} onChange={(event) => setPlacementPool(event.target.value as PlacementPool | '')}><option value="">Chọn kho</option><option value="BAND_0_3">Band 0–3</option><option value="BAND_3_5">Band 3–5</option><option value="BAND_5_9">Band 5–9</option></select></AdminField> : null}
