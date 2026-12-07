@@ -1,0 +1,70 @@
+import { mapAttemptStructure } from '@/features/learning-path/api/learningAdapters'
+import { parseAttemptStructure, type TestSection } from '@/features/learning-path/lib/attemptSnapshot'
+import { apiRequest } from '@/lib/httpClient'
+import type { AssessmentAttempt, AttemptItemResponse, PlacementResult } from '~types/learningPath'
+
+export interface MockExam {
+  packageId: string
+  packageVersionId: string
+  code: string
+  title: string
+  /** Only a Premium learner may start it. */
+  premiumOnly: boolean
+}
+
+export interface MockExamCatalog {
+  premium: boolean
+  /** Points this learner pays to start; 0 for a Premium learner. */
+  pointCost: number
+  exams: MockExam[]
+}
+
+export interface MockExamStart {
+  attemptId: string
+  /** True when the exam was already open: nothing was charged and the learner is taken back to it. */
+  alreadyOpen: boolean
+  pointsCharged: number
+}
+
+export function getMockExamCatalog(signal?: AbortSignal) {
+  return apiRequest<MockExamCatalog>('/api/learning/mock-exams', { auth: true, signal })
+}
+
+/** Repeating the call with the same key never charges twice and returns the same exam. */
+export function startMockExam(packageVersionId: string, idempotencyKey: string) {
+  return apiRequest<MockExamStart>('/api/learning/mock-exams/starts', {
+    method: 'POST', auth: true,
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: { packageVersionId },
+  })
+}
+
+export interface MockExamState {
+  sections: TestSection[]
+  /** Server time at the moment of reading and the browser's own clock then: their difference corrects every countdown. */
+  serverNow: number
+  receivedAt: number
+}
+
+/** The exam as the server sees it now. Reading also locks any skill whose time ran out. */
+export async function loadMockExamState(attemptId: string, signal?: AbortSignal): Promise<MockExamState> {
+  const raw = await apiRequest<Parameters<typeof mapAttemptStructure>[0]>(
+    `/api/assessments/attempts/${encodeURIComponent(attemptId)}/structure`, { auth: true, signal })
+  const received = Date.now()
+  const structure = mapAttemptStructure(raw)
+  const parsed = structure.serverNow ? Date.parse(structure.serverNow) : NaN
+  return { sections: parseAttemptStructure(structure), serverNow: Number.isFinite(parsed) ? parsed : received, receivedAt: received }
+}
+
+export function getMockAttempt(attemptId: string, signal?: AbortSignal) {
+  return apiRequest<AssessmentAttempt>(`/api/assessments/attempts/${encodeURIComponent(attemptId)}`, { auth: true, signal })
+}
+
+export function getMockAttemptResponses(attemptId: string, signal?: AbortSignal) {
+  return apiRequest<AttemptItemResponse[]>(`/api/assessments/attempts/${encodeURIComponent(attemptId)}/responses`, { auth: true, signal })
+}
+
+/** The graded exam; a 404 means grading has not completed yet. */
+export function getMockResult(attemptId: string, signal?: AbortSignal) {
+  return apiRequest<PlacementResult>(`/api/assessments/attempts/${encodeURIComponent(attemptId)}/mock-result`, { auth: true, signal })
+}

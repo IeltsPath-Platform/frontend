@@ -1,0 +1,33 @@
+/* Mock exam screens. The exam itself reuses the placement exam frame (placement.css). */
+
+/* Warning line over the exam frame (above .pl-exam, which sits at z-index 70). */
+.mock-notice { position: fixed; top: 4.5rem; left: 50%; z-index: 90; display: inline-flex; align-items: center; gap: .5rem; max-width: min(92vw, 34rem); margin: 0; padding: .65rem 1.1rem; transform: translateX(-50%); border-radius: 999px; background: #1f2937; color: #fff; font-size: .95rem; font-weight: 700; box-shadow: 0 10px 28px rgb(15 23 42 / 28%); animation: mock-notice-in .25s ease both; }
+.mock-notice[data-urgent='true'] { background: #b42318; }
+@keyframes mock-notice-in { from { opacity: 0; transform: translate(-50%, -.5rem); } }
+@media (prefers-reduced-motion: reduce) { .mock-notice { animation: none; } }
+
+.mock-page { display: grid; gap: 1.5rem; max-width: 62rem; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2rem) 4rem; }
+.mock-page h1 { margin: 0; font-size: 1.75rem; font-weight: 900; }
+.mock-page__lead { margin: .35rem 0 0; color: var(--lp-muted, #5b6472); line-height: 1.55; }
+.mock-rules { display: grid; gap: .5rem; margin: 0; padding: 1rem 1.25rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #f8f9fc; list-style: none; }
+.mock-rules li { position: relative; padding-left: 1.2rem; line-height: 1.5; }
+.mock-rules li::before { content: ''; position: absolute; top: .6em; left: 0; width: .45rem; height: .45rem; border-radius: 50%; background: var(--pl-blue, #0e44cf); }
+.mock-fee { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; padding: .8rem 1.1rem; border-radius: 12px; background: #fff7ed; color: #9a3412; font-weight: 700; }
+.mock-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.mock-card { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #fff; }
+.mock-card h2 { flex: 1 1 14rem; margin: 0; font-size: 1.05rem; font-weight: 800; }
+.mock-card__tag { padding: .2rem .65rem; border-radius: 999px; background: #fde68a; color: #78350f; font-size: .75rem; font-weight: 800; }
+.mock-error { margin: 0; color: #b42318; font-weight: 700; }
+.mock-open { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.25rem; border: 1px solid #bfd1fb; border-radius: 12px; background: #eef3ff; }
+.mock-open p { flex: 1 1 14rem; margin: 0; font-weight: 700; }
+
+/* Result */
+.mock-result { display: grid; gap: 1.5rem; }
+.mock-bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.mock-bands li { display: grid; gap: .15rem; padding: .9rem 1rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #fff; text-align: center; }
+.mock-bands span { color: var(--lp-muted, #5b6472); font-size: .85rem; font-weight: 700; }
+.mock-bands strong { font-size: 1.6rem; font-weight: 900; }
+.mock-bands__overall { border-color: var(--pl-blue, #0e44cf) !important; background: #eef3ff !important; }
+.mock-status { display: grid; gap: .5rem; padding: 1rem 1.25rem; border: 1px solid var(--lp-line, #e3e6ec); border-radius: 12px; background: #f8f9fc; }
+.mock-status p { margin: 0; }
+.mock-refund { margin: 0; padding: .8rem 1.1rem; border-radius: 12px; background: #ecfdf3; color: #067647; font-weight: 700; }

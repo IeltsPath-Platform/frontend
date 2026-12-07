@@ -59,6 +59,9 @@ import { CourseListPage } from '@/features/learning-path/pages/CourseListPage'
 import { FreePracticePage } from '@/features/learning-path/pages/FreePracticePage'
 import { KnowledgeTreePage } from '@/features/learning-path/pages/KnowledgeTreePage'
 import { LessonPage } from '@/features/learning-path/pages/LessonPage'
+import { MockExamLibraryPage } from '@/features/mock-exam/MockExamLibraryPage'
+import { MockExamPage } from '@/features/mock-exam/MockExamPage'
+import { MockExamResultPage } from '@/features/mock-exam/MockExamResultPage'
 import { PlacementPage } from '@/features/learning-path/pages/PlacementPage'
 import { AttemptResultRedirect } from '@/features/learning-path/pages/AttemptResultRedirect'
 import { PlacementPastResultPage } from '@/features/learning-path/pages/PlacementPastResultPage'
@@ -164,8 +167,11 @@ function AppContent() {
           </RequireLearner>
         }
       />
+      <Route path="/mock-exams" element={<RequireLearner><MockExamLibraryPage /></RequireLearner>} />
+      <Route path="/mock-exams/attempts/:attemptId" element={<RequireLearner><MockExamPage /></RequireLearner>} />
+      <Route path="/mock-exams/attempts/:attemptId/result" element={<RequireLearner><MockExamResultPage /></RequireLearner>} />
       <Route path="/practice/reading" element={<Navigate replace to="/practice-tests?skill=reading" />} />
-      <Route path="/practice/reading/attempts/:attemptId" element={<RequireLearner><ReadingPracticePage /></RequireLearner>} />
+      <Route path="/practice/reading/attempts/:attemptId"element={<RequireLearner><ReadingPracticePage /></RequireLearner>} />
       <Route path="/practice/reading/attempts/:attemptId/result" element={<RequireLearner><ReadingResultPage /></RequireLearner>} />
       <Route path="/practice/reading/attempts/:attemptId/review" element={<RequireLearner><ReadingResultPage review /></RequireLearner>} />
       <Route path="/practice/listening/attempts/:attemptId" element={<RequireLearner><ListeningPracticePage /></RequireLearner>} />
