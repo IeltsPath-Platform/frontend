@@ -139,6 +139,13 @@
 .pl-exam__close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .pl-exam__title h1 { margin: 0; font-size: 1.05rem; font-weight: 800; }
 .pl-exam__title p { margin: .1rem 0 0; color: rgb(255 255 255 / 80%); font-size: .85rem; font-variant-numeric: tabular-nums; }
+/* Mock exam: the time left for the skill, amber under ten minutes and red under five. */
+.pl-exam__countdown strong { font-size: 1.05rem; font-weight: 800; }
+.pl-exam__countdown[data-warning='ten'] { color: #ffd98a; }
+.pl-exam__countdown[data-warning='five'], .pl-exam__countdown[data-warning='over'] { color: #ffb4a8; }
+.pl-exam__countdown[data-warning='five'] strong, .pl-exam__countdown[data-warning='over'] strong { animation: pl-pulse 1s ease-in-out infinite; }
+@keyframes pl-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pl-exam__countdown strong { animation: none !important; } }
 .pl-exam__toolbar { flex: 1; min-width: 0; }
 .pl-exam__toolbar + .pl-exam__close { margin-left: 0; }
 

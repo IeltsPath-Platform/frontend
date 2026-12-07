@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type { Passage } from '~types/learningPath'
 import { learningApi, toApiError } from '../api'
 import { reportApiError } from '../lib/reviewGate'
+import { useExamClock } from './examClock'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { partLabel } from './placementGroups'
 import { TASK_1_PARTS, WRITING_PARTS, countWords, joinWritingParts, questionItems, readWritingParts, writingMinWords } from './placementSkills'
@@ -19,7 +20,8 @@ const AUTOSAVE_PAUSE_MS = 3_000
  * handing the section in sends the joined essay for grading.
  */
 export function WritingSectionRunner(props: SectionRunnerProps) {
-  const { attemptId, group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete } = props
+  const { attemptId, group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, timeUp } = props
+  const countdown = useExamClock()
   // Every task is one section with its own item; the learner moves between tasks from the bottom bar.
   const entries = group.sections.flatMap((section, sectionIndex) =>
     questionItems(section).map((item) => ({ section, item, label: partLabel(section, sectionIndex) })))
@@ -84,6 +86,14 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
     }
   }
 
+  // The time of a mock exam skill ran out: send the essays and hand in, without the confirmation.
+  const handInOnTimeUp = useEffectEvent(() => { if (!finishing) void finish() })
+  useEffect(() => {
+    if (!timeUp) return
+    const timer = window.setTimeout(handInOnTimeUp, 0)
+    return () => window.clearTimeout(timer)
+  }, [timeUp])
+
   if (!task) return null
   const { section, item } = task
   const passage = section.snapshot?.passage
@@ -146,7 +156,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
           </div>
           {isLast ? (
             <footer className="pl-writing__foot">
-              <p className="pl-writing__time">Thời gian:<strong>{formatHoursMinutesSeconds(seconds)}</strong></p>
+              <p className="pl-writing__time">{countdown ? 'Còn lại:' : 'Thời gian:'}<strong>{formatHoursMinutesSeconds(countdown ? countdown.remainingSeconds : seconds)}</strong></p>
               <Button className="pl-writing__done" disabled={finishing} onClick={() => setConfirming(true)} type="button">
                 {finishing ? <Loader2 aria-hidden="true" className="lp-spin" /> : <Check aria-hidden="true" />}Hoàn thành
               </Button>

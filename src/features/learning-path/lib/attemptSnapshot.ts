@@ -17,6 +17,8 @@ export interface TestSection {
   items: TestItem[]
   startedAt: string | null
   completedAt: string | null
+  /** When a mock exam section locks; null for every other attempt. */
+  deadlineAt?: string | null
 }
 
 function parseJson(raw: string | null): unknown {
@@ -154,6 +156,7 @@ export function parseAttemptStructure(structure: AttemptStructure): TestSection[
       snapshot: toSectionSnapshot(section.snapshot),
       startedAt: section.startedAt ?? null,
       completedAt: section.completedAt ?? null,
+      ...(section.deadlineAt ? { deadlineAt: section.deadlineAt } : {}),
       items: [...section.items]
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map((item) => ({
