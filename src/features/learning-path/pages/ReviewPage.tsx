@@ -50,6 +50,7 @@ export function ReviewPage() {
   const review = resource.data
   return (
     <ReviewView
+      isSpeaking={review.skill === 'SPEAKING'}
       key={`${review.reviewId}:${review.stage}:${review.set?.setId ?? 'theory'}:${review.status}:${review.state ?? 'ACTIVE'}`}
       onAdvance={async () => {
         const next = await learningApi.getReview(review.reviewId)
@@ -83,8 +84,10 @@ function toExerciseBlock(title: string, questions: Question[], code: string, set
   }
 }
 
-function ReviewView({ review, onAdvance, onReload, reviewOrigin }: {
+function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
   review: ReviewDetail
+  /** A Speaking set has no passage or audio, so its questions fill the whole block instead of sitting in the right half. */
+  isSpeaking: boolean
   onAdvance: () => Promise<void>
   onReload: () => void
   reviewOrigin?: ReviewOrigin
@@ -255,7 +258,10 @@ function ReviewView({ review, onAdvance, onReload, reviewOrigin }: {
       ) : null}
 
       {set ? (
-        <section className="lp-split" aria-label="Bộ câu hỏi ôn">
+        <section
+          className={`lp-split${isSpeaking && !set.audio?.mediaUrl && set.passage.paragraphs.length === 0 && !set.passage.title ? ' lp-split--single' : ''}`}
+          aria-label="Bộ câu hỏi ôn"
+        >
           <div className="lp-split__passage">
             {set.audio?.mediaUrl ? <AudioBlock audio={set.audio} title="Audio ôn" /> : null}
             {set.passage.paragraphs.length > 0 || set.passage.title ? <PassageBlock passage={set.passage} /> : null}

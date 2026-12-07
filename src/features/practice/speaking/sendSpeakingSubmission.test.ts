@@ -5,6 +5,7 @@ import type { SpeakingSubmission, SpeakingSubmissionRecording } from './speaking
 
 const api = vi.hoisted(() => ({
   createSpeakingSubmission: vi.fn(),
+  createLessonSpeakingSubmission: vi.fn(),
   uploadSpeakingRecording: vi.fn(),
   completeSpeakingSubmission: vi.fn(),
   sendSpeakingToExaminer: vi.fn(),
@@ -73,6 +74,32 @@ describe('sendSpeakingSubmission', () => {
 
     expect(api.uploadSpeakingRecording).not.toHaveBeenCalled()
     expect(api.sendSpeakingToExaminer).toHaveBeenCalledWith('sub-1', 'examiner-2')
+  })
+
+  it('for a lesson practice attempt opens the answer on the attempt, as an examiner submission when a teacher grades it', async () => {
+    api.createLessonSpeakingSubmission.mockResolvedValue(submission(slot('a')))
+    api.sendSpeakingToExaminer.mockResolvedValue({ ...submission(), status: 'AWAITING_EXAMINER' })
+
+    await sendSpeakingSubmission({
+      requestId: 'req-1', attemptId: 'attempt-1', recordings: [recording('a')], maxRecordingBytes: FIVE_MB,
+      gradingMode: 'EXAMINER', examinerId: 'examiner-1',
+    })
+
+    expect(api.createLessonSpeakingSubmission).toHaveBeenCalledWith('attempt-1', { requestId: 'req-1', consent: true, gradingMode: 'EXAMINER' })
+    expect(api.createSpeakingSubmission).not.toHaveBeenCalled()
+    expect(api.sendSpeakingToExaminer).toHaveBeenCalledWith('sub-1', 'examiner-1')
+    expect(api.completeSpeakingSubmission).not.toHaveBeenCalled()
+  })
+
+  it('for a lesson practice attempt graded by the AI sends no grading mode and completes it', async () => {
+    api.createLessonSpeakingSubmission.mockResolvedValue(submission(slot('a')))
+
+    await sendSpeakingSubmission({
+      requestId: 'req-1', attemptId: 'attempt-1', recordings: [recording('a')], maxRecordingBytes: FIVE_MB, gradingMode: 'AI',
+    })
+
+    expect(api.createLessonSpeakingSubmission).toHaveBeenCalledWith('attempt-1', { requestId: 'req-1', consent: true })
+    expect(api.completeSpeakingSubmission).toHaveBeenCalledWith('sub-1')
   })
 
   it('does not hand an examiner submission over when no examiner was chosen', async () => {

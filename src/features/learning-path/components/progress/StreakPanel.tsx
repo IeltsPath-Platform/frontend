@@ -53,8 +53,8 @@ export function StreakPanel({ streak, onChanged, compact = false, flameTier = 0 
       )}
       {error ? <p className="lp-error" role="alert">{error}</p> : null}
 
-      {compact ? <details className="achievement-streak-rules"><summary>Cách giữ chuỗi & phần thưởng</summary><p className="lp-hint">Mỗi 7 ngày liên tiếp được +100 XP và +10 điểm; đạt 30 ngày được thêm +500 XP. Đóng băng liên tiếp giá tăng dần (10, 20, 30… điểm), tối đa 5 ngày liên tiếp.</p></details> : <p className="lp-hint">
-        Mỗi 7 ngày liên tiếp được +100 XP và +10 điểm; đạt 30 ngày được thêm +500 XP. Đóng băng liên tiếp giá tăng dần
+      {compact ? <details className="achievement-streak-rules"><summary>Cách giữ chuỗi & phần thưởng</summary><p className="lp-hint">Mỗi 7 ngày liên tiếp được +100 XP; đạt 30 ngày được thêm +500 XP. Đóng băng liên tiếp giá tăng dần (10, 20, 30… điểm), tối đa 5 ngày liên tiếp.</p></details> : <p className="lp-hint">
+        Mỗi 7 ngày liên tiếp được +100 XP; đạt 30 ngày được thêm +500 XP. Đóng băng liên tiếp giá tăng dần
         (10, 20, 30… điểm), tối đa 5 ngày liên tiếp.
       </p>}
     </div>

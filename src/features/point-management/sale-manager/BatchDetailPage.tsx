@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useToast } from '@/components/toast/toastContext'
 import { useAdminSearch } from '@/features/admin/adminSearch'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { managerApi, loadProducts } from '../api/pointApi'
 import { managerStatusOf, unusedCount } from '../data/selectors'
@@ -62,8 +64,8 @@ export function BatchDetailPage() {
   const [selected, setSelected] = useState<ReadonlyMap<string, KeyDto>>(new Map())
   const [dialog, setDialog] = useState<DialogName | null>(() => (searchParams.get('allocate') === '1' ? 'allocate' : null))
   const [detail, setDetail] = useState<KeyDto | null>(null)
-  const [notice, setNotice] = useState('')
-  const [actionError, setActionError] = useState('')
+  const { toast } = useToast()
+  const notifyError = useAdminErrorToast()
   const scope = `${filter}|${query}`
   const [pageNumber, setPageNumber] = usePage(scope)
   const keys = useAdminResource(`point-keys:${code}:${scope}:${pageNumber}`, (signal) => managerApi.batchKeys(code, {
@@ -101,24 +103,22 @@ export function BatchDetailPage() {
   /** After an action: what changed, what was left alone, then the batch and its keys read again from the server. */
   function done(message: string) {
     setSelected(new Map())
-    setActionError('')
-    setNotice(message)
+    toast({ title: 'Thành công', description: message, tone: 'success' })
     batch.refresh()
     keys.refresh()
   }
 
-  /** A refused action throws out to its dialog, which shows the server's sentence where the person is looking. */
+  /** A refused action throws out to its dialog, which stays open and reports the server's sentence. */
   async function run(action: () => Promise<string>) {
     done(await action())
     setDialog(null)
   }
 
   async function exportCsv() {
-    setActionError('')
     try {
       saveBlob(`${code}.csv`, await managerApi.exportBatch(code))
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : 'Chưa xuất được file. Vui lòng thử lại.')
+      notifyError(cause instanceof Error ? cause.message : 'Chưa xuất được file. Vui lòng thử lại.')
     }
   }
 
@@ -160,9 +160,6 @@ export function BatchDetailPage() {
                 <button className="adm-btn" disabled={unused === 0} onClick={() => setDialog('revoke-unused')} type="button">Thu hồi key chưa dùng…</button>
               </div>
             </section>
-
-            {notice ? <p className="pm-alert" role="status">{notice}</p> : null}
-            {actionError ? <p className="adm-field__error" role="alert">{actionError}</p> : null}
 
             <section aria-label="Tình trạng của đợt" className="adm-card">
               <h2>Tình trạng của {formatNumber(item.quantity)} key</h2>
@@ -252,7 +249,7 @@ export function BatchDetailPage() {
                       onClick={() => void run(async () => {
                         const result = await managerApi.withdraw(selectedKeys.filter((key) => key.saleId !== null).map((key) => key.id))
                         return `Đã rút ${formatNumber(result.changed)} key về kho; bỏ qua ${formatNumber(result.skipped)} key đã cấp cho học viên.`
-                      }).catch((cause: unknown) => setActionError(cause instanceof Error ? cause.message : 'Chưa rút được key. Vui lòng thử lại.'))}
+                      }).catch((cause: unknown) => notifyError(cause instanceof Error ? cause.message : 'Chưa rút được key. Vui lòng thử lại.'))}
                       type="button"
                     >
                       Rút về kho

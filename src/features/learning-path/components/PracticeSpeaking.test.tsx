@@ -11,7 +11,28 @@ const wallet = vi.hoisted(() => ({ checkAccess: vi.fn() }))
 const sender = vi.hoisted(() => ({ send: vi.fn() }))
 const api = vi.hoisted(() => ({ getSpeakingTerms: vi.fn(), getSpeakingSubmission: vi.fn(), settleSpeakingSubmission: vi.fn() }))
 
+const examiner = vi.hoisted(() => ({ review: { status: 'PENDING' } as { status: string } }))
+
 vi.mock('@/features/practice/speaking/speakingPracticeApi', () => api)
+// Picking a teacher loads the teachers' list: a stand-in keeps the consent and hands over one teacher.
+vi.mock('@/features/practice/writing/ExaminerPickDialog', () => ({
+  ExaminerPickDialog: ({ consent, onSend }: { consent: { label: string; checked: boolean; onChange: (checked: boolean) => void }; onSend: (examinerId: string) => void }) => (
+    <div role="dialog">
+      <label><input checked={consent.checked} onChange={(event) => consent.onChange(event.target.checked)} type="checkbox" />{consent.label}</label>
+      <button onClick={() => onSend('examiner-1')} type="button">Gửi cho giáo viên</button>
+    </div>
+  ),
+}))
+// The teacher's page reads the review itself; a stand-in reports the one the test sets.
+vi.mock('@/features/practice/speaking/SpeakingExaminerResult', async () => {
+  const { useEffect } = await import('react')
+  return {
+    SpeakingExaminerResult: ({ onReview }: { onReview?: (review: { status: string }) => void }) => {
+      useEffect(() => { onReview?.(examiner.review) }, [onReview])
+      return <p>Giáo viên: {examiner.review.status}</p>
+    },
+  }
+})
 vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
   ReportAiResult: ({ subjectType, subjectId, gradedAt }: { subjectType: string; subjectId: string; gradedAt?: string | null }) => (
     <button data-graded-at={gradedAt ?? undefined} type="button">Báo cáo {subjectType} {subjectId}</button>
@@ -71,13 +92,14 @@ describe('the recorded answer of a lesson practice set', () => {
     expect(screen.getByText('Ghi âm câu trả lời trước khi gửi chấm.')).toBeInTheDocument()
   })
 
-  it('asks to confirm, sends the recording to the attempt, then follows the grading in place', async () => {
+  it('asks who grades, then confirms, sends the recording to the attempt, then follows the grading in place', async () => {
     sender.send.mockResolvedValue({ id: 'sub-1' })
     api.getSpeakingSubmission.mockResolvedValue({ id: 'sub-1', status: 'GRADING' })
     show()
     await userEvent.click(screen.getByRole('button', { name: 'Ghi thử' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Gửi chấm bài nói' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Chấm bằng AI/ }))
     await screen.findByRole('checkbox')
     const confirm = screen.getByRole('dialog')
     await userEvent.click(within(confirm).getByRole('checkbox'))
@@ -87,6 +109,7 @@ describe('the recorded answer of a lesson practice set', () => {
     expect(await screen.findByText('Đang chờ: GRADING')).toBeInTheDocument()
     const input = sender.send.mock.calls[0][0]
     expect(input.attemptId).toBe('attempt-1')
+    expect(input.gradingMode).toBe('AI')
     expect(input.packageVersionId).toBeUndefined()
     expect(input.recordings.map((entry: { questionVersionId: string; label: string }) => [entry.questionVersionId, entry.label]))
       .toEqual([['q1', 'Câu 1']])
@@ -170,6 +193,84 @@ describe('the recorded answer of a lesson practice set', () => {
     expect(screen.getByRole('button', { name: 'Ghi thử' })).toBeInTheDocument()
     expect(api.getSpeakingSubmission).not.toHaveBeenCalled()
     expect(screen.queryByText(/Đang chờ/)).not.toBeInTheDocument()
+  })
+
+  describe('graded by a teacher', () => {
+    const waiting = { id: 'sub-1', status: 'AWAITING_EXAMINER' }
+    const examinerItem = () => item({ latest: { id: 'sub-1', status: 'AWAITING_EXAMINER', overallBand: null, passed: null } })
+
+    it('sends the recording to the chosen teacher for the attempt and waits for the result', async () => {
+      wallet.checkAccess.mockResolvedValue({ balance: 0, subscription: { status: 'ACTIVE', endsAt: '2099-01-01T00:00:00Z', remainingCredits: 2 } })
+      sender.send.mockResolvedValue({ id: 'sub-1' })
+      api.getSpeakingSubmission.mockResolvedValue(waiting)
+      examiner.review = { status: 'PENDING' }
+      show()
+      await userEvent.click(screen.getByRole('button', { name: 'Ghi thử' }))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Gửi chấm bài nói' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Chọn giáo viên' }))
+      await userEvent.click(await screen.findByRole('checkbox'))
+      await userEvent.click(await screen.findByRole('button', { name: 'Gửi cho giáo viên' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+
+      expect(await screen.findByText('Giáo viên: PENDING')).toBeInTheDocument()
+      expect(sender.send.mock.calls[0][0]).toMatchObject({ attemptId: 'attempt-1', gradingMode: 'EXAMINER' })
+    })
+
+    it('does not hand the set in while the teacher has not finished', async () => {
+      api.getSpeakingSubmission.mockResolvedValue(waiting)
+      examiner.review = { status: 'PENDING' }
+      const { onFinish } = show({ recorded: [examinerItem()] })
+
+      expect(await screen.findByText('Giáo viên: PENDING')).toBeInTheDocument()
+      expect(onFinish).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Ghi âm lại' })).not.toBeInTheDocument()
+    })
+
+    it('hands the set in by itself once the teacher is done', async () => {
+      api.getSpeakingSubmission.mockResolvedValue(waiting)
+      examiner.review = { status: 'DONE' }
+      const { onFinish } = show({ recorded: [examinerItem()] })
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1))
+    })
+
+    it('tries again by itself when the teacher grade is not kept yet, and shows the reason when it still cannot', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        api.getSpeakingSubmission.mockResolvedValue(waiting)
+        examiner.review = { status: 'DONE' }
+        const { onFinish } = show({ recorded: [examinerItem()] })
+        onFinish.mockRejectedValueOnce(new HttpError(409, 'Wait', { code: 'SPEAKING_NOT_GRADED' }, 'SPEAKING_NOT_GRADED'))
+
+        await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1))
+        await vi.advanceTimersByTimeAsync(4_100)
+
+        await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(2))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('lets the learner record again when the request was cancelled', async () => {
+      api.getSpeakingSubmission.mockResolvedValue(waiting)
+      examiner.review = { status: 'CANCELLED' }
+      const { onFinish } = show({ recorded: [examinerItem()] })
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Ghi âm lại' }))
+
+      expect(onFinish).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Gửi chấm bài nói' })).toBeDisabled()
+    })
+
+    it('shows the done message once the set was handed in', async () => {
+      api.getSpeakingSubmission.mockResolvedValue(waiting)
+      examiner.review = { status: 'DONE' }
+      show({ finished: true, done: <p>Bài nói đạt.</p>, recorded: [examinerItem()] })
+
+      expect(await screen.findByText('Bài nói đạt.')).toBeInTheDocument()
+    })
   })
 
   it('shows the done message instead of the finish button once the set was handed in', async () => {

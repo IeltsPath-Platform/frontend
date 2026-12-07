@@ -29,8 +29,8 @@ function JobCard({ entry, reason }: { entry: GradingEntry; reason: AttentionReas
       <span aria-hidden="true" className="ex-attn__icon"><Icon size={20} /></span>
       <div className="ex-attn__body">
         <p className="ex-attn__title">
-          <strong>Writing · {taskLabel(entry.task)}</strong>
-          <span className="adm-badge adm-badge--muted">{sourceLabel(entry)}</span>
+          <strong>{entry.skill === 'SPEAKING' ? 'Speaking' : `Writing · ${taskLabel(entry.task)}`}</strong>
+          <span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: entry.attemptType, source: entry.source, skill: entry.skill })}</span>
           {reason ? <span className={`ex-attn__tag ex-attn__tag--${reason.toLowerCase().replace('_', '-')}`}>{REASON_LABEL[reason]}</span> : null}
         </p>
         <p className="ex-attn__why">{reason ? whyText({ entry, reason }) : `Chờ chấm · ${deadlineText(entry).toLowerCase()}.`}</p>
@@ -48,7 +48,8 @@ function Todo({ open }: { open: AdminResource<Awaited<ReturnType<typeof listMyOp
   return (
     <Block resource={open} title="Việc cần làm ngay" to={QUEUE_PATH} toLabel="Xem toàn bộ hàng đợi">
       {({ entries }) => {
-        const writing = entries.filter((entry) => entry.skill === 'WRITING')
+        // Writing and Speaking jobs both wait for this examiner, so both are counted.
+        const writing = entries
         const urgent = needsAttention(writing).slice(0, ATTENTION_LIMIT)
         const next = urgent.length === 0 ? viewQueue(writing.filter(canGradeHere), { tab: 'ALL', source: '', search: '', sort: 'DUE_FIRST' })[0] : undefined
         if (writing.length === 0) return <AdminEmpty title="Chưa có bài nào chờ bạn chấm">Khi học viên chọn bạn chấm bài, bài sẽ xuất hiện ở đây.</AdminEmpty>

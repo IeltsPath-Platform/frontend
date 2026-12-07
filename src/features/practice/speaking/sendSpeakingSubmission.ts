@@ -78,7 +78,9 @@ export async function sendSpeakingSubmission(input: {
   }
 
   let submission = input.attemptId
-    ? await createLessonSpeakingSubmission(input.attemptId, { requestId: input.requestId, consent: true })
+    ? await createLessonSpeakingSubmission(input.attemptId, {
+      requestId: input.requestId, consent: true, ...(input.gradingMode === 'EXAMINER' ? { gradingMode: 'EXAMINER' as const } : {}),
+    })
     : await createSpeakingSubmission({
       requestId: input.requestId, packageVersionId: input.packageVersionId ?? '', partSectionIds: input.partSectionIds ?? [],
       consent: true, ...(input.gradingMode === 'EXAMINER' ? { gradingMode: 'EXAMINER' as const } : {}),

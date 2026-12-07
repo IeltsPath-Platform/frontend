@@ -799,6 +799,7 @@ export function mapReviewDetail(dto: ReviewDetailDto, topicId: string): ReviewDe
     diagnosticSessionId: dto.diagnosticSessionId ?? null,
     waitingOnReviewIds: dto.waitingOnReviewIds ?? [],
     theoryScope: dto.theoryScope ?? null,
+    skill: dto.skill ?? null,
     ...(dto.writing ? { writing: mapReviewWriting(dto.writing) } : {}),
   }
 }

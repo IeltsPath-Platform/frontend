@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, CheckCircle2, Hourglass, Mic, ThumbsUp, Ticket, TrendingUp, UserRound, Wrench } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Hourglass, ThumbsUp, Ticket, TrendingUp, UserRound, Wrench } from 'lucide-react'
 import { getExaminer } from '../writing/examinerApi'
 import type { Examiner, HumanReview } from '../writing/examinerApi'
 import { ExaminerAvatar } from '../writing/ExaminerList'
@@ -20,8 +19,6 @@ import './speaking-examiner-result.css'
 
 /** Time between checks while the teacher has not finished. */
 const POLL_MS = 60_000
-const CATALOG_PATH = '/practice-tests?skill=speaking'
-const REVIEWS_PATH = '/submission-history?tab=practice&skill=speaking'
 
 const CRITERION_NAMES: Record<string, string> = {
   FC: 'Fluency & Coherence',
@@ -198,8 +195,13 @@ function Details({ submission, job }: { submission: SpeakingSubmission; job: MyG
   )
 }
 
-export function SpeakingExaminerResult({ submission }: { submission: SpeakingSubmission }) {
+/**
+ * {@code onReview} hears each reading of the review (keep it stable, such as a `useCallback`): a lesson's practice page hands
+ * the set in once the teacher is done, and offers a new answer when the request was cancelled.
+ */
+export function SpeakingExaminerResult({ submission, onReview }: { submission: SpeakingSubmission; onReview?: (review: HumanReview) => void }) {
   const { review, examiner, job, error } = useSpeakingExaminerReview(submission.id)
+  useEffect(() => { if (review) onReview?.(review) }, [review, onReview])
 
   if (!review) {
     return error
@@ -237,10 +239,6 @@ export function SpeakingExaminerResult({ submission }: { submission: SpeakingSub
           <ul className="sx-tips">
             {WHILE_WAITING.map((tip) => <li key={tip}><Check aria-hidden="true" size={16} />{tip}</li>)}
           </ul>
-          <div className="sx-actions">
-            <Link className="sx-btn sx-btn--primary" to={CATALOG_PATH}><Mic aria-hidden="true" size={16} />Luyện thêm Speaking</Link>
-            <Link className="sx-btn" to={REVIEWS_PATH}>Xem lịch sử bài Speaking</Link>
-          </div>
         </section>
       </div>
     )
@@ -316,11 +314,6 @@ export function SpeakingExaminerResult({ submission }: { submission: SpeakingSub
           {paragraphs.map((text) => isHeading(text) ? <h4 key={text}>{text}</h4> : <p key={text}>{text}</p>)}
         </section>
       )}
-
-      <div className="sx-actions">
-        <Link className="sx-btn sx-btn--primary" to={CATALOG_PATH}><Mic aria-hidden="true" size={16} />Luyện thêm Speaking</Link>
-        <Link className="sx-btn" to={REVIEWS_PATH}>Xem lịch sử bài Speaking</Link>
-      </div>
     </div>
   )
 }

@@ -18,6 +18,7 @@ import { WritingWorkspacePage } from '@/features/practice/writing/WritingWorkspa
 import { WritingResultPage } from '@/features/practice/writing/WritingResultPage'
 import { ExaminerReviewsPage } from '@/features/practice/writing/ExaminerReviewsPage'
 import { SubmissionHistoryPage } from '@/features/practice/history/SubmissionHistoryPage'
+import { PointHistoryPage } from '@/features/points/PointHistoryPage'
 import { GradingJobPage } from '@/features/practice/writing/GradingJobPage'
 import { SpeakingReviewPage } from '@/features/practice/speaking/SpeakingReviewPage'
 import { SpeakingSubmissionResultPage } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
@@ -123,6 +124,7 @@ function AppContent() {
       <Route path="/account/delete" element={<LearnerOrGuest><AccountDeletionPage /></LearnerOrGuest>} />
       <Route path="/account/deleted" element={<LearnerOrGuest><AccountDeletedPage /></LearnerOrGuest>} />
       <Route path="/overview" element={<RequireLearner><OverviewPage /></RequireLearner>} />
+      <Route path="/points" element={<RequireLearner><PointHistoryPage /></RequireLearner>} />
       <Route path="/community" element={<RequireLearner><CommunityPage /></RequireLearner>} />
       <Route path="/community/blocked" element={<RequireLearner><BlockedUsersPage /></RequireLearner>} />
       <Route path="/notifications/preferences" element={<RequireAuth><NotificationPreferencesPage /></RequireAuth>} />

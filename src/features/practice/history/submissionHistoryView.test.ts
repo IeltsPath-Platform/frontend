@@ -62,7 +62,7 @@ describe('a line of the course history', () => {
     const waiting = courseRow(item({ kind: 'WRITING', id: id(2), task: 'TASK_1', status: 'AWAITING_EXAMINER', band: null }))
 
     expect(graded.mark).toEqual({ label: 'Band', value: '6.5' })
-    expect(graded.meta).toBe('Task 2 · Writing trong bài học')
+    expect(graded.meta).toBe('Task 2 · Bài viết trong bài học')
     expect(graded.facts).toContain('Lần 2')
     expect(graded.href).toBe(`/practice/writing/submissions/${id(1)}/result`)
     expect(waiting.mark).toBeNull()
@@ -75,8 +75,9 @@ describe('a line of the course history', () => {
     const graded = courseRow(item({ kind: 'SPEAKING', band: 6, status: 'GRADED', lessonId: id(10), topicId: id(20) }), names)
     const queued = courseRow(item({ kind: 'SPEAKING', status: 'QUEUED' }))
 
-    expect(graded.title).toBe('Speaking trong chủ đề “Chủ đề Tenses”')
-    expect(queued.title).toBe('Bài Speaking trong bài học')
+    expect(graded.title).toBe('Bài nói trong chủ đề “Chủ đề Tenses”')
+    expect(graded.meta).toBe('Bài nói trong bài học')
+    expect(queued.title).toBe('Bài nói trong bài học')
     expect(graded.mark).toEqual({ label: 'Band', value: '6.0' })
     expect(graded.href).toBe(`/practice/speaking/submissions/${id(1)}/result`)
     expect(queued.status).toBe('Đang chấm')
