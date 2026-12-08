@@ -79,6 +79,9 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Past the suggested time of a practice essay: writing may go on, the clock only says by how much it went over. */
+.rw-timer.is-over { background: #c2410c; }
+
 .rw-settings { position: relative; justify-self: end; }
 
 .rw-settings-button {

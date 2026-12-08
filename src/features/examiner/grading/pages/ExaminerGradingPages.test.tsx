@@ -444,10 +444,11 @@ describe('SpeakingGradingPage', () => {
     jobId, attemptId: null, attemptItemId: null, prompt: 'Part 1: Hometown', essay: null, task: null, rubric: null, source: 'PRACTICE', skill: 'SPEAKING',
     recordings: [{ index: 0, partNo: 1, questionNo: 1, question: 'Do you work or study?', durationMs: 12000 }], ...overrides,
   })
-  function speakingServer({ draft = null as unknown, complete = () => json(null, 204) }: { draft?: unknown; complete?: () => Response } = {}) {
+  /** A lesson's answer by default: only it has the list of errors heard, free practice of the four skills does not. */
+  function speakingServer({ draft = null as unknown, complete = () => json(null, 204), source = 'LESSON' }: { draft?: unknown; complete?: () => Response; source?: string } = {}) {
     backend(({ path, method }) => {
       if (path.endsWith('/claim')) return json(entry({ status: 'PROCESSING', skill: 'SPEAKING' }))
-      if (path.endsWith('/essay')) return json(speakingJob())
+      if (path.endsWith('/essay')) return json(speakingJob({ source }))
       if (path.endsWith('/draft') && method === 'GET') return draft ? json({ payload: draft, savedAt: '2026-12-02T09:00:00Z' }) : json(null, 204)
       if (path.endsWith('/draft')) return json(null, 204)
       if (path.endsWith('/recordings/0/url')) return json({ url: 'https://signed.example/a.wav', expiresInSeconds: 900 })
@@ -652,6 +653,22 @@ describe('SpeakingGradingPage', () => {
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
     expect(posted().errorCodes).toEqual(['SPK_TENSE_ERROR', 'SPK_WORD_CHOICE'])
     expect(posted().annotations).toEqual([])
+  })
+
+  it('has no list of errors heard for free practice of the four skills, and sends none', async () => {
+    speakingServer({ source: 'PRACTICE' })
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+
+    expect(screen.queryByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })).not.toBeInTheDocument()
+
+    await gradeFourCriteria()
+    writeSummary()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
+    expect(posted().errorCodes).toEqual([])
   })
 
   it('keeps the chosen codes in the draft and brings back only those still offered', async () => {

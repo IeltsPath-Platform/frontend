@@ -177,6 +177,23 @@ describe('useAudioRecorder', () => {
     expect(result.current.silent).toBe(true)
   })
 
+  it('does not call a take silent when the level meter never ran', async () => {
+    // The first take after the microphone prompt: the context starts suspended and measures nothing.
+    class SuspendedContext extends FakeAudioContext {
+      state = 'suspended'
+      resume() { return Promise.resolve() }
+    }
+    vi.stubGlobal('AudioContext', SuspendedContext)
+    loudness = 0
+    const { result } = renderHook(() => useAudioRecorder())
+    await act(async () => { await result.current.startRecording() })
+
+    act(() => { void result.current.stopRecording() })
+
+    expect(result.current.status).toBe('recorded')
+    expect(result.current.silent).toBe(false)
+  })
+
   it('hands every finished recording to the caller so it can be kept', async () => {
     const onSaved = vi.fn()
     const { result } = renderHook(() => useAudioRecorder({ onSaved }))

@@ -70,8 +70,11 @@ export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finishe
           <h2 className="lp-rec__prompt">{item.prompt}</h2>
           {submissionId ? null : (
             <SpeakingRecorder
+              // The time the question gives is the time the answer has: 3-2-1, then the clock runs down and the recording stops at zero.
+              answerSeconds={item.durationSeconds || undefined}
+              timeUpNext="bạn có thể nghe lại hoặc gửi chấm bài nói."
               meta={item.durationSeconds ? (
-                <p className="lp-rec__meta"><Clock aria-hidden="true" size={14} /> Nói khoảng {item.durationSeconds} giây</p>
+                <p className="lp-rec__meta"><Clock aria-hidden="true" size={14} /> Nói tối đa {item.durationSeconds} giây</p>
               ) : null}
               onSaved={(recording) => setRecordings((current) => ({ ...current, [item.id]: recording }))}
               saved={recordings[item.id] ?? null}

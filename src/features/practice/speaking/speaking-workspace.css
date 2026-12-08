@@ -68,8 +68,6 @@
 .sq-voice-auto[aria-checked=true] .sq-voice-track i { transform: translateX(.85rem); }
 .sq-voice-note { flex-basis: 100%; margin: 0; color: var(--site-text-muted); font-size: .8rem; line-height: 1.45; }
 
-.sq-hint { display: flex; align-items: flex-start; gap: .55rem; margin: 0 0 .5rem; padding: .55rem .75rem; border-radius: .7rem; background: color-mix(in srgb, var(--site-blue) 7%, var(--workspace-surface)); color: var(--site-text-muted); font-size: .84rem; line-height: 1.45; }
-.sq-hint svg { flex: none; margin-block-start: .15rem; color: var(--site-blue); }
 
 .sq-points-title { margin: .1rem 0 .45rem; color: var(--site-text-dark); font-weight: 700; }
 .sq-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .4rem; margin: 0 0 .75rem; padding: 0; list-style: none; counter-reset: point; }
@@ -101,6 +99,10 @@
 .sr-timer { display: grid; justify-items: center; gap: .2rem; }
 .sr-time { color: var(--site-text-dark); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(2rem, 3.4vw, 2.5rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .sr-time-label { color: var(--site-text-muted); font-size: .78rem; }
+/* The 3-2-1 before recording starts, and the last seconds of the answer. */
+.sr-timer.is-counting .sr-time { color: var(--site-blue); font-size: clamp(2.6rem, 4.4vw, 3.2rem); }
+.sr-timer.is-low .sr-time { color: var(--destructive); }
+.sr-timeup { margin: 0; padding: .6rem .85rem; border: 1px solid var(--site-orange); border-radius: .7rem; background: color-mix(in srgb, var(--site-orange) 9%, var(--workspace-surface)); color: var(--site-text-dark); font-size: .88rem; font-weight: 600; line-height: 1.45; text-align: center; }
 
 .sr-control { position: relative; display: grid; justify-items: center; gap: .45rem; }
 
@@ -150,9 +152,6 @@
 }
 
 /* The time left in the part, in the bar above the stage; it warms up in the last 30 seconds and turns red when over. */
-.sp-clock { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .8rem; border: 1px solid var(--classroom-border); border-radius: 999px; background: var(--workspace-surface); color: var(--site-text-dark); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.sp-clock.is-low { border-color: var(--site-orange); color: var(--site-orange); }
-.sp-clock.is-over { border-color: var(--destructive); background: color-mix(in srgb, var(--destructive) 8%, var(--workspace-surface)); color: var(--destructive); }
 .sp-over { grid-column: 1 / -1; margin: 0; padding: .7rem 1rem; border: 1px solid var(--destructive); border-radius: .7rem; background: color-mix(in srgb, var(--destructive) 7%, var(--workspace-surface)); color: var(--destructive); font-size: .9rem; font-weight: 600; }
 
 /* A shorter bar above the stage keeps the whole card on screen. */

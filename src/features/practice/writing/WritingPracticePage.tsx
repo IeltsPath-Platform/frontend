@@ -54,6 +54,9 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
   const draft = useRef({ texts, seconds })
   const sample = task.sampleAnswer?.trim() ? sampleParts(task.sampleAnswer, sections.length) : null
   const words = countWords(text)
+  // The time is a suggestion in practice: the clock counts down to it and then says how far over it the learner is.
+  const limit = task.timeLimitSeconds || null
+  const overTime = limit !== null && seconds > limit
   const minWords = task.minWords ?? (task.task === 'TASK_2' ? 250 : 150)
   const grade = useGradeFlow({
     task, mode: 'practice', draftKey, essay: text, seconds, label: 'Luyện tập',
@@ -76,7 +79,10 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
   function change(index: number, value: string) {
     if (showSample) return
     setSaved(false)
-    setTexts((previous) => previous.map((part, partIndex) => (partIndex === index ? value : part)))
+    const next = texts.map((part, partIndex) => (partIndex === index ? value : part))
+    setTexts(next)
+    // Kept at once, not on the next tick of the timer: leaving right after an edit, a deletion included, must not undo it.
+    saveDraft(draftKey, { texts: next, seconds: draft.current.seconds })
   }
 
   function saveNow() {
@@ -95,9 +101,9 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
     <div className={`rw-root lp-tokens ww-root${eyeComfort ? ' rw-eye-comfort' : ''} rw-text-${fontSize}`}>
       {practiceSessionId && <StudyActivityTracker sourceType="WRITING" sourceId={practiceSessionId} enabled />}
       <WritingTopBar exitTo={CATALOG_PATH} eyeComfort={eyeComfort} onToggleEyeComfort={setEyeComfort} fontSize={fontSize} onChangeFontSize={setFontSize}>
-        <p className="rw-timer" role="timer" aria-label="Thời gian đã viết">
+        <p className={`rw-timer${overTime ? ' is-over' : ''}`} role="timer" aria-label={limit === null ? 'Thời gian đã viết' : overTime ? 'Thời gian đã quá' : 'Thời gian còn lại'}>
           <Clock3 size={14} aria-hidden="true" />
-          {formatClock(seconds)}{task.timeLimitSeconds ? ` / ${formatClock(task.timeLimitSeconds)}` : ''}
+          {limit === null ? formatClock(seconds) : overTime ? `Quá ${formatClock(seconds - limit)}` : `Còn ${formatClock(limit - seconds)}`}
         </p>
       </WritingTopBar>
       {grade.pendingNotice}

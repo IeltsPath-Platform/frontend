@@ -31,6 +31,15 @@ describe('parseSpeakingResult', () => {
     expect(withoutCodes('Không có mã nào')).toBe('Không có mã nào')
   })
 
+  it('knows speech that was not English from the reason of a band limit, not from its wording', () => {
+    const limit = (reason: string) => ({ reason, cap: 2, message: 'Bài nói có đoạn không phải tiếng Anh nên band bị giới hạn.' })
+
+    expect(parseSpeakingResult({ bandLimits: [limit('TOO_SHORT'), limit('NOT_ENGLISH')] }).notEnglish).toBe(true)
+    expect(parseSpeakingResult({ bandLimits: [limit('TOO_SHORT'), limit('OFF_TOPIC')] }).notEnglish).toBe(false)
+    expect(parseSpeakingResult({ bandLimits: [] }).notEnglish).toBe(false)
+    expect(parseSpeakingResult({}).notEnglish).toBe(false)
+  })
+
   it('tolerates a missing result altogether', () => {
     expect(parseSpeakingResult(null).criteria).toEqual([])
     expect(parseSpeakingResult(undefined).transcripts).toEqual([])

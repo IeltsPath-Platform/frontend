@@ -64,6 +64,12 @@ export function WritingExamPage({ task }: { task: WritingTask }) {
     grade.start()
   }, [timeUp, words, draftKey, text, seconds, grade])
 
+  // Kept at once, not on the next tick of the timer: leaving right after an edit, a deletion included, must not undo it.
+  function changeText(value: string) {
+    setText(value)
+    saveDraft(draftKey, { texts: [value], seconds: draft.current.seconds })
+  }
+
   function finish() {
     saveDraft(draftKey, { texts: [text], seconds })
     grade.start()
@@ -98,7 +104,7 @@ export function WritingExamPage({ task }: { task: WritingTask }) {
         <ReadingSplitHandle value={split} onChange={setSplit} label="Kéo để đổi độ rộng đề bài và ô viết" />
 
         <section className="ww-exam-answer" aria-label="Bài viết của bạn">
-          <textarea value={text} readOnly={timeUp} aria-label="Bài viết của bạn" spellCheck={false} onChange={(event) => setText(event.target.value)} />
+          <textarea value={text} readOnly={timeUp} aria-label="Bài viết của bạn" spellCheck={false} onChange={(event) => changeText(event.target.value)} />
           <p className="ww-exam-words" aria-live="polite">Words: {words}</p>
           {timeUp && <p className="ww-exam-timeup" role="status">Hết giờ. Bài viết đã được khóa.</p>}
         </section>

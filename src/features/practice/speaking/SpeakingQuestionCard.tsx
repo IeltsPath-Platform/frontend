@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Check, ChevronLeft, ChevronRight, Info, Square, Volume2 } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Square, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SpokenPrompt } from '../hooks/useSpokenPrompt'
 import { parseCueCard } from './speakingCue'
@@ -59,7 +59,6 @@ export function SpeakingQuestionCard({ task, question, index, total, voice, next
             {voice.blocked && <p role="status" className="sq-voice-note">Trình duyệt đang chặn âm thanh tự phát. Bấm “Nghe câu hỏi” để nghe.</p>}
           </div>
         )}
-        {task.instructions && <p className="sq-hint"><Info aria-hidden="true" size={16} /><span>{task.instructions}</span></p>}
       </div>
 
       {/* The last question of the last part ends the test: "Hoàn thành" opens the review before anything is sent. */}

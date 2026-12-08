@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { ArrowLeft, Radio, Timer } from 'lucide-react'
+import { ArrowLeft, Radio } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { useSpokenPrompt } from '../hooks/useSpokenPrompt'
-import { formatDuration } from '../lib/time'
 import { SpeakingQuestionCard } from '../speaking/SpeakingQuestionCard'
 import { SpeakingRecorder } from '../speaking/SpeakingRecorder'
 import type { SpeakingTask } from '../speaking/speakingApi'
@@ -12,6 +11,13 @@ import { useLeaveWarning } from '../speaking/useLeaveWarning'
 import { usePartClock } from '../speaking/usePartClock'
 import '../skill-workspaces.css'
 import '../speaking/speaking-workspace.css'
+
+/** How long the learner may speak on each question; the recording stops by itself when it runs out. */
+const ANSWER_SECONDS = 60
+/** Part 2 is the long turn: two minutes on the cue card. */
+const LONG_TURN_SECONDS = 120
+
+const answerSeconds = (partNo: number | null) => (partNo === 2 ? LONG_TURN_SECONDS : ANSWER_SECONDS)
 
 interface SpeakingPageProps {
   task: SpeakingTask
@@ -29,7 +35,7 @@ interface SpeakingPageProps {
 /**
  * One part of a Speaking test: the questions come from the library, the learner records an answer to each. Recordings are
  * kept for the whole test, so going back to a question, or on to another part, does not lose them. The part has a time,
- * a question does not: when the part's time is over the learner can only move on.
+ * and each answer has its own (60 seconds, 120 in part 2): when the part's time is over the learner can only move on.
  */
 export function SpeakingPage({ task, onExit, onFinish, nextPartPath = null, initialIndex = 0, timed = true }: SpeakingPageProps) {
   const clock = usePartClock(task.timeLimitSeconds, timed)
@@ -48,12 +54,7 @@ export function SpeakingPage({ task, onExit, onFinish, nextPartPath = null, init
       <header className="skill-page-topbar">
         <button type="button" className="subbar-exit-btn" onClick={onExit}><ArrowLeft aria-hidden="true" size={16} />Thoát</button>
         <div><span className="practice-mode-badge">Speaking</span><strong>{task.title}</strong></div>
-        {clock.remainingSeconds !== null ? (
-          <div className={`sp-clock${clock.expired ? ' is-over' : clock.remainingSeconds <= 30 ? ' is-low' : ''}`} role="timer" aria-label={`Thời gian còn lại của phần này ${formatDuration(clock.remainingSeconds)}`}>
-            <Timer aria-hidden="true" size={17} />
-            <span>{clock.expired ? 'Hết giờ' : formatDuration(clock.remainingSeconds)}</span>
-          </div>
-        ) : <Radio aria-hidden="true" size={21} />}
+        <Radio aria-hidden="true" size={21} />
       </header>
       <main className="speaking-stage">
         {question ? (
@@ -77,6 +78,7 @@ export function SpeakingPage({ task, onExit, onFinish, nextPartPath = null, init
               <SpeakingRecorder
                 key={question.questionVersionId}
                 locked={clock.expired}
+                answerSeconds={answerSeconds(task.partNo)}
                 saved={recordings.get(question.questionVersionId) ?? null}
                 onSaved={(recording) => saveRecording(sessionId, question.questionVersionId, recording)}
                 onStart={voice.stop}

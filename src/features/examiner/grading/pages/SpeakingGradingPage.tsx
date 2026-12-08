@@ -57,6 +57,8 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
   const [errorCodes, setErrorCodes] = useState<string[]>(() => initial.errorCodes.filter((code) => errorTypes.some((type) => type.code === code)))
   const [detail, setDetail] = useState<DetailState>(() => restoreDetail(draft))
   const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null)
+  // The errors heard feed the learner's study record, which only a lesson in a course has: free practice of the four skills has none.
+  const picksErrors = job.source !== 'PRACTICE'
   const [busy, setBusy] = useState<'save' | 'complete' | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +86,7 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
     setBusy('save')
     setError(null)
     try {
-      await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations: [], errorCodes, speakingDetail: buildDetail(detail) })
+      await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations: [], errorCodes: picksErrors ? errorCodes : [], speakingDetail: buildDetail(detail) })
       setSavedAt(new Date().toISOString())
     } catch (reason) {
       setError(adminErrorMessage(reason))
@@ -95,7 +97,7 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
 
   async function complete() {
     if (busy) return
-    const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes, feedback, annotations: [], speakingDetail: buildDetail(detail) })
+    const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: picksErrors ? errorCodes : [], feedback, annotations: [], speakingDetail: buildDetail(detail) })
     if (!body.success) {
       setError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
       setConfirming(false)
@@ -179,7 +181,7 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
             : `(${working.bands.map((value) => value.toFixed(1)).join(' + ')}) ÷ 4 = ${Number(working.mean.toFixed(3))}, làm tròn thành ${working.band.toFixed(1)}.`}
         </p>
       </section>
-      <SpeakingErrorPicker errorTypes={errorTypes} onChange={setErrorCodes} selected={errorCodes} />
+      {picksErrors ? <SpeakingErrorPicker errorTypes={errorTypes} onChange={setErrorCodes} selected={errorCodes} /> : null}
       <section className="adm-card eg-summary">
         <h2>Tổng kết cho học viên</h2>
         <p className="adm-muted">Học viên đọc phần này đầu tiên, nên viết ngắn gọn và cụ thể.</p>
