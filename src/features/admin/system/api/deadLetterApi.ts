@@ -4,6 +4,7 @@ import { apiRequest } from '@/lib/httpClient'
 /** The services that let an administrator replay failed messages, with the path of each one's API. */
 export const DEAD_LETTER_SERVICES = [
   { key: 'access', label: 'Access (gói, điểm)', path: '/api/access/admin/dead-letters' },
+  { key: 'assessment', label: 'Assessment (thi và chấm bài)', path: '/api/assessments/admin/dead-letters' },
   { key: 'learning', label: 'Learning (học và chấm bài)', path: '/api/learning/admin/dead-letters' },
   { key: 'notification', label: 'Notification (thông báo, email)', path: '/api/notifications/admin/dead-letters' },
 ] as const
@@ -12,6 +13,22 @@ export type DeadLetterService = (typeof DEAD_LETTER_SERVICES)[number]
 
 const countsSchema = z.array(z.object({ deadLetterQueue: z.string(), queue: z.string(), messages: z.number() }))
 const replaySchema = z.object({ deadLetterQueue: z.string(), moved: z.number(), remaining: z.number() })
+
+/** Where a failed message came from and why it is parked. The server never sends its content. */
+const messagesSchema = z.array(z.object({
+  messageId: z.string().nullable(),
+  type: z.string().nullable(),
+  routingKey: z.string().nullable(),
+  attempts: z.number(),
+  lastFailedAt: z.string().nullable(),
+  failure: z.string().nullable(),
+}))
+
+export type DeadLetterMessage = z.infer<typeof messagesSchema>[number]
+
+export async function peekDeadLetters(service: DeadLetterService, queue: string) {
+  return messagesSchema.parse(await apiRequest<unknown>(`${service.path}/${encodeURIComponent(queue)}/messages`, { auth: true }))
+}
 
 export async function listDeadLetters(service: DeadLetterService, signal?: AbortSignal) {
   return countsSchema.parse(await apiRequest<unknown>(service.path, { auth: true, signal }))

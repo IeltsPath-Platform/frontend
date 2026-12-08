@@ -6,7 +6,7 @@ import { ServicesPage } from './ServicesPage'
 
 const { fetchServiceSnapshot, fetchActivityStats } = vi.hoisted(() => ({ fetchServiceSnapshot: vi.fn(), fetchActivityStats: vi.fn() }))
 vi.mock('../api/systemAdminApi', () => ({ fetchServiceSnapshot, fetchActivityStats }))
-const deadLetters = vi.hoisted(() => ({ listDeadLetters: vi.fn(), replayDeadLetters: vi.fn() }))
+const deadLetters = vi.hoisted(() => ({ listDeadLetters: vi.fn(), replayDeadLetters: vi.fn(), peekDeadLetters: vi.fn() }))
 vi.mock('../api/deadLetterApi', async (original) => ({ ...(await original<typeof import('../api/deadLetterApi')>()), ...deadLetters }))
 
 const snapshot = {
@@ -87,5 +87,21 @@ describe('ServicesPage', () => {
 
     await waitFor(() => expect(deadLetters.replayDeadLetters).toHaveBeenCalledWith(expect.objectContaining({ key: 'access' }), 'access.points-grant.dlq'))
     expect(await screen.findByText('3 tin đã gửi lại, còn 0 tin.')).toBeInTheDocument()
+  })
+
+  it('shows why the messages of a queue are parked', async () => {
+    fetchServiceSnapshot.mockResolvedValue(snapshot)
+    deadLetters.listDeadLetters.mockImplementation((service: { key: string }) => Promise.resolve(service.key === 'assessment'
+      ? [{ deadLetterQueue: 'assessment.user-deleted.v1.dlq', queue: 'assessment.user-deleted.v1', messages: 1 }]
+      : []))
+    deadLetters.peekDeadLetters.mockResolvedValue([
+      { messageId: 'event-1', type: null, routingKey: 'user.deleted.v1', attempts: 5, lastFailedAt: null, failure: 'contract violation' },
+    ])
+    render(<ServicesPage />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin lỗi assessment.user-deleted.v1.dlq' }))
+
+    expect(await screen.findByText('Mã tin: event-1')).toBeInTheDocument()
+    expect(screen.getByText(/contract violation. Bị từ chối 5 lần/)).toBeInTheDocument()
   })
 })
