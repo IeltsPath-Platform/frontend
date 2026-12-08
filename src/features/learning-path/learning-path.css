@@ -4134,6 +4134,10 @@ a.lp-step__row:hover {
   border-color: #b7e2cd;
   background: linear-gradient(135deg, var(--lp-success-soft), var(--lp-surface) 60%);
 }
+.lp-score.is-pending {
+  border-color: var(--lp-line);
+  background: linear-gradient(135deg, var(--lp-soft), var(--lp-surface) 60%);
+}
 .lp-score__dial {
   --tone: var(--lp-danger);
   display: grid;

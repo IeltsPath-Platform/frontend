@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@/test/render'
+import { act, render, screen, waitFor } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TopicTestResultPage } from './TopicTestResultPage'
+import { ApiError } from '../api/apiError'
 
 const api = vi.hoisted(() => ({ getAttemptResult: vi.fn(), listTopics: vi.fn(), listCourses: vi.fn() }))
 const grades = vi.hoisted(() => vi.fn())
@@ -26,7 +27,7 @@ const result = {
 }
 
 function show(path: string) {
-  render(<MemoryRouter initialEntries={[path]}><Routes>
+  return render(<MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/learn/tests/:attemptId/result" element={<TopicTestResultPage />} />
   </Routes></MemoryRouter>)
 }
@@ -40,6 +41,75 @@ describe('TopicTestResultPage', () => {
     grades.mockResolvedValue({ speaking: null, writing: [
       { attemptItemId: 'item-2', submission: { submissionId: 'item-2', status: 'GRADED', overallBand: 5, essayText: 'Cities grow.' } },
     ] })
+  })
+
+  it('shows a partial result without a percentage or failure and opens the next topic', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, awaitingExaminer: true, percent: 100,
+      items: [{ ...result.items[0] }, { ...result.items[1], correct: null, examinerReview: { status: 'PENDING' } }] })
+    api.listTopics.mockResolvedValue([{ id: 'topic-1', status: 'COMPLETED' }, { id: 'topic-2', status: 'IN_PROGRESS' }])
+    show('/learn/tests/attempt-1/result?topic=topic-1')
+    expect(await screen.findByText('Đã nộp bài, một phần đang chờ giáo viên chấm')).toBeInTheDocument()
+    expect(screen.getByText('Đang chờ giáo viên chấm')).toBeInTheDocument()
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Chưa đạt lần này')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Sang chặng tiếp theo/ })).toHaveAttribute('href', '/learn/topics/topic-2')
+  })
+
+  it('keeps a completed teacher review neutral until the other essays finish', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, awaitingExaminer: true,
+      items: [{ ...result.items[1], correct: null, examinerReview: { status: 'DONE', band: 6.5, criteria: [], feedback: 'Đã chấm.' } }] })
+    show('/learn/tests/attempt-1/result?course=course-1&practice=1')
+    const message = await screen.findByText('Đã có nhận xét, đang chờ đủ điểm bài thi')
+    expect(message.closest('li')).not.toHaveClass('is-wrong')
+    expect(screen.getByText(/Xem nhận xét của giáo viên/)).toBeInTheDocument()
+  })
+
+  it('refreshes a pending result and stops polling once the complete grade arrives', async () => {
+    const interval = vi.spyOn(window, 'setInterval')
+    const clear = vi.spyOn(window, 'clearInterval')
+    try {
+      api.getAttemptResult.mockResolvedValueOnce({ ...result, awaitingExaminer: true, items: [] })
+      const view = show('/learn/tests/attempt-1/result?course=course-1&practice=1')
+      await screen.findByText('Đã nộp bài, một phần đang chờ giáo viên chấm')
+      const poll = interval.mock.calls.find((call) => call[1] === 15_000)?.[0]
+      expect(typeof poll).toBe('function')
+      api.getAttemptResult.mockResolvedValue({ ...result, awaitingExaminer: false })
+      await act(async () => { if (typeof poll === 'function') poll() })
+      expect(await screen.findByText('Đã hoàn thành đề luyện theo mốc')).toBeInTheDocument()
+      expect(clear).toHaveBeenCalled()
+      view.unmount()
+    } finally {
+      interval.mockRestore()
+      clear.mockRestore()
+    }
+  })
+
+  it('shows no zero score when every essay is waiting', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, awaitingExaminer: true, percent: 0, score: 0, maxScore: 0,
+      items: [{ ...result.items[1], correct: null, examinerReview: { status: 'PENDING' } }] })
+    show('/learn/tests/attempt-1/result?course=course-1&practice=1')
+    expect(await screen.findByText('Đã nộp bài, một phần đang chờ giáo viên chấm')).toBeInTheDocument()
+    expect(screen.queryByText(/0%|0\/0/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/câu đã chấm đúng/)).not.toBeInTheDocument()
+  })
+
+  it('shows a waiting page for a course result pending examiner grading', async () => {
+    api.getAttemptResult.mockRejectedValue(new ApiError(404, 'RESULT_PENDING_EXAMINER', 'Bài đang chờ chấm.'))
+    show('/learn/tests/attempt-1/result?course=course-1')
+    expect(await screen.findByRole('heading', { name: 'Bài đã nộp và đang chờ giáo viên chấm' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Về khóa học' })).toHaveAttribute('href', '/learn/courses/course-1')
+    expect(screen.queryByRole('button', { name: /Thử lại/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the teacher criteria and feedback on a course test without the preview grade', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, items: [{ ...result.items[1], examinerReview: {
+      status: 'DONE', band: 6.5, criteria: [{ criterion: 'TR', band: 6, comment: 'Phát triển ví dụ.' }], feedback: 'Lập luận rõ ràng.',
+    } }] })
+    show('/learn/tests/attempt-1/result?course=course-1')
+    expect(await screen.findByText(/Xem nhận xét của giáo viên · band 6.5/)).toBeInTheDocument()
+    expect(screen.getByText('Lập luận rõ ràng.')).toBeInTheDocument()
+    expect(screen.getByText('Phát triển ví dụ.')).toBeInTheDocument()
+    expect(grades).not.toHaveBeenCalled()
   })
 
   it('opens the practice Writing result under the essay question of a topic test', async () => {

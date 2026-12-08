@@ -107,6 +107,8 @@ const CODE_MAP: Record<string, ApiErrorCode> = {
   SKILL_NOT_AVAILABLE: 'SKILL_NOT_AVAILABLE',
   TEST_LOCKED: 'TEST_LOCKED',
   TEST_UNAVAILABLE: 'TEST_UNAVAILABLE',
+  RESULT_PENDING_EXAMINER: 'RESULT_PENDING_EXAMINER',
+  COURSE_TEST_PENDING: 'COURSE_TEST_PENDING',
   PRACTICE_REQUIRED: 'PRACTICE_REQUIRED',
   LESSON_HAS_WRITING: 'LESSON_HAS_WRITING',
   REVIEW_REQUIRED: 'REVIEW_REQUIRED',
@@ -147,12 +149,14 @@ function throwLearningError(error: unknown): never {
       detail?: string
       message?: string
       code?: string
+      details?: { code?: string }
       lessonIds?: string[]
       nextHeartAt?: string
       refillCost?: number
       reviews?: Array<{ reviewId: string; lessonId: string; knowledgePointId: string }>
     }
-    const code = (body.code && CODE_MAP[body.code]) || statusFallback(error.status)
+    const responseCode = body.details?.code ?? body.code
+    const code = (responseCode && CODE_MAP[responseCode]) || statusFallback(error.status)
     const reviews = body.reviews?.map(mapReviewRef)
     throw new ApiError(error.status, code, body.detail || body.message || error.message, {
       reviews,

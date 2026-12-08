@@ -1,4 +1,4 @@
-export type TopicStatus = 'PASSED' | 'IN_PROGRESS' | 'LOCKED'
+export type TopicStatus = 'PASSED' | 'COMPLETED' | 'IN_PROGRESS' | 'LOCKED'
 export type LessonStatus = 'LOCKED' | 'AVAILABLE' | 'COMPLETED'
 export type TestStatus = 'LOCKED' | 'AVAILABLE' | 'PASSED' | 'NONE'
 export type PracticeStatus = 'LOCKED' | 'REQUIRED' | 'PASSED'
@@ -1193,13 +1193,22 @@ export interface AttemptItemResult {
   itemId: string
   number: number
   prompt: string
-  correct: boolean
+  correct: boolean | null
+  examinerReview?: TestExaminerReview | null
   yourAnswer: string | null
   correctAnswer?: string
   explanation?: string
 }
 
+export interface TestExaminerReview {
+  status: 'PENDING' | 'DONE'
+  band?: number | null
+  criteria?: Array<{ criterion: string; band: number; comment?: string | null }> | null
+  feedback?: string | null
+}
+
 export interface AttemptResult {
+  awaitingExaminer?: boolean
   attemptId: string
   topicId: string
   packageCode: string

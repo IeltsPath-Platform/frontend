@@ -450,6 +450,7 @@ export type PracticeTestMilestoneDto = {
 }
 
 export type LearnerAttemptResultDto = {
+  awaitingExaminer?: boolean
   id: string
   attemptId: string
   status?: string
@@ -459,7 +460,8 @@ export type LearnerAttemptResultDto = {
   items: Array<{
     attemptItemId: string
     questionVersionId: string
-    correct: boolean
+    correct: boolean | null
+    examinerReview?: import('~types/learningPath').TestExaminerReview | null
   }>
   solutions?: Array<{
     questionVersionId: string
@@ -1210,7 +1212,8 @@ export function mapAttemptResult(dto: LearnerAttemptResultDto, topicId: string):
     score: dto.score,
     maxScore: dto.maxScore,
     percent: dto.percent,
-    passed: dto.percent >= 70,
+    awaitingExaminer: dto.awaitingExaminer ?? false,
+    passed: !dto.awaitingExaminer && dto.percent >= 70,
     items: dto.items.map((item, index) => {
       const solution = solutions.get(item.questionVersionId)
       return {
@@ -1218,12 +1221,13 @@ export function mapAttemptResult(dto: LearnerAttemptResultDto, topicId: string):
         number: index + 1,
         prompt: '',
         correct: item.correct,
+        examinerReview: item.examinerReview,
         yourAnswer: null,
         ...(solution?.correctAnswer !== undefined ? { correctAnswer: solution.correctAnswer } : {}),
         ...(solution?.explanation !== undefined ? { explanation: solution.explanation } : {}),
       }
     }),
-    topicStatus: dto.percent >= 70 ? 'PASSED' : 'IN_PROGRESS',
+    topicStatus: dto.awaitingExaminer ? 'COMPLETED' : dto.percent >= 70 ? 'PASSED' : 'IN_PROGRESS',
     nextTopicId: null,
   }
 }
