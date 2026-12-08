@@ -85,8 +85,9 @@ function speakingRow(item: SubmissionHistoryItem, where: string, title: string):
 /** A test taken inside a course: topic test, course test or a practice test milestone. */
 function testRow(item: SubmissionHistoryItem, meta: string, title: string, query: string): HistoryRow {
   return {
-    key: `${item.kind}:${item.id}`, tone: 'done', mark: percentMark(item.percent), meta, title,
-    facts: [`Nộp ${dateText(item.submittedAt)}`], status: 'Đã nộp',
+    key: `${item.kind}:${item.id}`, tone: item.awaitingExaminer ? 'wait' : 'done',
+    mark: item.awaitingExaminer ? null : percentMark(item.percent), meta, title,
+    facts: [`Nộp ${dateText(item.submittedAt)}`], status: item.awaitingExaminer ? 'Đang chờ giáo viên chấm' : 'Đã nộp',
     href: item.attemptId ? `/learn/tests/${item.attemptId}/result${query}` : null, openLabel: 'Xem kết quả',
   }
 }

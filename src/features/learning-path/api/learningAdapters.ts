@@ -446,6 +446,7 @@ export type PracticeTestMilestoneDto = {
   afterTopicSequence: number
   status: 'LOCKED' | 'AVAILABLE' | 'DONE'
   percent?: number | null
+  awaitingExaminer?: boolean
 }
 
 export type LearnerAttemptResultDto = {
@@ -1087,7 +1088,8 @@ export function mapPracticeTestMilestone(dto: PracticeTestMilestoneDto): Practic
     title: dto.title,
     afterTopicSequence: dto.afterTopicSequence,
     status: dto.status,
-    percent: dto.percent == null ? null : Math.round(Number(dto.percent)),
+    awaitingExaminer: dto.awaitingExaminer ?? false,
+    percent: dto.awaitingExaminer || dto.percent == null ? null : Math.round(Number(dto.percent)),
   }
 }
 

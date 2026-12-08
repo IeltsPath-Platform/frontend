@@ -21,6 +21,12 @@ describe('mapPracticeTestMilestone', () => {
     expect(mapPracticeTestMilestone({ ...dto, status: 'LOCKED' }).percent).toBeNull()
     expect(mapPracticeTestMilestone({ ...dto, status: 'AVAILABLE', percent: null }).percent).toBeNull()
   })
+
+  it('preserves examiner waiting and hides an interim score', () => {
+    expect(mapPracticeTestMilestone({ ...dto, percent: 100, awaitingExaminer: true })).toMatchObject({
+      awaitingExaminer: true, percent: null,
+    })
+  })
 })
 
 const submissionWith = (reviewsCreated: PracticeSubmissionResultDto['reviewsCreated']): PracticeSubmissionResultDto => ({

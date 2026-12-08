@@ -991,7 +991,8 @@ export interface PracticeTestMilestone {
   /** 1-based position of the chặng after which the test opens, in the course's chặng order. */
   afterTopicSequence: number
   status: 'LOCKED' | 'AVAILABLE' | 'DONE'
-  /** Percent of the first result, or null before the test is done. */
+  awaitingExaminer?: boolean
+  /** Percent of the first result, or null before all grading is done. */
   percent: number | null
 }
 

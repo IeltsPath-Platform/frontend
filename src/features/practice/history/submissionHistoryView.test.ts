@@ -37,6 +37,15 @@ describe('a line of the knowledge point practice', () => {
 })
 
 describe('a line of the course history', () => {
+  it('shows examiner waiting without an interim score for topic and milestone tests', () => {
+    for (const kind of ['TOPIC_TEST', 'PRACTICE_TEST']) {
+      const row = courseRow(item({ kind, percent: 100, awaitingExaminer: true, attemptId: id(5) }))
+      expect(row.mark).toBeNull()
+      expect(row.tone).toBe('wait')
+      expect(row.status).toBe('Đang chờ giáo viên chấm')
+    }
+  })
+
   it('shows a Practice set as a score named by the topic of its lesson, and opens the lesson Practice', () => {
     const row = courseRow(item({ kind: 'PRACTICE', skill: 'READING', correctCount: 5, totalCount: 8, passed: true, lessonId: id(10), topicId: id(20) }), names)
 
