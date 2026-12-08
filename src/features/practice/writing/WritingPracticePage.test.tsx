@@ -37,10 +37,27 @@ describe('WritingPracticePage', () => {
     expect(screen.getByRole('textbox', { name: 'Từ cần tra' })).toBeInTheDocument()
   })
 
-  it('shows the clock at the top', () => {
+  it('counts down the suggested time at the top', () => {
     renderPractice()
 
-    expect(screen.getByRole('timer')).toHaveTextContent('00:00 / 20:00')
+    expect(screen.getByRole('timer')).toHaveTextContent('Còn 20:00')
+  })
+
+  it('says how far over the suggested time the learner is instead of a time past the limit', () => {
+    window.localStorage.setItem('writing-draft:section-practice:practice', JSON.stringify({ texts: [''], seconds: 28 * 60 + 18 }))
+    renderPractice()
+
+    expect(screen.getByRole('timer')).toHaveTextContent('Quá 08:18')
+  })
+
+  it('keeps an edit at once, a deletion included', () => {
+    renderPractice()
+    const intro = screen.getByRole('textbox', { name: 'Introduction' })
+
+    fireEvent.change(intro, { target: { value: 'One two three' } })
+    fireEvent.change(intro, { target: { value: 'One' } })
+
+    expect(JSON.parse(window.localStorage.getItem('writing-draft:section-practice:practice') ?? '{}').texts[0]).toBe('One')
   })
 
   it('has a bar to drag between the task and the answer and another between the answer and the dictionary', () => {
@@ -92,7 +109,8 @@ describe('WritingPracticePage', () => {
     // Even a change that gets past read only (a paste, a script) leaves the sample and the essay alone.
     fireEvent.change(screen.getByRole('textbox', { name: 'Introduction' }), { target: { value: 'Typed over the sample' } })
     expect(screen.getByRole('textbox', { name: 'Introduction' })).toHaveValue('Intro phrase.')
-    expect(window.localStorage.getItem('writing-draft:section-practice:practice')).toBeNull()
+    // What was kept is still the learner's own text, never the sample or the text typed over it.
+    expect(JSON.parse(window.localStorage.getItem('writing-draft:section-practice:practice') ?? '{}').texts[0]).toBe('My own intro')
 
     fireEvent.click(screen.getByRole('switch', { name: 'Bài mẫu' }))
 

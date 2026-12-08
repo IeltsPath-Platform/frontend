@@ -74,7 +74,8 @@ export function TopicLessonsView({
   const lessons = [...unsorted].sort((a, b) => a.sortOrder - b.sortOrder)
   if (lessons.length === 0) return <StatusArt compact kind="empty" title="Chặng này chưa có bài học." />
 
-  const nextId = lessons.find((lesson) => lesson.status === 'AVAILABLE')?.id ?? null
+  // A lesson behind the paywall is not the one to continue with: opening it would only be refused.
+  const nextId = lessons.find((lesson) => lesson.status === 'AVAILABLE' && !lesson.paywall)?.id ?? null
   const totalMinutes = totalLessonMinutes(lessons)
 
   return (
@@ -118,7 +119,8 @@ function LessonTile({ lesson, isNext, review, index, onUnlock }: {
   index: number
   onUnlock?: () => void
 }) {
-  const locked = lesson.status === 'LOCKED'
+  // The server refuses a paywalled lesson even when the learner has reached it in order, so it is drawn closed too.
+  const locked = lesson.status === 'LOCKED' || lesson.paywall
   const completed = lesson.status === 'COMPLETED'
   const hasReview = Boolean(review)
   const blockingReview = hasReview && review?.blocking !== false
@@ -152,7 +154,7 @@ function LessonTile({ lesson, isNext, review, index, onUnlock }: {
           {optionalReview ? <span className="lp-ltile__badge is-optional">Ôn tự chọn</span> : null}
           {needsPractice ? <span className="lp-ltile__badge is-review">Cần đạt phần Luyện tập</span> : null}
           {lesson.freePreview ? <span className="lp-ltile__badge">Học thử miễn phí</span> : null}
-          {locked ? <span className="lp-ltile__reason" id={reasonId}>{lesson.paywall && !onUnlock ? 'Kỹ năng sắp ra mắt.' : lesson.lockedReason ?? 'Chưa mở'}</span> : null}
+          {locked ? <span className="lp-ltile__reason" id={reasonId}>{lesson.paywall && !onUnlock ? 'Kỹ năng sắp ra mắt.' : lesson.lockedReason ?? (lesson.paywall ? 'Cần mở khóa kỹ năng này.' : 'Chưa mở')}</span> : null}
         </span>
       </span>
 

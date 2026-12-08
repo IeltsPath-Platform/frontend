@@ -112,6 +112,14 @@ function Notice({ tone, icon, title, children }: { tone: 'wait' | 'warn' | 'stop
   </section>
 }
 
+/** Shown instead of the result when the answers were not spoken in English: there is nothing to mark. */
+function NotEnglishNotice() {
+  return <Notice tone="warn" icon={<AlertTriangle size={20} />} title="Bài nói này không phải tiếng Anh">
+    <p>Hệ thống nhận thấy có câu trả lời không phải tiếng Anh nên không thể chấm phát âm và các tiêu chí Speaking.</p>
+    <p>Bạn hãy ghi âm lại và trả lời bằng tiếng Anh nhé.</p>
+  </Notice>
+}
+
 function BandCard({ view }: { view: SpeakingResultView }) {
   const shown = view.overallBand ?? averageBand(view.criteria)
   return <section className="sres-band" aria-label="Band Speaking">
@@ -294,6 +302,8 @@ export function SpeakingResultDetail({ view }: { view: SpeakingResultView }) {
   const wallet = useWritingWallet()
   const [plansOpen, setPlansOpen] = useState(false)
   const [keyProduct, setKeyProduct] = useState<ActivationProduct | null>(null)
+  // The words and sound scores of speech that was not English are guesses of an English recogniser: they are not shown.
+  if (view.notEnglish) return <NotEnglishNotice />
   return <>
     <Result view={view} onOpenPlans={() => setPlansOpen(true)} />
     <PremiumPlansDialog open={plansOpen} onClose={() => setPlansOpen(false)}
