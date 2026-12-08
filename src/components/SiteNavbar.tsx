@@ -73,6 +73,8 @@ const memberCoursesNav: NavItem = {
   children: [...(coursesNav.children ?? []), { to: REVIEW_BASKET_PATH, label: 'Giỏ ôn tập' }],
 }
 const practice: NavItem = { to: '/practice-tests', label: 'Luyện tập 4 kỹ năng', children: practiceSkills }
+/** Signed-in learners only: the mock exam spends points and starts a clock, so guests are not offered it. */
+const memberPractice: NavItem = { ...practice, children: [...practiceSkills, { to: '/mock-exams', label: 'Thi thử IELTS' }] }
 const mentors: NavItem = { to: '/mentors', label: 'Đội ngũ chuyên gia' }
 const discovery: NavItem = {
   to: '/community',
@@ -106,7 +108,7 @@ const memberNavigation: readonly NavItem[] = [
     ],
   },
   memberCoursesNav,
-  practice,
+  memberPractice,
   mentors,
   discovery,
 ]

@@ -19,8 +19,8 @@ import { PACKAGE_STATUS_LABEL, PACKAGE_TYPE_LABEL } from '../lib/packageLabels'
 import { PACKAGE_TYPES, type PackageFilters, type PackageType } from '../types'
 import '../packages.css'
 
-/** Practice tests and placement tests are managed on their own screens; the server leaves them out of this list. */
-const MANAGED_ELSEWHERE: readonly PackageType[] = ['PRACTICE_TEST', 'PLACEMENT_TEST']
+/** Practice, placement and mock tests are managed on their own screens; the server leaves them out of this list. */
+const MANAGED_ELSEWHERE: readonly PackageType[] = ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST']
 const CREATABLE_TYPES = PACKAGE_TYPES.filter((type) => !MANAGED_ELSEWHERE.includes(type))
 const PAGE_SIZE = 25
 
@@ -51,7 +51,7 @@ export function PackagesPage() {
       {creating ? <AdminDrawer title="Gói mới" onClose={() => setSearch((previous) => { const next = new URLSearchParams(previous); next.delete('create'); return next })}>
         {(close) => <PackageCreateForm initialType={search.get('create') ?? undefined} onCancel={close} onCreated={(packageId) => setSearch((previous) => { const next = new URLSearchParams(previous); next.delete('create'); next.set('package', packageId); return next })} />}
       </AdminDrawer> : null}
-      <p>Đề luyện tập nằm ở <Link to="/content-author/practice-tests">Thư viện luyện đề</Link>; đề đầu vào nằm ở <Link to="/content-author/placement-tests">Đề đầu vào</Link>; gói ôn Writing xem theo KP ở <Link to="/content-author/writing-review-sets">Đề ôn Writing theo KP</Link>.</p>
+      <p>Đề luyện tập nằm ở <Link to="/content-author/practice-tests">Thư viện luyện đề</Link>; đề đầu vào nằm ở <Link to="/content-author/placement-tests">Đề đầu vào</Link>; đề thi thử nằm ở <Link to="/content-author/mock-tests">Đề thi thử</Link>; gói ôn Writing xem theo KP ở <Link to="/content-author/writing-review-sets">Đề ôn Writing theo KP</Link>.</p>
       <section aria-label="Bộ lọc gói" className="adm-package-form-grid">
         <label className="adm-field"><span>Tìm mã hoặc tiêu đề</span><input className="adm-input" type="search" value={text} onChange={(event) => setText(event.target.value)} /></label>
         <label className="adm-field"><span>Loại gói</span><select className="adm-select" value={type} onChange={(event) => setType(event.target.value)}><option value="">Tất cả loại</option>{CREATABLE_TYPES.map((item) => <option key={item} value={item}>{PACKAGE_TYPE_LABEL[item]}</option>)}</select></label>

@@ -117,6 +117,8 @@ export interface Question {
   hint?: string | null
   /** Content group identifier used to reconstruct question-format headings in practice tests. */
   groupId?: string | null
+  /** Pictures of the question, such as the chart of a Writing Task 1. */
+  images?: Array<{ url: string; altText: string | null }>
 }
 
 export type AnswerMap = Record<string, string>
@@ -1123,6 +1125,8 @@ export interface AssessmentAttempt {
 /** Mirrors `AttemptStructureResponse` of assessment-service: snapshots are JSON strings. */
 export interface AttemptStructure {
   sections: AttemptSection[]
+  /** The server clock when the structure was read; a mock exam countdown follows it, not the browser clock. */
+  serverNow?: string | null
 }
 
 export interface AttemptSection {
@@ -1136,6 +1140,8 @@ export interface AttemptSection {
   /** Set once the learner finished the section; it then takes no more responses. */
   completedAt: string | null
   partNo?: number | null
+  /** When a mock exam section locks; absent for every other attempt. */
+  deadlineAt?: string | null
 }
 
 export interface AttemptItem {

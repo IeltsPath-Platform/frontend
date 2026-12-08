@@ -1105,6 +1105,7 @@ function stringifySnapshot(value: unknown): string {
 }
 
 export function mapAttemptStructure(raw: {
+  serverNow?: string | null
   sections: Array<{
     id: string
     contentSectionId: string
@@ -1112,6 +1113,7 @@ export function mapAttemptStructure(raw: {
     snapshot: unknown
     startedAt?: string | null
     completedAt?: string | null
+    deadlineAt?: string | null
     items: Array<{
       id: string
       questionVersionId: string
@@ -1124,6 +1126,7 @@ export function mapAttemptStructure(raw: {
   }>
 }): AttemptStructure {
   return {
+    serverNow: raw.serverNow ?? null,
     sections: raw.sections.map((section) => ({
       id: section.id,
       contentSectionId: section.contentSectionId,
@@ -1131,6 +1134,7 @@ export function mapAttemptStructure(raw: {
       snapshot: stringifySnapshot(section.snapshot),
       startedAt: section.startedAt ?? null,
       completedAt: section.completedAt ?? null,
+      ...(section.deadlineAt ? { deadlineAt: section.deadlineAt } : {}),
       items: section.items.map((item) => ({
         id: item.id,
         questionVersionId: item.questionVersionId,

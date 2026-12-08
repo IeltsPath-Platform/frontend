@@ -3,7 +3,7 @@ import type { ContentPackage } from '../types'
 
 export const PACKAGE_TYPE_LABEL: Record<ContentPackage['packageType'], string> = {
   MOCK_TEST: 'Thi thử', PLACEMENT_TEST: 'Kiểm tra đầu vào', PRACTICE_SET: 'Bộ luyện tập',
-  PRACTICE_TEST: 'Đề luyện tập', QUIZ: 'Trắc nghiệm', LESSON: 'Bài học', TOPIC_TEST: 'Đề cuối chủ đề', COURSE_TEST: 'Đề cuối khóa',
+  PRACTICE_TEST: 'Đề luyện tập', LESSON: 'Bài học', TOPIC_TEST: 'Đề cuối chủ đề', COURSE_TEST: 'Đề cuối khóa',
 }
 export const PACKAGE_STATUS_LABEL = { DRAFT: 'Bản nháp', PUBLISHED: 'Đã xuất bản', ARCHIVED: 'Đã lưu trữ' }
 export const SECTION_SKILL_LABEL = { READING: 'Đọc', LISTENING: 'Nghe', WRITING: 'Viết', SPEAKING: 'Nói' }

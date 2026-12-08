@@ -4,6 +4,7 @@ import { SiteLogo } from '@/components/SiteLogo'
 import type { AnswerMap } from '~types/learningPath'
 import type { SaveState } from '../lib/useAttemptAnswers'
 import type { TestGroup } from './placementGroups'
+import { warningFor, useExamClock } from './examClock'
 import { formatMinutesSeconds, useSectionSeconds } from './sectionClock'
 import { SKILL_META } from './placementSkills'
 
@@ -25,6 +26,8 @@ export interface SectionRunnerProps {
    * be reopened afterwards; finishing the last skill submits the whole test.
    */
   onComplete: () => Promise<void>
+  /** The skill's time ran out (mock exam): hand in what is there without asking. */
+  timeUp?: boolean
 }
 
 interface PlacementExamShellProps {
@@ -45,7 +48,9 @@ interface PlacementExamShellProps {
 /** Full-screen exam frame over the site chrome, like the real computer-based test. */
 export function PlacementExamShell({ group, partLabel, instructions, onExit, toolbar, footer, footerClassName, children }: PlacementExamShellProps) {
   const meta = SKILL_META[group.skill]
-  const clock = formatMinutesSeconds(useSectionSeconds())
+  const elapsed = formatMinutesSeconds(useSectionSeconds())
+  // A mock exam counts down to the server's deadline for the skill and cannot be closed from here.
+  const countdown = useExamClock()
 
   // The page behind the exam must not scroll with it.
   useEffect(() => {
@@ -59,13 +64,19 @@ export function PlacementExamShell({ group, partLabel, instructions, onExit, too
       <header className="pl-exam__top">
         <SiteLogo alt="IELTS Space" className="pl-exam__logo" />
         <div className="pl-exam__title">
-          <h1 id="pl-exam-title">Bài kiểm tra đầu vào · {meta.label}</h1>
-          <p>Đã làm {clock} · không giới hạn thời gian</p>
+          <h1 id="pl-exam-title">{countdown ? countdown.title : 'Bài kiểm tra đầu vào'} · {meta.label}</h1>
+          {countdown
+            ? <p aria-live="off" className="pl-exam__countdown" data-warning={warningFor(countdown.remainingSeconds) ?? undefined}>
+              Còn lại <strong>{formatMinutesSeconds(countdown.remainingSeconds)}</strong>
+            </p>
+            : <p>Đã làm {elapsed} · không giới hạn thời gian</p>}
         </div>
         {toolbar ? <div className="pl-exam__toolbar">{toolbar}</div> : null}
-        <button className="pl-exam__close" onClick={onExit} type="button" aria-label="Lưu và quay lại danh sách phần thi" title="Lưu và quay lại">
-          <X aria-hidden="true" size={18} />
-        </button>
+        {countdown ? null : (
+          <button className="pl-exam__close" onClick={onExit} type="button" aria-label="Lưu và quay lại danh sách phần thi" title="Lưu và quay lại">
+            <X aria-hidden="true" size={18} />
+          </button>
+        )}
       </header>
       <div className="pl-exam__part">
         <strong>{partLabel}</strong>
