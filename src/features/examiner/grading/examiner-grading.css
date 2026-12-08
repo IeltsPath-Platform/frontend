@@ -119,6 +119,17 @@
 .adm-eg-checklist li { display: flex; align-items: center; gap: .5rem; color: var(--adm-muted); }
 .adm-eg-checklist li.is-done { color: var(--adm-ok); }
 
+/* Short writing: one row per checklist item with its own Đạt / Chưa đạt choice; a judged row takes the colour of its verdict. */
+.eg-judge { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.eg-judge__count { margin: 0 0 8px; font-size: .85rem; color: var(--adm-muted); }
+.eg-judge__item { padding: 10px 12px; border: 1px solid var(--adm-border); border-left-width: 4px; border-radius: var(--adm-radius); background: var(--adm-surface); }
+.eg-judge__item.is-pass { border-left-color: var(--adm-ok); }
+.eg-judge__item.is-fail { border-left-color: var(--adm-danger); }
+.eg-judge__field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.eg-judge__criterion { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.eg-judge__choices { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.eg-judge__choice { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+
 /* A finished review: the overall band is the headline, each criterion a card with its band large and its comment readable. */
 .eg-result { display: grid; gap: 14px; }
 .eg-result__overall { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-radius: var(--adm-radius); background: var(--adm-accent-strong); color: #fff; }

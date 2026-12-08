@@ -9,7 +9,7 @@ import { ReviewPage } from './ReviewPage'
 vi.mock('../api', async () => ({
   ...await import('../api/apiError'),
   learningApi: {
-    getReview: vi.fn(), listTopics: vi.fn(), getHearts: vi.fn(), submitReview: vi.fn(), submitTheoryCheck: vi.fn(),
+    getReview: vi.fn(), getReviewBasket: vi.fn(), listTopics: vi.fn(), getHearts: vi.fn(), submitReview: vi.fn(), submitTheoryCheck: vi.fn(),
   },
 }))
 vi.mock('@/features/study-time/StudyActivityTracker', () => ({ StudyActivityTracker: () => null }))
@@ -36,6 +36,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.stubGlobal('ResizeObserver', class { observe() {}; disconnect() {}; unobserve() {} })
   vi.mocked(learningApi.listTopics).mockResolvedValue([])
+  vi.mocked(learningApi.getReviewBasket).mockResolvedValue({ required: [], weak: [], consolidate: [], due: [] })
   vi.mocked(learningApi.getHearts).mockResolvedValue({ hearts: 3, maxHearts: 5, nextHeartAt: null, refillCost: 5 })
 })
 

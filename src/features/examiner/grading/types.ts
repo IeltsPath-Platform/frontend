@@ -27,6 +27,9 @@ export const gradingPageSchema = z.object({
 /** A chart image of the prompt (Task 1), the one the learner saw. */
 export const promptImageSchema = z.object({ url: z.string().min(1), altText: z.string().nullish() })
 
+/** One thing a short answer is judged on: the examiner reads `criterion`, the server knows the answer by `code`. */
+export const checklistItemSchema = z.object({ code: z.string().min(1), criterion: z.string() })
+
 /** What the examiner reads: the prompt and the essay. `attemptId` is set for work that belongs to an exam attempt. */
 export const gradingEssaySchema = z.object({
   jobId: z.guid(),
@@ -38,6 +41,8 @@ export const gradingEssaySchema = z.object({
   essay: z.string(),
   task: z.string().nullish(),
   rubric: z.unknown().nullish(),
+  /** Short writing only (`task` SHORT): the items to judge, in the order to show them. Absent for every other task. */
+  checklist: z.array(checklistItemSchema).nullish(),
   source: z.string().nullish(),
 })
 
@@ -96,9 +101,25 @@ export const completionSchema = z.object({
   speakingDetail: speakingDetailSchema.optional(),
 })
 
+/** An examiner judges a short answer's item as done or not; there is no "cannot tell" for them (human-review-v1). */
+export const judgmentSchema = z.enum(['PASS', 'FAIL'])
+
+/**
+ * The body the contract accepts when a short writing review is completed: every item judged exactly once, no band and no
+ * criteria. `feedback` is an optional comment and is left out when blank.
+ */
+export const shortCompletionSchema = z.object({
+  checklist: z.array(z.object({ code: z.string().min(1), judgment: judgmentSchema })).min(1),
+  errorCodes: z.array(z.string().min(1)),
+  feedback: z.string().trim().min(1).optional(),
+  annotations: z.array(annotationSchema).max(200),
+})
+
 /** What a draft may hold: anything the examiner had filled in so far. A band that was not chosen yet is null. */
 export const draftPayloadSchema = z.object({
   band: z.number().nullish(),
+  /** Short writing: the judgments made so far; an item not judged yet is null. */
+  checklist: z.array(z.object({ code: z.string(), judgment: z.string().nullish() })).nullish(),
   criteria: z.array(z.object({ criterion: z.string(), band: z.number().nullish(), comment: z.string().nullish() })).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),
@@ -115,6 +136,9 @@ export type GradingPage = z.infer<typeof gradingPageSchema>
 export type GradingEssay = z.infer<typeof gradingEssaySchema>
 export type Annotation = z.infer<typeof annotationSchema>
 export type Completion = z.infer<typeof completionSchema>
+export type ShortCompletion = z.infer<typeof shortCompletionSchema>
+export type ChecklistItem = z.infer<typeof checklistItemSchema>
+export type Judgment = z.infer<typeof judgmentSchema>
 export type DraftPayload = z.infer<typeof draftPayloadSchema>
 export type Draft = z.infer<typeof draftSchema>
 

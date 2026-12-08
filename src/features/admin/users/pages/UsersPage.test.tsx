@@ -168,13 +168,13 @@ describe('UsersPage', () => {
     renderUsers()
     const row = (await screen.findByText('user@example.com')).closest('tr')!
     await chooseAction(row, 'user@example.com', 'Chi tiết')
-    const modal = screen.getByRole('dialog', { name: 'user' })
+    const modal = screen.getByRole('dialog', { name: 'Chi tiết tài khoản' })
     const log = await within(modal).findByRole('region', { name: 'Nhật ký tài khoản' })
     expect(log).toHaveTextContent('Khóa: Spam')
     expect(log).toHaveTextContent('Học viên → Nhân viên bán hàng')
-    expect(log).toHaveTextContent('admin@example.com')
-    expect(modal).toHaveTextContent('Quản trị viên gốc')
-    expect(modal).toHaveTextContent('Email đã xác minh')
+    expect(log).toHaveTextContent('bởi admin@example.com')
+    expect(modal).toHaveTextContent('Cách đăng nhập')
+    expect(modal).toHaveTextContent(/Đã xác minh|Chưa xác minh/)
     expect(api.listAuthEvents).toHaveBeenCalledWith('user-id', 0, 20, expect.any(AbortSignal))
   })
 
@@ -182,7 +182,7 @@ describe('UsersPage', () => {
     renderUsers()
     const row = (await screen.findByText('user@example.com')).closest('tr')!
     await chooseAction(row, 'user@example.com', 'Chi tiết')
-    const modal = screen.getByRole('dialog', { name: 'user' })
+    const modal = screen.getByRole('dialog', { name: 'Chi tiết tài khoản' })
     expect(modal).toHaveClass('adm-modal')
     expect(modal).toHaveTextContent('user@example.com')
     expect(modal).toHaveTextContent('Học viên')

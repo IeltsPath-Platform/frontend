@@ -1,4 +1,4 @@
-import { Activity, FileQuestion, Gauge, LayoutDashboard, Network, Server, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Activity, FileQuestion, Gauge, LayoutDashboard, MailWarning, Network, Server, Settings, Users, type LucideIcon } from 'lucide-react'
 import { hasAnyRole, type StaffArea, type StaffRole } from '@/features/auth/staffRoles'
 import { BookOpen, Bug, ClipboardList, GraduationCap, Library, ListTodo, Mic, PenLine, Scale, Sparkles, Timer, UserRound } from 'lucide-react'
 import { QUESTION_DRAFTS_ENABLED } from './ai-drafts/draftFlags'
@@ -30,6 +30,7 @@ export const ADMIN_MENU: readonly AdminMenuItem[] = [
   { path: '/admin/system', label: 'Tổng quan hệ thống', icon: Gauge, roles: ['ADMIN'] },
   { path: '/admin/users', label: 'Người dùng', icon: Users, roles: ['ADMIN'] },
   { path: '/admin/services', label: 'Dịch vụ', icon: Server, roles: ['ADMIN'] },
+  { path: '/admin/dead-letters', label: 'Hàng đợi lỗi', icon: MailWarning, roles: ['ADMIN'] },
   { path: '/admin/activity', label: 'Thống kê học viên', icon: Activity, roles: ['ADMIN'] },
   { path: '/examiner', label: 'Tổng quan chấm bài', icon: LayoutDashboard, roles: ['EXAMINER'] },
   // Shown as plain links, never folded into a flyout: an examiner must see where to grade without hovering or clicking.
@@ -46,6 +47,7 @@ export const ADMIN_MENU: readonly AdminMenuItem[] = [
   { path: '/content-author/practice-tests', label: 'Thư viện luyện đề', icon: BookOpen, roles: ['CONTENT_AUTHOR'], group: 'questions' },
   { path: '/content-author/placement-tests', label: 'Đề đầu vào', icon: GraduationCap, roles: ['CONTENT_AUTHOR'], group: 'questions' },
   { path: '/content-author/mock-tests', label: 'Đề thi thử', icon: Timer, roles: ['CONTENT_AUTHOR'], group: 'questions' },
+  { path: '/content-author/writing-review-sets', label: 'Đề ôn Writing theo KP', icon: PenLine, roles: ['CONTENT_AUTHOR'], group: 'questions', offMenu: true },
   { path: '/content-author/course-import', label: 'Nhập khóa học từ Excel', icon: ClipboardList, roles: ['CONTENT_AUTHOR'], group: 'curriculum' },
   { path: '/content-author/rubrics', label: 'Rubric chấm Writing', icon: Scale, roles: ['CONTENT_AUTHOR'], group: 'grading' },
   { path: '/content-author/error-types', label: 'Mã lỗi', icon: Bug, roles: ['CONTENT_AUTHOR'], group: 'grading' },

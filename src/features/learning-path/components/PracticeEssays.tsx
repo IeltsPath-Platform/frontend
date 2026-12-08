@@ -407,7 +407,8 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
   )
 }
 
-function EssayResult({ grade, passBand, onPractise }: {
+/** The band-based result of a whole essay: bands per criterion, corrections and study points. Shared with the lesson's writing block. */
+export function EssayResult({ grade, passBand, onPractise }: {
   grade: EssayGrade
   passBand: number | null
   onPractise?: (point: EssayStudyPoint) => Promise<void>

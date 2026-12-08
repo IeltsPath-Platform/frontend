@@ -8,11 +8,11 @@ import { emailText, phoneText, requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { useAdminSearch } from '../../adminSearch'
 import { AdminField } from '../../components/AdminField'
-import { AdminDetails, AdminDrawer, AdminModal } from '../../components/AdminLayer'
+import { AdminDrawer, AdminModal } from '../../components/AdminLayer'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminPage } from '../../pages/AdminPage'
 import { createUser, listUsers, updateUserRoles } from '../api/userAdminApi'
-import { AccountAuditLog } from '../components/AccountAuditLog'
+import { UserDetails } from '../components/UserDetails'
 import { AdjustPointsForm } from '../components/AccessActionForms'
 import { ResetPasswordForm } from '../components/ResetPasswordForm'
 import { LoginHistoryModal } from '../components/LoginHistoryModal'
@@ -248,21 +248,9 @@ export function UsersPage() {
           {passwordUser ? <AdminDrawer title="Đặt lại mật khẩu" description={passwordUser.email} onClose={() => setPasswordId(null)}>
             {(close) => <ResetPasswordForm onCancel={close} onDone={(message) => { done(message); close() }} user={passwordUser} />}
           </AdminDrawer> : null}
-          {viewing ? <AdminModal title={viewing.fullName || viewing.email} description={viewing.email} onClose={() => setViewingId(null)}>
+          {viewing ? <AdminModal title="Chi tiết tài khoản" onClose={() => setViewingId(null)}>
             {(close) => <>
-              <AdminDetails items={[
-                { label: 'Email', value: viewing.email },
-                { label: 'Họ tên', value: viewing.fullName || '—' },
-                { label: 'Số điện thoại', value: viewing.phoneNumber || '—' },
-                { label: 'Vai trò', value: <div className="um-badges">{viewing.roles.map((role) => <RoleBadge key={role.id} role={role.name} />)}</div> },
-                { label: 'Trạng thái', value: <span className={`adm-badge um-status um-status--${viewing.status.toLowerCase()}`}>{USER_STATUS_LABEL[viewing.status]}</span> },
-                { label: 'Quản trị viên gốc', value: viewing.rootAdmin ? 'Có' : 'Không' },
-                { label: 'Email đã xác minh', value: viewing.emailVerified ? 'Rồi' : 'Chưa' },
-                { label: 'Mật khẩu', value: viewing.hasPassword === false ? 'Không có (đăng nhập bằng Google)' : 'Có' },
-                { label: 'Ngày tạo', value: new Date(viewing.createdAt).toLocaleString('vi-VN') },
-                { label: 'Cập nhật lần cuối', value: new Date(viewing.updatedAt).toLocaleString('vi-VN') },
-              ]} />
-              <AccountAuditLog actorName={actorName} userId={viewing.id} />
+              <UserDetails actorName={actorName} user={viewing} />
               <div className="adm-form-footer">
                 <button className="adm-btn" onClick={close} type="button">Đóng</button>
               </div>

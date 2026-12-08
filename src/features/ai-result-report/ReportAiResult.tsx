@@ -144,10 +144,12 @@ function ReportStatus({ report, justSent }: { report: AiResultReport; justSent: 
  * The way a learner reports an AI result they think is wrong. Shows a flag button that opens the form; once a report
  * exists for the result the button gives way to what became of it. One report per result.
  *
+ * `quiet` shows the button as a text link, for a result where reporting is a side action.
+ *
  * `gradedAt` is the date the screen already has for the result (when it was graded, or sent). A result past the reporting
  * window gets no button, but a report filed earlier still shows its status. No request is made for the date.
  */
-export function ReportAiResult({ subjectType, subjectId, gradedAt }: AiResultSubject & { gradedAt?: string | null }) {
+export function ReportAiResult({ subjectType, subjectId, gradedAt, quiet = false }: AiResultSubject & { gradedAt?: string | null; quiet?: boolean }) {
   const { status, report, justSent, submit } = useAiResultReport({ subjectType, subjectId })
   const [open, setOpen] = useState(false)
 
@@ -156,7 +158,13 @@ export function ReportAiResult({ subjectType, subjectId, gradedAt }: AiResultSub
   if (isTooOldToReport(gradedAt)) return null
   return (
     <>
-      <Button onClick={() => setOpen(true)} size="sm" type="button" variant="outline">
+      <Button
+        className={quiet ? 'h-auto px-0 text-muted-foreground' : undefined}
+        onClick={() => setOpen(true)}
+        size="sm"
+        type="button"
+        variant={quiet ? 'link' : 'outline'}
+      >
         <Flag aria-hidden="true" size={14} />
         Báo cáo kết quả AI
       </Button>

@@ -1,22 +1,24 @@
 import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
 
-/** The services that let an administrator replay failed messages, with the path of each one's API. */
+/** The services that let an administrator replay failed messages, with what their queues carry and the path of each one's API. */
 export const DEAD_LETTER_SERVICES = [
-  { key: 'access', label: 'Access (gói, điểm)', path: '/api/access/admin/dead-letters' },
-  { key: 'assessment', label: 'Assessment (thi và chấm bài)', path: '/api/assessments/admin/dead-letters' },
-  { key: 'learning', label: 'Learning (học và chấm bài)', path: '/api/learning/admin/dead-letters' },
-  { key: 'notification', label: 'Notification (thông báo, email)', path: '/api/notifications/admin/dead-letters' },
+  { key: 'access', name: 'Access', scope: 'Gói, điểm', path: '/api/access/admin/dead-letters' },
+  { key: 'assessment', name: 'Assessment', scope: 'Thi và chấm bài', path: '/api/assessments/admin/dead-letters' },
+  { key: 'learning', name: 'Learning', scope: 'Học và chấm bài', path: '/api/learning/admin/dead-letters' },
+  { key: 'notification', name: 'Notification', scope: 'Thông báo, email', path: '/api/notifications/admin/dead-letters' },
   // These four only consume account deletion; a stuck message leaves that service holding the deleted user's data.
-  { key: 'content', label: 'Content (xóa tài khoản)', path: '/api/content/admin/dead-letters' },
-  { key: 'library', label: 'Library (xóa tài khoản)', path: '/api/library/admin/dead-letters' },
-  { key: 'community', label: 'Community (xóa tài khoản)', path: '/api/community/admin/dead-letters' },
-  { key: 'game', label: 'Game (xóa tài khoản)', path: '/api/games/admin/dead-letters' },
+  { key: 'content', name: 'Content', scope: 'Xóa tài khoản', path: '/api/content/admin/dead-letters' },
+  { key: 'library', name: 'Library', scope: 'Xóa tài khoản', path: '/api/library/admin/dead-letters' },
+  { key: 'community', name: 'Community', scope: 'Xóa tài khoản', path: '/api/community/admin/dead-letters' },
+  { key: 'game', name: 'Game', scope: 'Xóa tài khoản', path: '/api/games/admin/dead-letters' },
 ] as const
 
 export type DeadLetterService = (typeof DEAD_LETTER_SERVICES)[number]
 
 const countsSchema = z.array(z.object({ deadLetterQueue: z.string(), queue: z.string(), messages: z.number() }))
+
+export type DeadLetterCount = z.infer<typeof countsSchema>[number]
 const replaySchema = z.object({ deadLetterQueue: z.string(), moved: z.number(), remaining: z.number() })
 
 /** Where a failed message came from and why it is parked. The server never sends its content. */

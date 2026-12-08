@@ -48,7 +48,8 @@ const SOURCE_TEXT: Record<string, string> = {
 
 export const sourceText = (source: string | null | undefined) => SOURCE_TEXT[source ?? ''] ?? 'Bài viết'
 
-export const taskText = (task: string | null | undefined) => (task === 'TASK_1' ? 'Task 1' : task === 'TASK_2' ? 'Task 2' : 'Writing')
+export const taskText = (task: string | null | undefined) =>
+  (task === 'TASK_1' ? 'Task 1' : task === 'TASK_2' ? 'Task 2' : task === 'SHORT' ? 'Viết ngắn' : 'Writing')
 
 /** A Speaking answer is told by its scope (the whole test or one part) and where its result is read. */
 export const speakingScopeText = (scope: string | null | undefined) => (scope === 'FULL' ? 'Cả đề' : 'Một part')

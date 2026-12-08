@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { TreePoint } from '~types/learningPath'
-import { countByTierGroup, prerequisiteSteps, tierGroup } from './treeMeta'
+import {
+  countByTierGroup, hasNoWritingData, pointMasteryPercent, pointTierMeta, prerequisiteSteps, tierGroup, WRITING_NO_DATA_LABEL,
+} from './treeMeta'
 
 function point(id: string, prerequisiteIds: string[] = [], over: Partial<TreePoint> = {}): TreePoint {
   return {
@@ -63,5 +65,34 @@ describe('tier groups', () => {
   it('counts each group', () => {
     expect(countByTierGroup([point('a', [], { tier: 'MAINTAIN' }), point('b'), point('c', [], { tier: 'MAINTAIN' })]))
       .toEqual({ MAINTAIN: 2, CONSOLIDATE: 0, PRIORITY: 0, PENDING: 1 })
+  })
+})
+
+describe('a Writing point with no data', () => {
+  const noData = point('w', [], { skill: 'WRITING', tier: 'INSUFFICIENT', mastery: 0 })
+
+  it('asks for a piece of writing instead of a percent', () => {
+    expect(hasNoWritingData(noData)).toBe(true)
+    expect(pointTierMeta(noData).label).toBe(WRITING_NO_DATA_LABEL)
+    expect(WRITING_NO_DATA_LABEL).toBe('Chưa có dữ liệu – hãy viết bài')
+    expect(pointMasteryPercent(noData)).toBeNull()
+  })
+
+  it('keeps the usual label and percent for Writing points that have data or have not been touched', () => {
+    const judged = point('w', [], { skill: 'WRITING', tier: 'PRIORITY', mastery: 0.3 })
+    expect(hasNoWritingData(judged)).toBe(false)
+    expect(pointTierMeta(judged).label).toBe('Cần ưu tiên')
+    expect(pointMasteryPercent(judged)).toBe(30)
+    expect(pointTierMeta(point('w', [], { skill: 'WRITING', tier: null })).label).toBe(WRITING_NO_DATA_LABEL)
+    const graded = point('w', [], { skill: 'WRITING', tier: 'INSUFFICIENT', mastery: 0, evidenceCount: 1 })
+    expect(pointTierMeta(graded).label).toBe('Chưa đủ dữ liệu')
+  })
+
+  it('leaves the other skills as they were', () => {
+    const reading = point('r', [], { skill: 'READING', tier: 'INSUFFICIENT', mastery: 0.1 })
+    expect(hasNoWritingData(reading)).toBe(false)
+    expect(pointTierMeta(reading).label).toBe('Chưa đủ dữ liệu')
+    expect(pointMasteryPercent(reading)).toBe(10)
+    expect(hasNoWritingData(point('x', [], { skill: null, tier: 'INSUFFICIENT' }))).toBe(false)
   })
 })

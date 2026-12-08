@@ -20,7 +20,14 @@ import { ChoiceChips } from '../../knowledge-graph/components/ChoiceChips'
 import { adminErrorMessage } from '../../lib/adminErrors'
 import { useAdminError } from '../../lib/useAdminError'
 import { useAdminResource } from '../../lib/useAdminResource'
-import { fetchAiResultReport, readAiResult, resolveAiResultReport, type AiResultReportDetail } from '../api/aiResultReportReviewApi'
+import {
+  fetchAiResultReport,
+  readAiResult,
+  resolveAiResultReport,
+  type AiResultReportDetail,
+  type ChecklistJudgment,
+  type ReadResult,
+} from '../api/aiResultReportReviewApi'
 
 const noteRule = requiredText('Ghi chú gửi học viên', AI_RESULT_NOTE_MAX)
 /** Dismissing needs the note alone; accepting also needs what the examiner found wrong. */
@@ -30,14 +37,19 @@ const FAULT_CHOICES = AI_RESULT_FAULTS.map((value) => ({ value, label: AI_RESULT
 
 const STATUS_TONE: Record<AiResultStatus, string> = { PENDING: 'adm-badge--warn', ACCEPTED: 'adm-badge--ok', DISMISSED: 'adm-badge--muted' }
 
+const JUDGMENT_LABEL: Record<ChecklistJudgment, string> = { PASS: 'Đạt', FAIL: 'Chưa đạt', NOT_ASSESSED: 'Chưa xác định' }
+const JUDGMENT_TONE: Record<ChecklistJudgment, string> = { PASS: 'adm-badge--ok', FAIL: 'adm-badge--danger', NOT_ASSESSED: 'adm-badge--muted' }
+
 const when = (value: string | null | undefined) => (value ? new Date(value).toLocaleString('vi-VN') : '—')
 
 /** What the learner wrote or said, and what the AI made of it: the two things the examiner weighs the report against. */
 function ReviewedResult({ report }: { report: AiResultReportDetail }) {
   const spoken = report.subjectType === 'SPEAKING_SUBMISSION'
   const read = readAiResult(report.result)
-  const band = read?.band ?? report.overallBand ?? null
-  const result = read ?? (band !== null ? { band, summary: null, criteria: [] } : null)
+  const checklist = read?.checklist ?? []
+  // A short writing result is judged item by item and has no band, so the checklist takes the place of band and criteria.
+  const band = checklist.length > 0 ? null : read?.band ?? report.overallBand ?? null
+  const result: ReadResult | null = read ?? (band !== null ? { band, summary: null, criteria: [], checklist: [] } : null)
   const stored = report.result === undefined || report.result === null ? null : report.result
   return (
     <>
@@ -54,7 +66,24 @@ function ReviewedResult({ report }: { report: AiResultReportDetail }) {
       <section aria-label="Kết quả của AI">
         <h3 className="adm-wq-section">Kết quả của AI{band !== null ? <span className="adm-badge">Band {band.toFixed(1)}</span> : null}</h3>
         {result?.summary ? <div className="adm-wq-text">{result.summary}</div> : null}
-        {result && result.criteria.length > 0 ? (
+        {checklist.length > 0 ? (
+          <div className="adm-table-wrap">
+            <table aria-label="Checklist viết ngắn" className="adm-table">
+              <thead><tr><th scope="col">Mục</th><th scope="col">Đánh giá</th><th scope="col">Trích dẫn</th><th scope="col">Lý do</th></tr></thead>
+              <tbody>
+                {checklist.map((item, index) => (
+                  <tr key={`${item.code}-${index}`}>
+                    <th scope="row">{item.code}</th>
+                    <td><span className={`adm-badge ${JUDGMENT_TONE[item.judgment]}`}>{JUDGMENT_LABEL[item.judgment]}</span></td>
+                    <td className="adm-wq-comment">{item.excerpt ?? '—'}</td>
+                    <td className="adm-wq-comment">{item.reason ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {checklist.length === 0 && result && result.criteria.length > 0 ? (
           <div className="adm-table-wrap">
             <table aria-label="Điểm từng tiêu chí" className="adm-table">
               <thead><tr><th scope="col">Tiêu chí</th><th scope="col">Band</th><th scope="col">Nhận xét</th></tr></thead>

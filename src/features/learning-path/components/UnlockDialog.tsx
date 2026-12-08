@@ -82,7 +82,7 @@ export function UnlockDialog({ courseId, target, onClose, onChanged }: {
   }
 
   return <>
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
+    <Dialog open={!topUp} onOpenChange={(open) => { if (!open && !busy) onClose() }}>
       <DialogContent
         className="lp-tokens lp-unlock"
         style={{ '--hue': combo ? 'var(--lp-primary)' : `var(--lp-hue-${target.toLowerCase()})` } as CSSProperties}

@@ -96,6 +96,41 @@ describe('PackageCreateForm', () => {
     await waitFor(() => expect(api.createPackage).toHaveBeenCalledWith(expect.objectContaining({ packageType: 'PRACTICE_SET', lessonId, courseId: null, topicId: null })))
   })
 
+  it('creates a standalone review set without asking for a course, topic or lesson', async () => {
+    render(<PackageCreateForm onCreated={vi.fn()} onCancel={vi.fn()} />)
+    titleAndCode()
+    fireEvent.click(screen.getByRole('switch', { name: 'Gói ôn (không gắn bài học)' }))
+
+    expect(screen.queryByLabelText('Khóa học')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Chủ đề')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Bài học')).not.toBeInTheDocument()
+    submit()
+    await waitFor(() => expect(api.createPackage).toHaveBeenCalledTimes(1))
+    expect(api.createPackage).toHaveBeenCalledWith({
+      code: 'FINAL-READING', title: 'Đề ôn đọc', packageType: 'PRACTICE_SET', accessLevel: 'FREE',
+      lessonId: null, topicId: null, courseId: null, sourceCode: null,
+    })
+    expect(api.createDraftVersion).toHaveBeenCalledWith(packageId, '{}')
+  })
+
+  it('asks for the lesson again once the review set choice is switched off', async () => {
+    render(<PackageCreateForm onCreated={vi.fn()} onCancel={vi.fn()} />)
+    titleAndCode()
+    const standalone = screen.getByRole('switch', { name: 'Gói ôn (không gắn bài học)' })
+    fireEvent.click(standalone)
+    fireEvent.click(standalone)
+    submit()
+
+    expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent)).toEqual(['Chọn khóa học.', 'Chọn chủ đề.', 'Chọn bài học.'])
+    expect(api.createPackage).not.toHaveBeenCalled()
+  })
+
+  it('offers the review set choice only for a practice set', () => {
+    render(<PackageCreateForm initialType="QUIZ" onCreated={vi.fn()} onCancel={vi.fn()} />)
+
+    expect(screen.queryByRole('switch', { name: 'Gói ôn (không gắn bài học)' })).not.toBeInTheDocument()
+  })
+
   it('allows a practice test without an external source', async () => {
     render(<PackageCreateForm fixedType="PRACTICE_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
     titleAndCode()
