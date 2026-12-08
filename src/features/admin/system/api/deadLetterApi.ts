@@ -7,6 +7,11 @@ export const DEAD_LETTER_SERVICES = [
   { key: 'assessment', label: 'Assessment (thi và chấm bài)', path: '/api/assessments/admin/dead-letters' },
   { key: 'learning', label: 'Learning (học và chấm bài)', path: '/api/learning/admin/dead-letters' },
   { key: 'notification', label: 'Notification (thông báo, email)', path: '/api/notifications/admin/dead-letters' },
+  // These four only consume account deletion; a stuck message leaves that service holding the deleted user's data.
+  { key: 'content', label: 'Content (xóa tài khoản)', path: '/api/content/admin/dead-letters' },
+  { key: 'library', label: 'Library (xóa tài khoản)', path: '/api/library/admin/dead-letters' },
+  { key: 'community', label: 'Community (xóa tài khoản)', path: '/api/community/admin/dead-letters' },
+  { key: 'game', label: 'Game (xóa tài khoản)', path: '/api/games/admin/dead-letters' },
 ] as const
 
 export type DeadLetterService = (typeof DEAD_LETTER_SERVICES)[number]

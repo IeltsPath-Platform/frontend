@@ -98,7 +98,7 @@ export function DeadLetterPanel() {
   return (
     <section aria-label="Hàng đợi lỗi" className="adm-card sys-panel">
       <h2>Hàng đợi lỗi</h2>
-      <p className="adm-muted">Chỉ gồm các hàng đợi đã đăng ký chạy lại của bốn dịch vụ dưới đây.</p>
+      <p className="adm-muted">Gồm mọi hàng đợi lỗi của các dịch vụ dưới đây.</p>
       {DEAD_LETTER_SERVICES.map((service) => <ServiceQueues key={service.key} service={service} />)}
     </section>
   )
