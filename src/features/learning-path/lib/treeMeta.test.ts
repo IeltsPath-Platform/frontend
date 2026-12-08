@@ -83,7 +83,9 @@ describe('a Writing point with no data', () => {
     expect(hasNoWritingData(judged)).toBe(false)
     expect(pointTierMeta(judged).label).toBe('Cần ưu tiên')
     expect(pointMasteryPercent(judged)).toBe(30)
-    expect(pointTierMeta(point('w', [], { skill: 'WRITING', tier: null })).label).toBe('Chưa học')
+    expect(pointTierMeta(point('w', [], { skill: 'WRITING', tier: null })).label).toBe(WRITING_NO_DATA_LABEL)
+    const graded = point('w', [], { skill: 'WRITING', tier: 'INSUFFICIENT', mastery: 0, evidenceCount: 1 })
+    expect(pointTierMeta(graded).label).toBe('Chưa đủ dữ liệu')
   })
 
   it('leaves the other skills as they were', () => {

@@ -5,7 +5,7 @@ import { hasNoWritingData, pointTierMeta } from '../../lib/treeMeta'
 
 /**
  * A point's mastery as a ring, tinted by its tier; the number sits in the middle and is read out in full. A Writing point
- * with no data yet shows a dash and asks for a piece of writing instead of a 0%.
+ * without enough data shows a dash instead of a 0%.
  */
 export function MasteryRing({ mastery, tier, skill = null }: { mastery: number; tier: MasteryTier; skill?: string | null }) {
   const noData = hasNoWritingData({ skill, tier })
