@@ -1036,6 +1036,8 @@ export type PlacementSkill = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING'
 /** A graded placement: the overall band, the skill bands averaged into it and the report detail per section. */
 export interface PlacementResult {
   pendingExaminerSkills?: PlacementSkill[]
+  /** Only mock exams return whether the fee and the 24-hour slot are refunded. */
+  refundable?: boolean
   attemptId: string
   overallBand: number | null
   completedAt: string | null

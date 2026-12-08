@@ -105,4 +105,15 @@ describe('MockExaminerPanel', () => {
 
     expect(screen.getByText('Tôi đồng ý để giáo viên nghe các bản ghi âm của tôi.')).toBeInTheDocument()
   })
+
+  it('shows the free system review without paid controls or late examiner actions', async () => {
+    api.getMockExaminer.mockResolvedValue(overview([option({
+      status: 'PENDING', systemSent: true, credits: 0, cancellable: false,
+      reviews: [{ jobId: 'j1', task: 'TASK_1', status: 'PENDING', band: null, feedback: null, examinerId: null, overdue: true }],
+    })], false))
+    render(<MockExaminerPanel attemptId="a1" />)
+    expect(await screen.findByText('Hệ thống đã gửi phần này cho giáo viên, bạn không mất lượt chấm.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nhờ giám khảo|Hủy|Đổi giáo viên/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Giám khảo đang trễ/)).not.toBeInTheDocument()
+  })
 })

@@ -114,7 +114,7 @@ function SkillState({ attemptId, option, premium, onAsk, onChanged }: {
   onAsk: () => void
   onChanged: () => void
 }) {
-  if (option.status === 'NONE') {
+  if (option.status === 'NONE' && !option.systemSent) {
     if (option.blocked) return <p className="mock-card__note">{BLOCKED_TEXT[option.blocked]}</p>
     if (!premium) return <p className="mock-card__note">Nhờ giám khảo chấm chỉ dành cho tài khoản Premium.</p>
     return <Button aria-label={`Nhờ giám khảo chấm ${SKILL_LABEL[option.skill]}`} onClick={onAsk} type="button">Nhờ giám khảo chấm · {option.credits} lượt</Button>
@@ -124,12 +124,13 @@ function SkillState({ attemptId, option, premium, onAsk, onChanged }: {
     : 'Yêu cầu đã hủy, lượt chấm được hoàn lại. Điểm chấm tự động được giữ.'}</p>
   return (
     <div className="mock-examiner__reviews">
+      {option.systemSent ? <p className="mock-card__note">Hệ thống đã gửi phần này cho giáo viên, bạn không mất lượt chấm.</p> : null}
       <p className="mock-card__note" role="status">{option.status === 'DONE' ? 'Giám khảo đã chấm.' : 'Đang chờ giám khảo chấm.'}</p>
       {option.refundPending ? <p className="mock-card__note">Lượt chấm của phần đã hủy đang được hoàn lại.</p> : null}
       {option.reviews.filter((review) => review.band !== null).map((review) => (
         <p key={review.jobId}><strong>{taskLabel(review.task)}: {review.band!.toFixed(1)}</strong>{review.feedback ? ` · ${review.feedback}` : ''}</p>
       ))}
-      {option.reviews.some((review) => review.overdue)
+      {!option.systemSent && option.reviews.some((review) => review.overdue)
         ? <Late attemptId={attemptId} onChanged={onChanged} option={option} />
         : null}
     </div>

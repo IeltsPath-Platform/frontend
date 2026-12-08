@@ -32,7 +32,7 @@ export function MockExamResultPage() {
   return (
     <div className="lp-root">
       <SiteNavbar />
-      <main className="mock-page">
+      <main className="mock-page pl-page">
         <LearnTrail items={[{ label: 'Thi thử IELTS', to: '/mock-exams' }, { label: 'Kết quả' }]} />
         {attemptId ? <Result attemptId={attemptId} /> : <Navigate replace to="/mock-exams" />}
       </main>
@@ -128,6 +128,8 @@ function waitNote(seconds: number): string {
 
 function Report({ result }: { result: PlacementResult }) {
   const bySkill = new Map(result.skills.map((entry) => [entry.skill, entry.band]))
+  const pending = result.pendingExaminerSkills ?? []
+  const refundable = result.refundable ?? result.partial
   return (
     <article className="mock-result" aria-labelledby="mock-result-title">
       <header>
@@ -141,16 +143,25 @@ function Report({ result }: { result: PlacementResult }) {
           <li key={skill}><span>{SKILL_META[skill].label}</span><strong>{bySkill.has(skill) ? bySkill.get(skill)!.toFixed(1) : 'Chưa chấm'}</strong></li>
         ))}
       </ul>
-      {result.partial ? (
+      {refundable ? (
         <p className="mock-refund" role="status">
           Một phần bài chưa chấm được nên chưa có band tổng. Nếu bạn đã trả điểm cho lượt này, điểm sẽ được hoàn lại và lượt thi không tính vào giới hạn 24 giờ.
+        </p>
+      ) : null}
+      {pending.length > 0 ? (
+        <p className="mock-refund" role="status">
+          Phần {pending.map((skill) => SKILL_META[skill].label).join(', ')} đang chờ giáo viên chấm nên chưa có band tổng.{' '}
+          {refundable ? 'Band sẽ cập nhật khi chấm xong.' : 'Điểm đã trả không được hoàn; band sẽ cập nhật khi chấm xong.'}
         </p>
       ) : null}
 
       <div className="pl-report__panels">
         {SKILL_ORDER.map((skill) => {
           const sections = result.sections.filter((section) => section.skill === skill)
-          if (!bySkill.has(skill)) return <NotGradedReport key={skill} skill={skill} />
+          const pendingExaminer = pending.includes(skill)
+          if (!bySkill.has(skill) && !(skill === 'WRITING' && sections.some((section) => section.essays.length > 0))) {
+            return <NotGradedReport key={skill} pendingExaminer={pendingExaminer} skill={skill} />
+          }
           const band = bySkill.get(skill) ?? null
           if (skill === 'LISTENING' || skill === 'READING') {
             const parts = sections.map((section, index) => ({
@@ -165,7 +176,7 @@ function Report({ result }: { result: PlacementResult }) {
               essay,
               gradedAt: result.completedAt,
             }))
-            return <WritingReport band={band} key={skill} partial={result.partial} tasks={tasks} />
+            return <WritingReport band={band} key={skill} partial={result.partial} pendingExaminer={pendingExaminer} tasks={tasks} />
           }
           return <SpeakingReport band={band} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} />
         })}
