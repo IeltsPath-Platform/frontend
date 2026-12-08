@@ -94,8 +94,9 @@ export const flashcardApi = {
   deleteCard: (id: string) => apiRequest<void>(`${cards}/${id}`, { method: 'DELETE', auth: true }),
   dueCards: (deckId?: string, limit = 20) => apiRequest<Page<Flashcard>>(
     `${cards}/due?limit=${limit}${deckId ? `&deckId=${deckId}` : ''}`, { auth: true }),
-  review: (id: string, correct: boolean, requestId: string) => apiRequest<Flashcard>(`${cards}/${id}/reviews`, {
-    method: 'POST', auth: true, body: { correct, requestId },
+  /** `sessionId` groups the answers of one study round; a single mark outside a round sends none. */
+  review: (id: string, correct: boolean, requestId: string, sessionId?: string) => apiRequest<Flashcard>(`${cards}/${id}/reviews`, {
+    method: 'POST', auth: true, body: { correct, requestId, sessionId },
   }),
   uploadImage: (file: File, signal?: AbortSignal) => {
     const form = new FormData()

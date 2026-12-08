@@ -12,7 +12,7 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
   return copy
 }
 
-/** Case, accents spacing and trailing punctuation do not count as mistakes in typed answers. */
+/** Case, extra spacing and punctuation do not count as mistakes in typed answers; missing accents do. */
 export function normalizeAnswer(text: string): string {
   return text.normalize('NFC').toLowerCase().replace(/[.,!?;:"'()]/g, ' ').replace(/\s+/g, ' ').trim()
 }

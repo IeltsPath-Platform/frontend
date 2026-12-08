@@ -154,15 +154,7 @@ export function VocabularyMapPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#16a34a' }} />
-                  <span style={{ fontWeight: 600, color: '#334155' }}>Đã thuộc vững</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#2563eb' }} />
-                  <span style={{ fontWeight: 600, color: '#334155' }}>Đang ghi nhớ</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#ea580c' }} />
-                  <span style={{ fontWeight: 600, color: '#334155' }}>Cần ôn lại</span>
+                  <span style={{ fontWeight: 600, color: '#334155' }}>Đã học</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#e2e8f0' }} />
@@ -195,7 +187,7 @@ export function VocabularyMapPage() {
                 const isSuggested = suggestedBand === b.cefr || suggestedBand === b.band
 
                 const total = Math.max(1, b.total)
-                const percentMastered = Math.round((b.learned / total) * 100)
+                const percentLearned = Math.round((b.learned / total) * 100)
 
                 return (
                   <div
@@ -278,11 +270,11 @@ export function VocabularyMapPage() {
                         )}
                       </div>
 
-                      {/* Stacked Progress Bar */}
+                      {/* "Đang học" and "Cần ôn" are subsets of learned words, so they are not extra segments. */}
                       <div style={{ margin: '1rem 0 0.5rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
-                          <span style={{ color: '#475569', fontWeight: 600 }}>Độ phủ: {b.learned + b.learning} / {b.total}</span>
-                          <span style={{ fontWeight: 800, color: '#2563eb' }}>{percentMastered}% đã thuộc</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>Độ phủ: {b.learned} / {b.total}</span>
+                          <span style={{ fontWeight: 800, color: '#2563eb' }}>{percentLearned}% đã học</span>
                         </div>
 
                         <div
@@ -295,8 +287,6 @@ export function VocabularyMapPage() {
                           }}
                         >
                           <div style={{ width: `${(b.learned / total) * 100}%`, background: '#16a34a' }} />
-                          <div style={{ width: `${(b.learning / total) * 100}%`, background: '#2563eb' }} />
-                          <div style={{ width: `${(b.needsReview / total) * 100}%`, background: '#ea580c' }} />
                           <div style={{ width: `${(b.notLearned / total) * 100}%`, background: '#e2e8f0' }} />
                         </div>
                       </div>
