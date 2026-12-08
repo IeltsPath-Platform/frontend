@@ -1,0 +1,29 @@
+/* The account popup: a profile card, the facts in a two-column grid, then the account log. */
+.ud { display: grid; gap: 18px; }
+
+.ud-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--um-tone, var(--adm-accent)) 12%, var(--adm-surface)), var(--adm-surface-2));
+  border: 1px solid color-mix(in srgb, var(--um-tone, var(--adm-accent)) 22%, var(--adm-border));
+}
+.ud-avatar.um-avatar { width: 56px; height: 56px; font-size: 1.4rem; box-shadow: 0 0 0 4px var(--adm-surface); }
+.ud-profile__text { display: grid; gap: 4px; min-width: 0; }
+.ud-profile__name { font-size: 1.15rem; color: var(--adm-text); overflow-wrap: anywhere; }
+.ud-profile__email { color: var(--adm-muted); font-size: .9rem; overflow-wrap: anywhere; }
+.ud-profile__badges { margin-top: 4px; gap: 6px; }
+
+.ud-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.ud-fact { padding: 10px 14px; border-radius: 12px; background: var(--adm-surface-2); border: 1px solid var(--adm-border); }
+.ud-fact dt { margin-bottom: 4px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--adm-muted); }
+.ud-fact dd { margin: 0; font-weight: 600; color: var(--adm-text); overflow-wrap: anywhere; }
+.ud-fact .ud-ok { border-color: transparent; background: color-mix(in srgb, var(--adm-ok) 14%, var(--adm-surface)); color: var(--adm-ok); }
+.ud-fact .ud-pending { border-color: transparent; background: color-mix(in srgb, var(--adm-warn) 14%, var(--adm-surface)); color: var(--adm-warn); }
+
+@media (max-width: 560px) {
+  .ud-facts { grid-template-columns: minmax(0, 1fr); }
+  .ud-profile { align-items: flex-start; }
+}

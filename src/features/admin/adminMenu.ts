@@ -1,4 +1,4 @@
-import { Activity, FileQuestion, Gauge, LayoutDashboard, Network, Server, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Activity, FileQuestion, Gauge, LayoutDashboard, MailWarning, Network, Server, Settings, Users, type LucideIcon } from 'lucide-react'
 import { hasAnyRole, type StaffArea, type StaffRole } from '@/features/auth/staffRoles'
 import { BookOpen, Bug, ClipboardList, GraduationCap, Library, ListTodo, Mic, PenLine, Scale, Sparkles, UserRound } from 'lucide-react'
 import { QUESTION_DRAFTS_ENABLED } from './ai-drafts/draftFlags'
@@ -30,6 +30,7 @@ export const ADMIN_MENU: readonly AdminMenuItem[] = [
   { path: '/admin/system', label: 'Tổng quan hệ thống', icon: Gauge, roles: ['ADMIN'] },
   { path: '/admin/users', label: 'Người dùng', icon: Users, roles: ['ADMIN'] },
   { path: '/admin/services', label: 'Dịch vụ', icon: Server, roles: ['ADMIN'] },
+  { path: '/admin/dead-letters', label: 'Hàng đợi lỗi', icon: MailWarning, roles: ['ADMIN'] },
   { path: '/admin/activity', label: 'Thống kê học viên', icon: Activity, roles: ['ADMIN'] },
   { path: '/examiner', label: 'Tổng quan chấm bài', icon: LayoutDashboard, roles: ['EXAMINER'] },
   // Shown as plain links, never folded into a flyout: an examiner must see where to grade without hovering or clicking.
