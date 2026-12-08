@@ -63,6 +63,18 @@ describe('staff workspace entry through the application router', () => {
     expect(screen.queryByText('Linh vật học viên')).not.toBeInTheDocument()
   })
 
+  it('does not give a staff account the learner owl on a page outside the work areas', () => {
+    auth.mockReturnValue({
+      isLoggedIn: true, hydrated: true, roles: ['ADMIN'], userName: 'Quản trị',
+      email: null, userId: null, avatarUrl: null, points: 0, tier: 'FREE',
+    })
+    window.history.replaceState(null, '', '/terms')
+    render(<App />)
+
+    expect(screen.getByText('Chân trang học viên')).toBeInTheDocument()
+    expect(screen.queryByText('Linh vật học viên')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['EXAMINER', '/overview', '/examiner', 'Tổng quan chấm bài'],
     ['EXAMINER', '/learn', '/examiner', 'Tổng quan chấm bài'],

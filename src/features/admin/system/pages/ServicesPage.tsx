@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminPage } from '../../pages/AdminPage'
 import { fetchServiceSnapshot } from '../api/systemAdminApi'
+import { DeadLetterPanel } from '../components/DeadLetterPanel'
 import type { ServiceSnapshot } from '../types'
 import '../system.css'
 
@@ -91,6 +92,7 @@ export function ServicesPage() {
           </table>
         </div>
       ) : null}
+      <DeadLetterPanel />
     </AdminPage>
   )
 }

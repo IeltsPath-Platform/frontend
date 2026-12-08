@@ -30,7 +30,7 @@ export const ADMIN_MENU: readonly AdminMenuItem[] = [
   { path: '/admin/system', label: 'Tổng quan hệ thống', icon: Gauge, roles: ['ADMIN'] },
   { path: '/admin/users', label: 'Người dùng', icon: Users, roles: ['ADMIN'] },
   { path: '/admin/services', label: 'Dịch vụ', icon: Server, roles: ['ADMIN'] },
-  { path: '/admin/activity', label: 'Hoạt động', icon: Activity, roles: ['ADMIN'] },
+  { path: '/admin/activity', label: 'Thống kê học viên', icon: Activity, roles: ['ADMIN'] },
   { path: '/examiner', label: 'Tổng quan chấm bài', icon: LayoutDashboard, roles: ['EXAMINER'] },
   // Shown as plain links, never folded into a flyout: an examiner must see where to grade without hovering or clicking.
   { path: '/examiner/grading/writing', label: 'Chấm Writing', icon: PenLine, roles: ['EXAMINER'] },
