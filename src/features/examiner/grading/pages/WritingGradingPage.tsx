@@ -28,14 +28,14 @@ const QUEUE = '/examiner/grading/writing'
 /** The error kinds that apply to an essay; reading and listening strategies do not. */
 const WRITING_CATEGORIES: readonly string[] = ['GRAMMAR', 'VOCABULARY', 'COHERENCE', 'TASK', 'SPELLING_NUMBER']
 
-interface Workspace { essay: GradingEssay; draft: Draft | null; errorTypes: ErrorType[] }
+interface Workspace { essay: GradingEssay; draft: Draft | null; errorTypes: ErrorType[]; systemSent: boolean }
 
 /** Taking the job comes first: the essay is only readable by the examiner who took it. */
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
-  await claimGradingJob(jobId)
+  const entry = await claimGradingJob(jobId)
   const [essay, draft, errorTypes] = await Promise.all([getGradingEssay(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
   // The catalogue shares its categories with Speaking: a Speaking code is heard in a recording, never marked in an essay.
-  return { essay, draft, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && WRITING_CATEGORIES.includes(type.category) && !isSpeakingErrorCode(type.code)) }
+  return { essay, draft, systemSent: entry.systemSent === true, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && WRITING_CATEGORIES.includes(type.category) && !isSpeakingErrorCode(type.code)) }
 }
 
 /** What the examiner had filled in when the draft was saved. Anything that does not fit the essay any more is dropped. */
@@ -201,7 +201,7 @@ function GradingWorkspace({ jobId }: { jobId: string }) {
   const essay = workspace.data?.essay
   const short = essay?.task === 'SHORT'
   const checklistItems = essay?.checklist ?? []
-  const subtitle = essay ? `${taskLabel(essay.task)} · ${sourceLabel({ attemptType: null, source: essay.source })}. ${short ? SHORT_BLIND_NOTE : BLIND_NOTE}` : undefined
+  const subtitle = essay ? `${taskLabel(essay.task)} · ${sourceLabel({ attemptType: null, source: essay.source })}${workspace.data?.systemSent ? ' · Hệ thống gửi' : ''}. ${short ? SHORT_BLIND_NOTE : BLIND_NOTE}` : undefined
   const open = workspace.data && essay && !essay.attemptId ? { data: workspace.data, essay } : null
   return (
     <AdminPage actions={<Link className="adm-btn" to={QUEUE}>Danh sách bài</Link>} subtitle={subtitle} title="Chấm bài Writing">

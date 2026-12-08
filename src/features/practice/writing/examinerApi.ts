@@ -104,6 +104,7 @@ export type ChecklistMark = z.infer<typeof checklistMarkSchema>
  */
 export const humanReviewSchema = z.object({
   reviewSubmissionId: z.guid(),
+  systemSent: z.boolean().optional(),
   examinerId: z.guid().nullish(),
   status: z.enum(['PENDING', 'DONE', 'CANCELLED']),
   band: z.number().nullish(),

@@ -21,6 +21,7 @@ const SETTLED: ReadonlySet<JobState> = new Set(['COMPLETED', 'CANCELLED', 'CLOSE
 
 const STATE_TEXT: Record<JobState, string> = {
   AWAITING_CHOICE: 'Bài này chưa có giáo viên chấm.',
+  IN_POOL: 'Đang chờ giáo viên nhận chấm. Bạn không cần làm gì thêm.',
   WAITING: 'Giáo viên đang chấm bài của bạn. Kết quả sẽ hiện khi giáo viên chấm xong.',
   OVERDUE: 'Giáo viên chưa chấm xong trong 48 giờ.',
   COMPLETED: 'Giáo viên đã chấm xong bài này.',
@@ -47,8 +48,9 @@ export function GradingJobPage() {
   const examinerId = found.data?.job?.examinerId ?? null
   const profile = useApiResource(`examiner:${examinerId ?? ''}`, () => (examinerId ? getExaminer(examinerId).catch(() => null) : Promise.resolve(null)))
   const job = found.data?.job ?? null
+  const examReview = job?.source === 'TEST' || job?.source === 'MOCK'
   // A finished essay of a Practice or Lesson has a result page; the learner goes straight to it instead of looking it up.
-  const finishedReviewId = job?.state === 'COMPLETED' ? job.reviewSubmissionId ?? null : null
+  const finishedReviewId = job?.state === 'COMPLETED' && !examReview ? job.reviewSubmissionId ?? null : null
   const finished = useApiResource(`grading-job-result:${finishedReviewId ?? ''}`, async () => (finishedReviewId
     ? (await listExaminerReviews(0, 50).catch(() => null))?.items.find((item) => item.reviewSubmissionId === finishedReviewId) ?? null
     : null))
@@ -83,7 +85,9 @@ export function GradingJobPage() {
             {job.state !== 'OVERDUE' && (
               <section className="wr-card" aria-label="Trạng thái chấm bài">
                 <header><h2>Trạng thái chấm bài</h2></header>
-                <p>{job.state === 'CANCELLED' && job.autoCancelled ? AUTO_CANCELLED_TEXT : STATE_TEXT[job.state]}</p>
+                <p>{job.state === 'COMPLETED' && examReview
+                  ? 'Giáo viên đã chấm xong. Mở lại bài thi để xem điểm và nhận xét.'
+                  : job.state === 'CANCELLED' && job.autoCancelled ? AUTO_CANCELLED_TEXT : STATE_TEXT[job.state]}</p>
                 {job.state === 'WAITING' && formatJobMoment(job.deadline) && <p>Hạn chấm: {formatJobMoment(job.deadline)}</p>}
                 {job.state === 'WAITING' && formatJobMoment(job.cancelAt) && (
                   <p className="ww-muted">Nếu quá hạn mà bạn không đổi giáo viên hay hủy yêu cầu, yêu cầu sẽ tự hủy vào khoảng {formatJobMoment(job.cancelAt)} và lượt chấm được hoàn lại.</p>

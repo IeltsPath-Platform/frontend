@@ -5,6 +5,7 @@ import { speakingDetailSchema } from '@/features/practice/speaking/speakingNotes
 /** One job in the examiner's own queue. The learner is never part of it: grading is blind. */
 export const gradingEntrySchema = z.object({
   id: z.guid(),
+  systemSent: z.boolean().optional(),
   attemptId: z.guid().nullish(),
   attemptType: z.string().nullish(),
   source: z.string().nullish(),

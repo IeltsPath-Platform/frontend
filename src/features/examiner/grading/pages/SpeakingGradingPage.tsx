@@ -27,16 +27,16 @@ import '../examiner-grading.css'
 
 const QUEUE = '/examiner/grading/speaking'
 
-interface Workspace { job: GradingSpeaking; draft: Draft | null; errorTypes: ErrorType[] }
+interface Workspace { job: GradingSpeaking; draft: Draft | null; errorTypes: ErrorType[]; systemSent: boolean }
 
 /**
  * Taking the job comes first: the recordings are only readable by the examiner who took it. The catalogue is shared with
  * Writing, so only the Speaking codes are offered.
  */
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
-  await claimGradingJob(jobId)
+  const entry = await claimGradingJob(jobId)
   const [job, draft, errorTypes] = await Promise.all([getGradingSpeaking(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
-  return { job, draft, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && isSpeakingErrorCode(type.code)) }
+  return { job, draft, systemSent: entry.systemSent === true, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && isSpeakingErrorCode(type.code)) }
 }
 
 function Step({ done, children }: { done: boolean; children: string }) {
@@ -255,7 +255,7 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
 function GradingWorkspace({ jobId }: { jobId: string }) {
   const workspace = useAdminResource(`speaking-grading-workspace:${jobId}`, (signal) => loadWorkspace(jobId, signal))
   const job = workspace.data?.job
-  const subtitle = job ? `${sourceLabel({ attemptType: null, source: job.source, skill: 'SPEAKING' })}. ${BLIND_NOTE.replace(', ghi lỗi trực tiếp trên bài viết', '')}` : undefined
+  const subtitle = job ? `${sourceLabel({ attemptType: null, source: job.source, skill: 'SPEAKING' })}${workspace.data?.systemSent ? ' · Hệ thống gửi' : ''}. ${BLIND_NOTE.replace(', ghi lỗi trực tiếp trên bài viết', '')}` : undefined
   return (
     <AdminPage actions={<Link className="adm-btn" to={QUEUE}>Danh sách bài</Link>} subtitle={subtitle} title="Chấm bài Speaking">
       {workspace.status === 'loading' ? <AdminLoading /> : null}

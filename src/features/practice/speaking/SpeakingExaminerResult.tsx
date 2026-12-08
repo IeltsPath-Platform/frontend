@@ -94,7 +94,7 @@ function useSpeakingExaminerReview(submissionId: string): {
   return { review, examiner, job, error }
 }
 
-function Teacher({ examiner }: { examiner: Examiner | null }) {
+function Teacher({ examiner, systemSent }: { examiner: Examiner | null; systemSent?: boolean }) {
   // The profile is a nicety: when it cannot be read (or is still loading) the card says who is grading in general terms, so the
   // row keeps its two cards instead of leaving a gap beside the details.
   if (!examiner) {
@@ -103,7 +103,7 @@ function Teacher({ examiner }: { examiner: Examiner | null }) {
         <h3>Giáo viên chấm bài</h3>
         <div className="sx-teacher__who">
           <span className="we-avatar" aria-hidden="true"><UserRound size={26} /></span>
-          <div><strong>Giáo viên bạn đã chọn</strong></div>
+          <div><strong>{systemSent ? 'Giáo viên chấm bài' : 'Giáo viên bạn đã chọn'}</strong></div>
         </div>
         <p className="sx-teacher__bio">Giáo viên sẽ nghe từng câu trả lời và chấm theo 4 tiêu chí IELTS Speaking.</p>
         <p className="sx-note">Giáo viên không thấy tên bạn khi chấm.</p>
@@ -230,7 +230,7 @@ export function SpeakingExaminerResult({ submission, onReview }: { submission: S
           <Steps deadline={job?.deadline} sentAt={job?.requestedAt ?? submission.createdAt} />
         </section>
         <div className="sx-grid">
-          <Teacher examiner={examiner} />
+          <Teacher examiner={examiner} systemSent={review.systemSent} />
           <Details job={job} submission={submission} />
         </div>
         <MyRecordings submission={submission} />

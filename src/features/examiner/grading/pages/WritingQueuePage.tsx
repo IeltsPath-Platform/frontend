@@ -46,7 +46,8 @@ function Row({ entry, skill }: { entry: GradingEntry; skill: Skill }) {
       <td><strong>{jobCode(entry.id)}</strong></td>
       <td>{jobKind(skill, entry.task)}</td>
       <td>{skill === 'SPEAKING' ? 'Speaking' : 'Writing'}</td>
-      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: entry.attemptType, source: entry.source, skill })}</span></td>
+      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: entry.attemptType, source: entry.source, skill })}</span>
+        {entry.systemSent && <span className="adm-badge adm-badge--muted">Hệ thống gửi</span>}</td>
       <td className={entry.overdue ? 'ex-overdue' : isDueSoon(entry) ? 'ex-due-soon' : undefined}>{deadlineText(entry)}</td>
       <td><span className={`adm-badge adm-badge--${badge.tone}`}>{badge.label}</span></td>
       <td><GradeAction entry={entry} /></td>
