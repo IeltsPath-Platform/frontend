@@ -1035,6 +1035,7 @@ export type PlacementSkill = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING'
 
 /** A graded placement: the overall band, the skill bands averaged into it and the report detail per section. */
 export interface PlacementResult {
+  pendingExaminerSkills?: PlacementSkill[]
   attemptId: string
   overallBand: number | null
   completedAt: string | null

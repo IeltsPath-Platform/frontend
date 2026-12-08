@@ -29,6 +29,36 @@ function show(onRetake = vi.fn()) {
 }
 
 describe('PlacementResultView', () => {
+  it('keeps examiner feedback when a late automatic result has the same band', async () => {
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult, partial: false, skills: [{ skill: 'WRITING', band: 6 }],
+      sections: [{ skill: 'WRITING', title: 'Writing', questions: [], essays: [
+        { task: 'TASK_2', band: 6, submitted: true, feedback: { summary: 'Nhận xét được giáo viên chốt.', criteria: [], focus: [] } },
+      ] }],
+    })
+    grades.mockResolvedValue({ speaking: null, writing: [{ attemptItemId: 'item-1', submission: { task: 'TASK_2', overallBand: 6, essayText: 'late automatic detail', summary: 'Nhận xét tự động đến trễ.' } }] })
+    show()
+    expect(await screen.findByText('Nhận xét được giáo viên chốt.')).toBeInTheDocument()
+    await waitFor(() => expect(grades).toHaveBeenCalled())
+    expect(screen.queryByText('Detail of late automatic detail')).not.toBeInTheDocument()
+  })
+
+  it('keeps graded tasks visible while Writing and Speaking wait for an examiner', async () => {
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult, skills: [{ skill: 'READING', band: 3 }], pendingExaminerSkills: ['WRITING', 'SPEAKING'],
+      sections: [{ skill: 'WRITING', title: 'Writing', questions: [], essays: [
+        { task: 'TASK_1', band: 6, submitted: true, feedback: { summary: 'Nhận xét giáo viên cho task đã chấm.', criteria: [{ code: 'TA', band: 6, comment: 'Rõ số liệu.' }], focus: [] } },
+        { task: 'TASK_2', band: null, submitted: true, feedback: null },
+      ] }, { skill: 'SPEAKING', title: 'Speaking', questions: [], essays: [] }],
+    })
+    show()
+    expect(await screen.findByText(/Phần Writing, Speaking đang chờ giáo viên chấm/)).toBeInTheDocument()
+    expect(screen.getByText('Nhận xét giáo viên cho task đã chấm.')).toBeInTheDocument()
+    expect(screen.getByText('Rõ số liệu.')).toBeInTheDocument()
+    expect(screen.getByText('Bài viết đang chờ giáo viên chấm.')).toBeInTheDocument()
+    expect(screen.queryByText(/Một phần bài thi chưa thể chấm tự động/)).not.toBeInTheDocument()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     grades.mockResolvedValue({ speaking: null, writing: [] })

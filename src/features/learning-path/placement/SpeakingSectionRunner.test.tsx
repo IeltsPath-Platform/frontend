@@ -47,6 +47,12 @@ const props = {
 } as unknown as SectionRunnerProps
 
 describe('SpeakingSectionRunner', () => {
+  it('explains examiner access before recording the first answer', () => {
+    render(<SpeakingSectionRunner {...props} />)
+    expect(screen.getByText('Nếu hệ thống không chấm tự động được, giáo viên IELTSPath sẽ nghe bản ghi của bạn để chấm.')).toBeInTheDocument()
+    expect(mocks.start).not.toHaveBeenCalled()
+  })
+
   beforeEach(() => {
     mocks.upload.mockReset()
     mocks.submit.mockReset().mockResolvedValue({ id: 'submission-1' })

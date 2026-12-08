@@ -261,7 +261,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
               <li><strong>Làm bài ở nơi yên tĩnh.</strong> Nói gần micro để bản ghi rõ ràng.</li>
               <li><strong>Mỗi câu có thời gian nói tối đa riêng.</strong> Ghi âm tự bắt đầu sau khi hiện câu hỏi và tự dừng khi hết giờ; nói xong sớm hãy bấm dừng. Part 2 có 1 phút chuẩn bị.</li>
             </ul>
-            <p className="lp-hint">Bản ghi được gửi lên khi bạn nộp bài và được chấm tự động. Nếu hệ thống không chấm được, kết quả sẽ ghi rõ.</p>
+            <p className="lp-hint">Nếu hệ thống không chấm tự động được, giáo viên IELTSPath sẽ nghe bản ghi của bạn để chấm.</p>
             <Button className="pl-btn pl-btn--accent" onClick={() => setPhase({ kind: 'mic' })} type="button">Tiếp tục<ArrowRight aria-hidden="true" /></Button>
           </section>
         ) : null}
