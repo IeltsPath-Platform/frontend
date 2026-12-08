@@ -37,7 +37,9 @@ function StudyItem({ point, backTo }: { point: ExaminerStudyPoint; backTo: strin
   const title = point.name ?? point.code ?? CRITERION_NAME[point.criterionCode ?? ''] ?? point.criterionCode ?? 'Kiến thức cần học'
   const detail = point.kind === 'ERROR_CODE'
     ? `Lỗi giáo viên đánh dấu ×${point.count ?? 1}`
-    : `${CRITERION_NAME[point.criterionCode ?? ''] ?? point.criterionCode ?? 'Tiêu chí'}${point.band != null ? ` · band ${point.band.toFixed(1)}` : ''}`
+    : point.kind === 'KNOWLEDGE_POINT'
+      ? 'Có mục chưa đạt trong danh sách kiểm tra'
+      : `${CRITERION_NAME[point.criterionCode ?? ''] ?? point.criterionCode ?? 'Tiêu chí'}${point.band != null ? ` · band ${point.band.toFixed(1)}` : ''}`
 
   async function practise() {
     if (inFlight.current) return

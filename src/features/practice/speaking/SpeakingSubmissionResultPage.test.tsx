@@ -168,7 +168,7 @@ describe('SpeakingSubmissionResultPage', () => {
     await userEvent.click(within(plans).getByRole('radio', { name: /Premium 30 Ngày/ }))
     await userEvent.click(within(plans).getByRole('button', { name: /Kích hoạt bằng Mã Key — Premium 30 Ngày/ }))
 
-    const key = await screen.findByRole('dialog', { name: /Kích hoạt Gói/ })
+    const key = await screen.findByRole('dialog', { name: /Nhập mã kích hoạt/ })
     expect(key).toHaveTextContent('Premium 30 Ngày')
   })
 

@@ -88,3 +88,51 @@ describe('lesson blocks', () => {
     expect(result.gamification).toBeNull()
   })
 })
+
+describe('writing blocks', () => {
+  it('maps a short writing block with its format, word range, checklist and latest submission', () => {
+    const [block] = mapLessonBlocks([{
+      blockId: 'short', blockType: 'EXERCISE', blockKind: 'ESSAY', sortOrder: 1,
+      question: {
+        questionVersionId: QUESTION_A, stem: 'Rewrite the sentence.', task: 'SHORT', format: 'REWRITE', minWords: 5, maxWords: 25,
+        checklist: [{ code: 'C1', criterion: 'Dùng đúng thì' }, { code: 'C2', criterion: 'Giữ nguyên nghĩa' }],
+        images: [],
+      },
+      latestSubmission: { id: 'sub-1', status: 'GRADED', overallBand: null, passed: false },
+    }])
+
+    expect(block).toEqual({
+      id: 'short', sortOrder: 1, type: 'ESSAY', questionVersionId: QUESTION_A, prompt: 'Rewrite the sentence.', task: 'SHORT',
+      format: 'REWRITE', minWords: 5, maxWords: 25, passBand: null,
+      checklist: [{ code: 'C1', criterion: 'Dùng đúng thì' }, { code: 'C2', criterion: 'Giữ nguyên nghĩa' }],
+      images: [], sampleAnswer: null,
+      latest: { id: 'sub-1', status: 'GRADED', overallBand: null, passed: false },
+    })
+  })
+
+  it('maps a whole essay block with its pass band, images and no format', () => {
+    const [block] = mapLessonBlocks([{
+      blockId: 'essay', blockType: 'EXERCISE', blockKind: 'ESSAY', sortOrder: 2, sampleAnswer: 'A model answer.',
+      question: {
+        questionVersionId: QUESTION_B, stem: 'Some people say...', task: 'TASK_2', format: 'REWRITE', minWords: 250, passBand: 6,
+        images: [{ mediaUrl: 'https://cdn.example/chart.png', altText: 'A chart' }, { mediaUrl: 'https://cdn.example/two.png' }],
+      },
+      latestSubmission: null,
+    }])
+
+    expect(block).toMatchObject({
+      type: 'ESSAY', task: 'TASK_2', format: null, minWords: 250, maxWords: null, passBand: 6, checklist: [], sampleAnswer: 'A model answer.', latest: null,
+      images: [{ mediaUrl: 'https://cdn.example/chart.png', altText: 'A chart' }, { mediaUrl: 'https://cdn.example/two.png', altText: null }],
+    })
+  })
+
+  it('keeps a writing block next to the exercises in lesson order and ignores an unknown format', () => {
+    const blocks = mapLessonBlocks([
+      { blockId: 'short', blockType: 'EXERCISE', blockKind: 'ESSAY', sortOrder: 2, question: { questionVersionId: QUESTION_A, stem: 'Write.', task: 'SHORT', format: 'POEM' } },
+      { blockId: 'exercise', blockType: 'EXERCISE', blockKind: 'EXERCISE', sortOrder: 1, questions: [] },
+    ])
+
+    expect(blocks.map((item) => item.id)).toEqual(['exercise', 'short'])
+    expect(blocks[1]).toMatchObject({ task: 'SHORT', format: null })
+  })
+})

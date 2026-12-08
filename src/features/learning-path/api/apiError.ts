@@ -15,6 +15,8 @@ export type ApiErrorCode =
   | 'PRACTICE_REQUIRED'
   /** The lesson has exercise blocks: it is completed by passing them, not by the confirmation button. */
   | 'LESSON_HAS_EXERCISES'
+  /** The lesson has a writing block that is not done yet: it is completed by writing, not by the confirmation button. */
+  | 'LESSON_HAS_WRITING'
   | 'REVIEW_REQUIRED'
   | 'REVIEW_SET_CLOSED'
   /** The diagnostic probe was answered with another request, has no set, or its set was seen elsewhere. */
@@ -53,6 +55,9 @@ export type ApiErrorCode =
   | 'ESSAY_ALREADY_GRADED'
   | 'HUMAN_REVIEW_UNAVAILABLE'
   | 'USER_SERVICE_UNAVAILABLE'
+  /** A graded essay can be rewritten and sent again only three times, and only from its newest version. */
+  | 'REVISION_LIMIT'
+  | 'REVISION_NOT_LATEST'
   | 'SERVER_ERROR'
 
 export interface ApiErrorDetails {
@@ -130,6 +135,12 @@ export function userMessage(error: ApiError): string {
       return 'Hãy làm ít nhất một bài kiểm tra nền trước khi bỏ qua.'
     case 'INSUFFICIENT_POINTS':
       return 'Bạn chưa đủ điểm.'
+    case 'LESSON_HAS_WRITING':
+      return 'Bài này có phần viết. Hãy viết và nộp bài để hoàn thành bài học.'
+    case 'REVISION_LIMIT':
+      return 'Bạn đã dùng hết 3 lượt sửa của bài này.'
+    case 'REVISION_NOT_LATEST':
+      return 'Chỉ sửa được phiên bản mới nhất của bài. Hãy tải lại trang.'
     case 'FREEZE_ALREADY_OWNED':
       return 'Bạn đã có một lượt đóng băng, hãy dùng nó trước.'
     case 'NO_STREAK_TO_PROTECT':
@@ -154,6 +165,7 @@ const CODE_MAP: Record<string, ApiErrorCode> = {
   PRACTICE_TEST_NOT_FOUND: 'NOT_FOUND',
   PRACTICE_REQUIRED: 'PRACTICE_REQUIRED',
   LESSON_HAS_EXERCISES: 'LESSON_HAS_EXERCISES',
+  LESSON_HAS_WRITING: 'LESSON_HAS_WRITING',
   REVIEW_REQUIRED: 'REVIEW_REQUIRED',
   REVIEW_SET_CLOSED: 'REVIEW_SET_CLOSED',
   PROBE_CLOSED: 'PROBE_CLOSED',
@@ -194,6 +206,8 @@ const CODE_MAP: Record<string, ApiErrorCode> = {
   ESSAY_ALREADY_GRADED: 'ESSAY_ALREADY_GRADED',
   HUMAN_REVIEW_UNAVAILABLE: 'HUMAN_REVIEW_UNAVAILABLE',
   USER_SERVICE_UNAVAILABLE: 'USER_SERVICE_UNAVAILABLE',
+  REVISION_LIMIT: 'REVISION_LIMIT',
+  REVISION_NOT_LATEST: 'REVISION_NOT_LATEST',
 }
 
 export function toApiError(error: unknown): ApiError {

@@ -89,6 +89,45 @@
   background: var(--lp-surface);
   box-shadow: var(--lp-shadow);
 }
+/* Vocabulary lookup of the writing tab: a card of the side column, shaped like the contents card above it. */
+.lp-res-lookup {
+  overflow: hidden;
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius);
+  background: var(--lp-surface);
+  box-shadow: var(--lp-shadow);
+}
+.lp-res-lookup__head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: .6rem 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.lp-res-lookup__head svg:last-child {
+  margin-left: auto;
+  transition: transform .15s;
+}
+.lp-res-lookup__head[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.lp-res-lookup__body {
+  display: flex;
+  flex-direction: column;
+  height: clamp(17rem, calc(100dvh - 32rem), 28rem);
+  border-top: 1px solid var(--lp-line);
+}
+.lp-res-lookup__body[hidden] {
+  display: none;
+}
 .lp-res-nav__label {
   margin: 0 0 .25rem;
   color: var(--lp-accent);
@@ -167,13 +206,7 @@
   justify-content: space-between;
   gap: .6rem;
 }
-.lp-res-toolbar__title {
-  color: var(--lp-muted);
-  font-size: .9rem;
-  font-weight: 650;
-}
-.lp-res-tabs,
-.lp-res-actions {
+.lp-res-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;

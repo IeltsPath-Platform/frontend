@@ -1,0 +1,102 @@
+/* Writing review: the reminder with the learner's own failed sentence, then one short prompt. */
+.lp-wr-reminder,
+.lp-wr-flow {
+  display: grid;
+  gap: 1.15rem;
+}
+/* The writing review is read, not scanned: one narrow column so the title, the reminder and the prompt line up. */
+.lp-review-page:has(.lp-wr-reminder, .lp-wr-flow) {
+  width: 100%;
+  max-width: 52rem;
+  margin-inline: auto;
+}
+.lp-wr-reminder {
+  padding: 1.5rem;
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius);
+  background: var(--lp-surface);
+  box-shadow: var(--lp-shadow);
+}
+/* The lesson page frames its writing section in a card; the review has no such page around it, so the step is the card. */
+.lp-wr-writing {
+  padding: 1.25rem;
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius);
+  background: var(--lp-surface);
+  box-shadow: var(--lp-shadow);
+}
+.lp-wr-reminder > h2 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  color: var(--lp-primary-strong);
+  font-size: 1.1rem;
+}
+.lp-wr-reminder .lp-theory {
+  color: var(--lp-ink);
+  line-height: 1.75;
+}
+.lp-wr-reminder__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem 1.5rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--lp-line);
+}
+.lp-wr-reminder__foot p {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: .88rem;
+  line-height: 1.5;
+}
+.lp-wr-failed {
+  display: grid;
+  gap: .5rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--lp-accent) 35%, var(--lp-line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lp-accent-soft) 55%, var(--lp-surface));
+}
+.lp-wr-failed h3 {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: .95rem;
+}
+.lp-wr-failed__excerpt {
+  display: block;
+  color: var(--lp-ink);
+  font-size: 1.02rem;
+  font-style: italic;
+  line-height: 1.55;
+}
+.lp-wr-failed__reason,
+.lp-wr-failed__fix {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: .92rem;
+  line-height: 1.5;
+}
+.lp-wr-cost {
+  display: flex;
+  align-items: flex-start;
+  gap: .45rem;
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: .88rem;
+  line-height: 1.5;
+}
+.lp-wr-cost svg {
+  flex: none;
+  margin-top: .15rem;
+}
+.lp-wr-decide {
+  display: grid;
+  gap: .6rem;
+}

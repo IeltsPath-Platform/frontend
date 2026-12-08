@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type {
   AnswerInput,
   AudioBlockData,
+  EssayBlockData,
   ExerciseBlockData,
   GamificationSummary,
   LessonBlock,
@@ -13,6 +14,7 @@ import { reportApiError } from '../lib/reviewGate'
 import { AudioBlock } from './blocks/AudioBlock'
 import { ExerciseBlock, type GradedOutcome } from './blocks/ExerciseBlock'
 import { PassageBlock } from './blocks/PassageBlock'
+import { LessonWritingBlock } from './LessonWritingBlock'
 import { RewardSummary } from './RewardSummary'
 import { StatusArt } from '@/components/StatusArt'
 
@@ -51,7 +53,7 @@ export function LessonExercises({ lessonId, blocks, onChanged, refreshAudioUrl }
   }
 
   const exercises = blocks.filter(isExercise)
-  if (exercises.length === 0) {
+  if (exercises.length === 0 && !blocks.some(isEssay)) {
     return <StatusArt compact kind="empty" title="Bài học này chưa có bài tập. Bấm “Hoàn thành bài” để ghi nhận tiến độ." />
   }
 
@@ -61,6 +63,9 @@ export function LessonExercises({ lessonId, blocks, onChanged, refreshAudioUrl }
       <ExerciseBlock block={block} onSubmit={(answers) => submit(block, answers)} />
       <RewardSummary gamification={rewards[block.id] ?? null} />
     </div>
+  )
+  const essayNode = (block: EssayBlockData) => (
+    <LessonWritingBlock block={block} key={block.id} lessonId={lessonId} onChanged={onChanged} />
   )
 
   // With a passage, the text stays in a sticky column beside the exercises, as in Practice, so the learner can
@@ -76,7 +81,7 @@ export function LessonExercises({ lessonId, blocks, onChanged, refreshAudioUrl }
           ))}
         </div>
         <div className="lp-split__work">
-          {blocks.filter(isExercise).map(exerciseNodes)}
+          {blocks.map((block) => (isExercise(block) ? exerciseNodes(block) : isEssay(block) ? essayNode(block) : null))}
         </div>
       </section>
     )
@@ -86,6 +91,7 @@ export function LessonExercises({ lessonId, blocks, onChanged, refreshAudioUrl }
     <div className="lp-lesson-exercises">
       {blocks.map((block) => {
         if (isExercise(block)) return exerciseNodes(block)
+        if (isEssay(block)) return essayNode(block)
         if (isAudio(block)) return <AudioBlock key={block.id} audio={block}
           refreshAudioUrl={refreshAudioUrl ? () => refreshAudioUrl(block.id) : undefined} />
         return isPassage(block) ? <PassageBlock key={block.id} passage={block} /> : null
@@ -96,6 +102,10 @@ export function LessonExercises({ lessonId, blocks, onChanged, refreshAudioUrl }
 
 function isExercise(block: LessonBlock): block is ExerciseBlockData {
   return block.type === 'EXERCISE'
+}
+
+function isEssay(block: LessonBlock): block is EssayBlockData {
+  return block.type === 'ESSAY'
 }
 
 function isAudio(block: LessonBlock): block is AudioBlockData {

@@ -3,8 +3,8 @@ import { apiRequest } from '@/lib/httpClient'
 import { errorTypeSchema } from '@/features/admin/error-types/types'
 import {
   completedPageSchema, completionSchema, draftSchema, gradedReviewSchema, gradingEntrySchema, gradingEssaySchema, gradingPageSchema,
-  gradingSpeakingSchema, recordingUrlSchema,
-  type Completion,
+  gradingSpeakingSchema, recordingUrlSchema, shortCompletionSchema,
+  type Completion, type ShortCompletion,
 } from '../types'
 
 const JOBS = '/api/assessments/grading-jobs'
@@ -68,6 +68,11 @@ export async function saveGradingDraft(jobId: string, payload: Record<string, un
 
 export async function completeGrading(jobId: string, body: Completion) {
   await apiRequest<unknown>(`${JOBS}/${z.guid().parse(jobId)}/human-review`, { auth: true, method: 'POST', body: completionSchema.parse(body) })
+}
+
+/** Completes a short writing review: the judgment of every checklist item instead of a band and criteria. */
+export async function completeShortGrading(jobId: string, body: ShortCompletion) {
+  await apiRequest<unknown>(`${JOBS}/${z.guid().parse(jobId)}/human-review`, { auth: true, method: 'POST', body: shortCompletionSchema.parse(body) })
 }
 
 /** The codes an examiner may mark with. Reviewed or not, any active code is accepted; learners only see approved ones. */

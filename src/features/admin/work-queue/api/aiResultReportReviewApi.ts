@@ -41,7 +41,10 @@ export async function resolveAiResultReport(id: string, input: AiResultResolutio
 }
 
 export interface ReadResultCriterion { code: string; band: number | null; comment: string | null }
-export interface ReadResult { band: number | null; summary: string | null; criteria: ReadResultCriterion[] }
+export type ChecklistJudgment = 'PASS' | 'FAIL' | 'NOT_ASSESSED'
+/** One checklist item of a short writing result: whether the answer met it, the words that show it, and why. */
+export interface ReadChecklistItem { code: string; judgment: ChecklistJudgment; excerpt: string | null; reason: string | null }
+export interface ReadResult { band: number | null; summary: string | null; criteria: ReadResultCriterion[]; checklist: ReadChecklistItem[] }
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
@@ -74,10 +77,19 @@ export function readAiResult(value: unknown): ReadResult | null {
     const code = item ? asText(item.code) ?? asText(item.name) : null
     return item && code ? [{ code, band: asNumber(item.band), comment: criterionComment(item) }] : []
   })
+  const checklist = (Array.isArray(root.checklist) ? root.checklist : []).flatMap((entry): ReadChecklistItem[] => {
+    const item = asRecord(entry)
+    const code = item ? asText(item.code) : null
+    if (!item || !code) return []
+    const raw = item.judgment
+    const judgment: ChecklistJudgment = raw === 'PASS' || raw === 'FAIL' ? raw : 'NOT_ASSESSED'
+    return [{ code, judgment, excerpt: asText(item.excerpt), reason: asText(item.reason) }]
+  })
   const result: ReadResult = {
     band: asNumber(root.overallBand) ?? asNumber(root.band),
     summary: asText(root.summary) ?? asText(root.feedback),
     criteria,
+    checklist,
   }
-  return result.band === null && result.summary === null && criteria.length === 0 ? null : result
+  return result.band === null && result.summary === null && criteria.length === 0 && checklist.length === 0 ? null : result
 }

@@ -21,6 +21,26 @@ export function tierMeta(tier: MasteryTier | null): TierMeta {
   return tier ? TIER_META[tier] : UNTOUCHED
 }
 
+export const WRITING_NO_DATA_LABEL = 'Chưa có dữ liệu – hãy viết bài'
+
+/** A Writing point counts only from the learner's own writing: without enough of it there is no percent to show, not 0%. */
+export function hasNoWritingData(point: Pick<TreePoint, 'skill' | 'tier'>): boolean {
+  return point.skill?.toUpperCase() === 'WRITING' && point.tier === 'INSUFFICIENT'
+}
+
+/**
+ * How a point is labelled. Only a Writing point the learner has never written on asks for a piece of writing; one that has
+ * been graded but not often enough reads as not enough data. A point of a lower course keeps its plain label.
+ */
+export function pointTierMeta(
+  point: Pick<TreePoint, 'skill' | 'tier'> & Partial<Pick<TreePoint, 'evidenceCount' | 'reference'>>,
+): TierMeta {
+  const unwritten = point.skill?.toUpperCase() === 'WRITING' && !point.reference
+    && (point.tier === null || (point.tier === 'INSUFFICIENT' && point.evidenceCount === 0))
+  if (!unwritten) return tierMeta(point.tier)
+  return { label: WRITING_NO_DATA_LABEL, chip: 'locked', hint: 'Điểm Writing chỉ được tính từ bài viết của bạn. Hãy viết bài để có đánh giá.' }
+}
+
 const SKILL_ORDER = ['LISTENING', 'READING', 'WRITING', 'SPEAKING', 'GRAMMAR', 'VOCABULARY']
 
 export function pointSkill(point: TreePoint) {
@@ -76,6 +96,11 @@ export function chapterLabel(position: number) {
 
 export function masteryPercent(mastery: number | null) {
   return mastery === null ? null : Math.round(mastery * 100)
+}
+
+/** The mastery of a point as a percent; none for a Writing point that has no data yet. */
+export function pointMasteryPercent(point: Pick<TreePoint, 'skill' | 'tier' | 'mastery'>) {
+  return hasNoWritingData(point) ? null : masteryPercent(point.mastery)
 }
 
 /** What a learner reads at a glance: a point not touched yet and one without enough data are the same to them. */

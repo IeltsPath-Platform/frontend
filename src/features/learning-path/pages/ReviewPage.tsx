@@ -24,9 +24,11 @@ import { PassageBlock } from '../components/blocks/PassageBlock'
 import { DiagnosisPanel, WaitingPanel } from '../components/DiagnosisPanel'
 import { ApiErrorState, PageSkeleton } from '../components/PageState'
 import { LessonSummary } from '../components/resources/LessonSummary'
+import { WritingReviewFlow } from '../components/WritingReviewFlow'
 import { newRequestId } from '../lib/requestId'
 import { reportApiError, resolvePendingReview } from '../lib/reviewGate'
 import { useApiResource } from '../lib/useApiResource'
+import { isWritingReview } from '../lib/writingReview'
 
 export function ReviewPage() {
   const location = useLocation()
@@ -41,11 +43,18 @@ export function ReviewPage() {
     : savedOrigin
   const { reviewId = '' } = useParams()
   const resource = useApiResource(`review:${reviewId}`, () => learningApi.getReview(reviewId))
+  // A review does not carry the name of its point; the basket that lists it does. A finished review is no longer listed.
+  const basket = useApiResource(`review-name:${reviewId}`, () => learningApi.getReviewBasket())
 
   if (resource.status === 'loading') return <PageSkeleton label="Đang tải bài ôn…" variant="article" />
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
   if (!resource.data) return null
-  const review = resource.data
+  const pointName = [basket.data?.required, basket.data?.weak, basket.data?.consolidate, basket.data?.due]
+    .flatMap((items): Array<{ reviewId: string | null; name: string }> => items ?? [])
+    .find((item) => item.reviewId === reviewId)?.name
+  const review = pointName
+    ? { ...resource.data, knowledgePoint: { ...resource.data.knowledgePoint, title: pointName } }
+    : resource.data
   return (
     <ReviewView
       isSpeaking={review.skill === 'SPEAKING'}
@@ -100,8 +109,10 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
   const movedToBasket = result?.status === 'PENDING' && result.blocking === false && review.blocking !== false
   // Keep the submitted set visible until the learner explicitly moves to the server's next stage.
   const stage = review.stage
-  const set = review.status === 'PENDING' && stage === 'PRACTICE' ? review.set : null
-  const showTheoryGate = review.status === 'PENDING' && stage === 'THEORY'
+  // A Writing criterion review is written, not answered: its own flow replaces the theory gate and the question set.
+  const writing = review.status === 'PENDING' && isWritingReview(review) && (review.state ?? 'ACTIVE') === 'ACTIVE'
+  const set = !writing && review.status === 'PENDING' && stage === 'PRACTICE' ? review.set : null
+  const showTheoryGate = !writing && review.status === 'PENDING' && stage === 'THEORY'
   // The theory step never waits for a click: the review opens its questions at once, whether it starts at the theory
   // (a low score) or returns to it after a failed set. The theory stays on the page above the questions.
   const opensQuestions = showTheoryGate
@@ -189,15 +200,14 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
       <header className="lp-review-head">
         <p className="lp-eyebrow">
           {review.blocking === false ? 'Bài ôn tự chọn' : 'Bài ôn bắt buộc'}
-          {stage ? ` · Bước ${stage === 'THEORY' ? 'đọc lý thuyết' : 'luyện tập'}` : ''}
+          {stage ? ` · Bước ${stage === 'THEORY' ? (writing ? 'nhắc lại' : 'đọc lý thuyết') : (writing ? 'viết bài' : 'luyện tập')}` : ''}
         </p>
         <h1 id="lp-review-title">{review.knowledgePoint.title}</h1>
         {review.status === 'PENDING' && review.failedSets > 0 ? (
-          <p>Số bộ chưa đạt: {review.failedSets}{review.maxFailedSets !== null ? `/${review.maxFailedSets}` : ''}.</p>
+          <p>Số {writing ? 'đề' : 'bộ'} chưa đạt: {review.failedSets}{review.maxFailedSets !== null ? `/${review.maxFailedSets}` : ''}.</p>
         ) : null}
+        {status === 'PENDING' && reviewReasonText(review) ? <p className="lp-review-reason">{reviewReasonText(review)}</p> : null}
       </header>
-
-      {status === 'PENDING' && reviewReasonText(review) ? <p className="lp-review-reason">{reviewReasonText(review)}</p> : null}
 
       {status === 'PENDING' && review.errorTrap ? <ErrorHintNote hint={review.errorTrap} variant="review" /> : null}
 
@@ -209,7 +219,19 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
         <DiagnosisPanel onChanged={onReload} review={review} rootSkipped />
       ) : null}
 
-      {review.theory.length > 0 ? (
+      {writing ? (
+        <WritingReviewFlow
+          advanceError={advanceError}
+          advancing={advancing}
+          confirmError={confirmError}
+          confirming={confirming}
+          onAdvance={() => void advanceReview()}
+          onConfirmTheory={() => void confirmTheory()}
+          onReload={onReload}
+          resumeTo={resumePath(review)}
+          review={review}
+        />
+      ) : review.theory.length > 0 ? (
         <section className="lp-theory" aria-labelledby="lp-theory-title">
           <h2 id="lp-theory-title"><BookOpenCheck aria-hidden="true" size={20} />Lý thuyết cần nhớ</h2>
           <LessonSummary markdown={review.theory.join('\n\n')} />

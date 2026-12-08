@@ -87,8 +87,20 @@ const annotationSchema = z.object({
 })
 
 /**
+ * What an examiner decided for one item of a short answer's checklist. The server names the item by `code`; `criterion` is its
+ * wording when the server gives it.
+ */
+export const checklistMarkSchema = z.object({
+  code: z.string(),
+  judgment: z.enum(['PASS', 'FAIL', 'NOT_ASSESSED']),
+  criterion: z.string().nullish(),
+  required: z.boolean().nullish(),
+})
+export type ChecklistMark = z.infer<typeof checklistMarkSchema>
+
+/**
  * The examiner's review of an essay: PENDING until they finish; the grade fields are only there when DONE. CANCELLED when
- * the learner gave up a late request and took the credit back.
+ * the learner gave up a late request and took the credit back. A short answer has `checklist` and neither band nor criteria.
  */
 export const humanReviewSchema = z.object({
   reviewSubmissionId: z.guid(),
@@ -96,6 +108,8 @@ export const humanReviewSchema = z.object({
   status: z.enum(['PENDING', 'DONE', 'CANCELLED']),
   band: z.number().nullish(),
   criteria: z.array(z.object({ criterion: z.string(), band: z.number(), comment: z.string().nullish() })).nullish(),
+  /** Short writing only: the examiner's verdict on each item of the prompt's checklist. */
+  checklist: z.array(checklistMarkSchema).nullish(),
   errorCodes: z.array(z.string()).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),
@@ -109,7 +123,7 @@ export type ReviewAnnotation = z.infer<typeof annotationSchema>
 
 /** What the learner should study after the examiner's grade: a marked error or a weak criterion, applied to mastery. */
 const examinerStudyPointSchema = z.object({
-  kind: z.enum(['ERROR_CODE', 'CRITERION']),
+  kind: z.enum(['ERROR_CODE', 'CRITERION', 'KNOWLEDGE_POINT']),
   errorCode: z.string().nullish(),
   count: z.number().int().nullish(),
   criterionCode: z.string().nullish(),

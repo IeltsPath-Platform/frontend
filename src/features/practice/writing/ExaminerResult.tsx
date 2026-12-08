@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useLocation } from 'react-router-dom'
 import { Ban, Check, Hourglass } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
+import type { EssayChecklistItem } from '~types/learningPath'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { ApiErrorState, PageSkeleton } from '@/features/learning-path/components/PageState'
 import { HISTORY_PATH, historyTrail, readOrigin } from '@/features/learning-path/lib/resultOrigin'
@@ -10,6 +11,8 @@ import { getExaminer, getHumanReview, readStudyPoints } from './examinerApi'
 import { errorTypesByCode, getApprovedErrorTypes } from './examinerReviewsApi'
 import type { LearnerErrorType } from './examinerReviewsApi'
 import type { HumanReview } from './examinerApi'
+import { checklistOfContext, examinerChecklistRows } from './examinerChecklist'
+import { ExaminerChecklistResult } from './ExaminerChecklistResult'
 import { dateTimeText } from './examinerReviewsView'
 import { TeacherCard } from './ExaminerList'
 import { findJobOfReview } from './gradingJobApi'
@@ -82,12 +85,16 @@ const tidy = (text: string) => text.trim().replace(/\n\s*\n+/g, '\n')
  * The review in two steps. Up top, in one screen: a strip with the band and the four criteria, and under it the essay beside the
  * errors to fix, each pane scrolling on its own, so the learner reads an error and the sentence it is about together. Marked
  * pieces of the essay and the errors of the list answer each other. Under that, the teacher's words in full: the overall
- * comment and the comment on each of the four criteria.
+ * comment and the comment on each of the four criteria. A short answer has no band and no criteria: the strip is left out and
+ * the comments give way to the verdict on each item of its checklist, in the same look as the AI's result.
  */
-function Done({ review, essay, types }: { review: HumanReview; essay: string; types: ErrorTypes }) {
+function Done({ review, essay, types, items }: { review: HumanReview; essay: string; types: ErrorTypes; items: readonly EssayChecklistItem[] }) {
   const [active, setActive] = useState<number | null>(null)
   const criteria = review.criteria ?? []
   const band = review.band ?? 0
+  // A short answer is judged item by item: it has a checklist and neither a band nor criteria.
+  const checklist = useMemo(() => examinerChecklistRows(review.checklist, items), [review.checklist, items])
+  const short = checklist.length > 0
   const segments = useMemo(() => markByOffsets(essay, review.annotations ?? []), [essay, review.annotations])
   const marks = shownMarks(segments)
   // Every kind of error in the essay once, whether the teacher listed it or only marked it in the text.
@@ -106,22 +113,28 @@ function Done({ review, essay, types }: { review: HumanReview; essay: string; ty
 
   return (
     <div className="we-review">
-      <div className="we-scorebar">
-        <section className="we-score" aria-label="Band Score">
-          <span>Band tổng</span>
-          <strong>{band.toFixed(1)}</strong>
-        </section>
-        <ul className="we-mini" aria-label="Band từng tiêu chí">
-          {criteria.map((item) => (
-            <li key={item.criterion} title={criterionName(item.criterion)}>
-              <span>{SHORT_NAME[item.criterion] ?? criterionName(item.criterion)}</span>
-              <b>{item.band.toFixed(1)}</b>
-              <i aria-hidden="true"><u style={{ width: `${(item.band / 9) * 100}%` }} /></i>
-            </li>
-          ))}
-        </ul>
-        {marks.length > 0 && <p className="we-hint">Bấm vào chỗ được tô vàng trong bài để xem lỗi và cách sửa.</p>}
-      </div>
+      {short && marks.length === 0 ? null : (
+        <div className="we-scorebar">
+          {short ? null : (
+            <>
+              <section className="we-score" aria-label="Band Score">
+                <span>Band tổng</span>
+                <strong>{band.toFixed(1)}</strong>
+              </section>
+              <ul className="we-mini" aria-label="Band từng tiêu chí">
+                {criteria.map((item) => (
+                  <li key={item.criterion} title={criterionName(item.criterion)}>
+                    <span>{SHORT_NAME[item.criterion] ?? criterionName(item.criterion)}</span>
+                    <b>{item.band.toFixed(1)}</b>
+                    <i aria-hidden="true"><u style={{ width: `${(item.band / 9) * 100}%` }} /></i>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {marks.length > 0 && <p className="we-hint">Bấm vào chỗ được tô vàng trong bài để xem lỗi và cách sửa.</p>}
+        </div>
+      )}
 
       <div className={`we-split${hasSide ? '' : ' we-split--single'}`}>
         <div className="we-pane we-pane--essay">
@@ -153,19 +166,28 @@ function Done({ review, essay, types }: { review: HumanReview; essay: string; ty
             <p aria-label="Nhận xét chung">{tidy(review.feedback)}</p>
           </div>
         )}
-        <h3 className="we-sub">Nhận xét theo từng tiêu chí</h3>
-        <div className="we-criteria">
-          {criteria.map((item) => (
-            <article className="we-criterion" key={item.criterion}>
-              <div className="we-criterion__head">
-                <h4>{criterionName(item.criterion)}</h4>
-                <b aria-label={`Band ${item.band.toFixed(1)}`}>{item.band.toFixed(1)}</b>
-              </div>
-              <i className="we-criterion__bar" aria-hidden="true"><u style={{ width: `${(item.band / 9) * 100}%` }} /></i>
-              {item.comment && <p>{tidy(item.comment)}</p>}
-            </article>
-          ))}
-        </div>
+        {short ? (
+          <>
+            <h3 className="we-sub">Kết quả theo từng mục kiểm tra</h3>
+            <ExaminerChecklistResult rows={checklist} />
+          </>
+        ) : (
+          <>
+            <h3 className="we-sub">Nhận xét theo từng tiêu chí</h3>
+            <div className="we-criteria">
+              {criteria.map((item) => (
+                <article className="we-criterion" key={item.criterion}>
+                  <div className="we-criterion__head">
+                    <h4>{criterionName(item.criterion)}</h4>
+                    <b aria-label={`Band ${item.band.toFixed(1)}`}>{item.band.toFixed(1)}</b>
+                  </div>
+                  <i className="we-criterion__bar" aria-hidden="true"><u style={{ width: `${(item.band / 9) * 100}%` }} /></i>
+                  {item.comment && <p>{tidy(item.comment)}</p>}
+                </article>
+              ))}
+            </div>
+          </>
+        )}
         {(review.errorCodes ?? []).length > 0 && (
           <div className="we-codes-row">
             <span>Các loại lỗi giáo viên ghi nhận</span>
@@ -242,6 +264,8 @@ export function ExaminerResult({ submission, submissionId }: { submission: Writi
   const cancelled = review.data?.status === 'CANCELLED'
   const essay = submission.essayText ?? ''
   const context = useMemo(() => loadResultContext(submissionId), [submissionId])
+  // The wording of a short answer's checklist items, which the examiner's result names by code only.
+  const items = useMemo(() => checklistOfContext(context), [context])
   const { search } = useLocation()
   const origin = useMemo(() => readOrigin(search), [search])
   const examinerId = review.data?.examinerId ?? null
@@ -277,7 +301,7 @@ export function ExaminerResult({ submission, submissionId }: { submission: Writi
         {done ? (
           <>
             {teacher}
-            <Done review={data} essay={essay} types={types} />
+            <Done items={items} review={data} essay={essay} types={types} />
           </>
         ) : (
           <div className="we-pending-layout">

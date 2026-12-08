@@ -46,6 +46,7 @@ export const ADMIN_MENU: readonly AdminMenuItem[] = [
   { path: '/content-author/packages', label: 'Đề & gói câu hỏi', icon: ClipboardList, roles: ['CONTENT_AUTHOR'], group: 'questions' },
   { path: '/content-author/practice-tests', label: 'Thư viện luyện đề', icon: BookOpen, roles: ['CONTENT_AUTHOR'], group: 'questions' },
   { path: '/content-author/placement-tests', label: 'Đề đầu vào', icon: GraduationCap, roles: ['CONTENT_AUTHOR'], group: 'questions' },
+  { path: '/content-author/writing-review-sets', label: 'Đề ôn Writing theo KP', icon: PenLine, roles: ['CONTENT_AUTHOR'], group: 'questions', offMenu: true },
   { path: '/content-author/course-import', label: 'Nhập khóa học từ Excel', icon: ClipboardList, roles: ['CONTENT_AUTHOR'], group: 'curriculum' },
   { path: '/content-author/rubrics', label: 'Rubric chấm Writing', icon: Scale, roles: ['CONTENT_AUTHOR'], group: 'grading' },
   { path: '/content-author/error-types', label: 'Mã lỗi', icon: Bug, roles: ['CONTENT_AUTHOR'], group: 'grading' },

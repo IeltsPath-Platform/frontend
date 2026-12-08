@@ -238,9 +238,45 @@ export interface WritingSubmissionResult {
   failureCode?: string
 }
 
+/** What a short writing prompt asks the learner to do. */
+export type ShortWritingFormat = 'PARAGRAPH' | 'REWRITE' | 'CORRECT' | 'OUTLINE' | 'COMPLETE'
+
+/** `SHORT` is a small answer judged item by item; Task 1 and Task 2 are whole essays judged by band. */
+export type EssayBlockTask = 'TASK_1' | 'TASK_2' | 'SHORT'
+
+/** One thing a short answer is checked for, shown before the learner writes. */
+export interface EssayChecklistItem {
+  code: string
+  criterion: string
+}
+
+/** The newest submission the server holds for an essay block; its band and verdict show only once it is GRADED. */
+export interface EssayLatestSubmission {
+  id: string
+  status: string
+  overallBand: number | null
+  passed: boolean | null
+}
+
+/** A writing block of a lesson: one prompt answered with an essay or, for `SHORT`, a small checked answer. */
+export interface EssayBlockData extends RawBlock {
+  type: 'ESSAY'
+  questionVersionId: string
+  prompt: string
+  task: EssayBlockTask
+  format: ShortWritingFormat | null
+  minWords: number | null
+  maxWords: number | null
+  passBand: number | null
+  checklist: EssayChecklistItem[]
+  images: Array<{ mediaUrl: string; altText: string | null }>
+  sampleAnswer: string | null
+  latest: EssayLatestSubmission | null
+}
+
 /** A lesson and its status. Its summary, slides and documents are read separately (see `types/lesson.ts`). */
-/** The lesson content: lecture text, passages, audio, vocabulary and auto-graded exercises. */
-export type LessonBlock = PassageBlockData | AudioBlockData | VocabularyBlockData | ExerciseBlockData | TextBlockData
+/** The lesson content: lecture text, passages, audio, vocabulary, auto-graded exercises and writing blocks. */
+export type LessonBlock = PassageBlockData | AudioBlockData | VocabularyBlockData | ExerciseBlockData | TextBlockData | EssayBlockData
 
 export interface LessonDetail {
   id: string
@@ -309,6 +345,32 @@ export interface ReviewDetail {
   theoryScope?: string | null
   /** LISTENING / READING / WRITING / SPEAKING; null when the server names none. */
   skill?: string | null
+  /** Only a Writing criterion review (`triggerKind = WRITING_CRITERION`): the reminder's failed sentence and the short prompt. */
+  writing?: ReviewWriting
+}
+
+/** The learner's own words that failed the point; `reason` and `fix` are null when the grade gave none. */
+export interface FailedSentence {
+  excerpt: string
+  reason: string | null
+  fix: string | null
+}
+
+/**
+ * The Writing part of a review. `attempt` is the open attempt on one short prompt at the practice stage and null at the
+ * reminder; `failedSentence` is null when the grade quoted nothing (a band, for example).
+ */
+export interface ReviewWriting {
+  attempt: PracticeAttemptView | null
+  failedSentence: FailedSentence | null
+  /** The whole failed short answer; absent when the grade had no checklist. */
+  failedEssay?: FailedEssay
+}
+
+export interface FailedEssay {
+  submissionId: string
+  prompt: string
+  checklist: Array<{ code: string; criterion: string }>
 }
 
 export type ReviewState = 'ACTIVE' | 'DIAGNOSING' | 'WAITING_ON_PREREQUISITES'
@@ -411,6 +473,8 @@ export interface ReviewSubmissionResult {
   gamification: GamificationSummary | null
   /** Whether the review still blocks after this set; `false` means it moved to the review basket. Null when unknown. */
   blocking: boolean | null
+  /** Writing reviews: whether the first graded essay of the prompt passed. Absent for a multiple-choice review. */
+  setPassed?: boolean
 }
 
 export interface TheoryCheckRequest {
@@ -462,6 +526,12 @@ export interface PracticeEssay {
   images?: Array<{ mediaUrl: string; altText: string | null }>
   /** The model answer the learner may switch on while writing; paragraphs split by a blank line, `**phrase**` marks vocabulary. */
   sampleAnswer?: string | null
+  /** True for a short writing prompt (`task = SHORT`); `task` is then null and the fields below are set. */
+  short?: boolean
+  format?: ShortWritingFormat | null
+  maxWords?: number | null
+  /** What a short answer is checked for; empty for a whole essay. */
+  checklist?: EssayChecklistItem[]
   latest: { id: string; status: string; overallBand: number | null; passed: boolean | null } | null
 }
 
@@ -532,6 +602,20 @@ export interface EssayStudyPoint {
   practiceKnowledgePointId?: string | null
 }
 
+/** How one checklist item of a short answer came out; `NOT_ASSESSED` is neutral, not a fail. */
+export interface EssayChecklistResult {
+  code: string
+  /** The wording of the item; absent when the server leaves it to the prompt's checklist. */
+  criterion: string | null
+  judgment: EssayJudgment
+  excerpt: string | null
+  reason: string | null
+  fix: string | null
+  knowledgePointId: string | null
+  /** False for an item that does not decide whether the answer passes; absent means it does. */
+  required?: boolean
+}
+
 /**
  * The result of sending one essay. Only a GRADED result carries the grade; other statuses are a failure the learner
  * can retry, with `failureCode` saying why.
@@ -539,6 +623,14 @@ export interface EssayStudyPoint {
 export interface EssayGrade {
   submissionId: string
   status: string
+  /** What the learner wrote, when the server returns it (a read of a stored submission). */
+  essayText?: string | null
+  /** Short writing only: one entry per checklist item, in checklist order. */
+  checklist?: EssayChecklistResult[]
+  /** Short writing only: the answer rewritten in English. */
+  rewrite?: string | null
+  /** False when an earlier essay already counts for this prompt, so this one is practice and feedback only. */
+  countsForMastery?: boolean | null
   wordCount: number | null
   overallBand: number | null
   passed: boolean | null

@@ -464,7 +464,7 @@ describe('SpeakingReviewPage', () => {
       expect(within(dialog).getByText(`${SERVER_TERMS.pointCost - 2} point`)).toBeInTheDocument()
 
       await userEvent.click(within(dialog).getByRole('button', { name: /Nạp Key/ }))
-      expect(await screen.findByText('Kích hoạt Gói / Nạp Key')).toBeInTheDocument()
+      expect(await screen.findByText('Nhập mã kích hoạt')).toBeInTheDocument()
     })
   })
 
