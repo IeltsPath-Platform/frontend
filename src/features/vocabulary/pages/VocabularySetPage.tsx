@@ -360,7 +360,7 @@ export function VocabularySetPage() {
             >
               <div style={{ background: 'rgba(255, 255, 255, 0.1)', padding: '0.75rem', borderRadius: '0.65rem' }}>
                 <span style={{ fontSize: '0.75rem', color: '#bbf7d0', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Award size={14} /> Đã thành thạo
+                  <Award size={14} /> Đã học
                 </span>
                 <span style={{ fontSize: '1.35rem', fontWeight: 900, color: '#ffffff', display: 'block', marginTop: '0.15rem' }}>
                   {mastered}
@@ -891,7 +891,7 @@ export function VocabularySetPage() {
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                       <div style={{ background: '#f0fdf4', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #bbf7d0' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534' }}>Đã thuộc vững</span>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534' }}>Đã học</span>
                         <span style={{ display: 'block', fontSize: '1.5rem', fontWeight: 900, color: '#15803d', marginTop: '0.25rem' }}>
                           {mastered} từ
                         </span>
