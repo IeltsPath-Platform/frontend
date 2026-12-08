@@ -102,7 +102,7 @@ describe('a lesson with a writing block', () => {
   it('names the tab after the writing when the lesson has no exercises', async () => {
     renderLesson(lessonWith([essay(null)]))
 
-    expect(await screen.findByRole('link', { name: /^Bài viết/ })).toHaveAttribute('href', '/learn/lessons/lesson-1?view=exercises')
+    expect(await screen.findByRole('link', { name: /^Bài viết/ })).toHaveAttribute('href', '/learn/lessons/lesson-1?view=writing')
     expect(screen.queryByRole('link', { name: /^Bài tập/ })).not.toBeInTheDocument()
   })
 

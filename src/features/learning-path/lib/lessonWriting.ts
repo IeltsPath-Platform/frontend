@@ -6,6 +6,7 @@ import type {
   EssayJudgment,
   ShortWritingFormat,
 } from '~types/learningPath'
+import { Check, Minus, X, type LucideIcon } from 'lucide-react'
 
 /** What a short prompt asks the learner to do, in the words a lesson uses. */
 export const FORMAT_LABEL: Record<ShortWritingFormat, string> = {
@@ -102,16 +103,16 @@ export function masteryWarning(cost: number | null, premium: boolean): string {
 }
 
 export interface JudgmentView {
-  mark: string
+  icon: LucideIcon
   label: string
   tone: 'pass' | 'fail' | 'neutral'
 }
 
 /** An item the grader could not assess is neutral: it is neither a pass nor a fail. */
 export const JUDGMENT_VIEW: Record<EssayJudgment, JudgmentView> = {
-  PASS: { mark: '✔', label: 'Đạt', tone: 'pass' },
-  FAIL: { mark: '✘', label: 'Chưa đạt', tone: 'fail' },
-  NOT_ASSESSED: { mark: '–', label: 'Chưa xác định', tone: 'neutral' },
+  PASS: { icon: Check, label: 'Đạt', tone: 'pass' },
+  FAIL: { icon: X, label: 'Chưa đạt', tone: 'fail' },
+  NOT_ASSESSED: { icon: Minus, label: 'Chưa xác định', tone: 'neutral' },
 }
 
 export interface ChecklistRow extends EssayChecklistResult {

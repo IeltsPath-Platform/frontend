@@ -1,12 +1,17 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, CircleAlert, Hourglass, Loader2, PencilLine, RotateCcw } from 'lucide-react'
+import { Check, CheckCircle2, CircleAlert, Hourglass, Loader2, PencilLine, RotateCcw } from 'lucide-react'
 import { AiWaitPanel } from '@/components/loading/AiWaitPanel'
 import { essayWaitNote } from '@/components/loading/aiWaitNotes'
+import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
+import { POINT_PRODUCTS } from '@/features/home/pricingData'
 import { Button } from '@/components/ui/button'
 import { ExaminerPickDialog } from '@/features/practice/writing/ExaminerPickDialog'
 import { gradeOptions } from '@/features/practice/writing/gradeOptions'
-import { countWords, essaySections, joinSections, storeResultContext } from '@/features/practice/writing/writingText'
+import {
+  clearDraft, countWords, essaySections, joinSections, loadDraft, saveDraft, storeResultContext,
+} from '@/features/practice/writing/writingText'
+import { useAuthSession } from '@/features/auth/authSession'
 import type { EssayBlockData, EssayGrade } from '~types/learningPath'
 import { toApiError, userMessage, type ApiError } from '../api/apiError'
 import {
@@ -15,6 +20,7 @@ import {
   reviseLessonEssay,
   submitLessonEssay,
   submitLessonEssayToExaminer,
+  UnpaidEssayError,
 } from '../api/lessonWritingApi'
 import {
   canSendWriting,
@@ -52,6 +58,8 @@ const STATE_META: Record<WritingBlockState, StatusMeta> = {
   AWAITING_EXAMINER: { label: WRITING_STATE_LABEL.AWAITING_EXAMINER, tone: 'primary', icon: Hourglass },
 }
 
+const UNPAID_META: StatusMeta = { label: 'Chờ xác nhận điểm', tone: 'accent', icon: Hourglass }
+
 /** Submissions whose text and result are read back on a later visit. A failed grading leaves nothing to read, and an essay at an examiner shows only that it was sent. */
 const READABLE_STATUSES = new Set(['GRADED', 'GRADING', 'PAYMENT_PENDING'])
 
@@ -75,6 +83,11 @@ function writingMessage(error: ApiError): string {
     default:
       return userMessage(error)
   }
+}
+
+/** No answer, or a server that cannot serve. A grading that is only slow (504) keeps the server's own words. */
+function isOutage(error: ApiError): boolean {
+  return error.code === 'SERVER_ERROR' && [0, 500, 502, 503].includes(error.status)
 }
 
 /** What to tell the learner when the essay could not be sent to the examiner; nothing is spent on any of these. */
@@ -111,7 +124,15 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
   const short = block.task === 'SHORT'
   const sections = block.task === 'SHORT' ? SHORT_SECTIONS : essaySections(block.task)
   const grading = useLessonGrading()
-  const [paragraphs, setParagraphs] = useState<string[]>(() => sections.map(() => ''))
+  // Text not sent yet is kept on this device, per learner, so a reload or an outage does not lose it.
+  const { userId } = useAuthSession()
+  const draftKey = `lesson-${userId ?? 'guest'}-${block.id}`
+  const savedParts = () => {
+    const texts = loadDraft(draftKey)?.texts
+    return texts && texts.length === sections.length ? texts : null
+  }
+  const [paragraphs, setParagraphs] = useState<string[]>(() => savedParts() ?? sections.map(() => ''))
+  const [outage, setOutage] = useState(false)
   const [grade, setGrade] = useState<EssayGrade | null>(null)
   const [lastText, setLastText] = useState('')
   const [sentId, setSentId] = useState<string | null>(null)
@@ -125,6 +146,10 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
   const pending = useRef<{ requestId: string; text: string; revision: boolean } | null>(null)
   const examinerRequest = useRef<{ requestId: string; text: string } | null>(null)
   const inFlight = useRef(false)
+  // A graded essay whose points are not confirmed yet: nothing new is written until its result is read.
+  const [unpaid, setUnpaid] = useState<UnpaidEssayError | null>(null)
+  const [checkingPayment, setCheckingPayment] = useState(false)
+  const [toppingUp, setToppingUp] = useState(false)
 
   // A submission from an earlier visit is read back once; what the learner does here replaces it.
   const [restoreId] = useState(() => (block.latest && READABLE_STATUSES.has(block.latest.status) ? block.latest.id : null))
@@ -133,7 +158,8 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
   const readingBack = restoreId !== null && grade === null && sentId === null
   const restored = readingBack && stored.status === 'success' ? stored.data : null
 
-  const shownGrade = grade ?? (restored?.status === 'GRADED' ? restored : null)
+  const waiting = unpaid ?? (readingBack && stored.error instanceof UnpaidEssayError ? stored.error : null)
+  const shownGrade = waiting ? null : grade ?? (restored?.status === 'GRADED' ? restored : null)
   const awaiting = sentId !== null || (shownGrade === null && block.latest?.status === 'AWAITING_EXAMINER')
   const awaitingId = sentId ?? block.latest?.id ?? null
   const state: WritingBlockState = submitting ? 'GRADING' : shownGrade ? 'GRADED' : awaiting ? 'AWAITING_EXAMINER' : writingBlockState(block.latest)
@@ -149,7 +175,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
 
   // While an earlier submission is being read back, or could not be, the learner does not write a second one over it.
   const savedUnread = readingBack && stored.status !== 'success'
-  const showEditor = !awaiting && (revising || (shownGrade === null && !savedUnread))
+  const showEditor = !awaiting && !waiting && (revising || (shownGrade === null && !savedUnread))
   const text = joinSections(paragraphs)
   const words = countWords(text)
   const range = wordRangeLabel(block.minWords, block.maxWords)
@@ -179,6 +205,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
     setDialog(null)
     setSubmitting(true)
     setError(null)
+    setOutage(false)
     const target = revising ? reviseFrom : null
     const revision = target !== null
     const request = pending.current && pending.current.text === text && pending.current.revision === revision
@@ -190,17 +217,44 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
         ? await reviseLessonEssay(target, { requestId: request.requestId, essayText: text })
         : await submitLessonEssay(lessonId, block.id, { requestId: request.requestId, essayText: text })
       pending.current = null
+      clearDraft(draftKey)
       setLastText(text)
       setGrade(result)
       setRevising(false)
       onChanged()
     } catch (reason) {
-      const apiError = toApiError(reason)
-      reportApiError(apiError)
-      setError(writingMessage(apiError))
+      if (reason instanceof UnpaidEssayError) {
+        clearDraft(draftKey)
+        setUnpaid(reason)
+        setLastText(text)
+        setRevising(false)
+      } else {
+        const apiError = toApiError(reason)
+        reportApiError(apiError)
+        if (isOutage(apiError)) setOutage(true)
+        else setError(writingMessage(apiError))
+      }
     } finally {
       inFlight.current = false
       setSubmitting(false)
+    }
+  }
+
+  async function readUnpaid(submissionId: string) {
+    if (checkingPayment) return
+    setCheckingPayment(true)
+    setError(null)
+    try {
+      const result = await getLessonEssay(submissionId)
+      pending.current = null
+      setGrade(result)
+      setUnpaid(null)
+      onChanged()
+    } catch (reason) {
+      if (reason instanceof UnpaidEssayError) setUnpaid(reason)
+      else setError(writingMessage(toApiError(reason)))
+    } finally {
+      setCheckingPayment(false)
     }
   }
 
@@ -212,6 +266,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
     setExaminerError('')
     try {
       const sent = await submitLessonEssayToExaminer(lessonId, block.id, { requestId: request.requestId, essayText: text, examinerId })
+      clearDraft(draftKey)
       setLastText(text)
       setSentId(sent.submissionId)
       setDialog(null)
@@ -232,12 +287,21 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
   }
 
   function startRevision() {
-    setParagraphs(block.task === 'SHORT' ? [learnerText] : splitEssayParts(learnerText, sections.length))
+    setParagraphs(savedParts() ?? (block.task === 'SHORT' ? [learnerText] : splitEssayParts(learnerText, sections.length)))
     setError(null)
     setRevising(true)
   }
 
+  function writePart(partIndex: number, value: string) {
+    const next = paragraphs.map((paragraph, index) => (index === partIndex ? value : paragraph))
+    setParagraphs(next)
+    if (next.some((part) => part.trim())) saveDraft(draftKey, { texts: next, seconds: 0 })
+    else clearDraft(draftKey)
+  }
+
   function cancelRevision() {
+    clearDraft(draftKey)
+    setOutage(false)
     setRevising(false)
     setError(null)
   }
@@ -246,7 +310,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
     <section className="lp-short" aria-label={title}>
       <header className="lp-short__head">
         <h3>{title}</h3>
-        <StatusBadge meta={STATE_META[state]} />
+        <StatusBadge meta={waiting ? UNPAID_META : STATE_META[state]} />
       </header>
 
       <p className="lp-essay__prompt">{block.prompt}</p>
@@ -265,17 +329,48 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
         <section className="lp-short__checklist" aria-label="Bài viết sẽ được kiểm tra">
           <h4>Bài viết sẽ được kiểm tra</h4>
           <ul>
-            {block.checklist.map((item) => <li key={item.code}>{item.criterion}</li>)}
+            {block.checklist.map((item) => (
+              <li key={item.code}>
+                <Check aria-hidden="true" size={16} />
+                <span>{item.criterion}</span>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}
 
       {readingBack && stored.status === 'loading' ? <LoadingState label="Đang tải bài viết và kết quả chấm…" /> : null}
-      {readingBack && stored.status === 'error' ? (
+      {readingBack && stored.status === 'error' && !waiting ? (
         <div className="lp-error" role="alert">
           <p>Không tải được bài viết và kết quả chấm. {stored.error ? userMessage(stored.error) : 'Vui lòng thử lại.'}</p>
           <Button className="lp-btn" onClick={stored.reload} type="button">Thử lại</Button>
         </div>
+      ) : null}
+
+      {waiting ? (
+        <>
+          {lastText ? (
+            <textarea aria-label="Bài viết đã nộp" className={`lp-essay__text${short ? ' lp-short__text' : ''}`} readOnly value={lastText} />
+          ) : null}
+          <div className="lp-short__unpaid" role="status">
+            <Hourglass aria-hidden="true" size={20} />
+            <div>
+              <strong>{waiting.noPoints ? 'Bài đã chấm xong, bạn chưa đủ điểm để xem' : 'Bài đã chấm xong, đang chờ xác nhận điểm'}</strong>
+              <p>
+                {waiting.noPoints
+                  ? `${grading.cost === null ? 'Hãy nạp thêm điểm' : `Cần ${grading.cost} điểm để xem kết quả`}. Bạn không cần viết lại.`
+                  : 'Bạn không cần nộp lại và không bị trừ điểm hai lần.'}
+              </p>
+            </div>
+            <div className="lp-short__unpaid-actions">
+              {waiting.noPoints ? <Button className="lp-btn" onClick={() => setToppingUp(true)} type="button">Nạp point</Button> : null}
+              <Button className="lp-btn lp-btn--accent" disabled={checkingPayment} onClick={() => void readUnpaid(waiting.submissionId)} type="button">
+                {checkingPayment ? <Loader2 aria-hidden="true" className="lp-spin" size={16} /> : null}
+                Xem kết quả
+              </Button>
+            </div>
+          </div>
+        </>
       ) : null}
 
       {awaiting ? (
@@ -333,8 +428,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
                   className={`lp-essay__text${short ? ' lp-short__text' : ''}`}
                   disabled={submitting}
                   id={`lesson-essay-${block.id}-${partIndex}`}
-                  onChange={(event) => setParagraphs((previous) => previous.map((paragraph, index) =>
-                    index === partIndex ? event.target.value : paragraph))}
+                  onChange={(event) => writePart(partIndex, event.target.value)}
                   placeholder={short ? 'Viết câu trả lời của bạn ở đây…' : `Viết phần ${section} của bạn ở đây…`}
                   spellCheck
                   value={paragraphs[partIndex] ?? ''}
@@ -370,12 +464,35 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
       ) : null}
       {shownGrade && !revising && revisionsLeft === 0 ? <p className="lp-essay__count">Bạn đã dùng hết lượt sửa của bài này.</p> : null}
 
+      {outage && showEditor ? (
+        <div className="lp-short__unpaid" role="alert">
+          <CircleAlert aria-hidden="true" size={20} />
+          <div>
+            <strong>Hệ thống đang gián đoạn</strong>
+            <p>Bài viết của bạn đã được lưu trên máy này.</p>
+          </div>
+          <div className="lp-short__unpaid-actions">
+            <Button className="lp-btn lp-btn--accent" disabled={!canSend || submitting} onClick={openSubmit} type="button">Thử lại</Button>
+          </div>
+        </div>
+      ) : null}
+
       {error ? (
         <p className="lp-error" role="alert">
           <CircleAlert aria-hidden="true" size={16} /> {error}
         </p>
       ) : null}
 
+      {toppingUp ? (
+        <KeyActivationDialog
+          client={grading.wallet.client}
+          isLoggedIn={grading.wallet.isLoggedIn}
+          onActivated={(result) => { grading.wallet.onActivated(result); grading.refresh().catch(() => undefined) }}
+          onClose={() => setToppingUp(false)}
+          product={POINT_PRODUCTS[0]}
+          returnFocus={() => undefined}
+        />
+      ) : null}
       {dialog === 'grade' ? (
         <LessonGradeDialog
           canChooseTeacher={!revising}

@@ -98,6 +98,7 @@ async function gradeShortAnswer(label = 'Chấm bằng AI · 3 điểm') {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  window.localStorage.clear() // unsent essays are kept there between visits
   api.terms.mockResolvedValue({ pointCost: 3, minWords: 50, maxWords: 1200 })
   api.access.mockResolvedValue({ balance: 30, subscription: null })
   api.history.mockResolvedValue({ canRevise: true, reviseFromSubmissionId: 'sub-1', revisionsLeft: 3 })

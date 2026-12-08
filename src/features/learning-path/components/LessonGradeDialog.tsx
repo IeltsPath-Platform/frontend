@@ -1,3 +1,4 @@
+import { CircleAlert, Sparkles, TicketCheck, UserCheck, Wallet } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { GradeOptions } from '@/features/practice/writing/gradeOptions'
 import '@/features/practice/writing/writing-workspace.css'
@@ -28,26 +29,53 @@ export function LessonGradeDialog({ context, costLabel, premium, warning, option
 }) {
   const { teacher, ai } = options
   const lacksPoints = !premium && !ai.enabled
+  const balance = !premium && ai.balance !== null ? ` · số dư ${ai.balance} điểm` : ''
   return (
     <Dialog open onOpenChange={(opened) => { if (!opened) onClose() }}>
-      <DialogContent className="ww-dialog">
-        <DialogTitle className="ww-dialog-title">{warning ? 'Xác nhận nộp bài' : 'Chọn cách chấm bài'}</DialogTitle>
-        <DialogDescription>{context}</DialogDescription>
-        {warning ? <p className="ww-error" role="alert">{warning}</p> : null}
-        <p className="ww-dialog-context">
-          {costLabel ? `AI chấm: ${costLabel}` : 'AI chấm: điểm được trừ khi bài được chấm xong.'}
-          {!premium && ai.balance !== null ? ` · số dư ${ai.balance} điểm` : ''}
-        </p>
-        {lacksPoints ? <p className="ww-error">Số dư hiện tại chưa đủ. Nạp thêm điểm để được chấm bài.</p> : null}
-        {canChooseTeacher && !teacher.enabled && teacher.reason ? <p className="ww-muted">{teacher.reason}</p> : null}
-        <div className="ww-dialog-actions">
-          <button type="button" className="ww-secondary" onClick={onClose}>Hủy</button>
-          {canChooseTeacher ? (
-            <button type="button" className="ww-secondary" disabled={!teacher.enabled} onClick={onTeacher}>Chọn giáo viên</button>
+      <DialogContent className={`ww-dialog we-method${canChooseTeacher ? '' : ' we-method--single'}`}>
+        <div className="we-method-top">
+          <DialogTitle className="ww-dialog-title">{warning ? 'Xác nhận nộp bài' : 'Chọn cách chấm bài'}</DialogTitle>
+          <DialogDescription className="ww-dialog-context">{context}</DialogDescription>
+        </div>
+        <div className="we-method-body">
+          {warning ? (
+            <p className="we-method-status is-warn" role="alert"><CircleAlert aria-hidden="true" size={16} />{warning}</p>
           ) : null}
-          <button type="button" className="ww-primary" onClick={onAi}>
-            {warning ? 'Vẫn nộp bài' : 'Chấm bằng AI'}{costLabel ? ` · ${costLabel}` : ''}
-          </button>
+          <div className={canChooseTeacher ? 'we-method-cards' : 'we-method-cards we-method-cards--single'}>
+            {canChooseTeacher ? (
+              <section className={`we-method-card${teacher.enabled ? '' : ' is-off'}`} aria-label="Giáo viên chấm">
+                <header className="we-method-head">
+                  <span aria-hidden="true" className="we-method-icon"><UserCheck size={22} strokeWidth={1.75} /></span>
+                  <h3>Giáo viên chấm</h3>
+                </header>
+                <p className="we-method-desc">Giáo viên IELTS đọc bài và nhận xét chi tiết, trong tối đa 48 giờ.</p>
+                <p className={`we-method-status${teacher.enabled ? '' : ' is-warn'}`}>
+                  {teacher.enabled ? <TicketCheck aria-hidden="true" size={16} /> : <CircleAlert aria-hidden="true" size={16} />}
+                  {teacher.enabled
+                    ? (teacher.credits === null ? 'Dùng 1 lượt giáo viên chấm của gói Premium.' : `Còn ${teacher.credits} lượt giáo viên chấm.`)
+                    : teacher.reason}
+                </p>
+                <button type="button" className="ww-primary" disabled={!teacher.enabled} onClick={onTeacher}>Chọn giáo viên</button>
+              </section>
+            ) : null}
+            <section className="we-method-card selected" aria-label="AI chấm">
+              <header className="we-method-head">
+                <span aria-hidden="true" className="we-method-icon"><Sparkles size={22} strokeWidth={1.75} /></span>
+                <h3>AI chấm</h3>
+              </header>
+              <p className="we-method-desc">Có nhận xét ngay trong vài giây. Kết quả AI chỉ mang tính tham khảo.</p>
+              <p className={`we-method-status${lacksPoints ? ' is-warn' : ''}`}>
+                {lacksPoints ? <CircleAlert aria-hidden="true" size={16} /> : <Wallet aria-hidden="true" size={16} />}
+                {lacksPoints
+                  ? `Số dư ${ai.balance} điểm, chưa đủ. Nạp thêm điểm để được chấm bài.`
+                  : costLabel ? `Chi phí: ${costLabel}${balance}` : 'Điểm được trừ khi bài được chấm xong.'}
+              </p>
+              <button type="button" className="ww-primary" onClick={onAi}>
+                {warning ? 'Vẫn nộp bài' : 'Chấm bằng AI'}{costLabel ? ` · ${costLabel}` : ''}
+              </button>
+            </section>
+          </div>
+          <button type="button" className="we-method-cancel" onClick={onClose}>Hủy</button>
         </div>
       </DialogContent>
     </Dialog>

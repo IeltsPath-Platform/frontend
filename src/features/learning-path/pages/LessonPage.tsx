@@ -12,6 +12,7 @@ import {
   Loader2,
   Languages,
   MonitorPlay,
+  PenLine,
   PencilLine,
   ShieldAlert,
   type LucideIcon,
@@ -23,6 +24,7 @@ import { learningApi, toApiError, userMessage } from '../api'
 import { USE_MOCK_LEARNING } from '@/lib/env'
 import { LearnTrail } from '../components/LearnTrail'
 import { LessonExercises } from '../components/LessonExercises'
+import { LessonLookupCard } from '../components/LessonLookupCard'
 import { LessonVocabulary } from '../components/LessonVocabulary'
 import { LessonPractice } from '../components/LessonPractice'
 import { courseTopicPath, topicPagePath, type ReviewOrigin } from '../lib/routes'
@@ -48,11 +50,11 @@ interface TabEntry {
 const TABS: readonly TabEntry[] = [
   { tab: 'slides', label: 'Slide bài giảng', icon: MonitorPlay, count: (r) => r.slides.length },
   { tab: 'summary', label: 'Lesson Summary', icon: BookOpenText, count: (r, theoryCount) => theoryCount + (r.summaryMarkdown?.trim() ? 1 : 0) },
-  { tab: 'documents', label: 'Tài liệu bài khoá', icon: FolderOpen, count: (r) => r.documents.length },
+  { tab: 'documents', label: 'Tài liệu bài khoá', icon: FolderOpen, count: (r) => r.slides.length + r.documents.length },
 ]
 
 function parseTab(value: string | null): LessonTab {
-  return value === 'summary' || value === 'documents' || value === 'vocabulary' || value === 'exercises' || value === 'practice' ? value : 'slides'
+  return value === 'summary' || value === 'documents' || value === 'vocabulary' || value === 'exercises' || value === 'writing' || value === 'practice' ? value : 'slides'
 }
 
 export function LessonPage() {
@@ -125,7 +127,7 @@ function stateCopy(state: LessonState, review: ReviewRef | undefined, hasNext: b
 export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; onLessonChanged?: () => void }) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const tab = parseTab(searchParams.get('view'))
+  const view = parseTab(searchParams.get('view'))
   const [completion, setCompletion] = useState<LessonCompletionResult | null>(null)
   const [completing, setCompleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -176,11 +178,14 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
   const theoryTexts = (lesson.blocks ?? []).flatMap((block) => (block.type === 'TEXT' ? [block.text] : []))
   const exerciseCount = (lesson.blocks ?? []).filter((block) => block.type === 'EXERCISE').length
   const hasExercises = exerciseCount > 0
-  // Writing blocks sit with the exercises. A lesson with one is completed by writing, not by the confirmation button.
+  // Writing blocks have their own tab. A lesson with one is completed by writing, not by the confirmation button.
   const writingBlocks = (lesson.blocks ?? []).flatMap((block) => (block.type === 'ESSAY' ? [block] : []))
   const hasWriting = writingBlocks.length > 0
   const writingPending = writingBlocks.some((block) => !isWritingDone(block))
   const exercisesPath = `${path}?view=exercises`
+  const writingPath = `${path}?view=writing`
+  // A lesson that is only writing has no exercises tab, so an address that asks for it shows the writing.
+  const tab = view === 'exercises' && !hasExercises && hasWriting ? 'writing' : view
   // A Writing lesson is practised by writing inside it: without Practice sets there is no Practice to pass or to open.
   const hasNoPractice = skill === 'WRITING' && practiceSets.status === 'success' && !hasPracticeSets
   // The Practice opens once the lesson is completed, so a locked Practice is no reason to hold back "Hoàn thành bài":
@@ -220,7 +225,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
         onLessonChanged?.()
         setError(userMessage(apiError))
         completeInFlight.current = false
-        navigate(exercisesPath)
+        navigate(writingPath)
         return
       }
       reportApiError(apiError)
@@ -235,6 +240,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
     <PrimaryAction
       completing={completing}
       exercisesPath={exercisesPath}
+      writingPath={writingPath}
       onComplete={completeLesson}
       practicePath={practicePath}
       reviewId={activeReview?.reviewId}
@@ -267,8 +273,13 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
       return <LessonVocabulary senseIds={vocabularySenseIds} />
     }
     if (tab === 'exercises') {
-      return <LessonExercises blocks={lesson.blocks ?? []} lessonId={lesson.id} onChanged={exercisesChanged}
-        refreshAudioUrl={refreshAudioUrl} />
+      return <LessonExercises blocks={(lesson.blocks ?? []).filter((block) => block.type !== 'ESSAY')} lessonId={lesson.id}
+        onChanged={exercisesChanged} refreshAudioUrl={refreshAudioUrl} />
+    }
+    if (tab === 'writing') {
+      // Without exercises, the passage and audio of the lesson belong to the writing.
+      return <LessonExercises blocks={hasExercises ? writingBlocks : lesson.blocks ?? []} lessonId={lesson.id}
+        onChanged={exercisesChanged} refreshAudioUrl={refreshAudioUrl} />
     }
     if (tab === 'practice') {
       return <LessonPractice lessonId={lesson.id} onChanged={practiceChanged} reviewOrigin={reviewOrigin} />
@@ -284,13 +295,12 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
       return <LessonSummary markdown={markdown} topicTitle={lesson.topicTitle} />
     }
     if (!resources.data) return null
-    if (tab === 'documents') return <LessonDocuments documents={resources.data.documents} onRefresh={resources.reload} />
+    if (tab === 'documents') return <LessonDocuments documents={resources.data.documents} slides={resources.data.slides} onRefresh={resources.reload} />
     return <LessonSlides slides={resources.data.slides} onRefresh={resources.reload} />
   }
 
-  // A lesson that is only writing calls its tab so, rather than "Bài tập".
-  const workLabel = hasWriting && !hasExercises ? 'Bài viết' : 'Bài tập'
-  const current = TABS.find((entry) => entry.tab === tab) ?? { label: tab === 'vocabulary' ? 'Từ vựng' : tab === 'exercises' ? workLabel : 'Luyện tập' }
+  const current = TABS.find((entry) => entry.tab === tab)
+    ?? { label: { vocabulary: 'Từ vựng', exercises: 'Bài tập', writing: 'Bài viết' }[tab as string] ?? 'Luyện tập' }
 
   return (
     <article className="lp-page lp-lesson-page lp-res-page" aria-labelledby="lp-lesson-title">
@@ -352,7 +362,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
               <span>Từ vựng</span>
               {vocabularySenseIds.length ? <small>{vocabularySenseIds.length}</small> : null}
             </Link>
-            {hasExercises || hasWriting || tab === 'exercises' ? (
+            {hasExercises || tab === 'exercises' ? (
               <Link
                 className={`lp-res-nav__link${tab === 'exercises' ? ' is-active' : ''}`}
                 to={exercisesPath}
@@ -360,8 +370,20 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
                 aria-current={tab === 'exercises' ? 'page' : undefined}
               >
                 <ClipboardList aria-hidden="true" size={17} />
-                <span>{workLabel}</span>
-                {exerciseCount + writingBlocks.length ? <small>{exerciseCount + writingBlocks.length}</small> : null}
+                <span>Bài tập</span>
+                {exerciseCount ? <small>{exerciseCount}</small> : null}
+              </Link>
+            ) : null}
+            {hasWriting || tab === 'writing' ? (
+              <Link
+                className={`lp-res-nav__link${tab === 'writing' ? ' is-active' : ''}`}
+                to={writingPath}
+                replace
+                aria-current={tab === 'writing' ? 'page' : undefined}
+              >
+                <PenLine aria-hidden="true" size={17} />
+                <span>Bài viết</span>
+                {writingBlocks.length ? <small>{writingBlocks.length}</small> : null}
               </Link>
             ) : null}
             {showPractice ? (
@@ -383,7 +405,10 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
             ) : null}
           </nav>
 
-          {showProgress ? (
+          {tab === 'writing' ? <LessonLookupCard /> : null}
+
+          {/* On the writing itself a card that only says to write would push the lookup off the screen. */}
+          {showProgress && !(state === 'writing' && tab === 'writing') ? (
             <div className="lp-rail-card lp-res-progress">
               <p className="lp-rail-card__kicker">Bài {lesson.sortOrder} · {lesson.topicTitle}</p>
               <p className={`lp-rail-status lp-rail-status--${copy.tone}`}>
@@ -420,6 +445,7 @@ function PrimaryAction({
   reviewOrigin,
   completing,
   exercisesPath,
+  writingPath,
   practicePath,
   onComplete,
 }: {
@@ -428,6 +454,7 @@ function PrimaryAction({
   reviewOrigin?: ReviewOrigin
   completing: boolean
   exercisesPath: string
+  writingPath: string
   practicePath: string
   onComplete: () => void
 }) {
@@ -456,7 +483,7 @@ function PrimaryAction({
   if (state === 'writing') {
     return (
       <Button asChild className="lp-btn lp-btn--accent lp-btn--cta lp-btn--block">
-        <Link to={exercisesPath}>
+        <Link to={writingPath}>
           Viết bài
           <ArrowRight aria-hidden="true" size={16} />
         </Link>

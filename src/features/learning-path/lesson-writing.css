@@ -1,11 +1,12 @@
 /* Writing blocks of a lesson: a short answer or a whole essay, written, graded and revised in place. */
+/* The page already frames the writing section, so a block has no frame of its own; a line separates two blocks. */
 .lp-short {
   display: grid;
   gap: 1rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--lp-line);
-  border-radius: 14px;
-  background: var(--lp-surface);
+}
+.lp-short + .lp-short {
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--lp-line);
 }
 .lp-short__head {
   display: flex;
@@ -19,10 +20,24 @@
   color: var(--lp-ink);
   font-size: 1.05rem;
 }
-.lp-short__checklist {
-  padding: .8rem 1rem;
+/* The state is a label, not a button: undo the bordered card style that also targets .lp-badge. */
+.lp-short__head .lp-badge {
+  align-items: center;
+  gap: .3rem;
+  padding: .22rem .6rem;
+  border: 0;
+  border-radius: 999px;
+}
+/* The prompt is something to read, so it must not look like a field beside the editor below. */
+.lp-short .lp-essay__prompt {
+  border-color: transparent;
   border-radius: 12px;
   background: var(--lp-soft);
+}
+.lp-short__checklist {
+  padding: .8rem 1rem;
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
 }
 .lp-short__checklist h4 {
   margin: 0 0 .4rem;
@@ -33,10 +48,21 @@
   display: grid;
   gap: .3rem;
   margin: 0;
-  padding-left: 1.2rem;
+  padding: 0;
+  list-style: none;
   color: var(--lp-ink);
   font-size: .92rem;
   line-height: 1.5;
+}
+.lp-short__checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.lp-short__checklist li svg {
+  flex: none;
+  margin-top: .2rem;
+  color: var(--lp-primary);
 }
 .lp-short__editor {
   display: grid;
@@ -62,47 +88,78 @@
   gap: .6rem 1rem;
 }
 
+/* A graded essay whose points are not confirmed yet: a notice to wait on, not an error. */
+.lp-short__unpaid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #92400e;
+}
+.lp-short__unpaid > div:first-of-type {
+  flex: 1 1 16rem;
+}
+.lp-short__unpaid p {
+  margin: .2rem 0 0;
+  font-size: .875rem;
+}
+.lp-short__unpaid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
 /* Result of a short answer */
+.lp-short-result__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+}
 .lp-short-result__verdict {
   margin: 0;
-  padding: .8rem 1rem;
-  border-radius: 12px;
-  background: var(--lp-accent-soft);
-  color: var(--lp-ink);
-  font-weight: 650;
+  color: var(--lp-danger);
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 .lp-short-result.is-passed .lp-short-result__verdict {
-  background: var(--lp-success-soft);
+  color: var(--lp-success);
 }
+.lp-short-result__score,
 .lp-short-result__practice {
   margin: 0;
   color: var(--lp-muted);
   font-size: .85rem;
 }
 .lp-short-result__items {
-  display: grid;
-  gap: .7rem;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--lp-line);
+  border-radius: 14px;
   list-style: none;
 }
 .lp-short-item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: .7rem;
-  padding: .75rem .9rem;
-  border: 1px solid var(--lp-line);
-  border-radius: 12px;
+  gap: .75rem;
+  padding: .9rem 1rem;
+}
+.lp-short-item + .lp-short-item {
+  border-top: 1px solid var(--lp-line);
 }
 .lp-short-item__mark {
   display: grid;
   place-items: center;
-  inline-size: 1.7rem;
-  block-size: 1.7rem;
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
   border-radius: 999px;
   background: var(--lp-locked-soft);
   color: var(--lp-muted);
-  font-weight: 800;
 }
 .lp-short-item.is-pass .lp-short-item__mark {
   background: var(--lp-success-soft);
@@ -114,19 +171,27 @@
 }
 .lp-short-item__body {
   display: grid;
-  gap: .25rem;
+  gap: .45rem;
   min-width: 0;
 }
 .lp-short-item__body p {
   margin: 0;
 }
+.lp-short-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .2rem 1rem;
+}
 .lp-short-item__criterion {
+  flex: 1 1 16rem;
   color: var(--lp-ink);
   font-weight: 650;
 }
 .lp-short-item__verdict {
   color: var(--lp-muted);
-  font-size: .82rem;
+  font-size: .8rem;
   font-weight: 650;
 }
 .lp-short-item.is-pass .lp-short-item__verdict {
@@ -136,28 +201,39 @@
   color: var(--lp-danger);
 }
 .lp-short-item__excerpt {
+  padding-inline-start: .7rem;
+  border-inline-start: 3px solid var(--lp-line);
   overflow-wrap: anywhere;
-  color: var(--lp-ink);
-  font-size: .9rem;
-}
-.lp-short-item__reason,
-.lp-short-item__fix {
   color: var(--lp-muted);
   font-size: .9rem;
-  line-height: 1.5;
+  font-style: italic;
+}
+.lp-short-item__reason {
+  color: var(--lp-ink);
+  font-size: .92rem;
+  line-height: 1.55;
+}
+.lp-short-item__fix {
+  padding: .55rem .75rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lp-soft) 55%, var(--lp-surface));
+  color: var(--lp-ink);
+  font-size: .9rem;
+  line-height: 1.55;
 }
 .lp-short-result__answer h4,
 .lp-short-result__rewrite h4 {
   margin: 0 0 .4rem;
-  color: var(--lp-ink);
-  font-size: .9rem;
+  color: var(--lp-muted);
+  font-size: .82rem;
+  font-weight: 650;
 }
 .lp-short-result__text,
 .lp-short-result__rewrite p {
   margin: 0;
   padding: .8rem 1rem;
+  border: 1px solid var(--lp-line);
   border-radius: 12px;
-  background: var(--lp-soft);
   color: var(--lp-ink);
   line-height: 1.65;
   white-space: pre-line;
@@ -171,4 +247,35 @@
 }
 .lp-short-result__text mark.is-fail {
   background: var(--lp-danger-soft);
+}
+.lp-short-result__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem 1rem;
+  padding-top: .6rem;
+  border-top: 1px solid var(--lp-line);
+}
+.lp-short-result__foot .ai-reference {
+  flex: 1 1 18rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: .8rem;
+}
+.lp-short-result__foot .ai-reference b {
+  color: inherit;
+  font-weight: 500;
+}
+.lp-short-result__foot .ai-reference__icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  background: none;
+  color: var(--lp-muted);
+}
+.lp-short-result__foot .ai-reference p {
+  flex-basis: 14rem;
+  font-size: .8rem;
 }

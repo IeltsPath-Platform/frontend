@@ -13,6 +13,8 @@ export interface LessonGrading {
   premium: boolean
   /** Reads the balance and the subscription again, such as when the learner is about to pay. */
   refresh: () => Promise<GradingAccess>
+  /** For topping up points without leaving the lesson. */
+  wallet: ReturnType<typeof useWritingWallet>
 }
 
 /**
@@ -20,7 +22,8 @@ export interface LessonGrading {
  * again before the learner pays. An unreadable value leaves the price out: the server still decides when the essay is sent.
  */
 export function useLessonGrading(): LessonGrading {
-  const { checkAccess } = useWritingWallet()
+  const wallet = useWritingWallet()
+  const { checkAccess } = wallet
   const [terms, setTerms] = useState<GradingTerms | null>(null)
   const [access, setAccess] = useState<GradingAccess>({ balance: null, subscription: undefined })
 
@@ -47,5 +50,6 @@ export function useLessonGrading(): LessonGrading {
     cost: terms?.pointCost ?? null,
     premium: isActivePremium(access.subscription ?? null),
     refresh,
+    wallet,
   }
 }
