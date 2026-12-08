@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { CircleAlert, Loader2, RotateCcw, ShieldCheck } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, CircleAlert, Loader2, ShieldCheck } from 'lucide-react'
 import { AiWaitPanel } from '@/components/loading/AiWaitPanel'
 import { essayWaitNote } from '@/components/loading/aiWaitNotes'
 import { Button } from '@/components/ui/button'
@@ -32,31 +32,24 @@ interface ReviewShortWritingProps {
   decideError: string | null
 }
 
-/** What a rewrite costs and does, said before it is sent. */
-function rewriteWarning(cost: number | null, premium: boolean): string {
-  const price = premium ? 'Premium nên không mất điểm' : cost === null ? 'bài này mất điểm' : `bài này mất ${cost} điểm`
-  return `Bản viết lại chỉ để luyện và nhận nhận xét: ${price}, không tính vào mastery và không thay đổi kết quả bài ôn (kết quả tính theo bài đầu tiên).`
-}
-
 /**
  * The writing step of a Writing review: one short prompt with its word range and checklist, an editor, and the checklist
- * result of the essay. The review is decided by the first graded essay, so the learner presses a separate button to hand
- * it in; until then a rewrite is only practice. Review essays are graded by the AI only. Every grading, a rewrite
- * included, costs points unless the learner has Premium, so the cost is confirmed in a dialog before anything is sent.
+ * result of the essay. The first graded essay decides the review, so it is handed in as soon as it is graded and the
+ * learner has nothing more to confirm. Review essays are graded by the AI only, and the cost is confirmed in a dialog
+ * before anything is sent.
  */
 export function ReviewShortWriting({ attemptId, essay, onDecide, decided, deciding, decideError }: ReviewShortWritingProps) {
   const grading = useLessonGrading()
   const [text, setText] = useState('')
   const [grade, setGrade] = useState<EssayGrade | null>(null)
   const [writtenText, setWrittenText] = useState('')
-  const [firstPassed, setFirstPassed] = useState<boolean | null>(null)
-  const [revising, setRevising] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   // The same id is kept while the text is unchanged, so retrying after a failure is graded and charged once.
   const pending = useRef<{ requestId: string; text: string } | null>(null)
   const inFlight = useRef(false)
+  const restoredHandedIn = useRef(false)
 
   // An essay graded on an earlier visit is read back instead of asking the learner to pay for the prompt again.
   const [savedId] = useState(() => (essay.latest?.status === 'GRADED' ? essay.latest.id : null))
@@ -66,6 +59,15 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
   const restored = restoring && saved.status === 'success' && saved.data?.status === 'GRADED' ? mapEssayGrade(saved.data) : null
   const shownGrade = grade ?? restored
   const shownText = shownGrade ? writtenText || shownGrade.essayText || '' : ''
+  const sample = shownGrade ? shownGrade.sampleAnswer ?? essay.sampleAnswer : null
+
+  // An essay graded on an earlier visit whose review is still open was never handed in: do it now.
+  const hasRestored = restored !== null
+  useEffect(() => {
+    if (!hasRestored || decided || restoredHandedIn.current) return
+    restoredHandedIn.current = true
+    void onDecide()
+  }, [hasRestored, decided, onDecide])
 
   const words = countWords(text)
   const range = wordRangeLabel(essay.minWords, essay.maxWords ?? null)
@@ -74,7 +76,7 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
   const wordHint = check === 'short'
     ? `Cần thêm ${(essay.minWords ?? 0) - words} từ để nộp`
     : check === 'long' ? `Dài hơn giới hạn ${words - (essay.maxWords ?? 0)} từ` : null
-  const showEditor = !decided && !restoring && (shownGrade === null || revising)
+  const showEditor = !decided && !restoring && shownGrade === null
   const costLabel = gradingCostLabel(grading.cost, grading.premium)
   const options = gradeOptions({ balance: grading.access.balance, cost: grading.cost ?? 0, subscription: grading.access.subscription })
   const formatLabel = essay.format ? FORMAT_LABEL[essay.format] : null
@@ -103,10 +105,9 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
         setError('Bài viết chưa được chấm. Bạn chưa bị trừ điểm, hãy thử nộp lại.')
         return
       }
-      if (shownGrade === null) setFirstPassed(result.passed === true)
       setWrittenText(text)
       setGrade(result)
-      setRevising(false)
+      void onDecide()
     } catch (reason) {
       const apiError = toApiError(reason)
       reportApiError(apiError)
@@ -115,17 +116,6 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
       inFlight.current = false
       setSubmitting(false)
     }
-  }
-
-  function startRewrite() {
-    setText(shownText)
-    setError(null)
-    setRevising(true)
-  }
-
-  function cancelRewrite() {
-    setRevising(false)
-    setError(null)
   }
 
   return (
@@ -155,14 +145,19 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
         <section className="lp-short__checklist" aria-label="Bài viết sẽ được kiểm tra">
           <h4>Bài viết sẽ được kiểm tra</h4>
           <ul>
-            {(essay.checklist ?? []).map((item) => <li key={item.code}>{item.criterion}</li>)}
+            {(essay.checklist ?? []).map((item) => (
+              <li key={item.code}>
+                <Check aria-hidden="true" size={16} />
+                <span>{item.criterion}</span>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}
-      {essay.sampleAnswer?.trim() ? (
+      {sample?.trim() ? (
         <details className="lp-essay-sample">
           <summary>Bài mẫu</summary>
-          <EssaySampleText sample={essay.sampleAnswer} task={null} />
+          <EssaySampleText sample={sample} task={null} />
         </details>
       ) : null}
 
@@ -203,41 +198,32 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
           <footer className="lp-short__foot">
             <p className={`lp-essay__count${wordHint ? ' is-short' : ''}`} aria-live="polite">{`Số từ: ${words}`}</p>
             {wordHint ? <p className="lp-essay__count is-short" role="status">{wordHint}</p> : null}
-            {revising ? <Button className="lp-btn" disabled={submitting} onClick={cancelRewrite} type="button">Hủy viết lại</Button> : null}
             <Button className="lp-btn lp-btn--accent" disabled={!canSend || submitting} onClick={openSubmit} type="button">
               {submitting ? <Loader2 aria-hidden="true" className="lp-spin" size={16} /> : null}
-              {revising ? 'Nộp bản viết lại' : 'Nộp bài'}
+              Nộp bài
             </Button>
           </footer>
         </div>
       ) : null}
 
-      {shownGrade && !revising && !decided ? (
-        <div className="lp-wr-decide">
-          <p className="lp-essay__count">
-            {firstPassed === null
-              ? 'Kết quả bài ôn tính theo bài viết đầu tiên của đề này.'
-              : firstPassed
-                ? 'Bài viết đầu tiên đạt. Chốt kết quả để hoàn thành bài ôn.'
-                : 'Bài viết đầu tiên chưa đạt. Chốt kết quả để chuyển sang bước tiếp theo.'}
-          </p>
-          <div className="lp-short__revise">
-            <Button className="lp-btn lp-btn--accent" disabled={deciding || submitting} onClick={() => void onDecide()} type="button">
-              {deciding ? <Loader2 aria-hidden="true" className="lp-spin" size={16} /> : null}
-              {deciding ? 'Đang chốt…' : 'Chốt kết quả bài ôn'}
-            </Button>
-            <Button className="lp-btn" disabled={deciding || submitting} onClick={startRewrite} type="button">
-              <RotateCcw aria-hidden="true" size={16} />
-              {costLabel ? `Viết lại để luyện · ${costLabel}` : 'Viết lại để luyện'}
-            </Button>
-          </div>
-          <p className="lp-essay__count">Viết lại cũng mất điểm và không thay đổi kết quả bài ôn.</p>
-          {decideError ? (
+      {shownGrade && !decided ? (
+        decideError ? (
+          <div className="lp-wr-decide">
             <p className="lp-error" role="alert">
               <CircleAlert aria-hidden="true" size={16} /> {decideError}
             </p>
-          ) : null}
-        </div>
+            <div className="lp-short__revise">
+              <Button className="lp-btn lp-btn--accent" disabled={deciding} onClick={() => void onDecide()} type="button">
+                {deciding ? <Loader2 aria-hidden="true" className="lp-spin" size={16} /> : null}
+                Thử lại
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="lp-essay__count" role="status">
+            <Loader2 aria-hidden="true" className="lp-spin" size={16} /> Đang tính kết quả bài ôn…
+          </p>
+        )
       ) : null}
 
       {error ? (
@@ -256,7 +242,7 @@ export function ReviewShortWriting({ attemptId, essay, onDecide, decided, decidi
           onTeacher={() => undefined}
           options={options}
           premium={grading.premium}
-          warning={revising ? rewriteWarning(grading.cost, grading.premium) : null}
+          warning={null}
         />
       ) : null}
     </section>

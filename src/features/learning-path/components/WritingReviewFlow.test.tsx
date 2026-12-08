@@ -136,7 +136,7 @@ describe('Writing review reminder', () => {
 })
 
 describe('Writing review prompt', () => {
-  it('shows the prompt, its chart, the word range, what is checked and the model answer', () => {
+  it('shows the prompt and requirements without revealing the model answer', () => {
     renderFlow(practiceReview)
 
     expect(screen.getByRole('heading', { name: 'Viết ngắn · Viết lại câu' })).toBeInTheDocument()
@@ -147,7 +147,7 @@ describe('Writing review prompt', () => {
     expect(within(checklist).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Dùng đúng cấu trúc There are', 'Giữ nguyên nghĩa câu gốc',
     ])
-    expect(screen.getByText('Bài mẫu')).toBeInTheDocument()
+    expect(screen.queryByText('Bài mẫu')).not.toBeInTheDocument()
   })
 
   it('says every AI grading costs points and that the first essay decides the review', () => {
@@ -173,7 +173,7 @@ describe('Writing review prompt', () => {
   })
 
   it('confirms the price first, then grades through the practice essay endpoint and shows the checklist result', async () => {
-    api.submitPracticeEssay.mockResolvedValue(grade(true))
+    api.submitPracticeEssay.mockResolvedValue({ ...grade(true), sampleAnswer: 'The graded model answer.' })
     renderFlow(practiceReview)
     write(ANSWER)
     await userEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
@@ -186,8 +186,10 @@ describe('Writing review prompt', () => {
     const items = within(await screen.findByRole('list', { name: LISTS })).getAllByRole('listitem')
     expect(api.submitPracticeEssay).toHaveBeenCalledWith('attempt-1', 'q-short', { requestId: expect.any(String), essayText: ANSWER })
     expect(items[0]).toHaveTextContent('Dùng đúng cấu trúc There are')
+    expect(screen.getByText('Bài mẫu')).toBeInTheDocument()
+    expect(screen.getByText('The graded model answer.')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(api.submitReview).not.toHaveBeenCalled()
+    expect(api.submitReview).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the essay and says nothing was charged when grading is unavailable', async () => {
@@ -209,23 +211,20 @@ describe('Writing review prompt', () => {
     expect(await screen.findByRole('list', { name: LISTS })).toBeInTheDocument()
     expect(api.getWritingSubmission).toHaveBeenCalledWith('sub-9')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' })).toBeEnabled()
+    expect(api.submitReview).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('Writing review decision', () => {
-  it('hands the first graded essay in with the review set and no answers, and finishes on a pass', async () => {
+  it('hands the first graded essay in by itself with the review set and no answers, and finishes on a pass', async () => {
     api.submitPracticeEssay.mockResolvedValue(grade(true))
     api.submitReview.mockResolvedValue(decision({ status: 'DONE', passed: true, failedSets: 0, setPassed: true }))
     renderFlow(practiceReview)
     await gradeAnswer()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
-
     expect(api.submitReview).toHaveBeenCalledWith('review-1', { requestId: expect.any(String), setId: 'set-1', answers: [] })
     expect(await screen.findByRole('heading', { name: 'Đạt, bài ôn đã hoàn thành' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Học tiếp' })).toHaveAttribute('href', '/learn/lessons/lesson-1')
-    expect(screen.queryByRole('button', { name: 'Chốt kết quả bài ôn' })).not.toBeInTheDocument()
   })
 
   it('goes back to the reminder with a new prompt after a failed one', async () => {
@@ -233,7 +232,6 @@ describe('Writing review decision', () => {
     api.submitReview.mockResolvedValue(decision({}))
     const props = renderFlow(practiceReview)
     await gradeAnswer()
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
 
     expect(await screen.findByRole('heading', { name: 'Chưa đạt, hãy thử một đề mới' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Xem lại phần nhắc và làm đề mới' }))
@@ -245,7 +243,6 @@ describe('Writing review decision', () => {
     api.submitReview.mockResolvedValue(decision({ failedSets: 2, blocking: false }))
     renderFlow({ ...practiceReview, failedSets: 1 })
     await gradeAnswer()
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
 
     expect(await screen.findByRole('heading', { name: 'Bài ôn chuyển sang tự chọn' })).toBeInTheDocument()
     expect(screen.getByText(/chưa đạt ở 2 đề/)).toBeInTheDocument()
@@ -257,35 +254,8 @@ describe('Writing review decision', () => {
     api.submitReview.mockResolvedValue(decision({ status: 'SKIPPED', failedSets: 2, blocking: false }))
     renderFlow({ ...practiceReview, blocking: false, failedSets: 1 })
     await gradeAnswer()
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
 
     expect(await screen.findByRole('heading', { name: 'Đã bỏ qua bài ôn' })).toBeInTheDocument()
-  })
-
-  it('lets the learner rewrite for practice, pays again, and still decides on the first essay', async () => {
-    api.submitPracticeEssay.mockResolvedValueOnce(grade(false)).mockResolvedValueOnce({ ...grade(true, 'sub-2'), countsForMastery: false })
-    api.submitReview.mockResolvedValue(decision({}))
-    renderFlow(practiceReview)
-    await gradeAnswer()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Viết lại để luyện · 3 điểm' }))
-    expect(screen.getByRole('textbox', { name: 'Câu trả lời của bạn' })).toHaveValue(ANSWER)
-    write('There are many trees')
-    await userEvent.click(screen.getByRole('button', { name: 'Nộp bản viết lại' }))
-
-    const dialog = await screen.findByRole('dialog', { name: 'Xác nhận nộp bài' })
-    expect(dialog).toHaveTextContent('không thay đổi kết quả bài ôn')
-    expect(dialog).toHaveTextContent('mất 3 điểm')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Vẫn nộp bài · 3 điểm' }))
-
-    await screen.findByText(/chỉ để luyện và nhận nhận xét, không tính vào mastery/)
-    expect(api.submitPracticeEssay).toHaveBeenCalledTimes(2)
-    expect(api.submitPracticeEssay.mock.calls[1][2]).toMatchObject({ essayText: 'There are many trees' })
-    expect(api.submitPracticeEssay.mock.calls[0][2].requestId).not.toBe(api.submitPracticeEssay.mock.calls[1][2].requestId)
-    expect(api.submitReview).not.toHaveBeenCalled()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
-    expect(api.submitReview).toHaveBeenCalledTimes(1)
   })
 
   it('shows why the review could not be decided, and reloads when the prompt was closed', async () => {
@@ -293,11 +263,10 @@ describe('Writing review decision', () => {
     api.submitReview.mockRejectedValue(new ApiError(409, 'REVIEW_SET_CLOSED', 'closed'))
     const props = renderFlow(practiceReview)
     await gradeAnswer()
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('đã được chốt hoặc đã đóng')
     expect(props.onReload).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeEnabled()
   })
 
   it('reuses the request id when handing in again after a failure', async () => {
@@ -305,9 +274,8 @@ describe('Writing review decision', () => {
     api.submitReview.mockRejectedValueOnce(new ApiError(500, 'SERVER_ERROR', 'down')).mockResolvedValue(decision({ status: 'DONE', passed: true }))
     renderFlow(practiceReview)
     await gradeAnswer()
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
     await screen.findByRole('alert')
-    await userEvent.click(screen.getByRole('button', { name: 'Chốt kết quả bài ôn' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
 
     await screen.findByRole('heading', { name: 'Đạt, bài ôn đã hoàn thành' })
     const ids = api.submitReview.mock.calls.map((call) => call[1].requestId)

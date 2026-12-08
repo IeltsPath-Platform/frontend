@@ -183,10 +183,19 @@ function LessonTile({ lesson, isNext, review, index, onUnlock }: {
           <Link aria-current={isNext ? 'step' : undefined} className="lp-ltile__lesson-link" to={`/learn/lessons/${lesson.id}`}>
             {inner}
           </Link>
-          <Link className="lp-ltile__go lp-ltile__go--review" to={`/learn/reviews/${review.reviewId}`}>
-            {optionalReview ? 'Tiếp tục ôn' : 'Làm bài ôn'}
-            <ArrowRight aria-hidden="true" size={14} />
-          </Link>
+          <span className="lp-ltile__actions">
+            <Link className={`lp-ltile__go lp-ltile__go--review${optionalReview ? ' is-optional' : ''}`} to={`/learn/reviews/${review.reviewId}`}>
+              {optionalReview ? 'Tiếp tục ôn' : 'Làm bài ôn'}
+              <ArrowRight aria-hidden="true" size={14} />
+            </Link>
+            {/* An optional review holds nothing back, so the way into the lesson stays on the tile. */}
+            {optionalReview ? (
+              <Link className="lp-ltile__go lp-ltile__go--lesson" to={`/learn/lessons/${lesson.id}`}>
+                {action}
+                <ArrowRight aria-hidden="true" size={14} />
+              </Link>
+            ) : null}
+          </span>
         </div>
       ) : (
         <Link

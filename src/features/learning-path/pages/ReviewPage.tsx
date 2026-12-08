@@ -43,11 +43,18 @@ export function ReviewPage() {
     : savedOrigin
   const { reviewId = '' } = useParams()
   const resource = useApiResource(`review:${reviewId}`, () => learningApi.getReview(reviewId))
+  // A review does not carry the name of its point; the basket that lists it does. A finished review is no longer listed.
+  const basket = useApiResource(`review-name:${reviewId}`, () => learningApi.getReviewBasket())
 
   if (resource.status === 'loading') return <PageSkeleton label="Đang tải bài ôn…" variant="article" />
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
   if (!resource.data) return null
-  const review = resource.data
+  const pointName = [basket.data?.required, basket.data?.weak, basket.data?.consolidate, basket.data?.due]
+    .flatMap((items): Array<{ reviewId: string | null; name: string }> => items ?? [])
+    .find((item) => item.reviewId === reviewId)?.name
+  const review = pointName
+    ? { ...resource.data, knowledgePoint: { ...resource.data.knowledgePoint, title: pointName } }
+    : resource.data
   return (
     <ReviewView
       isSpeaking={review.skill === 'SPEAKING'}
@@ -199,9 +206,8 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
         {review.status === 'PENDING' && review.failedSets > 0 ? (
           <p>Số {writing ? 'đề' : 'bộ'} chưa đạt: {review.failedSets}{review.maxFailedSets !== null ? `/${review.maxFailedSets}` : ''}.</p>
         ) : null}
+        {status === 'PENDING' && reviewReasonText(review) ? <p className="lp-review-reason">{reviewReasonText(review)}</p> : null}
       </header>
-
-      {status === 'PENDING' && reviewReasonText(review) ? <p className="lp-review-reason">{reviewReasonText(review)}</p> : null}
 
       {status === 'PENDING' && review.errorTrap ? <ErrorHintNote hint={review.errorTrap} variant="review" /> : null}
 

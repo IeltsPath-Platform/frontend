@@ -59,6 +59,7 @@ export function WritingReviewFlow({
       <WritingReviewReminder
         busy={confirming}
         error={confirmError}
+        failedEssay={review.writing?.failedEssay ?? null}
         failedSentence={review.writing?.failedSentence ?? null}
         onContinue={onConfirmTheory}
         theory={review.theory}

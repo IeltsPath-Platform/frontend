@@ -230,6 +230,7 @@ export type ReviewDetailDto = {
 export type ReviewWritingDto = {
   attempt?: PracticeAttemptViewDto | null
   failedSentence?: { excerpt?: string | null; reason?: string | null; fix?: string | null } | null
+  failedEssay?: { submissionId: string; prompt: string; checklist?: Array<{ code: string; criterion: string }> | null } | null
 }
 
 /** `gamification` of a submission response; the hearts fields are null or absent for a submission that costs no hearts. */
@@ -380,6 +381,7 @@ export type EssayChecklistResultDto = {
   reason?: string | null
   fix?: string | null
   knowledgePointId?: string | null
+  required?: boolean | null
 }
 
 export type EssayGradeDto = {
@@ -799,8 +801,8 @@ export function mapReviewDetail(dto: ReviewDetailDto, topicId: string): ReviewDe
     diagnosticSessionId: dto.diagnosticSessionId ?? null,
     waitingOnReviewIds: dto.waitingOnReviewIds ?? [],
     theoryScope: dto.theoryScope ?? null,
-    skill: dto.skill ?? null,
     ...(dto.writing ? { writing: mapReviewWriting(dto.writing) } : {}),
+    skill: dto.skill ?? null,
   }
 }
 
@@ -809,6 +811,9 @@ export function mapReviewWriting(dto: ReviewWritingDto): ReviewWriting {
   const excerpt = dto.failedSentence?.excerpt?.trim() ?? ''
   return {
     attempt: dto.attempt ? mapPracticeAttemptView(dto.attempt) : null,
+    ...(dto.failedEssay
+      ? { failedEssay: { ...dto.failedEssay, checklist: dto.failedEssay.checklist ?? [] } }
+      : {}),
     failedSentence: excerpt
       ? {
           excerpt,
@@ -933,6 +938,7 @@ export function mapChecklistResults(items: EssayChecklistResultDto[] | null | un
       reason: item.reason ?? null,
       fix: item.fix ?? null,
       knowledgePointId: item.knowledgePointId ?? null,
+      ...(item.required === false ? { required: false } : {}),
     }))
 }
 

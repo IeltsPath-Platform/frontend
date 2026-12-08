@@ -2489,6 +2489,20 @@ a.lp-ltile:hover {
   outline-offset: 3px;
   border-radius: .25rem;
 }
+.lp-ltile__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .25rem 1.25rem;
+}
+.lp-ltile__go--review.is-optional {
+  color: var(--lp-muted);
+}
+.lp-ltile__go--lesson {
+  min-height: 44px;
+  text-decoration: none;
+}
 .lp-ltile__go svg {
   transition: transform .18s ease;
 }
@@ -2499,8 +2513,10 @@ a.lp-ltile:hover .lp-ltile__go svg {
   .lp-ltile {
     grid-template-columns: 2.1rem minmax(0, 1fr);
   }
-  .lp-ltile__go {
+  .lp-ltile__go,
+  .lp-ltile__actions {
     grid-column: 2;
+    justify-content: flex-start;
   }
 }
 
