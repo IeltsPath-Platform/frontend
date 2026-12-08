@@ -32,13 +32,14 @@ function SidebarLink({ item }: { item: AdminMenuItem }) {
       aria-label={shown ? `${label}, ${count} báo cáo kết quả AI đang chờ` : undefined}
       className={({ isActive }) => `adm-nav${isActive ? ' is-active' : ''}`}
       end={path === '/examiner' || path === '/content-author'}
+      title={label}
       to={path}
     >
       <span className="adm-nav__icon">
         <Icon aria-hidden="true" size={20} />
         {shown ? <span aria-hidden="true" className="adm-nav__count">{shown}</span> : null}
       </span>
-      <span>{label}</span>
+      <span className="adm-nav__label">{label}</span>
     </NavLink>
   )
 }
@@ -118,7 +119,7 @@ function SidebarGroup({ group }: { group: MenuGroupEntry }) {
         ref={trigger}
         type="button">
         <Icon aria-hidden="true" size={20} />
-        <span>{group.label}</span>
+        <span className="adm-nav__label">{group.label}</span>
       </button>
       {/* Always in the document so the links stay findable; the stylesheet hides it until opened. */}
       <ul aria-label={group.label} className={`adm-flyout${open ? ' is-open' : ''}`} style={position}>

@@ -1,0 +1,61 @@
+/* Dead-letter board: one column per service, one card per queue, as on a task board. */
+.dlq-tabs { display: flex; gap: 20px; padding: 0 6px; border-bottom: 1px solid var(--adm-border); }
+.dlq-tab { position: relative; padding: 8px 2px 10px; background: none; border: 0; color: var(--adm-muted); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; transition: color .2s ease; }
+.dlq-tab:hover { color: var(--adm-text); }
+.dlq-tab[aria-pressed="true"] { color: var(--adm-accent-strong); }
+/* The underline grows out from the middle of the tab that is chosen and shrinks away from the other. */
+.dlq-tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--adm-accent-strong); transform: scaleX(0); transition: transform .3s var(--adm-ease, ease); }
+.dlq-tab[aria-pressed="true"]::after { transform: scaleX(1); }
+
+.dlq-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+
+.dlq-column { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; background: var(--adm-column); border: 1px solid var(--adm-border); border-radius: 16px; animation: dlq-rise .45s var(--adm-ease, ease) backwards; }
+/* The columns arrive one after another, left to right. */
+.dlq-column:nth-child(2) { animation-delay: .04s; }
+.dlq-column:nth-child(3) { animation-delay: .08s; }
+.dlq-column:nth-child(4) { animation-delay: .12s; }
+.dlq-column:nth-child(5) { animation-delay: .16s; }
+.dlq-column:nth-child(6) { animation-delay: .2s; }
+.dlq-column:nth-child(7) { animation-delay: .24s; }
+.dlq-column:nth-child(8) { animation-delay: .28s; }
+@keyframes dlq-rise { from { opacity: 0; transform: translateY(12px); } }
+.dlq-column__head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 8px; padding: 2px 4px; }
+.dlq-column__head h2 { margin: 0; font-size: .92rem; font-weight: 700; }
+.dlq-column__scope { grid-column: 2; font-size: .74rem; color: var(--adm-muted); }
+.dlq-dot { grid-row: 1 / span 2; width: 9px; height: 9px; border-radius: 50%; background: var(--dlq-tone, var(--adm-accent)); }
+.dlq-count { grid-column: 3; grid-row: 1 / span 2; min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--adm-surface); color: var(--adm-muted); font-size: .76rem; font-weight: 700; line-height: 22px; text-align: center; }
+.dlq-count.is-waiting { background: var(--adm-danger); color: #fff; animation: dlq-pulse 2.4s ease-out infinite; }
+/* A ring spreads from a count that is not zero, so a stuck service catches the eye without anything moving on the page. */
+@keyframes dlq-pulse { 0% { box-shadow: 0 0 0 0 rgb(196 45 45 / 45%); } 70%, 100% { box-shadow: 0 0 0 8px rgb(196 45 45 / 0%); } }
+.dlq-column__empty { margin: 0; padding: 14px 6px; color: var(--adm-muted); font-size: .82rem; text-align: center; }
+.dlq-column .adm-state { padding: 16px 8px; }
+
+.dlq-column--access { --dlq-tone: #2f6fb3; }
+.dlq-column--assessment { --dlq-tone: #7a5ce0; }
+.dlq-column--learning { --dlq-tone: #1f8a5b; }
+.dlq-column--notification { --dlq-tone: #d08a16; }
+.dlq-column--content { --dlq-tone: #c2410c; }
+.dlq-column--library { --dlq-tone: #0e7490; }
+.dlq-column--community { --dlq-tone: #be185d; }
+.dlq-column--game { --dlq-tone: #4d7c0f; }
+
+.dlq-cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dlq-cards:empty { display: none; }
+.dlq-card { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 10px; padding: 10px 12px; background: var(--adm-surface); border-radius: 12px; box-shadow: var(--adm-shadow); animation: dlq-rise .35s var(--adm-ease, ease) backwards; transition: transform .2s var(--adm-ease, ease), box-shadow .2s ease; }
+.dlq-card:hover { transform: translateY(-2px); box-shadow: var(--adm-shadow-pop); }
+.dlq-card__icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: var(--adm-accent-soft); color: var(--adm-accent); }
+.dlq-card.is-waiting .dlq-card__icon { background: var(--adm-accent-strong); color: #fff; }
+.dlq-card__text { display: grid; gap: 2px; min-width: 0; }
+.dlq-card__text strong { font-size: .86rem; overflow-wrap: anywhere; }
+.dlq-card__text small { color: var(--adm-muted); font-size: .74rem; overflow-wrap: anywhere; }
+.dlq-card.is-waiting .dlq-card__text small { color: var(--adm-danger); }
+.dlq-card__actions { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 8px; }
+.dlq-card__actions .adm-btn { flex: 1; }
+
+.dlq-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dlq-column, .dlq-card, .dlq-count.is-waiting { animation: none; }
+  .dlq-tab, .dlq-tab::after, .dlq-card { transition: none; }
+  .dlq-card:hover { transform: none; }
+}
