@@ -36,7 +36,21 @@ export async function loadProducts(signal?: AbortSignal): Promise<Product[]> {
   return catalog.filter((item) => item.status === 'ACTIVE').map(productFromCatalog)
 }
 
+export interface Learner {
+  id: string
+  email: string
+  fullName: string
+  status: string
+}
+
 export const managerApi = {
+  learners(params: { search?: string; page: number; size: number }, signal?: AbortSignal) {
+    return apiRequest<{ content: Learner[]; totalElements: number; totalPages: number }>(`/api/users/learners${query(params)}`, { auth: true, signal })
+  },
+  /** The key is made once per form, so a retry after a timeout cannot apply the same change twice. */
+  adjustPoints(body: { userId: string; delta: number; reason: string; idempotencyKey: string }) {
+    return apiRequest<{ id: string; delta: number; balanceAfter: number }>('/api/access/admin/points/adjust', { method: 'POST', auth: true, body })
+  },
   overview(month: string | undefined, signal?: AbortSignal) {
     return apiRequest<OverviewDto>(`${MANAGER}/overview${query({ month })}`, { auth: true, signal })
   },

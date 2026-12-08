@@ -15,56 +15,63 @@ const queues: Record<string, Array<{ deadLetterQueue: string; queue: string; mes
   content: [{ deadLetterQueue: 'content.user-deleted.v1.dlq', queue: 'content.user-deleted.v1', messages: 1 }],
 }
 
+async function choose(queue: string, action: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Hành động của ${queue}` }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: action }))
+}
+
 describe('DeadLetterPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     deadLetters.listDeadLetters.mockImplementation((service: { key: string }) => Promise.resolve(queues[service.key] ?? []))
   })
 
-  it('puts each service in a column with the messages waiting in it', async () => {
+  it('lists the waiting queues in one table, the fullest first', async () => {
     render(<DeadLetterPage />)
 
-    const access = await screen.findByRole('region', { name: 'Access' })
-    expect(within(access).getByLabelText('3 tin lỗi')).toBeInTheDocument()
-    expect(within(access).getByText('points-grant')).toBeInTheDocument()
-    expect(within(access).queryByText('user-deleted.v1')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Game' })).getByText('Không có tin lỗi trong 0 hàng đợi.')).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Hàng đợi lỗi' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('access.points-grant.dlq')
+    expect(rows[1]).toHaveTextContent('content.user-deleted.v1.dlq')
     expect(screen.getByText(/^4 tin lỗi · 2 hàng đợi đang có tin · 3 hàng đợi được theo dõi/)).toBeInTheDocument()
   })
 
-  it('lists the empty queues too when asked for all of them', async () => {
+  it('lists the empty queues too, and narrows the table to one service', async () => {
     render(<DeadLetterPage />)
-    await screen.findByRole('region', { name: 'Access' })
+    await screen.findByRole('table', { name: 'Hàng đợi lỗi' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Tất cả hàng đợi' }))
+    expect(screen.getByText('access.user-deleted.v1.dlq')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hành động của access.user-deleted.v1.dlq' })).not.toBeInTheDocument()
 
-    const access = screen.getByRole('region', { name: 'Access' })
-    expect(within(access).getByText('user-deleted.v1')).toBeInTheDocument()
-    expect(within(access).queryByRole('button', { name: 'Chạy lại access.user-deleted.v1.dlq' })).not.toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Lọc theo dịch vụ' })).getByRole('button', { name: /^Content/ }))
+    expect(screen.getByText('content.user-deleted.v1.dlq')).toBeInTheDocument()
+    expect(screen.queryByText('access.points-grant.dlq')).not.toBeInTheDocument()
   })
 
-  it('keeps the other columns when one service cannot be reached', async () => {
+  it('keeps the other queues when one service cannot be reached', async () => {
     deadLetters.listDeadLetters.mockImplementation((service: { key: string }) => service.key === 'learning'
       ? Promise.reject(new Error('Learning không phản hồi'))
       : Promise.resolve(queues[service.key] ?? []))
     render(<DeadLetterPage />)
 
-    const learning = await screen.findByRole('region', { name: 'Learning' })
-    expect(await within(learning).findByRole('alert')).toBeInTheDocument()
-    expect(within(learning).getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Access' })).getByText('points-grant')).toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Learning:')
+    expect(within(alert).getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
+    expect(screen.getByText('access.points-grant.dlq')).toBeInTheDocument()
   })
 
   it('replays a queue only after the question is answered, then reads the counts again', async () => {
     deadLetters.replayDeadLetters.mockResolvedValue({ deadLetterQueue: 'access.points-grant.dlq', moved: 3, remaining: 0 })
     render(<DeadLetterPage />)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Chạy lại access.points-grant.dlq' }))
+    await choose('access.points-grant.dlq', 'Chạy lại')
     await answerConfirm(false)
     expect(deadLetters.replayDeadLetters).not.toHaveBeenCalled()
 
     const loads = deadLetters.listDeadLetters.mock.calls.length
-    await userEvent.click(screen.getByRole('button', { name: 'Chạy lại access.points-grant.dlq' }))
+    await choose('access.points-grant.dlq', 'Chạy lại')
     await answerConfirm(true)
 
     await waitFor(() => expect(deadLetters.replayDeadLetters).toHaveBeenCalledWith(expect.objectContaining({ key: 'access' }), 'access.points-grant.dlq'))
@@ -79,7 +86,7 @@ describe('DeadLetterPage', () => {
     ])
     render(<DeadLetterPage />)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin lỗi content.user-deleted.v1.dlq' }))
+    await choose('content.user-deleted.v1.dlq', 'Xem tin')
 
     const dialog = await screen.findByRole('dialog', { name: 'Tin lỗi trong content.user-deleted.v1.dlq' })
     expect(await within(dialog).findByText('event-1')).toBeInTheDocument()

@@ -73,13 +73,15 @@ describe('UsersPage', () => {
     ))
   })
 
-  it('loads the next server page when the sentinel is reached', async () => {
+  it('shows ten users a page and numbers them across pages', async () => {
     renderUsers(Array.from({ length: 26 }, (_, index) => fixture(`user-${index}`, `user${index}@example.com`)))
-    expect(await screen.findByText('user24@example.com')).toBeInTheDocument()
-    expect(screen.queryByText('user25@example.com')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
-    expect(screen.getByText('user25@example.com')).toBeInTheDocument()
-    expect(screen.getByText(/Đang hiện 26 \/ 26 người dùng/)).toBeInTheDocument()
+    expect(await screen.findByText('user9@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('user10@example.com')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Sau ›' }))
+    const row = (await screen.findByText('user10@example.com')).closest('tr')!
+    expect(row).toHaveTextContent(/^11/)
+    expect(screen.queryByText('user9@example.com')).not.toBeInTheDocument()
+    expect(screen.getByText('26 người dùng · Trang 2 / 3')).toBeInTheDocument()
   })
 
   it('creates a user with the exact request body and one role at a time', async () => {
@@ -127,21 +129,6 @@ describe('UsersPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Email đã được dùng.')
   })
 
-  it('offers no lock on the own row and protects the self ADMIN role', async () => {
-    renderUsers()
-    await screen.findByText('admin@example.com')
-    const row = screen.getByText('admin@example.com').closest('tr')
-    if (!row) throw new Error('Current user row is missing')
-    await userEvent.click(within(row).getByRole('button', { name: 'Hành động của admin@example.com' }))
-    expect(screen.getByRole('menuitem', { name: 'Khóa' })).toBeDisabled()
-    await userEvent.keyboard('{Escape}')
-    await chooseAction(row, 'admin@example.com', 'Phân quyền')
-    const ownRoles = within(screen.getByRole('form', { name: 'Quản lý admin@example.com' }))
-    expect(ownRoles.getByLabelText('Quản trị hệ thống')).toBeChecked()
-    expect(ownRoles.getByLabelText('Quản trị hệ thống')).toBeEnabled()
-    expect(ownRoles.getByLabelText('Học viên')).toBeDisabled()
-  })
-
   it('opens create in a right drawer', async () => {
     renderUsers()
     await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản mới' }))
@@ -172,10 +159,10 @@ describe('UsersPage', () => {
     const log = await within(modal).findByRole('region', { name: 'Nhật ký tài khoản' })
     expect(log).toHaveTextContent('Khóa: Spam')
     expect(log).toHaveTextContent('Học viên → Nhân viên bán hàng')
-    expect(log).toHaveTextContent('bởi admin@example.com')
+    expect(log).toHaveTextContent('admin@example.com')
     expect(modal).toHaveTextContent('Cách đăng nhập')
-    expect(modal).toHaveTextContent(/Đã xác minh|Chưa xác minh/)
-    expect(api.listAuthEvents).toHaveBeenCalledWith('user-id', 0, 20, expect.any(AbortSignal))
+    expect(modal).toHaveTextContent('Chưa xác minh')
+    expect(api.listAuthEvents).toHaveBeenCalledWith('user-id', 0, 6, expect.any(AbortSignal))
   })
 
   it('shows a user in a centred modal with no way to edit from it', async () => {

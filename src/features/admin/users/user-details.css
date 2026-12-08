@@ -1,29 +1,22 @@
-/* The account popup: a profile card, the facts in a two-column grid, then the account log. */
-.ud { display: grid; gap: 18px; }
+/* The account popup, laid out sideways: who the account is on the left, what happened to it on the right. */
+.ud { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
+.ud-side { display: grid; gap: 14px; padding-right: 20px; border-right: 1px solid var(--adm-border); }
 
-.ud-profile {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--um-tone, var(--adm-accent)) 12%, var(--adm-surface)), var(--adm-surface-2));
-  border: 1px solid color-mix(in srgb, var(--um-tone, var(--adm-accent)) 22%, var(--adm-border));
-}
-.ud-avatar.um-avatar { width: 56px; height: 56px; font-size: 1.4rem; box-shadow: 0 0 0 4px var(--adm-surface); }
-.ud-profile__text { display: grid; gap: 4px; min-width: 0; }
-.ud-profile__name { font-size: 1.15rem; color: var(--adm-text); overflow-wrap: anywhere; }
+.ud-profile { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.ud-avatar.um-avatar { width: 64px; height: 64px; font-size: 1.5rem; }
+.ud-profile__text { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.ud-profile__name { font-size: 1.1rem; overflow-wrap: anywhere; }
 .ud-profile__email { color: var(--adm-muted); font-size: .9rem; overflow-wrap: anywhere; }
-.ud-profile__badges { margin-top: 4px; gap: 6px; }
+.ud-profile__badges { justify-content: center; margin-top: 4px; gap: 6px; }
 
-.ud-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
-.ud-fact { padding: 10px 14px; border-radius: 12px; background: var(--adm-surface-2); border: 1px solid var(--adm-border); }
-.ud-fact dt { margin-bottom: 4px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--adm-muted); }
-.ud-fact dd { margin: 0; font-weight: 600; color: var(--adm-text); overflow-wrap: anywhere; }
-.ud-fact .ud-ok { border-color: transparent; background: color-mix(in srgb, var(--adm-ok) 14%, var(--adm-surface)); color: var(--adm-ok); }
-.ud-fact .ud-pending { border-color: transparent; background: color-mix(in srgb, var(--adm-warn) 14%, var(--adm-surface)); color: var(--adm-warn); }
+.ud-facts { display: grid; gap: 10px; margin: 0; }
+.ud-fact dt { font-size: .78rem; font-weight: 700; text-transform: uppercase; color: var(--adm-muted); }
+.ud-fact dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
-@media (max-width: 560px) {
-  .ud-facts { grid-template-columns: minmax(0, 1fr); }
-  .ud-profile { align-items: flex-start; }
+.ud .um-history { min-width: 0; align-content: start; }
+.ud .um-history h3 { margin: 0; font-size: 1.02rem; }
+
+@media (max-width: 760px) {
+  .ud { grid-template-columns: minmax(0, 1fr); }
+  .ud-side { padding-right: 0; padding-bottom: 14px; border-right: 0; border-bottom: 1px solid var(--adm-border); }
 }

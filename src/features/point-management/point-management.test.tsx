@@ -25,6 +25,8 @@ const { session, api } = vi.hoisted(() => ({
       issueDirect: vi.fn(),
       sales: vi.fn(),
       exportBatch: vi.fn(),
+      learners: vi.fn(),
+      adjustPoints: vi.fn(),
     },
     sale: {
       stock: vi.fn(),
@@ -279,5 +281,45 @@ describe('creating a batch', () => {
     const sent = api.manager.createBatch.mock.calls[0][0]
     expect(sent).toMatchObject({ productId: pointsProduct.id, quantity: 1000 })
     expect(sent.expiresOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+})
+
+describe('the sales manager adjusts points', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    signedIn(['STAFF_MANAGER'])
+    api.manager.learners.mockResolvedValue({ content: [{ id: 'u-1', email: 'hoc@example.com', fullName: 'Học Viên', status: 'ACTIVE' }], totalElements: 1, totalPages: 1 })
+  })
+
+  it('asks for a reason, then reports the new balance', async () => {
+    api.manager.adjustPoints.mockResolvedValue({ id: 'ledger-1', delta: -20, balanceAfter: 80 })
+    renderAt('/point-management/sale-manager/points')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Điều chỉnh điểm của hoc@example.com' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Điều chỉnh điểm' })
+    await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '-20')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Lý do không được để trống.')
+    expect(api.manager.adjustPoints).not.toHaveBeenCalled()
+
+    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Thu hồi điểm tặng nhầm')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
+
+    expect(await screen.findByText('Đã trừ 20 điểm của hoc@example.com. Số dư mới: 80.')).toBeInTheDocument()
+    expect(api.manager.adjustPoints).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1', delta: -20, reason: 'Thu hồi điểm tặng nhầm' }))
+    expect(api.manager.adjustPoints.mock.calls[0]![0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('shows what the server refused', async () => {
+    api.manager.adjustPoints.mockRejectedValue(new HttpError(400, 'Ví chỉ giữ tối đa 1000 point.'))
+    renderAt('/point-management/sale-manager/points')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Điều chỉnh điểm của hoc@example.com' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Điều chỉnh điểm' })
+    await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '5000')
+    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Tặng điểm')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
+
+    expect(await screen.findByText('Ví chỉ giữ tối đa 1000 point.')).toBeInTheDocument()
   })
 })

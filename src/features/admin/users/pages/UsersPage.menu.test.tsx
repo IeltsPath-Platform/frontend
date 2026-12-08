@@ -6,17 +6,15 @@ import { HttpError } from '@/lib/httpClient'
 import type { User } from '../types'
 import { UsersPage } from './UsersPage'
 
-const { api, history, auth, search, access } = vi.hoisted(() => ({
+const { api, history, auth, search } = vi.hoisted(() => ({
   api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), listAuthEvents: vi.fn(), resetUserPassword: vi.fn() },
   history: { listLoginHistory: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
-  access: { adjustPoints: vi.fn() },
 }))
 vi.mock('../api/userAdminApi', () => api)
 const actor = { root: true }
 vi.mock('../api/loginHistoryApi', () => history)
-vi.mock('../api/accessAdminApi', () => ({ accessAdminApi: access }))
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: auth }))
 vi.mock('../../adminSearch', () => ({ useAdminSearch: () => search }))
 
@@ -89,43 +87,9 @@ describe('user row menu', () => {
     const menu = await openMenu('user@example.com')
 
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Chi tiết', 'Phân quyền', 'Đặt lại mật khẩu', 'Khóa', 'Điều chỉnh điểm', 'Lịch sử đăng nhập',
+      'Chi tiết', 'Phân quyền', 'Đặt lại mật khẩu', 'Khóa', 'Lịch sử đăng nhập',
     ])
     expect(within(menu).queryByRole('menuitem', { name: /Xóa/ })).not.toBeInTheDocument()
-  })
-
-  it('adjusts points with a reason and says whose points changed', async () => {
-    access.adjustPoints.mockResolvedValue({ id: 'ledger-1', delta: -20, balanceAfter: 80 })
-    renderUsers([fixture('user-id', 'user@example.com')])
-
-    await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Điều chỉnh điểm' }))
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '-20')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Lý do không được để trống.')
-    expect(access.adjustPoints).not.toHaveBeenCalled()
-
-    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Thu hồi điểm tặng nhầm')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
-
-    expect((await screen.findByText('Đã trừ 20 điểm của user@example.com.')).closest('[role="status"]')).not.toBeNull()
-    expect(access.adjustPoints).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-id', delta: -20, reason: 'Thu hồi điểm tặng nhầm' }))
-    expect(access.adjustPoints.mock.calls[0]![0].idempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
-  })
-
-  it('reports a refused point change as a toast, not inside the form', async () => {
-    access.adjustPoints.mockRejectedValue(new HttpError(400, 'Ví chỉ giữ tối đa 1000 point.'))
-    renderUsers([fixture('user-id', 'user@example.com')])
-
-    await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Điều chỉnh điểm' }))
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '5000')
-    await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Tặng điểm')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
-
-    const message = await screen.findByText('Ví chỉ giữ tối đa 1000 point.')
-    expect(message.closest('.toast')).not.toBeNull()
-    expect(dialog).not.toContainElement(message)
   })
 
   it('resets the password of another account and says so', async () => {
@@ -166,15 +130,6 @@ describe('user row menu', () => {
     const menu = await openMenu('google@example.com')
 
     expect(within(menu).getByRole('menuitem', { name: 'Đặt lại mật khẩu' })).toBeDisabled()
-  })
-
-  it('offers the signed-in admin Change Password instead of a reset', async () => {
-    renderUsers([fixture('self-id', 'admin@example.com')])
-
-    const menu = await openMenu('admin@example.com')
-
-    expect(within(menu).getByRole('menuitem', { name: 'Đổi mật khẩu' })).toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: 'Đặt lại mật khẩu' })).not.toBeInTheDocument()
   })
 
   it('opens the roles of an account in their own small modal', async () => {
@@ -251,11 +206,9 @@ describe('user row menu', () => {
     expect(api.listUsers).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no lock for the signed-in admin and brings an inactive account back', async () => {
-    renderUsers([fixture('self-id', 'admin@example.com'), fixture('off-id', 'off@example.com', 'INACTIVE')])
+  it('brings an inactive account back', async () => {
+    renderUsers([fixture('off-id', 'off@example.com', 'INACTIVE')])
 
-    expect(within(await openMenu('admin@example.com')).getByRole('menuitem', { name: 'Khóa' })).toBeDisabled()
-    await userEvent.keyboard('{Escape}')
     await userEvent.click(within(await openMenu('off@example.com')).getByRole('menuitem', { name: 'Mở khóa' }))
     await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('off-id', 'ACTIVE', undefined))
   })
@@ -266,7 +219,7 @@ describe('user row menu', () => {
     const menu = await openMenu('gone@example.com')
 
     expect(within(menu).queryByRole('menuitem', { name: 'Phân quyền' })).not.toBeInTheDocument()
-    for (const name of ['Đặt lại mật khẩu', 'Khóa', 'Điều chỉnh điểm']) {
+    for (const name of ['Đặt lại mật khẩu', 'Khóa']) {
       expect(within(menu).getByRole('menuitem', { name })).toBeDisabled()
     }
     expect(within(menu).getByRole('menuitem', { name: 'Chi tiết' })).toBeEnabled()
@@ -308,15 +261,15 @@ describe('user row menu', () => {
     expect(within(menu).getByRole('menuitem', { name: /Khóa/ })).toBeDisabled()
   })
 
-  it('lets only the root grant the administrator role when creating an account', async () => {
+  it('offers only the root the administrator role when creating an account', async () => {
     actor.root = false
     renderUsers([])
 
     await userEvent.click(await screen.findByRole('button', { name: 'Tài khoản mới' }))
 
     const roles = screen.getByRole('group', { name: 'Vai trò' })
-    expect(within(roles).getByLabelText('Quản trị hệ thống')).toBeDisabled()
-    expect(roles).toHaveTextContent('Chỉ quản trị viên gốc mới được tạo tài khoản Quản trị viên.')
+    expect(within(roles).queryByLabelText('Quản trị hệ thống')).not.toBeInTheDocument()
+    expect(within(roles).getByLabelText('Giám khảo')).toBeEnabled()
   })
 })
 

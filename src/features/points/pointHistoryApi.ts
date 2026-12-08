@@ -36,7 +36,7 @@ const LABELS: Readonly<Record<string, string>> = {
   KEY_CREDIT: 'Nạp bằng mã kích hoạt',
   AI_GRADING_DEBIT: 'AI chấm bài',
   AI_GRADING_REFUND: 'Hoàn point chấm bài',
-  ADMIN_ADJUSTMENT: 'Quản trị viên điều chỉnh',
+  ADMIN_ADJUSTMENT: 'Điều chỉnh thủ công',
   LEARNING_REWARD: 'Thưởng học tập',
   HEART_REFILL_DEBIT: 'Hồi tim',
   COURSE_UNLOCK_DEBIT: 'Mở khóa khóa học',
