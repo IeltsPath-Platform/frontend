@@ -12,7 +12,8 @@ const api = vi.hoisted(() => ({
   submit: vi.fn(), revise: vi.fn(), examiner: vi.fn(), read: vi.fn(), history: vi.fn(), terms: vi.fn(), access: vi.fn(),
 }))
 
-vi.mock('../api/lessonWritingApi', () => ({
+vi.mock('../api/lessonWritingApi', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   submitLessonEssay: api.submit,
   reviseLessonEssay: api.revise,
   submitLessonEssayToExaminer: api.examiner,
