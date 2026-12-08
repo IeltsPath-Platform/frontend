@@ -40,7 +40,7 @@ type RequestOptions = {
 
 type TokenPair = { accessToken: string; refreshToken?: string }
 
-const NETWORK_ERROR_MESSAGE = 'Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ API.'
+const NETWORK_ERROR_MESSAGE = 'Không kết nối được hệ thống. Kiểm tra mạng rồi thử lại.'
 const FALLBACK_ERROR_MESSAGE = 'Có lỗi xảy ra, vui lòng thử lại.'
 
 /** Access token lives in memory only; refresh relies on HttpOnly cookie. */
@@ -116,6 +116,11 @@ async function parse<T>(response: Response): Promise<T> {
   return data as T
 }
 
+/** A failure that says nothing about the session: no answer, a timeout, or a server that cannot serve right now. */
+export function isTemporaryFailure(error: unknown): boolean {
+  return !(error instanceof HttpError) || error.status === 0 || error.status === 429 || error.status >= 500
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   try {
     // Cookie-first: empty body lets the gateway/user-service read refresh_token cookie.
@@ -124,7 +129,7 @@ async function refreshAccessToken(): Promise<string | null> {
     accessToken = pair.accessToken
     return pair.accessToken
   } catch (error) {
-    if (error instanceof HttpError && error.isNetworkError) throw error
+    if (isTemporaryFailure(error)) throw error
     accessToken = null
     return null
   }
@@ -180,7 +185,7 @@ export async function apiDownload(path: string, options: { signal?: AbortSignal;
   return response.blob()
 }
 
-/** Boot helper: try cookie refresh without throwing on failure. */
+/** Boot helper: try cookie refresh. False when there is no session; throws when the server cannot say. */
 export async function tryRestoreSession(): Promise<boolean> {
   if (accessToken) return true
   const token = await refreshOnce()

@@ -4,7 +4,7 @@ import { accessApi } from './api/accessApi'
 import { authApi } from './api/authApi'
 import { profileApi } from '@/features/profile/api/profileApi'
 import type { UserResponse } from './api/types'
-import { clearAccessToken, setAccessToken, tryRestoreSession } from '@/lib/httpClient'
+import { clearAccessToken, setAccessToken, isTemporaryFailure, tryRestoreSession } from '@/lib/httpClient'
 
 export interface AuthSessionSnapshot {
   isLoggedIn: boolean
@@ -98,7 +98,11 @@ export function clearAuthSession() {
   emitChange()
 }
 
-export async function hydrateAuthSession(): Promise<boolean> {
+/**
+ * Restores the session when the app starts. With `onUnavailable`, a server that cannot answer leaves the session undecided
+ * and reports it, instead of treating a signed-in learner as a guest.
+ */
+export async function hydrateAuthSession(onUnavailable?: () => void): Promise<boolean> {
   try {
     const restored = await tryRestoreSession()
     if (!restored) {
@@ -110,7 +114,11 @@ export async function hydrateAuthSession(): Promise<boolean> {
     applyUser(user)
     await Promise.all([refreshPoints(), refreshAvatar()])
     return true
-  } catch {
+  } catch (error) {
+    if (onUnavailable && isTemporaryFailure(error)) {
+      onUnavailable()
+      return false
+    }
     clearAccessToken()
     session = { ...GUEST_SESSION, hydrated: true }
     emitChange()
