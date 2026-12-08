@@ -22,7 +22,7 @@ describe('ActivityPage', () => {
   it('applies the selected date range to the activity request', async () => {
     fetchActivityStats.mockResolvedValue(stats)
     render(<ActivityPage />)
-    expect(await screen.findByRole('heading', { name: 'Hoạt động' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Thống kê học viên' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-10-01' } })
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-10-03' } })
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))

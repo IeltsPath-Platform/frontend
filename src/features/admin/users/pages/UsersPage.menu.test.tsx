@@ -2,13 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { render, screen, waitFor, within } from '@/test/render'
-import { answerConfirm } from '@/test/confirm'
 import { HttpError } from '@/lib/httpClient'
 import type { User } from '../types'
 import { UsersPage } from './UsersPage'
 
 const { api, history, auth, search, access } = vi.hoisted(() => ({
-  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), deleteUser: vi.fn(), resetUserPassword: vi.fn() },
+  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), listAuthEvents: vi.fn(), resetUserPassword: vi.fn() },
   history: { listLoginHistory: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
@@ -61,7 +60,7 @@ describe('role labels', () => {
 
     const filter = screen.getByLabelText('Vai trò', { selector: 'select' })
     expect(within(filter).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Tất cả vai trò', 'Quản trị hệ thống', 'Content Author', 'Examiner', 'Staff Manager', 'Sales Staff', 'Learner',
+      'Tất cả vai trò', 'Quản trị hệ thống', 'Tác giả nội dung', 'Giám khảo', 'Quản lý bán hàng', 'Nhân viên bán hàng', 'Học viên',
     ])
     expect(screen.queryByText(/Mentor|Kinh doanh/)).not.toBeInTheDocument()
   })
@@ -71,7 +70,7 @@ describe('role labels', () => {
     sales.roles = [{ id: 'role-sales', name: 'SALES_STAFF' }]
     renderUsers([sales])
 
-    expect(await screen.findByText('Sales Staff', { selector: '.um-role' })).toBeInTheDocument()
+    expect(await screen.findByText('Nhân viên bán hàng', { selector: '.um-role' })).toBeInTheDocument()
   })
 })
 
@@ -90,7 +89,7 @@ describe('user row menu', () => {
     const menu = await openMenu('user@example.com')
 
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Chi tiết', 'Chỉnh sửa', 'Phân quyền', 'Đặt lại mật khẩu', 'Khóa', 'Điều chỉnh điểm', 'Lịch sử đăng nhập',
+      'Chi tiết', 'Phân quyền', 'Đặt lại mật khẩu', 'Khóa', 'Điều chỉnh điểm', 'Lịch sử đăng nhập',
     ])
     expect(within(menu).queryByRole('menuitem', { name: /Xóa/ })).not.toBeInTheDocument()
   })
@@ -196,7 +195,7 @@ describe('user row menu', () => {
 
     await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Phân quyền' }))
     const modal = await screen.findByRole('dialog', { name: 'Phân quyền' })
-    await userEvent.click(within(modal).getByLabelText('Sales Staff'))
+    await userEvent.click(within(modal).getByLabelText('Nhân viên bán hàng'))
     await userEvent.click(within(modal).getByRole('button', { name: 'Lưu vai trò' }))
 
     await waitFor(() => expect(api.updateUserRoles).toHaveBeenCalledWith('user-id', ['SALES_STAFF']))
@@ -213,29 +212,31 @@ describe('user row menu', () => {
     const modal = await screen.findByRole('dialog', { name: 'Phân quyền' })
     expect(within(modal).getByRole('status')).toHaveTextContent('chỉ giữ một vai trò')
     expect(within(modal).getByRole('button', { name: 'Lưu vai trò' })).toBeDisabled()
-    await userEvent.click(within(modal).getByLabelText('Learner'))
+    await userEvent.click(within(modal).getByLabelText('Học viên'))
     await userEvent.click(within(modal).getByRole('button', { name: 'Lưu vai trò' }))
     await waitFor(() => expect(api.updateUserRoles).toHaveBeenCalledWith('user-id', ['CUSTOMER']))
   })
 
-  it('locks after confirmation and unlocks without asking', async () => {
+  it('locks only after a reason is chosen and unlocks without asking', async () => {
     renderUsers([fixture('user-id', 'user@example.com'), fixture('locked-id', 'locked@example.com', 'LOCKED')])
 
     await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Khóa' }))
-    const popup = await answerConfirm(true)
-    expect(popup).toHaveTextContent('Khóa tài khoản?')
-    await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('user-id', 'LOCKED'))
+    const dialog = await screen.findByRole('dialog', { name: 'Khóa tài khoản?' })
+    expect(within(dialog).getByRole('button', { name: 'Khóa tài khoản' })).toBeDisabled()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Lý do khóa'), 'SECURITY')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }))
+    await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('user-id', 'LOCKED', 'SECURITY'))
     await waitFor(() => expect(api.listUsers).toHaveBeenCalledTimes(2))
 
     await userEvent.click(within(await openMenu('locked@example.com')).getByRole('menuitem', { name: 'Mở khóa' }))
-    await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('locked-id', 'ACTIVE'))
+    await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('locked-id', 'ACTIVE', undefined))
   })
 
-  it('does not lock when the question is declined', async () => {
+  it('does not lock when the dialog is cancelled', async () => {
     renderUsers([fixture('user-id', 'user@example.com')])
 
     await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Khóa' }))
-    await answerConfirm(false)
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Khóa tài khoản?' })).getByRole('button', { name: 'Hủy' }))
 
     expect(api.updateUserStatus).not.toHaveBeenCalled()
   })
@@ -250,12 +251,25 @@ describe('user row menu', () => {
     expect(api.listUsers).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no lock for the signed-in admin or for an inactive account', async () => {
+  it('offers no lock for the signed-in admin and brings an inactive account back', async () => {
     renderUsers([fixture('self-id', 'admin@example.com'), fixture('off-id', 'off@example.com', 'INACTIVE')])
 
     expect(within(await openMenu('admin@example.com')).getByRole('menuitem', { name: 'Khóa' })).toBeDisabled()
     await userEvent.keyboard('{Escape}')
-    expect(within(await openMenu('off@example.com')).getByRole('menuitem', { name: 'Khóa' })).toBeDisabled()
+    await userEvent.click(within(await openMenu('off@example.com')).getByRole('menuitem', { name: 'Mở khóa' }))
+    await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('off-id', 'ACTIVE', undefined))
+  })
+
+  it('lets a deleted account only be looked at', async () => {
+    renderUsers([fixture('gone-id', 'gone@example.com', 'DELETED')])
+
+    const menu = await openMenu('gone@example.com')
+
+    expect(within(menu).queryByRole('menuitem', { name: 'Phân quyền' })).not.toBeInTheDocument()
+    for (const name of ['Đặt lại mật khẩu', 'Khóa', 'Điều chỉnh điểm']) {
+      expect(within(menu).getByRole('menuitem', { name })).toBeDisabled()
+    }
+    expect(within(menu).getByRole('menuitem', { name: 'Chi tiết' })).toBeEnabled()
   })
 
   it('opens the login history of the chosen account', async () => {
@@ -281,18 +295,6 @@ describe('user row menu', () => {
     const learnerMenu = await openMenu('user@example.com')
     expect(within(learnerMenu).queryByRole('menuitem', { name: 'Phân quyền' })).not.toBeInTheDocument()
     expect(within(learnerMenu).getByRole('menuitem', { name: 'Khóa' })).toBeEnabled()
-  })
-
-  it('tells an ordinary administrator why another administrator cannot be locked or deleted', async () => {
-    actor.root = false
-    renderUsers([administrator(fixture('peer-id', 'peer@example.com'))])
-
-    await userEvent.click(within(await openMenu('peer@example.com')).getByRole('menuitem', { name: 'Chỉnh sửa' }))
-
-    const editor = await screen.findByRole('region', { name: 'Quản lý peer@example.com' })
-    expect(editor).toHaveTextContent('Chỉ quản trị viên gốc mới thay đổi được tài khoản quản trị viên khác.')
-    expect(within(editor).queryByRole('button', { name: 'Xóa tài khoản' })).not.toBeInTheDocument()
-    expect(within(editor).queryByRole('button', { name: 'Lưu trạng thái' })).not.toBeInTheDocument()
   })
 
   it('marks the root administrator and lets nobody change that account here', async () => {
