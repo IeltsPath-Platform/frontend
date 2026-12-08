@@ -125,9 +125,10 @@ describe('PackageCreateForm', () => {
     expect(api.createPackage).not.toHaveBeenCalled()
   })
 
-  it('offers the review set choice only for a practice set', () => {
-    render(<PackageCreateForm initialType="QUIZ" onCreated={vi.fn()} onCancel={vi.fn()} />)
+  it.each(['TOPIC_TEST', 'COURSE_TEST'])('hides the review set choice for %s', (packageType) => {
+    render(<PackageCreateForm initialType={packageType} onCreated={vi.fn()} onCancel={vi.fn()} />)
 
+    expect(screen.getByLabelText('Loại gói')).toHaveValue(packageType)
     expect(screen.queryByRole('switch', { name: 'Gói ôn (không gắn bài học)' })).not.toBeInTheDocument()
   })
 
