@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Crown, FileText, Loader2, Lock, Timer } from 'lucide-react'
+import { Crown, Loader2, Lock, Timer } from 'lucide-react'
+import examCover from '@/assets/owl/hero-desk.webp'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,6 +13,7 @@ import { getMockAllowance, getMockExamCatalog, startMockExam, type MockAllowance
 import '@/features/learning-path/learning-path.css'
 import './mock-exam.css'
 import { examQuarterLabel } from './examQuarter'
+import { MockQuarterSidebar, type MockExamKind } from './MockQuarterSidebar'
 
 /** The mock exams a learner can sit: the whole test in one go, with the rules and the cost said before it starts. */
 export function MockExamLibraryPage() {
@@ -57,6 +59,7 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
   const [error, setError] = useState<string | null>(null)
   // null shows every exam; an empty string the ones without a quarter.
   const [quarter, setQuarter] = useState<string | null>(null)
+  const [kind, setKind] = useState<MockExamKind>('all')
   // The same request key is kept until the start is settled, so a retry after a dropped connection never pays twice.
   const requestKey = useRef<{ exam: string; key: string } | null>(null)
 
@@ -84,14 +87,10 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
     return <EmptyState title="Chưa có đề thi thử" description="Các đề thi thử sẽ xuất hiện ở đây khi được xuất bản." />
   }
 
-  const quarters = [...new Set(catalog.exams.flatMap((exam) => exam.examQuarter ?? []))].sort().reverse()
-  const unlabelled = catalog.exams.some((exam) => !exam.examQuarter)
-  const filters = quarters.length === 0 ? [] : [
-    { value: null, label: 'Tất cả' },
-    ...quarters.map((value) => ({ value, label: examQuarterLabel(value) })),
-    ...(unlabelled ? [{ value: '', label: 'Khác' }] : []),
-  ]
-  const shown = quarter === null ? catalog.exams : catalog.exams.filter((exam) => (exam.examQuarter ?? '') === quarter)
+  const examQuarters = catalog.exams.map((exam) => exam.examQuarter ?? '')
+  const filterable = examQuarters.some(Boolean) || catalog.exams.some((exam) => exam.premiumOnly)
+  const shown = catalog.exams.filter((exam) => (quarter === null || (exam.examQuarter ?? '') === quarter)
+    && (kind === 'all' || exam.premiumOnly === (kind === 'premium')))
 
   return (
     <>
@@ -106,34 +105,36 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
         {catalog.premium ? 'Tài khoản Premium: thi thử miễn phí, tối đa 3 lượt trong 24 giờ.' : `Mỗi lượt thi thử tốn ${catalog.pointCost} điểm, tối đa 1 lượt trong 24 giờ.`}
       </p>
       {allowance.data ? <p className="mock-allowance">{allowanceText(allowance.data)}</p> : null}
-      {filters.length > 0 ? (
-        <div aria-label="Lọc theo quý" className="mock-filter" role="group">
-          {filters.map((filter) => (
-            <button aria-pressed={quarter === filter.value} key={filter.label} onClick={() => setQuarter(filter.value)} type="button">{filter.label}</button>
-          ))}
-        </div>
-      ) : null}
-      <ul className="mock-grid">
-        {shown.map((exam) => {
-          const locked = exam.premiumOnly && !catalog.premium
-          return (
-            <li className="mock-tile" key={exam.packageId}>
-              <div className="mock-tile__top">
-                <span aria-hidden="true" className="mock-tile__icon"><FileText size={22} /></span>
-                {exam.premiumOnly ? <span className="mock-card__tag"><Crown aria-hidden="true" size={12} /> Premium</span> : null}
-              </div>
-              <h2>{exam.title}</h2>
-              {exam.examQuarter ? <span className="mock-tile__quarter">{examQuarterLabel(exam.examQuarter)}</span> : null}
-              <p className="mock-card__note">
-                {locked ? 'Đề này chỉ dành cho tài khoản Premium.' : '4 kỹ năng · khoảng 2 giờ 45 phút'}
-              </p>
-              {locked
-                ? <Button aria-label="Cần Premium" disabled type="button" variant="outline"><Lock aria-hidden="true" size={15} />Cần Premium</Button>
-                : <Button disabled={starting} onClick={() => { setError(null); setChosen(exam) }} type="button">Bắt đầu</Button>}
-            </li>
-          )
-        })}
-      </ul>
+      <div className={filterable ? 'mock-browse' : undefined}>
+        {filterable ? (
+          <MockQuarterSidebar
+            examQuarters={examQuarters} kind={kind} onSelect={setQuarter} onSelectKind={setKind}
+            premiumFlags={catalog.exams.map((exam) => exam.premiumOnly)} selected={quarter}
+          />
+        ) : null}
+        {shown.length === 0 ? <EmptyState title="Chưa có đề phù hợp" description="Thử chọn quý hoặc loại đề khác." /> : null}
+        <ul className="mock-grid">
+          {shown.map((exam) => {
+            const locked = exam.premiumOnly && !catalog.premium
+            return (
+              <li className="mock-tile" key={exam.packageId}>
+                <div className="mock-tile__cover">
+                  <img alt="" loading="lazy" src={examCover} />
+                  {exam.premiumOnly ? <span className="mock-card__tag"><Crown aria-hidden="true" size={12} /> Premium</span> : null}
+                </div>
+                <h2>{exam.title}</h2>
+                {exam.examQuarter ? <span className="mock-tile__quarter">{examQuarterLabel(exam.examQuarter)}</span> : null}
+                <p className="mock-card__note">
+                  {locked ? 'Đề này chỉ dành cho tài khoản Premium.' : '4 kỹ năng · khoảng 2 giờ 45 phút'}
+                </p>
+                {locked
+                  ? <Button aria-label="Cần Premium" disabled type="button" variant="outline"><Lock aria-hidden="true" size={15} />Cần Premium</Button>
+                  : <Button disabled={starting} onClick={() => { setError(null); setChosen(exam) }} type="button">Bắt đầu</Button>}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
 
       <Dialog onOpenChange={(open) => { if (!open && !starting) setChosen(null) }} open={chosen !== null}>
         <DialogContent className="lp-tokens">

@@ -62,12 +62,26 @@ describe('MockExamLibraryPage', () => {
     ] })
     renderPage()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Quý 3/2026' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Quý 3 (1)' }))
 
     expect(screen.getByRole('heading', { name: 'Đề thi thử Premium' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Đề thi thử 1' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Tất cả' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Tất cả đề (2)' }))
     expect(screen.getByRole('heading', { name: 'Đề thi thử 1' })).toBeInTheDocument()
+  })
+
+  it('filters Premium exams, together with the quarter', async () => {
+    api.getMockExamCatalog.mockResolvedValue({ premium: true, pointCost: 0, exams: [
+      { ...exams[0], examQuarter: '2026-Q4' }, { ...exams[1], examQuarter: '2026-Q3' },
+    ] })
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Đề Premium (1)' }))
+    expect(screen.getByRole('heading', { name: 'Đề thi thử Premium' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Đề thi thử 1' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Quý 4 (1)' }))
+    expect(screen.getByText('Chưa có đề phù hợp')).toBeInTheDocument()
   })
 
   it('says what a free learner pays and locks Premium exams', async () => {
