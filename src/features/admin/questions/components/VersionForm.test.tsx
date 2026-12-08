@@ -63,16 +63,16 @@ describe('VersionForm short writing', () => {
     const add = screen.getByRole('button', { name: 'Thêm mục checklist' })
     fireEvent.click(add)
     fireEvent.click(add)
-    fireEvent.change(screen.getByLabelText('Mã mục 1'), { target: { value: 'FIRST' } })
-    fireEvent.change(screen.getByLabelText('Mã mục 2'), { target: { value: 'SECOND' } })
+    fireEvent.change(screen.getByLabelText('Tiêu chí mục 1'), { target: { value: 'FIRST' } })
+    fireEvent.change(screen.getByLabelText('Tiêu chí mục 2'), { target: { value: 'SECOND' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Chuyển mục checklist 2 lên' }))
-    expect(screen.getByLabelText('Mã mục 1')).toHaveValue('SECOND')
-    expect(screen.getByLabelText('Mã mục 2')).toHaveValue('FIRST')
+    expect(screen.getByLabelText('Tiêu chí mục 1')).toHaveValue('SECOND')
+    expect(screen.getByLabelText('Tiêu chí mục 2')).toHaveValue('FIRST')
 
     fireEvent.click(screen.getByRole('button', { name: 'Xóa mục checklist 1' }))
-    expect(screen.getByLabelText('Mã mục 1')).toHaveValue('FIRST')
-    expect(screen.queryByLabelText('Mã mục 2')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Tiêu chí mục 1')).toHaveValue('FIRST')
+    expect(screen.queryByLabelText('Tiêu chí mục 2')).not.toBeInTheDocument()
   })
 
   it('lets an item pick only among the knowledge points linked to the question', async () => {
@@ -88,7 +88,6 @@ describe('VersionForm short writing', () => {
   it('sends the SHORT answer spec with the checklist and no band', async () => {
     const onSubmit = renderForm({ initialState: shortState({ checklist: [{ code: '', knowledgePointCode: '', criterion: '' }] }) })
     await waitFor(() => expect(within(screen.getByLabelText('KP của mục 1')).getAllByRole('option')).toHaveLength(2))
-    fireEvent.change(screen.getByLabelText('Mã mục 1'), { target: { value: 'OV_TREND' } })
     fireEvent.change(screen.getByLabelText('KP của mục 1'), { target: { value: 'W11_OVERVIEW' } })
     fireEvent.change(screen.getByLabelText('Tiêu chí mục 1'), { target: { value: 'Nêu được xu hướng chính' } })
     fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }))
@@ -97,7 +96,7 @@ describe('VersionForm short writing', () => {
     const body = (onSubmit as ReturnType<typeof vi.fn>).mock.calls[0][0] as VersionRequest
     expect(JSON.parse(body.answerSpecJson ?? '')).toEqual({
       type: 'ESSAY', task: 'SHORT', format: 'PARAGRAPH', minWords: 20, maxWords: 80,
-      checklist: [{ code: 'OV_TREND', knowledgePointCode: 'W11_OVERVIEW', criterion: 'Nêu được xu hướng chính' }],
+      checklist: [{ code: 'ITEM_1', knowledgePointCode: 'W11_OVERVIEW', criterion: 'Nêu được xu hướng chính' }],
     })
     expect(body.knowledgePoints).toEqual([{ knowledgePointId: 'kp1', weight: 1 }])
   })
@@ -106,8 +105,7 @@ describe('VersionForm short writing', () => {
     const onSubmit = renderForm({ initialState: shortState({ checklist: [{ code: '', knowledgePointCode: '', criterion: '' }] }) })
     fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }))
 
-    expect(await screen.findByText('Mã mục 1 không được để trống.')).toBeInTheDocument()
-    expect(screen.getByText('Chọn KP cho mục 1.')).toBeInTheDocument()
+    expect(await screen.findByText('Chọn KP cho mục 1.')).toBeInTheDocument()
     expect(screen.getByText('Tiêu chí mục 1 không được để trống.')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })

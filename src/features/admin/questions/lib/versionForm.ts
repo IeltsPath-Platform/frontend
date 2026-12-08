@@ -10,10 +10,11 @@ export interface ChecklistItemState {
   code: string
   knowledgePointCode: string
   criterion: string
+  /** False for an item that is only commented on; an item without the flag decides whether the answer passes. */
+  required?: boolean
 }
 
 export const MAX_CHECKLIST_KNOWLEDGE_POINTS = 4
-export const MAX_CHECKLIST_CODE_CHARS = 64
 export const MAX_CHECKLIST_CRITERION_CHARS = 500
 
 export interface VersionFormState {
@@ -96,6 +97,7 @@ function readChecklist(value: unknown): ChecklistItemState[] {
       code: typeof record.code === 'string' ? record.code : '',
       knowledgePointCode: typeof record.knowledgePointCode === 'string' ? record.knowledgePointCode : '',
       criterion: typeof record.criterion === 'string' ? record.criterion : '',
+      ...(record.required === false ? { required: false } : {}),
     }
   })
 }
@@ -153,22 +155,40 @@ function isWholeNumber(value: number | null): value is number {
 export function checklistProblems(items: readonly ChecklistItemState[], knowledgePointCodes?: readonly string[]): string[] {
   const problems: string[] = []
   if (items.length === 0) problems.push('Checklist cần ít nhất một mục.')
-  const seen = new Set<string>()
   const kps = new Set<string>()
+  const withRequiredItem = new Set<string>()
   items.forEach((item, index) => {
     const label = `Mục checklist ${index + 1}`
-    const code = item.code.trim()
     const kp = item.knowledgePointCode.trim()
-    if (code === '') problems.push(`${label} cần có mã.`)
-    else if (seen.has(code)) problems.push(`${label} có mã bị trùng.`)
-    seen.add(code)
     if (item.criterion.trim() === '') problems.push(`${label} cần có mô tả tiêu chí.`)
     if (kp === '') problems.push(`${label} cần chọn KP.`)
     else if (knowledgePointCodes && !knowledgePointCodes.includes(kp)) problems.push(`${label} dùng KP không thuộc câu hỏi.`)
     if (kp !== '') kps.add(kp)
+    if (item.required !== false) withRequiredItem.add(kp)
   })
+  if ([...kps].some((kp) => !withRequiredItem.has(kp))) problems.push('Mỗi KP trong checklist cần ít nhất một mục bắt buộc.')
   if (kps.size > MAX_CHECKLIST_KNOWLEDGE_POINTS) problems.push(`Checklist chỉ gắn tối đa ${MAX_CHECKLIST_KNOWLEDGE_POINTS} KP khác nhau.`)
   return problems
+}
+
+/**
+ * The code of each item, which matches a grade back to its criterion. The author never types it: an item keeps the code
+ * it was saved with, and one without a code (or repeating an earlier one) gets the first free `ITEM_<n>`.
+ */
+function checklistCodes(items: readonly ChecklistItemState[]): string[] {
+  const taken = new Set(items.map((item) => item.code.trim()))
+  const used = new Set<string>()
+  let next = 1
+  return items.map((item) => {
+    let code = item.code.trim()
+    if (code === '' || used.has(code)) {
+      while (taken.has(`ITEM_${next}`)) next += 1
+      code = `ITEM_${next}`
+      taken.add(code)
+    }
+    used.add(code)
+    return code
+  })
 }
 
 function buildShortSpec(form: VersionFormState, problems: string[], context: BuildContext): Record<string, unknown> {
@@ -184,10 +204,12 @@ function buildShortSpec(form: VersionFormState, problems: string[], context: Bui
 
   const spec: Record<string, unknown> = { type: 'ESSAY', task: 'SHORT', format: form.shortFormat, minWords, maxWords }
   if (facts !== '') spec.chartFacts = facts
-  spec.checklist = form.checklist.map((item) => ({
-    code: item.code.trim(),
+  const codes = checklistCodes(form.checklist)
+  spec.checklist = form.checklist.map((item, index) => ({
+    code: codes[index],
     knowledgePointCode: item.knowledgePointCode.trim(),
     criterion: item.criterion.trim(),
+    ...(item.required === false ? { required: false } : {}),
   }))
   return spec
 }

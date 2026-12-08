@@ -6,7 +6,6 @@ import { optionalText, positiveIntegerText, requiredText } from '@/lib/validatio
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import {
   MAX_CHART_FACTS_CHARS,
-  MAX_CHECKLIST_CODE_CHARS,
   MAX_CHECKLIST_CRITERION_CHARS,
   MAX_CHECKLIST_KNOWLEDGE_POINTS,
   MAX_HINT_CHARS,
@@ -61,9 +60,9 @@ function versionSchema(shape: AnswerShape, optionCount: number, essayTask: Essay
       fields.maxWords = positiveIntegerText('Số từ tối đa')
       fields.chartFacts = optionalText('Số liệu biểu đồ', MAX_CHART_FACTS_CHARS)
       for (let i = 0; i < checklistCount; i += 1) {
-        fields[`c${i}_code`] = requiredText(`Mã mục ${i + 1}`, MAX_CHECKLIST_CODE_CHARS)
         fields[`c${i}_criterion`] = requiredText(`Tiêu chí mục ${i + 1}`, MAX_CHECKLIST_CRITERION_CHARS)
         fields[`c${i}_kp`] = z.string().min(1, `Chọn KP cho mục ${i + 1}.`)
+        fields[`c${i}_required`] = z.unknown()
       }
     } else {
       fields.passBand = z.string().refine((value) => { const band = Number(value); return value.trim() !== '' && band >= 4 && band <= 9 && Number.isInteger(band * 2) }, 'Band đạt phải từ 4,0 đến 9,0, mỗi bước 0,5.')
@@ -78,20 +77,17 @@ function versionSchema(shape: AnswerShape, optionCount: number, essayTask: Essay
         ctx.addIssue({ code: 'custom', path: ['maxWords'], message: 'Số từ tối đa phải lớn hơn hoặc bằng số từ tối thiểu.' })
       }
       if (checklistCount === 0) ctx.addIssue({ code: 'custom', path: ['checklist'], message: 'Checklist cần ít nhất một mục.' })
-      const codes = new Map<string, number>()
       const kps = new Set<string>()
+      const withRequiredItem = new Set<string>()
       for (let i = 0; i < checklistCount; i += 1) {
-        const code = String(values[`c${i}_code`] ?? '').trim()
-        if (code !== '') {
-          if (codes.has(code)) ctx.addIssue({ code: 'custom', path: [`c${i}_code`], message: `Mã mục ${i + 1} bị trùng với mục ${(codes.get(code) ?? 0) + 1}.` })
-          else codes.set(code, i)
-        }
         const kp = String(values[`c${i}_kp`] ?? '').trim()
         if (kp === '') continue
         kps.add(kp)
+        if (values[`c${i}_required`] !== false) withRequiredItem.add(kp)
         if (knowledgePointCodes && !knowledgePointCodes.includes(kp)) ctx.addIssue({ code: 'custom', path: [`c${i}_kp`], message: `KP của mục ${i + 1} không thuộc câu hỏi.` })
       }
       if (kps.size > MAX_CHECKLIST_KNOWLEDGE_POINTS) ctx.addIssue({ code: 'custom', path: ['checklist'], message: `Checklist chỉ gắn tối đa ${MAX_CHECKLIST_KNOWLEDGE_POINTS} KP khác nhau.` })
+      if ([...kps].some((kp) => !withRequiredItem.has(kp))) ctx.addIssue({ code: 'custom', path: ['checklist'], message: 'Mỗi KP trong checklist cần ít nhất một mục bắt buộc.' })
     }
     if (shape !== 'CHOICE') return
     const used: Array<{ index: number; key: string }> = []
@@ -151,7 +147,7 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
     accepted: form.accepted, maxWords: form.maxWords, minWords: form.minWords, passBand: form.passBand, chartFacts: form.chartFacts,
     options: form.options,
     ...Object.fromEntries(form.options.flatMap((option, index) => [[`o${index}_key`, option.key], [`o${index}_content`, option.content]])),
-    ...Object.fromEntries(form.checklist.flatMap((item, index) => [[`c${index}_code`, item.code], [`c${index}_kp`, item.knowledgePointCode], [`c${index}_criterion`, item.criterion]])),
+    ...Object.fromEntries(form.checklist.flatMap((item, index) => [[`c${index}_kp`, item.knowledgePointCode], [`c${index}_criterion`, item.criterion], [`c${index}_required`, item.required !== false]])),
   })
   const optionsError = errors.field('options').error
   const correctError = errors.field('correctKey').error

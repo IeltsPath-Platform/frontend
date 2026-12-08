@@ -13,6 +13,7 @@ export function examinerChecklistRows(marks: readonly ChecklistMark[] | null | u
   return checklistRows(
     (marks ?? []).map((mark) => ({
       code: mark.code, criterion: mark.criterion ?? null, judgment: mark.judgment, excerpt: null, reason: null, fix: null, knowledgePointId: null,
+      ...(mark.required === false ? { required: false } : {}),
     })),
     spec,
   )
@@ -26,6 +27,8 @@ export function checklistOfContext(context: Pick<WritingResultContext, 'checklis
   return parsed.success ? parsed.data : []
 }
 
-/** A short answer passes when the examiner judged every item as done. */
-export const allItemsPassed = (rows: readonly Pick<ChecklistRow, 'judgment'>[]): boolean =>
-  rows.length > 0 && rows.every((row) => row.judgment === 'PASS')
+/** A short answer passes when the examiner judged every required item as done. */
+export const allItemsPassed = (rows: readonly Pick<ChecklistRow, 'judgment' | 'required'>[]): boolean => {
+  const required = rows.filter((row) => row.required !== false)
+  return required.length > 0 && required.every((row) => row.judgment === 'PASS')
+}

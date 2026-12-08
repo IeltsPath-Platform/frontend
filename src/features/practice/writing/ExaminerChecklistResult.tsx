@@ -12,7 +12,7 @@ export function ExaminerChecklistResult({ rows }: { rows: readonly ChecklistRow[
     <section className={`lp-short-result${passed ? ' is-passed' : ''}`} aria-label="Kết quả chấm bài viết ngắn">
       <p className="lp-short-result__verdict" role="status">
         {passed
-          ? 'Đạt: giáo viên đánh giá mọi mục đều đạt.'
+          ? 'Đạt: giáo viên đánh giá mọi mục bắt buộc đều đạt.'
           : 'Chưa đạt: còn mục cần sửa. Xem các lỗi giáo viên đã đánh dấu và phần cần ôn bên dưới.'}
       </p>
       <ul className="lp-short-result__items" aria-label="Kết quả theo từng mục kiểm tra">
@@ -20,10 +20,10 @@ export function ExaminerChecklistResult({ rows }: { rows: readonly ChecklistRow[
           const view = JUDGMENT_VIEW[row.judgment]
           return (
             <li className={`lp-short-item is-${view.tone}`} key={row.code}>
-              <span aria-hidden="true" className="lp-short-item__mark">{view.mark}</span>
+              <span aria-hidden="true" className="lp-short-item__mark"><view.icon size={14} strokeWidth={3} /></span>
               <div className="lp-short-item__body">
                 <p className="lp-short-item__criterion">{row.text}</p>
-                <p className="lp-short-item__verdict">{view.label}</p>
+                <p className="lp-short-item__verdict">{row.required === false ? `${view.label} · Mục phụ` : view.label}</p>
               </div>
             </li>
           )

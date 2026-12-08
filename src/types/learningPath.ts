@@ -363,6 +363,14 @@ export interface FailedSentence {
 export interface ReviewWriting {
   attempt: PracticeAttemptView | null
   failedSentence: FailedSentence | null
+  /** The whole failed short answer; absent when the grade had no checklist. */
+  failedEssay?: FailedEssay
+}
+
+export interface FailedEssay {
+  submissionId: string
+  prompt: string
+  checklist: Array<{ code: string; criterion: string }>
 }
 
 export type ReviewState = 'ACTIVE' | 'DIAGNOSING' | 'WAITING_ON_PREREQUISITES'
@@ -604,6 +612,8 @@ export interface EssayChecklistResult {
   reason: string | null
   fix: string | null
   knowledgePointId: string | null
+  /** False for an item that does not decide whether the answer passes; absent means it does. */
+  required?: boolean
 }
 
 /**

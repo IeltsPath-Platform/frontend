@@ -1,4 +1,4 @@
-﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
@@ -423,7 +423,7 @@ describe('the result of an essay sent to a teacher', () => {
       show()
 
       const result = await screen.findByRole('region', { name: 'Kết quả chấm bài viết ngắn' })
-      expect(within(result).getByRole('status')).toHaveTextContent('Đạt: giáo viên đánh giá mọi mục đều đạt.')
+      expect(within(result).getByRole('status')).toHaveTextContent('Đạt: giáo viên đánh giá mọi mục bắt buộc đều đạt.')
     })
 
     it('shows the code of an item when its wording was not kept, and still shows every verdict', async () => {

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { AdminField } from '../../components/AdminField'
+import { AdminSwitch } from '../../components/AdminSwitch'
 import type { FieldState } from '@/lib/validation/useFormErrors'
 import type { ChecklistItemState } from '../lib/versionForm'
 
@@ -7,8 +8,9 @@ export interface ChecklistKnowledgePoint { code: string; name: string }
 
 /**
  * The checklist a short writing answer is judged by: items the author adds, removes and moves up or down. Each item
- * has a code, the criterion in words, and the knowledge point it proves, chosen among the points linked to the question.
- * The fields are named `c<i>_code`, `c<i>_criterion` and `c<i>_kp`; the message about the whole list sits on `checklist`.
+ * has the criterion in words and the knowledge point it proves, chosen among the points linked to the question, and
+ * whether it is required to pass. Its code is not shown; it is filled in when the version is saved.
+ * The fields are named `c<i>_criterion` and `c<i>_kp`; the message about the whole list sits on `checklist`.
  */
 export function ShortChecklistEditor({ items, onChange, knowledgePoints, knowledgePointsStatus, knowledgePointsError, field }: {
   items: ChecklistItemState[]
@@ -44,9 +46,6 @@ export function ShortChecklistEditor({ items, onChange, knowledgePoints, knowled
         const known = knowledgePoints.some((kp) => kp.code === item.knowledgePointCode)
         return (
           <div aria-label={`Mục checklist ${index + 1}`} className="qb-checklist__item" key={index} role="group">
-            <AdminField label={`Mã mục ${index + 1}`} {...field(`c${index}_code`)}>
-              <input className="adm-input" onChange={(event) => patchItem(index, { code: event.target.value })} value={item.code} />
-            </AdminField>
             <AdminField label={`KP của mục ${index + 1}`} {...field(`c${index}_kp`)}>
               <select className="adm-select" onChange={(event) => patchItem(index, { knowledgePointCode: event.target.value })} value={item.knowledgePointCode}>
                 <option value="">Chọn KP</option>
@@ -57,6 +56,9 @@ export function ShortChecklistEditor({ items, onChange, knowledgePoints, knowled
             <AdminField className="qb-checklist__criterion" label={`Tiêu chí mục ${index + 1}`} {...field(`c${index}_criterion`)}>
               <textarea className="adm-textarea" onChange={(event) => patchItem(index, { criterion: event.target.value })} value={item.criterion} />
             </AdminField>
+            <div className="qb-checklist__required">
+              <AdminSwitch checked={item.required !== false} onChange={(required) => patchItem(index, { required })}>Bắt buộc</AdminSwitch>
+            </div>
             <div className="qb-checklist__actions">
               <button aria-label={`Chuyển mục checklist ${index + 1} lên`} className="adm-btn adm-btn--small" disabled={index === 0} onClick={() => move(index, -1)} type="button">
                 <ArrowUp aria-hidden="true" size={14} />

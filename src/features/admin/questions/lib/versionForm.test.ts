@@ -215,11 +215,9 @@ describe('short writing', () => {
     expect(result.problems).toContain('Checklist cần ít nhất một mục.')
   })
 
-  it('rejects duplicate item codes and items missing a code, criterion or knowledge point', () => {
+  it('rejects items missing a criterion or knowledge point', () => {
     const result = buildVersionRequest('ESSAY', shortForm({
       checklist: [
-        { code: 'A', knowledgePointCode: 'W11_OVERVIEW', criterion: 'One' },
-        { code: ' A ', knowledgePointCode: 'W11_OVERVIEW', criterion: 'Two' },
         { code: '', knowledgePointCode: '', criterion: ' ' },
       ],
     }))
@@ -227,11 +225,34 @@ describe('short writing', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.problems).toEqual(expect.arrayContaining([
-      'Mục checklist 2 có mã bị trùng.',
-      'Mục checklist 3 cần có mã.',
-      'Mục checklist 3 cần có mô tả tiêu chí.',
-      'Mục checklist 3 cần chọn KP.',
+      'Mục checklist 1 cần có mô tả tiêu chí.',
+      'Mục checklist 1 cần chọn KP.',
     ]))
+  })
+
+  it('sends the flag of an optional item only and wants a required item for every knowledge point', () => {
+    const item = (code: string, required?: boolean) => ({ code, knowledgePointCode: 'W11_OVERVIEW', criterion: 'Criterion', required })
+    const result = buildVersionRequest('ESSAY', shortForm({ checklist: [item('A', true), item('B', false)] }))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const spec = JSON.parse(result.body.answerSpecJson ?? '') as { checklist: Array<{ required?: boolean }> }
+    expect(spec.checklist.map((entry) => entry.required)).toEqual([undefined, false])
+
+    const optionalOnly = buildVersionRequest('ESSAY', shortForm({ checklist: [item('A', false)] }))
+    expect(optionalOnly.ok).toBe(false)
+    if (optionalOnly.ok) return
+    expect(optionalOnly.problems).toContain('Mỗi KP trong checklist cần ít nhất một mục bắt buộc.')
+  })
+
+  it('keeps saved item codes and numbers the new or repeated ones', () => {
+    const item = (code: string) => ({ code, knowledgePointCode: 'W11_OVERVIEW', criterion: 'Criterion' })
+    const result = buildVersionRequest('ESSAY', shortForm({ checklist: [item(''), item('ITEM_1'), item('OV_TREND'), item('OV_TREND')] }))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const spec = JSON.parse(result.body.answerSpecJson ?? '') as { checklist: Array<{ code: string }> }
+    expect(spec.checklist.map((entry) => entry.code)).toEqual(['ITEM_2', 'ITEM_1', 'OV_TREND', 'ITEM_3'])
   })
 
   it('rejects a knowledge point that is not one of the question\'s own, when the codes are known', () => {

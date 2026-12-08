@@ -40,9 +40,7 @@ describe('result of a short answer', () => {
 
     expect(items).toHaveLength(3)
     expect(items[0]).toHaveTextContent('Dùng đúng cấu trúc There are')
-    expect(items[0]).toHaveTextContent('✘')
     expect(items[0]).toHaveTextContent('Chưa đạt')
-    expect(items[1]).toHaveTextContent('✔')
     expect(items[1]).toHaveTextContent('Đạt')
     expect(items[2]).toHaveTextContent('Chưa xác định')
     expect(items[2]).not.toHaveTextContent('Chưa đạt')
@@ -84,15 +82,15 @@ describe('result of a short answer', () => {
         { code: 'C3', criterion: null, judgment: 'NOT_ASSESSED', excerpt: null, reason: null, fix: null, knowledgePointId: null },
       ],
     }))
-    expect(screen.getByRole('status')).toHaveTextContent('Đạt: mọi mục đã được đánh giá đều đạt.')
+    expect(screen.getByRole('status')).toHaveTextContent('Đạt: mọi mục bắt buộc đều đạt.')
   })
 
   it('does not call a grade with nothing assessed a fail', () => {
     renderResult(grade({
       checklist: [{ code: 'C1', criterion: null, judgment: 'NOT_ASSESSED', excerpt: null, reason: null, fix: null, knowledgePointId: null }],
     }))
-    expect(screen.getByRole('status')).toHaveTextContent('Chưa đủ cơ sở để đánh giá')
-    expect(screen.getByRole('status')).not.toHaveTextContent('Chưa đạt')
+    expect(screen.getByRole('status')).toHaveTextContent('chưa đủ cơ sở để đánh giá')
+    expect(screen.getByRole('status')).not.toHaveTextContent('còn mục cần sửa')
   })
 
   it('says a result that does not count for mastery is practice only', () => {

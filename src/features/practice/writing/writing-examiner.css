@@ -35,6 +35,13 @@
 .we-method-card .ww-primary:hover:not(:disabled) { background: var(--gm-blue-hover); border-color: var(--gm-blue-hover); color: #ffffff; }
 .we-method-card .ww-primary:disabled { border-color: #e2e8f0; background: #f1f5f9; color: #64748b; box-shadow: none; }
 .we-method-card .ww-primary:focus-visible { outline: 3px solid var(--gm-blue); outline-offset: 3px; }
+/* The lesson dialog: its line under the title sits on the blue header, and a plain way out sits under the cards. */
+.we-method .we-method-top [data-slot="dialog-description"] { color: rgb(255 255 255 / 82%); font-size: 0.85rem; font-weight: 600; }
+.ww-dialog.we-method.we-method--single { max-width: min(460px, calc(100vw - 2rem)); }
+.we-method-cards--single { grid-template-columns: 1fr; }
+.we-method-cancel { justify-self: center; padding: 0.35rem 1rem; border: 0; border-radius: 999px; background: transparent; color: #475569; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.we-method-cancel:hover { background: #f1f5f9; color: var(--gm-navy); }
+.we-method-cancel:focus-visible { outline: 3px solid var(--gm-blue); outline-offset: 2px; }
 @keyframes we-method-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .we-method-card { animation: none; transition: none; } .we-method-card:not(.is-off):hover { transform: none; } }
 

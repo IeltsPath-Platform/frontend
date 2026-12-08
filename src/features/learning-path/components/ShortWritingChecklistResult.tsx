@@ -25,28 +25,31 @@ export function ShortWritingChecklistResult({ grade, checklist, essayText }: {
 
   return (
     <section className={`lp-essay-result lp-short-result${passed ? ' is-passed' : ''}`} aria-label="Kết quả chấm bài viết ngắn">
-      <p className="lp-short-result__verdict" role="status">
-        {passed
-          ? 'Đạt: mọi mục đã được đánh giá đều đạt.'
-          : rows.some((row) => row.judgment === 'FAIL')
-            ? 'Chưa đạt: còn mục cần sửa. Xem gợi ý bên dưới.'
-            : 'Chưa đủ cơ sở để đánh giá các mục. Hãy viết rõ hơn rồi nộp lại.'}
-      </p>
+      <div className="lp-short-result__summary">
+        <p className="lp-short-result__verdict" role="status">
+          {passed
+            ? 'Đạt: mọi mục bắt buộc đều đạt.'
+            : rows.some((row) => row.required !== false && row.judgment === 'FAIL')
+              ? 'Chưa đạt, còn mục cần sửa'
+              : 'Chưa đạt: có mục chưa đủ cơ sở để đánh giá. Hãy viết rõ hơn rồi nộp lại.'}
+        </p>
+        <span className="lp-short-result__score">{rows.filter((row) => row.judgment === 'PASS').length}/{rows.length} mục đạt</span>
+      </div>
       {grade.countsForMastery === false ? (
         <p className="lp-short-result__practice" role="note">Lần chấm này chỉ để luyện và nhận nhận xét, không tính vào mastery.</p>
       ) : null}
-      <AiReferenceNote compact />
-      <div><ReportAiResult subjectType="WRITING_SUBMISSION" subjectId={grade.submissionId} /></div>
 
       <ul className="lp-short-result__items" aria-label="Kết quả theo từng mục kiểm tra">
         {rows.map((row) => {
           const view = JUDGMENT_VIEW[row.judgment]
           return (
             <li className={`lp-short-item is-${view.tone}`} key={row.code}>
-              <span aria-hidden="true" className="lp-short-item__mark">{view.mark}</span>
+              <span aria-hidden="true" className="lp-short-item__mark"><view.icon size={14} strokeWidth={3} /></span>
               <div className="lp-short-item__body">
-                <p className="lp-short-item__criterion">{row.text}</p>
-                <p className="lp-short-item__verdict">{view.label}</p>
+                <div className="lp-short-item__head">
+                  <p className="lp-short-item__criterion">{row.text}</p>
+                  <p className="lp-short-item__verdict">{row.required === false ? `${view.label} · Mục phụ` : view.label}</p>
+                </div>
                 {row.excerpt ? <q className="lp-short-item__excerpt">{row.excerpt}</q> : null}
                 {row.reason ? <p className="lp-short-item__reason">{row.reason}</p> : null}
                 {row.fix ? <p className="lp-short-item__fix"><strong>Gợi ý:</strong> {row.fix}</p> : null}
@@ -71,6 +74,11 @@ export function ShortWritingChecklistResult({ grade, checklist, essayText }: {
           <p>{rewrite}</p>
         </section>
       ) : null}
+
+      <footer className="lp-short-result__foot">
+        <AiReferenceNote compact />
+        <ReportAiResult quiet subjectType="WRITING_SUBMISSION" subjectId={grade.submissionId} />
+      </footer>
     </section>
   )
 }

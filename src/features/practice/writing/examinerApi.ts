@@ -94,6 +94,7 @@ export const checklistMarkSchema = z.object({
   code: z.string(),
   judgment: z.enum(['PASS', 'FAIL', 'NOT_ASSESSED']),
   criterion: z.string().nullish(),
+  required: z.boolean().nullish(),
 })
 export type ChecklistMark = z.infer<typeof checklistMarkSchema>
 
