@@ -3,19 +3,15 @@ import { Link } from 'react-router-dom'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { useAdminResource, type AdminResource } from '../../lib/useAdminResource'
 import { AdminPage } from '../../pages/AdminPage'
-import { listAllUsers } from '../../users/api/userAdminApi'
+import { fetchUserStats } from '../../users/api/userAdminApi'
 import { USER_ROLE_LABEL } from '../../users/lib/userLabels'
-import { ASSIGNABLE_USER_ROLES, type User, type UserRole } from '../../users/types'
+import { ASSIGNABLE_USER_ROLES, type UserStats } from '../../users/types'
 import { fetchActivityStats, fetchServiceSnapshot } from '../api/systemAdminApi'
 import type { ActivityStats, DateRange, ServiceSnapshot } from '../types'
+import { lastDays } from '../lib/vietnamDay'
 import '../system.css'
 
-const recentRange: DateRange = (() => {
-  const to = new Date()
-  const from = new Date(to)
-  from.setUTCDate(from.getUTCDate() - 6)
-  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }
-})()
+const recentRange: DateRange = lastDays(7)
 
 function SummaryBlock<T>({ title, resource, empty, children }: {
   title: string
@@ -43,12 +39,10 @@ function ServiceSummary({ snapshot }: { snapshot: ServiceSnapshot }) {
   </>
 }
 
-function UserSummary({ users }: { users: User[] }) {
-  const count = (role: UserRole) => users.filter((user) => user.roles.some((item) => item.name === role)).length
-  const locked = users.filter((user) => user.status === 'LOCKED').length
+function UserSummary({ stats }: { stats: UserStats }) {
   return <>
-    <p><strong>{users.length}</strong> tài khoản · <strong>{locked}</strong> bị khóa</p>
-    <ul className="sys-summary-list">{ASSIGNABLE_USER_ROLES.map((role) => <li key={role}>{USER_ROLE_LABEL[role]}: {count(role)}</li>)}</ul>
+    <p><strong>{stats.total}</strong> tài khoản · <strong>{stats.byStatus.LOCKED ?? 0}</strong> bị khóa</p>
+    <ul className="sys-summary-list">{ASSIGNABLE_USER_ROLES.map((role) => <li key={role}>{USER_ROLE_LABEL[role]}: {stats.byRole[role] ?? 0}</li>)}</ul>
     <Link className="qb-link" to="/admin/users">Quản lý người dùng</Link>
   </>
 }
@@ -57,22 +51,22 @@ function ActivitySummary({ stats }: { stats: ActivityStats }) {
   const last = stats.daily.at(-1)
   if (!last) return <AdminEmpty title="Chưa có dữ liệu hoạt động" />
   return <>
-    <p className="adm-muted">Ngày {last.day} (UTC)</p>
+    <p className="adm-muted">Ngày {last.day} (giờ Việt Nam)</p>
     <div className="sys-mini-stats"><span>DAU <strong>{last.dau}</strong></span><span>WAU <strong>{last.wau}</strong></span><span>MAU <strong>{last.mau}</strong></span></div>
-    <Link className="qb-link" to="/admin/activity">Xem hoạt động</Link>
+    <Link className="qb-link" to="/admin/activity">Xem thống kê học viên</Link>
   </>
 }
 
 export function SystemOverviewPage() {
   const services = useAdminResource('system-overview|services', (signal) => fetchServiceSnapshot(signal))
-  const users = useAdminResource('system-overview|users', (signal) => listAllUsers(signal))
+  const users = useAdminResource('system-overview|users', (signal) => fetchUserStats(signal))
   const activity = useAdminResource(`system-overview|activity|${recentRange.from}|${recentRange.to}`, (signal) => fetchActivityStats(recentRange, signal))
 
   return (
     <AdminPage subtitle="Tình trạng dịch vụ, tài khoản và mức độ hoạt động của nền tảng." title="Tổng quan hệ thống">
       <div className="sys-summary-grid">
         <SummaryBlock empty={(snapshot) => snapshot.services.length === 0} resource={services} title="Dịch vụ">{(snapshot) => <ServiceSummary snapshot={snapshot} />}</SummaryBlock>
-        <SummaryBlock empty={(items) => items.length === 0} resource={users} title="Người dùng">{(items) => <UserSummary users={items} />}</SummaryBlock>
+        <SummaryBlock empty={(stats) => stats.total === 0} resource={users} title="Người dùng">{(stats) => <UserSummary stats={stats} />}</SummaryBlock>
         <SummaryBlock empty={(stats) => stats.daily.length === 0} resource={activity} title="Hoạt động gần nhất">{(stats) => <ActivitySummary stats={stats} />}</SummaryBlock>
       </div>
     </AdminPage>

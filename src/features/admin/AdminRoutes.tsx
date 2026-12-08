@@ -10,6 +10,7 @@ import { KnowledgeGraphPage } from './knowledge-graph/pages/KnowledgeGraphPage'
 import { OverviewPage } from './overview/pages/OverviewPage'
 import { UsersPage } from './users/pages/UsersPage'
 import { ServicesPage } from './system/pages/ServicesPage'
+import { DeadLetterPage } from './system/pages/DeadLetterPage'
 import { ActivityPage } from './system/pages/ActivityPage'
 import { SystemOverviewPage } from './system/pages/SystemOverviewPage'
 import { QuestionBankPage } from './questions/pages/QuestionBankPage'
@@ -123,6 +124,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<Guard path="/admin/system"><SystemOverviewPage /></Guard>} path="system" />
           <Route element={<Guard path="/admin/users"><UsersPage /></Guard>} path="users" />
           <Route element={<Guard path="/admin/services"><ServicesPage /></Guard>} path="services" />
+          <Route element={<Guard path="/admin/dead-letters"><DeadLetterPage /></Guard>} path="dead-letters" />
           <Route element={<Guard path="/admin/activity"><ActivityPage /></Guard>} path="activity" />
           <Route element={<Guard path="/examiner"><LegacyExaminerRedirect /></Guard>} path="examiner/*" />
           <Route element={<Guard path="/examiner"><LegacyExaminerRedirect /></Guard>} path="grading/*" />

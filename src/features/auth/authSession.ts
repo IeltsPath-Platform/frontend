@@ -4,6 +4,7 @@ import { accessApi } from './api/accessApi'
 import { authApi } from './api/authApi'
 import { profileApi } from '@/features/profile/api/profileApi'
 import type { UserResponse } from './api/types'
+import { hasAnyRole } from './staffRoles'
 import { clearAccessToken, setAccessToken, isTemporaryFailure, tryRestoreSession } from '@/lib/httpClient'
 
 export interface AuthSessionSnapshot {
@@ -49,6 +50,8 @@ function getSnapshot() {
 }
 
 async function refreshPoints() {
+  // `/api/access/me/points` is `@LearnerOnly` (CUSTOMER); staff accounts do not have a point wallet.
+  if (!hasAnyRole(session.roles, ['CUSTOMER'])) return
   try {
     const points = await accessApi.getMyPoints()
     session = { ...session, points: points.balance }

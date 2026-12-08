@@ -1,12 +1,12 @@
-import type { UserRole, UserStatus } from '../types'
+import type { LockReason, UserRole, UserStatus } from '../types'
 
 export const USER_ROLE_LABEL: Record<UserRole, string> = {
   ADMIN: 'Quản trị hệ thống',
-  CONTENT_AUTHOR: 'Content Author',
-  EXAMINER: 'Examiner',
-  STAFF_MANAGER: 'Staff Manager',
-  SALES_STAFF: 'Sales Staff',
-  CUSTOMER: 'Learner',
+  CONTENT_AUTHOR: 'Tác giả nội dung',
+  EXAMINER: 'Giám khảo',
+  STAFF_MANAGER: 'Quản lý bán hàng',
+  SALES_STAFF: 'Nhân viên bán hàng',
+  CUSTOMER: 'Học viên',
 }
 
 /** An account holds one role; for an older account that still holds several, the first listed here wins (the avatar colour). */
@@ -20,4 +20,13 @@ export const USER_STATUS_LABEL: Record<UserStatus, string> = {
   INACTIVE: 'Ngừng',
   LOCKED: 'Bị khóa',
   PENDING_VERIFY: 'Chờ xác minh',
+  DELETED: 'Đã xóa',
+}
+
+export const LOCK_REASON_LABEL: Record<LockReason, string> = {
+  SPAM: 'Spam',
+  ABUSE: 'Vi phạm quy định sử dụng',
+  SECURITY: 'Nghi bị lộ tài khoản',
+  USER_REQUEST: 'Chủ tài khoản yêu cầu',
+  OTHER: 'Lý do khác',
 }

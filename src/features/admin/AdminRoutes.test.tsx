@@ -116,7 +116,7 @@ describe('AdminRoutes', () => {
     expect(menu).toHaveTextContent('Tổng quan hệ thống')
     expect(menu).toHaveTextContent('Người dùng')
     expect(menu).toHaveTextContent('Dịch vụ')
-    expect(menu).toHaveTextContent('Hoạt động')
+    expect(menu).toHaveTextContent('Thống kê học viên')
     expect(menu).not.toHaveTextContent('Bài học')
     expect(screen.getByRole('heading', { name: 'Tổng quan hệ thống' })).toBeInTheDocument()
     expect(screen.getByText('QUẢN TRỊ')).toBeInTheDocument()

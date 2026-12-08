@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { menuFor, rolesFor } from './adminMenu'
 
 describe('adminMenu', () => {
-  it('shows administrators only the four system screens', () => {
+  it('shows administrators only the five system screens', () => {
     expect(menuFor(['ADMIN']).map((item) => item.path)).toEqual([
-      '/admin/system', '/admin/users', '/admin/services', '/admin/activity',
+      '/admin/system', '/admin/users', '/admin/services', '/admin/dead-letters', '/admin/activity',
     ])
   })
 
