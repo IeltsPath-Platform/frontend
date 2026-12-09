@@ -101,6 +101,45 @@ describe('TopicTestResultPage', () => {
     expect(screen.queryByRole('button', { name: /Thử lại/ })).not.toBeInTheDocument()
   })
 
+  it.each(['pending', 'completed', 'error'] as const)('preserves the examiner waiting page during a refresh ending in %s', async (outcome) => {
+    const interval = vi.spyOn(window, 'setInterval')
+    const clear = vi.spyOn(window, 'clearInterval')
+    try {
+      api.getAttemptResult.mockRejectedValueOnce(new ApiError(404, 'RESULT_PENDING_EXAMINER', 'Bài đang chờ chấm.'))
+      const view = show('/learn/tests/attempt-1/result?course=course-1')
+      const waiting = await screen.findByRole('heading', { name: 'Bài đã nộp và đang chờ giáo viên chấm' })
+      const pollIndex = interval.mock.calls.findIndex((call) => call[1] === 15_000)
+      const poll = interval.mock.calls[pollIndex]?.[0]
+      const timer = interval.mock.results[pollIndex]?.value
+      expect(typeof poll).toBe('function')
+      let resolve!: (value: unknown) => void
+      let reject!: (reason: unknown) => void
+      api.getAttemptResult.mockImplementationOnce(() => new Promise((yes, no) => { resolve = yes; reject = no }))
+      await act(async () => { if (typeof poll === 'function') poll() })
+      expect(api.getAttemptResult).toHaveBeenCalledTimes(2)
+      expect(waiting).toBeInTheDocument()
+      expect(screen.queryByText('Đang chấm bài…')).not.toBeInTheDocument()
+      await act(async () => {
+        if (outcome === 'completed') resolve(result)
+        else reject(outcome === 'pending'
+          ? new ApiError(404, 'RESULT_PENDING_EXAMINER', 'Bài đang chờ chấm.')
+          : new ApiError(503, 'SERVER_ERROR', 'Không tải được kết quả.'))
+      })
+      if (outcome === 'pending') {
+        expect(waiting).toBeInTheDocument()
+        expect(clear).not.toHaveBeenCalledWith(timer)
+      } else {
+        expect(waiting).not.toBeInTheDocument()
+        expect(screen.getByText(outcome === 'completed' ? 'Chưa đạt lần này' : 'Máy chủ đang gặp sự cố hoặc mất kết nối. Hãy thử lại.')).toBeInTheDocument()
+        expect(clear).toHaveBeenCalledWith(timer)
+      }
+      view.unmount()
+    } finally {
+      interval.mockRestore()
+      clear.mockRestore()
+    }
+  })
+
   it('shows the teacher criteria and feedback on a course test without the preview grade', async () => {
     api.getAttemptResult.mockResolvedValue({ ...result, items: [{ ...result.items[1], examinerReview: {
       status: 'DONE', band: 6.5, criteria: [{ criterion: 'TR', band: 6, comment: 'Phát triển ví dụ.' }], feedback: 'Lập luận rõ ràng.',

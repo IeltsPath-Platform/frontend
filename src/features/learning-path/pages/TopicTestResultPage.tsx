@@ -7,6 +7,7 @@ import type { WritingSubmission } from '@/features/practice/writing/writingApi'
 import { WritingResultDetail } from '@/features/practice/writing/WritingResultPage'
 import { getTestGrades } from '../placement/testGradesApi'
 import { learningApi } from '../api'
+import { toApiError } from '../api/apiError'
 import { ApiErrorState, LoadingState } from '../components/PageState'
 import { topicPagePath } from '../lib/routes'
 import { useApiResource } from '../lib/useApiResource'
@@ -17,8 +18,15 @@ export function TopicTestResultPage() {
   const topicId = searchParams.get('topic') ?? ''
   const courseId = searchParams.get('course') ?? ''
   const practice = searchParams.get('practice') === '1'
-  const resource = useApiResource(`result:${attemptId}`, async () => {
-    const result = await learningApi.getAttemptResult(attemptId)
+  const resource = useApiResource<ResultViewModel | { pendingExaminer: true }>(`result:${attemptId}`, async () => {
+    let result: AttemptResult
+    try {
+      result = await learningApi.getAttemptResult(attemptId)
+    } catch (error) {
+      // Waiting is a stable page state, so a refresh keeps it visible just like a completed result.
+      if (toApiError(error).code === 'RESULT_PENDING_EXAMINER') return { pendingExaminer: true }
+      throw error
+    }
     const withTopic = topicId && !result.topicId ? { ...result, topicId } : result
 
     // A practice-test milestone changes no status, so there is nothing to wait for.
@@ -61,8 +69,10 @@ export function TopicTestResultPage() {
     }
   })
 
-  const pendingCourse = resource.error?.code === 'RESULT_PENDING_EXAMINER'
-  const awaiting = pendingCourse || resource.data?.awaitingExaminer === true
+  const data = resource.data
+  const result = data && !('pendingExaminer' in data) ? data : null
+  const pendingCourse = data !== null && 'pendingExaminer' in data
+  const awaiting = pendingCourse || result?.awaitingExaminer === true
   const reload = resource.reload
   useEffect(() => {
     if (!awaiting) return
@@ -80,8 +90,8 @@ export function TopicTestResultPage() {
     </article>
   )
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
-  if (!resource.data) return null
-  return <ResultView result={resource.data} />
+  if (!result) return null
+  return <ResultView result={result} />
 }
 
 /**
