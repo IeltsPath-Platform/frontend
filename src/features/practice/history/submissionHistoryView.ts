@@ -54,7 +54,8 @@ function essayStatus(status: string | null | undefined): Status {
 function speakingStatus(status: string | null | undefined): Status {
   if (status === 'GRADED') return { text: 'Đã chấm', tone: 'done' }
   if (status === 'CANCELLED') return { text: 'Đã hủy yêu cầu', tone: 'late' }
-  if (status === 'NEEDS_EXAMINER' || status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
+  if (status === 'NEEDS_EXAMINER') return { text: 'Chưa chấm được', tone: 'late' }
+  if (status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
   return { text: 'Đang chấm', tone: 'wait' }
 }
 

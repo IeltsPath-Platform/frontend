@@ -1,3 +1,5 @@
+import { ExaminerFallbackActions } from '@/features/practice/ExaminerFallbackActions'
+import { writingFallbackAfterFailure } from '@/features/practice/examinerFallbackApi'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -50,7 +52,7 @@ function gradedBefore(essay: PracticeEssay) {
 
 /** An essay of the set that was sent to a teacher on an earlier visit and waits for their grade. */
 function sentBefore(essay: PracticeEssay) {
-  return essay.latest?.status === 'AWAITING_EXAMINER'
+  return essay.latest?.status === 'AWAITING_EXAMINER' && !essay.latest.examinerFallbackAvailable
 }
 
 /** The page of an essay sent to a teacher: who grades it, and the review once it is done. */
@@ -207,6 +209,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
   const [paragraphs, setParagraphs] = useState<string[]>(() => sections.map(() => ''))
   const text = joinSections(paragraphs)
   const [submitting, setSubmitting] = useState(false)
+  const [fallbackId, setFallbackId] = useState<string | null>(essay.latest?.examinerFallbackAvailable ? essay.latest.id : null)
   const [error, setError] = useState<string | null>(null)
   // The same id is kept while the text is unchanged, so retrying after a failure is graded and charged once.
   const pending = useRef<{ requestId: string; text: string } | null>(null)
@@ -265,6 +268,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
     if (inFlight.current || graded || restoring || locked || waiting || text.trim() === '') return
     inFlight.current = true
     setSubmitting(true)
+    setFallbackId(null)
     setError(null)
     if (!pending.current || pending.current.text !== text) pending.current = { requestId: newRequestId(), text }
     try {
@@ -279,6 +283,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
       const apiError = toApiError(reason)
       reportApiError(apiError)
       setError(gradingMessage(apiError))
+      setFallbackId(await writingFallbackAfterFailure(apiError))
     } finally {
       inFlight.current = false
       setSubmitting(false)
@@ -355,7 +360,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
                 <p className={`lp-essay__count${shortBy > 0 ? ' is-short' : ''}`}>
                   {shortBy > 0 ? `Còn thiếu ${shortBy} từ so với yêu cầu` : minWords !== null ? 'Đủ số từ' : ''}
                 </p>
-                <Button
+                {!fallbackId && <Button
                   className="lp-btn lp-btn--accent"
                   disabled={showSample || submitting || choice.checking || text.trim() === ''}
                   onClick={choice.open}
@@ -363,8 +368,10 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
                 >
                   {submitting ? <Spinner /> : null}
                   {submitting ? 'Đang chấm bài…' : 'Nộp để chấm'}
-                </Button>
+                </Button>}
 
+                {fallbackId && <ExaminerFallbackActions submissionId={fallbackId} skill="WRITING" inPractice
+                  onRetry={() => void submit()} onSent={() => { onSent(fallbackId); setFallbackId(null) }} />}
                 {error ? (
                   <p className="lp-error lp-ws-card__note" role="alert">
                     <CircleAlert aria-hidden="true" size={16} /> {error}

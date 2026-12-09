@@ -254,6 +254,7 @@ export interface EssayChecklistItem {
 
 /** The newest submission the server holds for an essay block; its band and verdict show only once it is GRADED. */
 export interface EssayLatestSubmission {
+  examinerFallbackAvailable?: boolean
   id: string
   status: string
   overallBand: number | null
@@ -534,7 +535,7 @@ export interface PracticeEssay {
   maxWords?: number | null
   /** What a short answer is checked for; empty for a whole essay. */
   checklist?: EssayChecklistItem[]
-  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null } | null
+  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 /**
@@ -547,7 +548,7 @@ export interface PracticeRecorded {
   prompt: string
   durationSeconds: number | null
   passBand: number | null
-  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null } | null
+  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 export interface PracticeAttemptView {

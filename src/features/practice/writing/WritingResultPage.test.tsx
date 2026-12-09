@@ -89,6 +89,11 @@ describe('the result of an essay graded by the AI', () => {
   })
   afterEach(() => { clearAccessToken(); vi.unstubAllGlobals() })
 
+  it('offers free examiner grading only when the server allows it', async () => {
+    show({ ...base, status: 'FAILED', failureCode: 'INVALID_GRADE', examinerFallbackAvailable: true })
+    expect(await screen.findByRole('button', { name: 'Gửi giáo viên chấm' })).toBeInTheDocument()
+  })
+
   it('lets the learner report the AI result of a Writing submission by its own id', async () => {
     show(task1)
 

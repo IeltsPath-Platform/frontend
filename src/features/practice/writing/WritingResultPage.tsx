@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ExaminerFallbackActions } from '../ExaminerFallbackActions'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { mapKnowledgeJudgments, mapStudyPoints } from '@/features/learning-path/api/learningAdapters'
@@ -228,6 +229,7 @@ function Graded({ submission, submissionId }: { submission: WritingSubmission; s
 
 /** The grade of a Writing essay: band, the four criteria, measures from the text and the essay marked up. */
 export function WritingResultPage() {
+  const navigate = useNavigate()
   const { submissionId = '' } = useParams()
   const resource = useApiResource(`writing-result:${submissionId}`, () => getWritingSubmission(submissionId))
   const { data, reload } = resource
@@ -242,7 +244,7 @@ export function WritingResultPage() {
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
   const submission = resource.data
   if (!submission) return null
-  if (submission.status === 'AWAITING_EXAMINER') return <ExaminerResult submission={submission} submissionId={submissionId} />
+  if (submission.status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable) return <ExaminerResult submission={submission} submissionId={submissionId} />
   if (stillGrading(submission)) {
     return (
       <main className="reading-practice-page">
@@ -276,6 +278,9 @@ export function WritingResultPage() {
           title="Bài viết chưa có điểm"
         >
           <Link className="home-orange-cta" to={CATALOG_PATH}>Về danh mục Writing</Link>
+          {submission.examinerFallbackAvailable && <ExaminerFallbackActions submissionId={submissionId} skill="WRITING"
+            onRetry={submission.status === 'FAILED' ? () => void navigate(loadResultContext(submissionId)?.retryPath ?? CATALOG_PATH) : undefined}
+            onSent={reload} />}
         </StatusArt>
       </main>
     )

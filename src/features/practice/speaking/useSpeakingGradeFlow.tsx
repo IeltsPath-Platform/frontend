@@ -85,7 +85,7 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
   attemptId?: string
   /** With it, the page follows the submission itself and this gets the submission id; without it, see `viewingId`. */
   onSent?: (submissionId: string) => void
-}): { start: () => void; checking: boolean; dialogs: ReactNode; viewingId: string | null } {
+}): { start: () => void; checking: boolean; dialogs: ReactNode; viewingId: string | null; retryAnswer: () => void } {
   const [popup, setPopup] = useState<Popup>(null)
   /** The submission the server took, until the learner goes on from the popup that says so. */
   const [sent, setSent] = useState<SpeakingSubmission | null>(null)
@@ -301,5 +301,5 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
     </>
   )
 
-  return { start, checking, dialogs, viewingId }
+  return { start, checking, dialogs, viewingId, retryAnswer: () => setViewingId(null) }
 }

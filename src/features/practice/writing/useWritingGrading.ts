@@ -6,6 +6,8 @@ import type { GradingTerms, WritingMode, WritingTask } from './writingApi'
 import { clearDraft, storeResultContext } from './writingText'
 import { isEntitlementUnavailable, isPremiumRequired } from '../lib/premiumErrors'
 import { useToast } from '@/components/toast/toastContext'
+import { toApiError } from '@/features/learning-path/api/apiError'
+import { writingFallbackAfterFailure } from '../examinerFallbackApi'
 
 const ERRORS: Record<string, string> = {
   ESSAY_EMPTY: 'Bài viết đang trống.',
@@ -71,6 +73,13 @@ export function useWritingGrading({ task, mode, draftKey, essay, seconds, retryP
       clearDraft(draftKey)
       void navigate(`/practice/writing/submissions/${result.submissionId}/result`, { replace: true })
     } catch (cause) {
+      const saved = await writingFallbackAfterFailure(toApiError(cause))
+      if (saved) {
+        storeResultContext(saved, { seconds, timeLimitSeconds: task.timeLimitSeconds, title: task.title, mode, retryPath })
+        void navigate(`/practice/writing/submissions/${saved}/result`, { replace: true })
+        setGrading(false)
+        return
+      }
       if (cause instanceof HttpError && (cause.status === 402 || cause.code === 'INSUFFICIENT_POINTS')) onPointsShort()
       else if (isPremiumRequired(cause)) setPremiumRequired(true)
       else if (isEntitlementUnavailable(cause)) toast({ title: cause.message, tone: 'error' })

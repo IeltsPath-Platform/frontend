@@ -147,6 +147,10 @@ describe('a line of the free practice history', () => {
 })
 
 describe('free speaking lines', () => {
+  it('does not call an unsent recording an examiner assignment', () => {
+    expect(freeRow(item({ kind: 'SPEAKING', status: 'NEEDS_EXAMINER' })).status).toBe('Chưa chấm được')
+    expect(freeRow(item({ kind: 'SPEAKING', status: 'AWAITING_EXAMINER' })).status).toBe('Chờ giáo viên chấm')
+  })
   it('names a practice by its test title and the parts recorded, and keeps its own label without them', () => {
     const named = freeRow(item({ kind: 'SPEAKING', promptPreview: 'Speaking Test 1', partNos: [1, 2], band: 6.5, status: 'GRADED' }))
     const old = freeRow(item({ kind: 'SPEAKING', status: 'QUEUED' }))

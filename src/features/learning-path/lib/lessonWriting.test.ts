@@ -42,6 +42,8 @@ describe('state of a writing block', () => {
     expect(isWritingDone(block(latest('GRADING')))).toBe(false)
     expect(isWritingDone(block(latest('FAILED')))).toBe(false)
     expect(isWritingDone(block(null))).toBe(false)
+    expect(isWritingDone(block({ id: 's1', status: 'AWAITING_EXAMINER', overallBand: null, passed: null,
+      examinerFallbackAvailable: true }))).toBe(false)
   })
 })
 

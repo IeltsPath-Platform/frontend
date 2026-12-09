@@ -63,6 +63,7 @@ export type ApiErrorCode =
   | 'SERVER_ERROR'
 
 export interface ApiErrorDetails {
+  submissionId?: string
   topicId?: string
   courseId?: string
   lessonId?: string
@@ -221,7 +222,8 @@ export function toApiError(error: unknown): ApiError {
       detail?: string
       message?: string
       code?: string
-      details?: { code?: string }
+      submissionId?: string
+      details?: { code?: string; submissionId?: string }
       lessonIds?: string[]
       nextHeartAt?: string
       refillCost?: number
@@ -237,6 +239,7 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(error.status, code, body.detail || body.message || error.message, {
       reviews,
       lessonIds: body.lessonIds,
+      submissionId: body.details?.submissionId ?? body.submissionId,
       ...heartsDetails(body),
     })
   }

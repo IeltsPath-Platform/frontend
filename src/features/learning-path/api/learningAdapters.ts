@@ -141,7 +141,7 @@ export type LessonBlockDto = {
   solutions?: Array<{ questionVersionId: string; correctAnswer: string; explanation?: string }> | null
   /** The prompt of a writing block (`blockKind = ESSAY`). */
   question?: EssayQuestionDto | null
-  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null; examinerFallbackAvailable?: boolean } | null
   sampleAnswer?: string | null
 }
 
@@ -331,7 +331,7 @@ export type PracticeRecordedDto = {
   stem: string
   durationSeconds?: number | null
   passBand?: number | null
-  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 export type PracticeEssayDto = {
@@ -348,7 +348,7 @@ export type PracticeEssayDto = {
   format?: string | null
   maxWords?: number | null
   checklist?: Array<{ code: string; criterion: string }> | null
-  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 export type EssayKnowledgeJudgmentDto = {
@@ -684,6 +684,7 @@ function mapEssayBlock(block: LessonBlockDto, question: EssayQuestionDto): Essay
           status: block.latestSubmission.status,
           overallBand: block.latestSubmission.overallBand ?? null,
           passed: block.latestSubmission.passed ?? null,
+          examinerFallbackAvailable: block.latestSubmission.examinerFallbackAvailable,
         }
       : null,
   }
@@ -862,6 +863,7 @@ function mapPracticeRecorded(dto: PracticeRecordedDto): import('~types/learningP
           status: dto.latestSubmission.status,
           overallBand: dto.latestSubmission.overallBand ?? null,
           passed: dto.latestSubmission.passed ?? null,
+          examinerFallbackAvailable: dto.latestSubmission.examinerFallbackAvailable,
         }
       : null,
   }
@@ -892,6 +894,7 @@ function mapPracticeEssay(dto: PracticeEssayDto): import('~types/learningPath').
           status: dto.latestSubmission.status,
           overallBand: dto.latestSubmission.overallBand ?? null,
           passed: dto.latestSubmission.passed ?? null,
+          examinerFallbackAvailable: dto.latestSubmission.examinerFallbackAvailable,
         }
       : null,
   }
