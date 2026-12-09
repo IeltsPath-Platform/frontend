@@ -236,11 +236,9 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
               }
               if (skill === 'WRITING') {
                 const tasks = sections.flatMap((section) => section.essays).map((essay, index) => {
-                  // Only the grade the report's band came from: a late one from Learning, after Assessment graded
-                  // the essay itself, would show other bands.
-                  const graded = grades?.writing?.find((candidate) => candidate.submission.task === essay.task
-                    && essay.band !== null && candidate.submission.overallBand === essay.band
-                    && (!essay.feedback?.summary || candidate.submission.summary === essay.feedback.summary))
+                  const showAutomaticDetail = !pendingExaminer && essay.gradedBy !== 'EXAMINER' && essay.gradedBy !== null
+                  const graded = showAutomaticDetail ? grades?.writing?.find((candidate) => candidate.submission.task === essay.task
+                    && essay.band !== null && candidate.submission.overallBand === essay.band) : undefined
                   return {
                     title: essay.task === 'TASK_1' ? 'Task 1' : essay.task === 'TASK_2' ? 'Task 2' : `Task ${index + 1}`,
                     essay,
@@ -252,7 +250,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
                 return <WritingReport band={band} key={skill} partial={result.partial} pendingExaminer={pendingExaminer} tasks={tasks} />
               }
               const automatic = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
-              const detail = automatic && (!result.speakingFeedback?.summary || automatic.summary === result.speakingFeedback.summary) ? automatic : null
+              const detail = !pendingExaminer && result.speakingFeedback?.gradedBy !== 'EXAMINER'
+                && result.speakingFeedback?.gradedBy !== null ? automatic : null
               return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} pendingExaminer={pendingExaminer} reportAttemptId={detail ? attemptId : undefined} />
             })}
           </div>

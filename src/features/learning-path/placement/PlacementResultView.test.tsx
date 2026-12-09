@@ -7,6 +7,12 @@ const api = vi.hoisted(() => ({ getPlacementResult: vi.fn(), getPlacementOptions
 vi.mock('../api', () => ({ learningApi: api }))
 const grades = vi.hoisted(() => vi.fn())
 vi.mock('./testGradesApi', () => ({ getTestGrades: grades }))
+vi.mock('@/features/practice/speaking/SpeakingSubmissionResultPage', () => ({
+  SpeakingResultDetail: ({ view }: { view: { summary: string } }) => <p>Speaking detail: {view.summary}</p>,
+}))
+vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
+  ReportAiResult: () => <button>Report this result</button>,
+}))
 vi.mock('@/features/practice/writing/WritingResultPage', () => ({
   WritingResultDetail: ({ submission, reportSubject, gradedAt }: { submission: { essayText?: string }; reportSubject?: { subjectType: string; subjectId: string }; gradedAt?: string | null }) => (
     <>
@@ -29,11 +35,60 @@ function show(onRetake = vi.fn()) {
 }
 
 describe('PlacementResultView', () => {
+  it('shows speaking detail and its report control when summary formatting differs', async () => {
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult, skills: [{ skill: 'SPEAKING', band: 6 }],
+      sections: [{ skill: 'SPEAKING', questions: [], essays: [] }],
+      speakingFeedback: { gradedBy: 'AI', summary: 'Nói rõ hơn. SPK_FLUENCY', criteria: [] },
+    })
+    grades.mockResolvedValue({ writing: [], speaking: { status: 'GRADED', result: { overallBand: 6, summary: 'Nói rõ hơn. SPK_FLUENCY' } } })
+    show()
+    expect(await screen.findByText(/^Speaking detail:/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Report this result' })).toBeInTheDocument()
+  })
+
+  it('uses the writing source even when the summaries differ', async () => {
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult, skills: [{ skill: 'WRITING', band: 6 }],
+      sections: [{ skill: 'WRITING', questions: [], essays: [{ task: 'TASK_2', band: 6, submitted: true,
+        gradedBy: 'AI', feedback: { summary: 'Tóm tắt trên báo cáo.', criteria: [], focus: [] } }] }],
+    })
+    grades.mockResolvedValue({ speaking: null, writing: [{ attemptItemId: 'item-1', submission: {
+      task: 'TASK_2', overallBand: 6, essayText: 'the complete essay', summary: 'Tóm tắt trong chi tiết.',
+    } }] })
+    show()
+    expect(await screen.findByText('Detail of the complete essay')).toBeInTheDocument()
+    expect(screen.getByText('Reports ASSESSMENT_ESSAY item-1')).toBeInTheDocument()
+  })
+
+  it.each(['EXAMINER', null, 'pending'] as const)('hides late automatic details for source %s', async (source) => {
+    let complete!: (value: unknown) => void
+    grades.mockImplementation(() => new Promise((resolve) => { complete = resolve }))
+    api.getPlacementResult.mockResolvedValue({
+      ...baseResult, skills: [{ skill: 'WRITING', band: 6 }, { skill: 'SPEAKING', band: 6 }],
+      pendingExaminerSkills: source === 'pending' ? ['WRITING', 'SPEAKING'] : [],
+      sections: [{ skill: 'WRITING', questions: [], essays: [{ task: 'TASK_2', band: 6, submitted: true,
+        gradedBy: source === 'pending' ? 'AI' : source, feedback: { summary: 'Nhận xét.', criteria: [], focus: [] } }] }],
+      speakingFeedback: { gradedBy: source === 'pending' ? 'AI' : source, summary: 'Nhận xét.', criteria: [] },
+    })
+    show()
+    await waitFor(() => expect(grades).toHaveBeenCalled())
+    await act(async () => complete({
+      speaking: { status: 'GRADED', result: { summary: 'Nhận xét.', overallBand: 6 } },
+      writing: [{ attemptItemId: 'item-1', submission: { task: 'TASK_2', overallBand: 6,
+        essayText: 'late result', summary: 'Nhận xét.' } }],
+    }))
+    expect(screen.queryByText('Detail of late result')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Speaking detail:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Reports /)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Report this result' })).not.toBeInTheDocument()
+  })
+
   it('keeps examiner feedback when a late automatic result has the same band', async () => {
     api.getPlacementResult.mockResolvedValue({
       ...baseResult, partial: false, skills: [{ skill: 'WRITING', band: 6 }],
       sections: [{ skill: 'WRITING', title: 'Writing', questions: [], essays: [
-        { task: 'TASK_2', band: 6, submitted: true, feedback: { summary: 'Nhận xét được giáo viên chốt.', criteria: [], focus: [] } },
+        { task: 'TASK_2', band: 6, submitted: true, gradedBy: 'EXAMINER', feedback: { summary: 'Nhận xét được giáo viên chốt.', criteria: [], focus: [] } },
       ] }],
     })
     grades.mockResolvedValue({ speaking: null, writing: [{ attemptItemId: 'item-1', submission: { task: 'TASK_2', overallBand: 6, essayText: 'late automatic detail', summary: 'Nhận xét tự động đến trễ.' } }] })
