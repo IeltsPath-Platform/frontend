@@ -20,6 +20,8 @@ export function useReviewBasketSummary(enabled: boolean): ReviewBasketSummary | 
   const lastLoad = useRef(0)
   // A response that arrives after the learner signed out must not show for the next account.
   const session = useRef(0)
+  // A response that arrives after the component is gone must not set state; in a test the page may already be torn down.
+  const mounted = useRef(true)
 
   // The next account must not see the previous account's number.
   if (enabled !== wasEnabled) {
@@ -27,11 +29,16 @@ export function useReviewBasketSummary(enabled: boolean): ReviewBasketSummary | 
     if (!enabled) setSummary(null)
   }
 
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
   const load = useCallback(() => {
     const current = session.current
     lastLoad.current = Date.now()
     learningApi.getReviewBasketSummary().then(
-      (next) => { if (current === session.current) setSummary(next) },
+      (next) => { if (mounted.current && current === session.current) setSummary(next) },
       () => { lastLoad.current = 0 },
     )
   }, [])
