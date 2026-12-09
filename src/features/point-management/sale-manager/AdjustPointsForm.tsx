@@ -2,11 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
-import { AdminField } from '../../components/AdminField'
-import { adminErrorMessage } from '../../lib/adminErrors'
-import { useAdminErrorToast } from '../../lib/useAdminError'
-import { accessAdminApi } from '../api/accessAdminApi'
-import type { User } from '../types'
+import { AdminField } from '@/features/admin/components/AdminField'
+import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
+import { managerApi, type Learner } from '../api/pointApi'
 
 const REASON_MAX = 500
 
@@ -20,7 +19,7 @@ const adjustPointsSchema = z.object({
 })
 
 interface FormProps {
-  user: User
+  user: Learner
   onCancel: () => void
   onDone: (message: string) => void
 }
@@ -43,8 +42,9 @@ export function AdjustPointsForm({ user, onCancel, onDone }: FormProps) {
     const amount = Number(delta)
     setSaving(true)
     try {
-      await accessAdminApi.adjustPoints({ userId: user.id, delta: amount, reason: reason.trim(), idempotencyKey })
-      onDone(amount > 0 ? `Đã cộng ${amount} điểm cho ${user.email}.` : `Đã trừ ${-amount} điểm của ${user.email}.`)
+      const { balanceAfter } = await managerApi.adjustPoints({ userId: user.id, delta: amount, reason: reason.trim(), idempotencyKey })
+      const change = amount > 0 ? `Đã cộng ${amount} điểm cho ${user.email}.` : `Đã trừ ${-amount} điểm của ${user.email}.`
+      onDone(`${change} Số dư mới: ${balanceAfter}.`)
     } catch (reasonError) {
       notifyError(adminErrorMessage(reasonError))
     } finally {

@@ -8,7 +8,8 @@ const BASE = '/api/users'
 const userPageSchema = z.object({ content: z.array(userSchema), page: z.number(), size: z.number(), totalElements: z.number(), totalPages: z.number() })
 
 export async function listUsers(filter: { page: number; size: number; role?: string; status?: string; search?: string }, signal?: AbortSignal): Promise<PageResult<User>> {
-  const params = new URLSearchParams({ page: String(filter.page), size: String(filter.size) })
+  // The signed-in administrator manages their own account from their profile, so the server leaves it out.
+  const params = new URLSearchParams({ page: String(filter.page), size: String(filter.size), excludeSelf: 'true' })
   if (filter.role) params.set('role', filter.role)
   if (filter.status) params.set('status', filter.status)
   if (filter.search) params.set('search', filter.search)

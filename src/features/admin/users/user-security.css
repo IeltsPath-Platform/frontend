@@ -32,19 +32,3 @@
 .um-history-ip {
   font-variant-numeric: tabular-nums;
 }
-
-/* The account log as a timeline: one row per event, newest first, the time on the right. */
-.um-history__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.um-history__head h3 { margin: 0; font-size: 1.02rem; font-weight: 700; }
-.um-history__head > * { margin: 0; }
-.um-history__empty { margin: 0; }
-
-.um-timeline { position: relative; display: grid; margin: 0; padding: 0 0 0 22px; list-style: none; }
-.um-timeline::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 6px; width: 2px; border-radius: 2px; background: var(--adm-border); }
-.um-timeline__item { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--adm-border); }
-.um-timeline__item:last-child { border-bottom: 0; }
-.um-timeline__item::before { content: ""; position: absolute; top: 14px; left: -21px; width: 10px; height: 10px; border-radius: 50%; background: var(--adm-surface); border: 2px solid var(--adm-accent); }
-.um-timeline__main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-.um-timeline__detail { color: var(--adm-text); }
-.um-timeline__actor { color: var(--adm-muted); font-size: .85rem; }
-.um-timeline__item time { flex: none; color: var(--adm-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }

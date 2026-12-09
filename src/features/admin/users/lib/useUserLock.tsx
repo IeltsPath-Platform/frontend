@@ -7,8 +7,8 @@ import type { LockReason, User } from '../types'
 import { userAdminErrorText } from './userErrors'
 
 /** An account is locked while it works and unlocked while it is locked or was switched off; other states have their own flow. */
-export function canToggleLock(user: User, self: boolean): boolean {
-  return !self && (user.status === 'ACTIVE' || user.status === 'LOCKED' || user.status === 'INACTIVE')
+export function canToggleLock(user: User): boolean {
+  return (user.status === 'ACTIVE' || user.status === 'LOCKED' || user.status === 'INACTIVE')
 }
 
 /**

@@ -69,8 +69,8 @@ describe('PointHistoryPage', () => {
   it('offers only the kinds that can move the balance in the chosen direction', () => {
     const labels = (direction: PointDirection) => pointTypeOptions(direction).map((option) => option.label)
     expect(labels('ALL')).toHaveLength(7)
-    expect(labels('IN')).toEqual(['Nạp bằng mã kích hoạt', 'Hoàn point chấm bài', 'Quản trị viên điều chỉnh'])
-    expect(labels('OUT')).toEqual(['AI chấm bài', 'Hồi tim', 'Mua đóng băng chuỗi ngày', 'Mở khóa khóa học', 'Quản trị viên điều chỉnh'])
+    expect(labels('IN')).toEqual(['Nạp bằng mã kích hoạt', 'Hoàn point chấm bài', 'Điều chỉnh thủ công'])
+    expect(labels('OUT')).toEqual(['AI chấm bài', 'Hồi tim', 'Mua đóng băng chuỗi ngày', 'Mở khóa khóa học', 'Điều chỉnh thủ công'])
   })
 
   it('says so when nothing has happened yet', async () => {

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAuth } from '@/features/auth/AuthGuards'
 import { useAuthSession } from '@/features/auth/authSession'
 import { hasAnyRole, signInDestination } from '@/features/auth/staffRoles'
+import { AdjustPointsPage } from './sale-manager/AdjustPointsPage'
 import { BatchCreatedPage } from './sale-manager/BatchCreatedPage'
 import { BatchDetailPage } from './sale-manager/BatchDetailPage'
 import { BatchListPage } from './sale-manager/BatchListPage'
@@ -40,6 +41,7 @@ export function PointManagementRoutes() {
           <Route element={<BatchDetailPage />} path="batches/:code" />
           <Route element={<BatchCreatedPage />} path="batches/:code/created" />
           <Route element={<IssueDirectPage />} path="issue" />
+          <Route element={<AdjustPointsPage />} path="points" />
         </Route>
         <Route
           element={<RoleArea roles={['SALES_STAFF']}><PointLayout area="sale" /></RoleArea>}
