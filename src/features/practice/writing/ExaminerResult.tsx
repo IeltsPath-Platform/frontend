@@ -194,6 +194,8 @@ function Done({ review, essay, types, items }: { review: HumanReview; essay: str
             <ul className="we-codes" aria-label="Loại lỗi giáo viên ghi nhận">{(review.errorCodes ?? []).map((code) => <li key={code} title={types.get(code)?.fixHint ?? undefined}>{errorName(types, code)}</li>)}</ul>
           </div>
         )}
+        {!short && review.taskPoints && review.taskPoints.length > 0 ? <ExaminerChecklistResult taskPoints
+          rows={examinerChecklistRows(review.taskPoints, [])} /> : null}
       </section>
       <ExaminerStudyPoints points={readStudyPoints(review.studyPoints)} />
     </div>

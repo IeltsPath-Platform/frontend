@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, Circle } from 'lucide-react'
 import { z } from 'zod'
+import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { AdminError, AdminLoading } from '@/features/admin/components/AdminState'
 import type { ErrorType } from '@/features/admin/error-types/types'
 import { sourceLabel, taskLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
@@ -12,6 +13,7 @@ import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingEssay, saveGradingDraft } from '../api/examinerGradingApi'
 import { BandStepper } from '../components/BandStepper'
 import { CommentBox } from '../components/CommentBox'
+import { ChecklistJudging } from '../components/ChecklistJudging'
 import { EssayMarkingPane } from '../components/EssayMarkingPane'
 import { GradingActionBar } from '../components/GradingActionBar'
 import { ShortGradingForm } from '../components/ShortGradingForm'
@@ -20,7 +22,7 @@ import { CRITERION_HINTS, CRITERION_PHRASES, OVERALL_PHRASES } from '../lib/comm
 import { usedCodes } from '../lib/annotations'
 import { isSpeakingErrorCode } from '../lib/speakingCriteria'
 import { BLIND_NOTE, UNSUPPORTED_NOTE, checklist, emptyComments, emptyScores, overallWorking, type Comments, type Scores } from '../lib/gradingLabels'
-import { NO_CHECKLIST_NOTE, SHORT_BLIND_NOTE } from '../lib/shortChecklist'
+import { NO_CHECKLIST_NOTE, SHORT_BLIND_NOTE, restoreJudgments, type Judgments } from '../lib/shortChecklist'
 import { completionSchema, draftPayloadSchema, type Annotation, type Draft, type GradingEssay } from '../types'
 import '../examiner-grading.css'
 
@@ -39,7 +41,7 @@ async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Worksp
 }
 
 /** What the examiner had filled in when the draft was saved. Anything that does not fit the essay any more is dropped. */
-function restore(draft: Draft | null, essay: string) {
+function restore(draft: Draft | null, essay: GradingEssay) {
   const scores = emptyScores()
   const comments = emptyComments()
   let feedback = ''
@@ -51,9 +53,10 @@ function restore(draft: Draft | null, essay: string) {
       if (criterion) { scores[criterion.key] = item.band ?? null; comments[criterion.key] = item.comment ?? '' }
     }
     feedback = parsed.data.feedback ?? ''
-    annotations = (parsed.data.annotations ?? []).filter((item) => essay.slice(item.start, item.end) === item.excerpt)
+    annotations = (parsed.data.annotations ?? []).filter((item) => essay.essay.slice(item.start, item.end) === item.excerpt)
   }
-  return { scores, comments, feedback, annotations }
+  return { scores, comments, feedback, annotations,
+    judgments: restoreJudgments(essay.taskPoints ?? [], parsed.success ? parsed.data.taskPoints : null) }
 }
 
 function Step({ done, children }: { done: boolean; children: string }) {
@@ -67,7 +70,8 @@ function Step({ done, children }: { done: boolean; children: string }) {
 }
 
 function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay: GradingEssay; draft: Draft | null; errorTypes: ErrorType[] }) {
-  const [initial] = useState(() => restore(draft, essay.essay))
+  const [initial] = useState(() => restore(draft, essay))
+  const [judgments, setJudgments] = useState<Judgments>(initial.judgments)
   const [scores, setScores] = useState<Scores>(initial.scores)
   const [comments, setComments] = useState<Comments>(initial.comments)
   const [feedback, setFeedback] = useState(initial.feedback)
@@ -82,6 +86,13 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
   const working = overallWorking(scores)
   const band = working?.band ?? null
   const check = checklist(scores, comments, feedback)
+  const taskItems = essay.taskPoints ?? []
+  const taskPoints = taskItems.map((item) => ({ code: item.code, judgment: judgments[item.code] ?? null }))
+  const pointMessage = 'Hãy chọn Đạt hoặc Chưa đạt cho mọi KP của đề.'
+  const pointForm = useFormErrors(z.object({ taskPoints: z.array(z.object({ code: z.guid(),
+    judgment: z.enum(['PASS', 'FAIL'], { error: pointMessage }),
+  })).length(taskItems.length, pointMessage) }), { taskPoints })
+  const taskPayload = taskItems.length > 0 ? { taskPoints } : {}
 
   const criteria = () => CRITERIA.map(({ key }) => ({ criterion: key, band: scores[key], comment: comments[key] }))
 
@@ -90,7 +101,7 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
     setBusy('save')
     setError(null)
     try {
-      await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations, errorCodes: usedCodes(annotations) })
+      await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations, errorCodes: usedCodes(annotations), ...taskPayload })
       setSavedAt(new Date().toISOString())
     } catch (reason) {
       setError(adminErrorMessage(reason))
@@ -101,7 +112,8 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
 
   async function complete() {
     if (busy) return
-    const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: usedCodes(annotations), feedback, annotations })
+    if (!pointForm.validate()) { setConfirming(false); return }
+    const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: usedCodes(annotations), feedback, annotations, ...taskPayload })
     if (!body.success) {
       setError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
       setConfirming(false)
@@ -147,6 +159,9 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
             value={comments[key]} />
         </section>
       ))}
+      {taskItems.length > 0 ? <ChecklistJudging items={taskItems} judgments={judgments}
+        onJudge={(code, judgment) => setJudgments((current) => ({ ...current, [code]: judgment }))}
+        title="KP của đề" required error={pointForm.field('taskPoints').error} /> : null}
       <section className="adm-card eg-criterion eg-criterion--overall">
         <header className="eg-criterion__head">
           <div className="eg-criterion__title">
@@ -184,7 +199,7 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
         busy={busy}
         confirming={confirming}
         error={error}
-        onAskConfirm={() => setConfirming(true)}
+        onAskConfirm={() => { if (pointForm.validate()) setConfirming(true) }}
         onBack={() => setConfirming(false)}
         onConfirm={() => void complete()}
         onSave={() => void saveDraft()}

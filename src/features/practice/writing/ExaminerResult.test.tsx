@@ -44,6 +44,20 @@ describe('the result of an essay sent to a teacher', () => {
   beforeEach(() => { calls.length = 0; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); setAccessToken('test-access-token') })
   afterEach(() => { clearAccessToken(); vi.unstubAllGlobals() })
 
+  it('shows task point judgments with their wording while keeping the long essay band', async () => {
+    server(() => json({ ...done, taskPoints: [
+      { code: '50000000-0000-4000-8000-000000000001', criterion: 'Nêu rõ quan điểm', judgment: 'PASS' },
+      { code: '50000000-0000-4000-8000-000000000002', criterion: 'Dẫn chứng cho quan điểm', judgment: 'FAIL' },
+    ] }))
+    show()
+    const points = await screen.findByRole('region', { name: 'KP của đề' })
+    expect(points).toHaveTextContent('Nêu rõ quan điểm')
+    expect(points).toHaveTextContent('Dẫn chứng cho quan điểm')
+    expect(points).toHaveTextContent('Chưa đạt')
+    expect(screen.getByLabelText('Band Score')).toHaveTextContent('6.5')
+    expect(screen.queryByRole('region', { name: 'Kết quả chấm bài viết ngắn' })).not.toBeInTheDocument()
+  })
+
   it('says the teacher is still grading, shows who they are and the essay, with no buttons: it checks again by itself', async () => {
     server(() => json(pending))
     show()

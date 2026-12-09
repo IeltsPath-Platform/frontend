@@ -713,6 +713,42 @@ describe('WritingGradingPage', () => {
     CRITERIA_LABELS.forEach((label, index) => { band(label, ['6', '6.5', '7', '6.5'][index]); comment(label, `Nhận xét ${index + 1}`) })
     fireEvent.change(screen.getByLabelText('Nhận xét chung'), { target: { value: 'Bài khá, cần chia động từ.' } })
   }
+  const taskPoints = [{ code: '50000000-0000-4000-8000-000000000001', criterion: 'Nêu rõ quan điểm' },
+    { code: '50000000-0000-4000-8000-000000000002', criterion: 'Dẫn chứng cho quan điểm' }]
+
+  it('requires every task point, focuses the missing judgment and submits bands alongside the judgments', async () => {
+    workspaceServer({ essayBody: essay({ taskPoints }) })
+    await open()
+    gradeEverything()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    const block = screen.getByRole('region', { name: 'KP của đề' })
+    expect(within(block).getByRole('alert')).toHaveTextContent('Hãy chọn Đạt hoặc Chưa đạt cho mọi KP của đề.')
+    expect(within(block).getAllByRole('radio')[0]).toHaveFocus()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Nêu rõ quan điểm' })).getByRole('radio', { name: 'Đạt' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Dẫn chứng cho quan điểm' })).getByRole('radio', { name: 'Chưa đạt' }))
+    expect(within(block).queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ taskPoints: [
+      { code: taskPoints[0].code, judgment: 'PASS' }, { code: taskPoints[1].code, judgment: 'FAIL' },
+    ] })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+    await waitFor(() => expect(calls.some((call) => call.path.endsWith('/human-review') && call.method === 'POST')).toBe(true))
+    expect(calls.find((call) => call.path.endsWith('/human-review') && call.method === 'POST')?.body).toMatchObject({
+      band: 6.5, taskPoints: [{ code: taskPoints[0].code, judgment: 'PASS' }, { code: taskPoints[1].code, judgment: 'FAIL' }],
+    })
+  })
+
+  it('restores only valid task point judgments from a saved draft', async () => {
+    workspaceServer({ essayBody: essay({ taskPoints }), draft: { savedAt: '2026-12-09T00:00:00Z', payload: {
+      taskPoints: [{ code: taskPoints[0].code, judgment: 'FAIL' }, { code: taskPoints[1].code, judgment: 'MAYBE' }, { code: 'old', judgment: 'PASS' }],
+    } } })
+    await open()
+    expect(within(screen.getByRole('group', { name: 'Nêu rõ quan điểm' })).getByRole('radio', { name: 'Chưa đạt' })).toBeChecked()
+    expect(within(screen.getByRole('group', { name: 'Dẫn chứng cho quan điểm' })).getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true)
+  })
   const markError = (excerpt = 'have rose') => {
     fireEvent.change(screen.getByLabelText(/Đoạn có lỗi/), { target: { value: excerpt } })
     fireEvent.change(screen.getByLabelText('Loại lỗi'), { target: { value: 'VERB_FORM' } })

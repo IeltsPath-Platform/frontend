@@ -111,6 +111,7 @@ export const humanReviewSchema = z.object({
   criteria: z.array(z.object({ criterion: z.string(), band: z.number(), comment: z.string().nullish() })).nullish(),
   /** Short writing only: the examiner's verdict on each item of the prompt's checklist. */
   checklist: z.array(checklistMarkSchema).nullish(),
+  taskPoints: z.array(z.object({ code: z.guid(), judgment: z.enum(['PASS', 'FAIL']), criterion: z.string() })).max(4).nullish(),
   errorCodes: z.array(z.string()).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),

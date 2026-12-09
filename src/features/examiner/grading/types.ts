@@ -44,6 +44,7 @@ export const gradingEssaySchema = z.object({
   rubric: z.unknown().nullish(),
   /** Short writing only (`task` SHORT): the items to judge, in the order to show them. Absent for every other task. */
   checklist: z.array(checklistItemSchema).nullish(),
+  taskPoints: z.array(checklistItemSchema.extend({ code: z.guid() })).max(4).nullish(),
   source: z.string().nullish(),
 })
 
@@ -100,6 +101,7 @@ export const completionSchema = z.object({
   annotations: z.array(annotationSchema).max(200),
   /** Speaking only: notes pinned to a moment, a comment and a model answer per question, and the structured summary. */
   speakingDetail: speakingDetailSchema.optional(),
+  taskPoints: z.array(z.object({ code: z.guid(), judgment: z.enum(['PASS', 'FAIL']) })).min(1).max(4).optional(),
 })
 
 /** An examiner judges a short answer's item as done or not; there is no "cannot tell" for them (human-review-v1). */
@@ -121,6 +123,7 @@ export const draftPayloadSchema = z.object({
   band: z.number().nullish(),
   /** Short writing: the judgments made so far; an item not judged yet is null. */
   checklist: z.array(z.object({ code: z.string(), judgment: z.string().nullish() })).nullish(),
+  taskPoints: z.array(z.object({ code: z.string(), judgment: z.string().nullish() })).nullish(),
   criteria: z.array(z.object({ criterion: z.string(), band: z.number().nullish(), comment: z.string().nullish() })).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),
