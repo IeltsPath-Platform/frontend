@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, CircleCheck, CircleX, Info } from 'lucide-react'
+import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
 import type { SpeakingResultView } from '@/features/practice/speaking/speakingResultView'
 import type { WritingSubmission } from '@/features/practice/writing/writingApi'
 import { WritingResultDetail } from '@/features/practice/writing/WritingResultPage'
-import type { PlacementReportEssay, PlacementReportQuestion, PlacementSkill } from '~types/learningPath'
+import type { PlacementResult, PlacementReportEssay, PlacementReportQuestion, PlacementSkill } from '~types/learningPath'
 import { CRITERION_NAMES, SPEAKING_REVIEW } from './placementReport'
 import { SKILL_META } from './placementSkills'
 
@@ -114,7 +115,7 @@ export function WritingReport({ band, tasks, partial = false, pendingExaminer = 
       {shown.map(({ title, essay, detail, reportItemId, gradedAt }) => (
         <section key={title}>
           <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
-          {detail ? (
+          {detail && essay.gradedBy !== 'EXAMINER' ? (
             <div className="wr-page wr-embedded"><div className="wr-main">
               <WritingResultDetail
                 gradedAt={gradedAt}
@@ -169,15 +170,16 @@ function EssayBody({ essay, partial, pendingExaminer }: { essay: PlacementReport
           {feedback.focus.length > 0 ? <StudyList items={feedback.focus} /> : null}
         </>
       )}
+      {essay.submitted && essay.band !== null && essay.gradedBy !== 'EXAMINER' ? <AiReferenceNote compact /> : null}
     </>
   )
 }
 
 /** Speaking: the same detail as a practice result when Learning kept it, else the comments or general guidance. */
-export function SpeakingReport({ band, feedback, detail, reportAttemptId, gradedAt, pendingExaminer = false }: { band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; pendingExaminer?: boolean; feedback?: { summary: string | null; criteria: { code: string; band: number | null; comment: string | null }[] } | null }) {
+export function SpeakingReport({ band, feedback, detail, reportAttemptId, gradedAt, pendingExaminer = false }: { band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; pendingExaminer?: boolean; feedback?: PlacementResult['speakingFeedback'] }) {
   return (
     <ReportPanel band={band} skill="SPEAKING" title="Speaking">
-      {pendingExaminer ? <NotGradedReport pendingExaminer skill="SPEAKING" /> : detail ? (
+      {pendingExaminer ? <NotGradedReport pendingExaminer skill="SPEAKING" /> : detail && feedback?.gradedBy !== 'EXAMINER' ? (
         <>
           <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={detail} /></div></div>
           {reportAttemptId ? <div className="sres-report"><ReportAiResult gradedAt={gradedAt} subjectId={reportAttemptId} subjectType="PLACEMENT_SPEAKING" /></div> : null}
@@ -195,6 +197,7 @@ export function SpeakingReport({ band, feedback, detail, reportAttemptId, graded
               </tr>)}</tbody>
             </table>
           </div>
+          {band !== null && feedback.gradedBy !== 'EXAMINER' ? <AiReferenceNote compact /> : null}
         </>
       ) : (
         <>
