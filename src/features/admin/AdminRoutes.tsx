@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { RequireRole } from '@/features/auth/AuthGuards'
 import { useAuthSession } from '@/features/auth/authSession'
-import { hasAnyRole, signInDestination, STAFF_ROLES, type StaffArea } from '@/features/auth/staffRoles'
+import { signInDestination, STAFF_ROLES, type StaffArea } from '@/features/auth/staffRoles'
 import { rolesFor } from './adminMenu'
 import { AdminLayout } from './AdminLayout'
 import { AdminForbiddenPage } from './pages/AdminForbiddenPage'
@@ -67,13 +67,6 @@ function LegacyExaminerRedirect() {
   return <Navigate replace to={`${destination}${search}${hash}`} />
 }
 
-function LegacyKnowledgeGraph() {
-  const { roles } = useAuthSession()
-  const { search, hash } = useLocation()
-  const area = hasAnyRole(roles, ['CONTENT_AUTHOR']) ? 'content-author' : 'examiner'
-  return <Navigate replace to={`/${area}/knowledge-graph${search}${hash}`} />
-}
-
 export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
   const isAuthorArea = area === 'content-author'
   const isExaminerArea = area === 'examiner'
@@ -84,7 +77,6 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
         <Route element={isAuthorArea ? <OverviewPage /> : isExaminerArea ? <ExaminerDashboardPage /> : <AdminHome />} index />
         {isExaminerArea ? <>
           <Route element={<ExaminerProfilePage />} path="profile" />
-          <Route element={<KnowledgeGraphPage />} path="knowledge-graph" />
           <Route element={<WritingQueuePage />} path="grading/writing" />
           <Route element={<WritingGradingPage />} path="grading/writing/:jobId" />
           <Route element={<GradedReviewPage />} path="grading/writing/:jobId/review" />
@@ -132,7 +124,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<Guard path="/examiner"><LegacyExaminerRedirect /></Guard>} path="grading/*" />
           <Route element={<Guard path="/admin/vocabulary"><LegacyContentRedirect /></Guard>} path="vocabulary" />
           <Route element={<Guard path="/admin/content"><LegacyContentRedirect /></Guard>} path="content" />
-          <Route element={<Guard path="/admin/knowledge-graph"><LegacyKnowledgeGraph /></Guard>} path="knowledge-graph" />
+          <Route element={<Guard path="/admin/knowledge-graph"><LegacyContentRedirect /></Guard>} path="knowledge-graph" />
           <Route element={<Guard path="/admin/content"><Navigate replace to="/content-author/courses" /></Guard>} path="lessons/*" />
           <Route element={<Guard path="/admin/questions"><LegacyContentRedirect /></Guard>} path="questions/*" />
         </>}

@@ -32,11 +32,8 @@ describe('menuEntriesFor', () => {
       'Chấm Writing',
       'Chấm Speaking',
       'Việc cần làm',
-      'Cây tri thức',
     ])
     expect(menuEntriesFor(['EXAMINER']).every((entry) => entry.kind === 'link')).toBe(true)
-    const graph = menuEntriesFor(['EXAMINER'])[4]
-    expect(graph.kind === 'link' && graph.item.path).toBe('/examiner/knowledge-graph')
   })
 
   it('shows learners nothing', () => {
