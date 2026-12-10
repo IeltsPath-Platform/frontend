@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '@/components/toast/ToastProvider'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { mockIntersectionObserver } from '@/test/intersection'
 import { GradedReviewPage } from './GradedReviewPage'
@@ -75,7 +76,7 @@ function workspaceServer({ draft = null, essayBody = essay(), claim = () => json
 function Location() { const { pathname } = useLocation(); return <output data-testid="location">{pathname}</output> }
 function show(path = '/examiner/grading/writing', state?: unknown) {
   const [pathname, search] = path.split('?')
-  return render(<MemoryRouter initialEntries={[{ pathname, search: search ? `?${search}` : '', state }]}><Routes>
+  return render(<ToastProvider><MemoryRouter initialEntries={[{ pathname, search: search ? `?${search}` : '', state }]}><Routes>
     <Route path="/examiner/grading/writing" element={<WritingQueuePage />} />
     <Route path="/examiner/grading/writing/:jobId" element={<WritingGradingPage />} />
     <Route path="/examiner/grading/writing/:jobId/review" element={<GradedReviewPage />} />
@@ -83,7 +84,7 @@ function show(path = '/examiner/grading/writing', state?: unknown) {
     <Route path="/examiner" element={<p>Trang chủ giám khảo</p>} />
     <Route path="/examiner/grading/speaking" element={<SpeakingQueuePage />} />
     <Route path="/examiner/grading/speaking/:jobId" element={<SpeakingGradingPage />} />
-  </Routes><Location /></MemoryRouter>)
+  </Routes><Location /></MemoryRouter></ToastProvider>)
 }
 const setup = () => { calls.length = 0; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); setAccessToken('test-access-token'); window.localStorage.clear() }
 const teardown = () => { clearAccessToken(); vi.unstubAllGlobals(); vi.restoreAllMocks() }
@@ -321,11 +322,12 @@ describe('WritingQueuePage', () => {
     expect(screen.getByText(/Không tải được số liệu/)).toBeInTheDocument()
   })
 
-  it('confirms a finished grading when it comes back from the workspace', async () => {
+  it('shows no banner for a grading finished elsewhere: the toast is raised where the grading is completed', async () => {
     queueServer()
     show('/examiner/grading/writing', { completed: true })
 
-    expect(await screen.findByText(/Đã hoàn tất chấm bài/)).toBeInTheDocument()
+    await screen.findByRole('status', { name: 'Số liệu hàng đợi' })
+    expect(screen.queryByText(/Đã hoàn tất chấm bài/)).not.toBeInTheDocument()
   })
 })
 
@@ -920,7 +922,7 @@ describe('WritingGradingPage', () => {
     expect(screen.getByRole('region', { name: 'Chấm điểm' })).toBeInTheDocument()
   })
 
-  it('saves a draft with what is filled in so far and says when', async () => {
+  it('saves a draft with what is filled in so far and says so in a toast', async () => {
     workspaceServer()
     await open()
     band('Task Response / Achievement', '6')
@@ -928,7 +930,7 @@ describe('WritingGradingPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
 
-    expect(await screen.findByText(/Đã lưu nháp lúc/)).toBeInTheDocument()
+    expect(await screen.findByText('Đã lưu nháp.')).toBeInTheDocument()
     const put = calls.find((call) => call.method === 'PUT')!
     expect(put.path).toBe(`/api/assessments/grading-jobs/${jobId}/human-review/draft`)
     expect(put.body).toMatchObject({
@@ -950,7 +952,6 @@ describe('WritingGradingPage', () => {
     expect(screen.getByLabelText('Nhận xét Task Response / Achievement')).toHaveValue('Trả lời đủ ý.')
     expect(screen.getByLabelText('Nhận xét chung')).toHaveValue('Bài khá.')
     expect(screen.getByText(/Lỗi đã ghi nhận \(1\)/)).toBeInTheDocument()
-    expect(screen.getByText(/Đã lưu nháp lúc/)).toBeInTheDocument()
   })
 
   it('asks for confirmation, then sends the contract body and returns to the queue', async () => {
@@ -1138,7 +1139,7 @@ describe('WritingGradingPage: short writing', () => {
     judge('States the overall trend', 'Chưa đạt')
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
 
-    expect(await screen.findByText(/Đã lưu nháp lúc/)).toBeInTheDocument()
+    expect(await screen.findByText('Đã lưu nháp.')).toBeInTheDocument()
     const put = calls.find((call) => call.method === 'PUT')!
     expect(put.body).toEqual({
       checklist: [{ code: 'OV_TREND', judgment: 'FAIL' }, { code: 'DATA_FIG', judgment: null }],

@@ -122,11 +122,12 @@ const RETRY_MS = 4000
  * handed in by itself (the teacher's grade then counts toward mastery as the AI's does). A request that was cancelled gives the
  * Premium credit back and lets the learner record again.
  */
-function ExaminerAnswer({ submission, finished, onFinish, onRetry, done }: {
+function ExaminerAnswer({ submission, finished, onFinish, onRetry, onReload, done }: {
   submission: SpeakingSubmission
   finished: boolean
   onFinish: () => Promise<void>
   onRetry: () => void
+  onReload: () => void
   done?: ReactNode
 }) {
   const [review, setReview] = useState<HumanReview | null>(null)
@@ -153,7 +154,7 @@ function ExaminerAnswer({ submission, finished, onFinish, onRetry, done }: {
   return (
     <div className="lp-rec__result">
       <div className="sres-page sres-page--teacher sres-embedded"><div className="sres-main">
-        <SpeakingExaminerResult onReview={onReview} submission={submission} />
+        <SpeakingExaminerResult onReview={onReview} submission={submission} onReload={onReload} />
       </div></div>
       {review?.status === 'CANCELLED' ? (
         <Button className="lp-btn lp-btn--accent" onClick={onRetry} type="button">Ghi âm lại</Button>
@@ -196,7 +197,7 @@ function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, d
   }, [graded, finished, tries, onFinish])
 
   if (status === 'AWAITING_EXAMINER' && submission && !submission.examinerFallbackAvailable) {
-    return <ExaminerAnswer done={done} finished={finished} onFinish={onFinish} onRetry={onRetry} submission={submission} />
+    return <ExaminerAnswer done={done} finished={finished} onFinish={onFinish} onRetry={onRetry} onReload={retry} submission={submission} />
   }
 
   if (graded) {

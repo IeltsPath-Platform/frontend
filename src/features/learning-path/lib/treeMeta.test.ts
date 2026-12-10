@@ -74,7 +74,7 @@ describe('a Writing point with no data', () => {
   it('asks for a piece of writing instead of a percent', () => {
     expect(hasNoWritingData(noData)).toBe(true)
     expect(pointTierMeta(noData).label).toBe(WRITING_NO_DATA_LABEL)
-    expect(WRITING_NO_DATA_LABEL).toBe('Chưa có dữ liệu – hãy viết bài')
+    expect(WRITING_NO_DATA_LABEL).toBe('Chưa có dữ liệu – hãy luyện tập')
     expect(pointMasteryPercent(noData)).toBeNull()
   })
 

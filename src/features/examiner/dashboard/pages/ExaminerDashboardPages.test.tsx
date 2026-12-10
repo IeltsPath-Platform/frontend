@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '@/components/toast/ToastProvider'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { ExaminerDashboardPage } from './ExaminerDashboardPage'
 import { ExaminerProfilePage } from './ExaminerProfilePage'
@@ -45,10 +46,10 @@ function server({ summaryBody = summary(), profileBody = profile(), queued = [jo
 }
 
 function show(path: string) {
-  return render(<MemoryRouter initialEntries={[path]}><Routes>
+  return render(<ToastProvider><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/examiner" element={<ExaminerDashboardPage />} />
     <Route path="/examiner/profile" element={<ExaminerProfilePage />} />
-  </Routes></MemoryRouter>)
+  </Routes></MemoryRouter></ToastProvider>)
 }
 
 beforeEach(() => { calls.length = 0; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); setAccessToken('test-access-token') })

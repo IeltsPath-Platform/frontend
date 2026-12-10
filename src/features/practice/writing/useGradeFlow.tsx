@@ -6,6 +6,7 @@ import { KeyActivationDialog } from '@/features/home/components/KeyActivationDia
 import { POINT_PRODUCTS } from '@/features/home/pricingData'
 import { getPendingExaminerSubmission } from './examinerApi'
 import { ExaminerPickDialog } from './ExaminerPickDialog'
+import { GradeFailedDialog } from './GradeFailedDialog'
 import { GradeMethodDialog } from './GradeMethodDialog'
 import { GradeConfirmDialog, GradingTermsDialog, NotEnoughPointsDialog } from './WritingParts'
 import { gradeOptions } from './gradeOptions'
@@ -100,7 +101,16 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
           onClose={() => { examiner.clearError(); setPopup(null) }}
         />
       )}
-      {popup === 'confirm' && terms && (
+      {grading.failedId && (
+        <GradeFailedDialog
+          submissionId={grading.failedId}
+          retrying={grading.grading}
+          onRetry={() => void grading.grade()}
+          onSent={grading.finishSentToExaminer}
+          onClose={() => { grading.closeFailed(); setPopup(null) }}
+        />
+      )}
+      {popup === 'confirm' && terms && !grading.failedId && (
         <GradeConfirmDialog
           busy={grading.grading}
           error={grading.error || (canGrade ? '' : `Cần ít nhất ${terms.minWords} từ để AI chấm bài.`)}

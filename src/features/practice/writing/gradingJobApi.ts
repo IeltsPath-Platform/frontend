@@ -13,10 +13,12 @@ export const myGradingJobSchema = z.object({
   source: z.string().nullish(),
   state: jobStateSchema,
   examinerId: z.guid().nullish(),
+  systemSent: z.boolean().optional(),
+  claimedAt: z.string().nullish(),
   requestedAt: z.string().nullish(),
   deadline: z.string().nullish(),
   canChoose: z.boolean(),
-  /** True for a late job whose examiner can no longer be changed: the learner may cancel it and take the credit back. */
+  /** True for an open fallback pool review, or a late chosen review whose examiner can no longer be changed. */
   canCancel: z.boolean().default(false),
   /** How many more times the learner may replace the examiner; starts at 2. */
   changesLeft: z.number().int().nonnegative(),
@@ -63,8 +65,8 @@ export async function changeExaminer(jobId: string, examinerId: string) {
 }
 
 /**
- * Gives up a late request whose examiner can no longer be changed. The Premium credit goes back to the learner, who can send
- * the essay again. Repeating it after a failure finishes what was left.
+ * Gives up an eligible request. Learning refunds points for a fallback send, or a credit for a late chosen review.
+ * Repeating it after a failure finishes what was left.
  */
 export function cancelRequest(reviewSubmissionId: string) {
   return apiRequest<unknown>(`/api/learning/examiner-reviews/${z.guid().parse(reviewSubmissionId)}/cancel`, { auth: true, method: 'POST' })

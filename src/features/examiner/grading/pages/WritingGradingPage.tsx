@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, Circle } from 'lucide-react'
 import { z } from 'zod'
+import { useToast } from '@/components/toast/toastContext'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { AdminError, AdminLoading } from '@/features/admin/components/AdminState'
 import type { ErrorType } from '@/features/admin/error-types/types'
 import { sourceLabel, taskLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
 import { CRITERIA, type CriterionKey } from '@/features/admin/examiner-review/types'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminError } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingEssay, saveGradingDraft } from '../api/examinerGradingApi'
@@ -76,10 +78,11 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
   const [comments, setComments] = useState<Comments>(initial.comments)
   const [feedback, setFeedback] = useState(initial.feedback)
   const [annotations, setAnnotations] = useState<Annotation[]>(initial.annotations)
-  const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null)
   const [busy, setBusy] = useState<'save' | 'complete' | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const [, setError] = useAdminError()
+  const { toast } = useToast()
   const navigate = useNavigate()
 
   // The overall band is worked out from the four criteria, never chosen: a saved draft keeps the criteria, not a band of its own.
@@ -102,7 +105,7 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
     setError(null)
     try {
       await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations, errorCodes: usedCodes(annotations), ...taskPayload })
-      setSavedAt(new Date().toISOString())
+      toast({ title: 'Thành công', description: 'Đã lưu nháp.', tone: 'success' })
     } catch (reason) {
       setError(adminErrorMessage(reason))
     } finally {
@@ -115,15 +118,17 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
     if (!pointForm.validate()) { setConfirming(false); return }
     const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: usedCodes(annotations), feedback, annotations, ...taskPayload })
     if (!body.success) {
-      setError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
+      setValidationError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
       setConfirming(false)
       return
     }
     setBusy('complete')
+    setValidationError(null)
     setError(null)
     try {
       await completeGrading(jobId, body.data)
-      navigate(QUEUE, { state: { completed: true } })
+      toast({ title: 'Thành công', description: 'Đã hoàn tất chấm bài. Bài vừa chấm nằm ở tab "Đã chấm".', tone: 'success' })
+      navigate(QUEUE)
     } catch (reason) {
       setError(adminErrorMessage(reason))
       setConfirming(false)
@@ -198,17 +203,16 @@ function GradingForm({ jobId, essay, draft, errorTypes }: { jobId: string; essay
       <GradingActionBar
         busy={busy}
         confirming={confirming}
-        error={error}
         onAskConfirm={() => { if (pointForm.validate()) setConfirming(true) }}
         onBack={() => setConfirming(false)}
         onConfirm={() => void complete()}
         onSave={() => void saveDraft()}
-        ready={check.ready}
-        savedAt={savedAt} />
+        ready={check.ready} />
+      {validationError && <p className="adm-field__error" role="alert">{validationError}</p>}
     </>
   )
 
-  return <SplitPane left={essayPane} right={<div aria-label="Chấm điểm" className="eg-scoring" role="region">{scoringPane}</div>} storageKey="examiner-grading-split" />
+  return <SplitPane left={essayPane} right={<div aria-label="Chấm điểm" className="eg-scoring" role="region" onChangeCapture={() => setValidationError(null)}>{scoringPane}</div>} storageKey="examiner-grading-split" />
 }
 
 function GradingWorkspace({ jobId }: { jobId: string }) {

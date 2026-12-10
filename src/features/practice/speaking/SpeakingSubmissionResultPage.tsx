@@ -12,6 +12,7 @@ import { PronunciationBreakdown } from './PronunciationBreakdown'
 import { commentBlocks, splitComment, type CommentBlock } from './speakingCommentBlocks'
 import { parseWeakness, type WeaknessToken } from './speakingWeakness'
 import { SpeakingExaminerResult } from './SpeakingExaminerResult'
+import { Button } from '@/components/ui/button'
 import { SpeakingWaitingPanel } from './SpeakingWaitingPanel'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { useSpeakingSubmissionResult } from './useSpeakingSubmissionResult'
@@ -331,6 +332,9 @@ export function SpeakingResultScreen({ submissionId, justSent = false, onRetryAn
   const status = submission?.status
   const view = status === 'GRADED' && submission?.result ? parseSpeakingResult(submission.result) : null
   const working = status !== undefined && WORKING.has(status)
+  const retryAnswer = onRetryAnswer ?? (() => {
+    if (submission) navigate(`/practice/speaking/review/${submission.packageVersionId}?parts=${[...new Set(submission.recordings.map((recording) => recording.sectionId))].join(',')}`)
+  })
 
   // The answer of a teacher has its own, wider page with a soft background; the AI result keeps the flat one.
   const teacher = status === 'AWAITING_EXAMINER'
@@ -350,8 +354,10 @@ export function SpeakingResultScreen({ submissionId, justSent = false, onRetryAn
       {status === 'NEEDS_EXAMINER' && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Hệ thống chấm đang lỗi">
         <p>Hệ thống chấm đang lỗi, vui lòng thử lại sau. Bạn không bị trừ point.</p></Notice>}
       {submission?.examinerFallbackAvailable && <ExaminerFallbackActions submissionId={submissionId} skill="SPEAKING" onSent={retry}
-        onRetry={onRetryAnswer ?? (() => navigate(`/practice/speaking/review/${submission.packageVersionId}?parts=${[...new Set(submission.recordings.map((recording) => recording.sectionId))].join(',')}`))} />}
-      {submission && status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable && <SpeakingExaminerResult submission={submission} />}
+        onRetry={retryAnswer} />}
+      {status === 'NEEDS_EXAMINER' && submission && !submission.recordings.some((recording) => recording.uploaded)
+        && <Button type="button" variant="outline" onClick={retryAnswer}>Ghi âm lại</Button>}
+      {submission && status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable && <SpeakingExaminerResult submission={submission} onReload={retry} />}
       {status === 'ABANDONED' && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Bài nộp đã dừng">
         <p>Bài này chưa được gửi đủ bản ghi nên đã dừng. Bạn có thể ghi âm và gửi lại.</p></Notice>}
       {error && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Có lỗi xảy ra"><p>{error}</p>

@@ -244,7 +244,7 @@ export function WritingResultPage() {
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
   const submission = resource.data
   if (!submission) return null
-  if (submission.status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable) return <ExaminerResult submission={submission} submissionId={submissionId} />
+  if (submission.status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable) return <ExaminerResult submission={submission} submissionId={submissionId} onReload={reload} />
   if (stillGrading(submission)) {
     return (
       <main className="reading-practice-page">

@@ -161,7 +161,7 @@
 .we-page .we-title { margin: 0; font-size: 1.6rem; }
 .we-page .we-pane__head { background: #ffffff; }
 
-.we-pending-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 2rem; align-items: start; }
+.we-pending-layout { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 2rem; align-items: start; }
 .we-essay-block { display: grid; gap: 0.75rem; min-width: 0; }
 .we-essay-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 .we-essay-head h2 { margin: 0; font-size: 1.05rem; }
@@ -178,18 +178,33 @@
 .we-status__title { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-weight: 700; color: #475569; }
 .we-status__text { margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--wr-muted); }
 
+/* The way an essay goes from sent to graded: a vertical flow, one card per step, the current one lit. */
+.we-flow { gap: 1rem; }
+.we-flow__head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.we-flow__head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a; }
+.we-flow__badge { padding: 0.2rem 0.7rem; border: 1px solid #fcd34d; border-radius: 999px; background: #fffbeb; color: #b45309; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.we-flow__badge.is-overdue { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+
 .we-steps { display: grid; margin: 0; padding: 0; list-style: none; }
-.we-step { position: relative; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.75rem; padding-bottom: 1.2rem; }
+.we-step { position: relative; display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: 0.9rem; padding-bottom: 1.1rem; }
 .we-step:last-child { padding-bottom: 0; }
-.we-step:not(:last-child)::before { content: ""; position: absolute; left: 0.8rem; top: 1.75rem; bottom: 0.2rem; width: 2px; margin-left: -1px; background: #d9dee5; }
-.we-step.is-done:not(:last-child)::before { background: var(--wr-accent); }
-.we-step__dot { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid #cbd5e1; border-radius: 50%; background: #ffffff; color: #94a3b8; }
-.we-step.is-done .we-step__dot { border-color: var(--wr-accent); background: var(--wr-accent); color: #ffffff; }
+.we-step:not(:last-child)::before { content: ""; position: absolute; left: 1.4rem; top: 2.9rem; bottom: -0.05rem; width: 0; margin-left: -1px; border-left: 2px dashed #cbd5e1; }
+.we-step.is-done:not(:last-child)::before { border-left: 2px solid var(--wr-accent); }
+.we-step__dot { position: relative; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 2px solid #cbd5e1; border-radius: 50%; background: #ffffff; color: #94a3b8; }
+.we-step.is-done .we-step__dot { border-color: var(--wr-accent); background: var(--wr-accent); color: #ffffff; box-shadow: 0 4px 10px color-mix(in srgb, var(--wr-accent) 28%, transparent); }
 .we-step.is-current .we-step__dot { border-color: #f59e0b; background: #fffbeb; color: #b45309; }
-.we-step strong { display: block; font-size: 0.95rem; line-height: 1.6rem; }
-.we-step small { display: block; font-size: 0.82rem; color: var(--wr-muted); font-variant-numeric: tabular-nums; }
+.we-step__body { display: grid; gap: 0.15rem; align-content: center; min-width: 0; padding: 0.55rem 0.9rem; border: 1px solid transparent; border-radius: 12px; }
+.we-step.is-done .we-step__body { border-color: #e2e8f0; background: #ffffff; }
+.we-step.is-current .we-step__body { border-color: #fcd34d; background: #fffbeb; box-shadow: 0 2px 8px rgb(245 158 11 / 14%); }
+.we-step strong { display: block; font-size: 1rem; line-height: 1.4; color: #0f172a; }
+.we-step small { display: block; font-size: 0.84rem; line-height: 1.4; color: var(--wr-muted); font-variant-numeric: tabular-nums; }
 .we-step.is-next strong { color: var(--wr-muted); font-weight: 600; }
-.we-step.is-current small { color: #b45309; }
+.we-step.is-current small { color: #b45309; font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .we-step.is-current .we-step__dot::after { content: ""; position: absolute; inset: -5px; border: 2px solid #f59e0b; border-radius: 50%; opacity: 0; animation: we-step-pulse 2s ease-out infinite; }
+  @keyframes we-step-pulse { 0% { transform: scale(0.9); opacity: 0.55; } 80%, 100% { transform: scale(1.18); opacity: 0; } }
+}
 
 @media (max-width: 860px) {
   .we-pending-layout { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }

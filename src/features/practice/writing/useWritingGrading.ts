@@ -40,6 +40,8 @@ export function useWritingGrading({ task, mode, draftKey, essay, seconds, retryP
   const [grading, setGrading] = useState(false)
   const [error, setError] = useState('')
   const [premiumRequired, setPremiumRequired] = useState(false)
+  /** The saved essay the AI could not grade and a teacher may take; null while there is none. */
+  const [failedId, setFailedId] = useState<string | null>(null)
   // One id per essay text: a resend of the same essay continues the same grading instead of paying twice.
   const request = useRef<{ essay: string; id: string } | null>(null)
 
@@ -75,11 +77,13 @@ export function useWritingGrading({ task, mode, draftKey, essay, seconds, retryP
     } catch (cause) {
       const saved = await writingFallbackAfterFailure(toApiError(cause))
       if (saved) {
+        // The learner stays on the editor: the essay is kept and a popup offers the AI again or a teacher.
         storeResultContext(saved, { seconds, timeLimitSeconds: task.timeLimitSeconds, title: task.title, mode, retryPath })
-        void navigate(`/practice/writing/submissions/${saved}/result`, { replace: true })
+        setFailedId(saved)
         setGrading(false)
         return
       }
+      setFailedId(null)
       if (cause instanceof HttpError && (cause.status === 402 || cause.code === 'INSUFFICIENT_POINTS')) onPointsShort()
       else if (isPremiumRequired(cause)) setPremiumRequired(true)
       else if (isEntitlementUnavailable(cause)) toast({ title: cause.message, tone: 'error' })
@@ -88,6 +92,14 @@ export function useWritingGrading({ task, mode, draftKey, essay, seconds, retryP
     }
   }
 
-  return { terms, termsLoading, reloadTerms, grading, error, premiumRequired,
-    closePremiumRequired: () => setPremiumRequired(false), clearError: () => setError(''), grade }
+  /** A teacher has the essay: the draft is no longer needed and the result page shows the wait. */
+  function finishSentToExaminer() {
+    if (!failedId) return
+    clearDraft(draftKey)
+    void navigate(`/practice/writing/submissions/${failedId}/result`, { replace: true })
+  }
+
+  return { terms, termsLoading, reloadTerms, grading, error, premiumRequired, failedId,
+    closePremiumRequired: () => setPremiumRequired(false), clearError: () => setError(''),
+    closeFailed: () => setFailedId(null), finishSentToExaminer, grade }
 }

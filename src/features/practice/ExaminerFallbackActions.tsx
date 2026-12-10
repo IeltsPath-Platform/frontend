@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/toast/toastContext'
-import { apiRequest } from '@/lib/httpClient'
+import { sendExaminerFallback } from './examinerFallbackApi'
 
 export function ExaminerFallbackActions({ submissionId, skill, inPractice = false, onSent, onRetry }: {
   submissionId: string
@@ -21,11 +21,8 @@ export function ExaminerFallbackActions({ submissionId, skill, inPractice = fals
     inFlight.current = true
     setBusy(true)
     try {
-      const path = skill === 'WRITING' ? 'writing-submissions' : 'speaking-practice/submissions'
-      const result = await apiRequest<{ remainingToday: number }>(`/api/learning/${path}/${encodeURIComponent(submissionId)}/examiner-fallback`, {
-        method: 'POST', auth: true, ...(skill === 'SPEAKING' ? { body: { consent: true } } : {}),
-      })
-      toast({ title: `Đã gửi giáo viên. Hôm nay còn ${result.remainingToday} lượt miễn phí.`, tone: 'success' })
+      const remainingToday = await sendExaminerFallback(submissionId, skill)
+      toast({ title: `Đã gửi giáo viên. Hôm nay bạn còn ${remainingToday} lượt gửi.`, tone: 'success' })
       setOpen(false)
       onSent()
     } catch (cause) {
@@ -42,8 +39,8 @@ export function ExaminerFallbackActions({ submissionId, skill, inPractice = fals
       <DialogContent>
         <DialogTitle>Gửi bài này cho giáo viên?</DialogTitle>
         <DialogDescription>{inPractice
-          ? 'Bạn sẽ không nhờ AI chấm lại được và chỉ nộp được bộ luyện khi giáo viên chấm xong. Việc chấm có thể mất vài ngày.'
-          : 'Việc chấm có thể mất vài ngày.'}</DialogDescription>
+          ? 'Trong lúc chờ giáo viên, bạn chưa thể nhờ AI chấm lại và chỉ nộp được bộ luyện khi giáo viên chấm xong. Việc chấm có thể mất vài ngày. Bạn mất số điểm bằng một lần AI chấm (Premium không mất điểm).'
+          : 'Việc chấm có thể mất vài ngày. Bạn mất số điểm bằng một lần AI chấm (Premium không mất điểm).'}</DialogDescription>
         {skill === 'SPEAKING' && <label className="flex items-start gap-2">
           <input type="checkbox" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} />
           <span>Tôi đồng ý để giáo viên nghe bản ghi giọng nói của mình để chấm bài.</span>
