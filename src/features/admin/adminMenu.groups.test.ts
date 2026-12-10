@@ -10,7 +10,7 @@ describe('menuEntriesFor', () => {
   it('folds the content author screens under a few icons, in the order the screens first appear', () => {
     expect(summary(['CONTENT_AUTHOR'])).toEqual([
       'Tổng quan nội dung',
-      { group: 'Chương trình học', items: ['Khóa học & chủ đề', 'Cây tri thức', 'Nhập khóa học từ Excel'] },
+      { group: 'Chương trình học', items: ['Khóa học & chủ đề', 'Cây tri thức'] },
       { group: 'Câu hỏi & đề', items: ['Ngân hàng câu hỏi', 'Đề & gói câu hỏi', 'Thư viện luyện đề', 'Đề đầu vào', 'Đề thi thử', 'Duyệt câu hỏi AI'] },
       { group: 'Chất lượng chấm', items: ['Rubric chấm Writing', 'Mã lỗi'] },
       'Thiết lập tham số',

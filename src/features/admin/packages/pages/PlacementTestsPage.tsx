@@ -56,7 +56,7 @@ export function PlacementTestsPage() {
       ) : null}
       {catalog.tests.status === 'success' && catalog.rows.length === 0 ? <AdminEmpty title="Chưa có đề đầu vào nào">Bấm “Tạo đề đầu vào” để bắt đầu.</AdminEmpty> : null}
       {catalog.rows.length > 0 ? (
-        <PackageTestTable kind="placement" rows={visible} stats={catalog.stats} sourceNames={new Map()} busy={catalog.busy} actions={{
+        <PackageTestTable kind="placement" rows={visible} sourceNames={new Map()} busy={catalog.busy} actions={{
           onOpen: (pkg) => navigate(`/content-author/packages/${pkg.id}`),
           onEdit: setEditing,
           onToggleVisibility: (pkg) => void catalog.toggleVisibility(pkg),
