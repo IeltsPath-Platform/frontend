@@ -551,7 +551,7 @@ describe('KnowledgeTreePage chart', () => {
     expect(point).not.toHaveTextContent('0%')
     fireEvent.click(point)
 
-    expect(within(panel()).getByText('Chưa có dữ liệu – hãy viết bài')).toBeInTheDocument()
+    expect(within(panel()).getByText('Chưa có dữ liệu – hãy luyện tập')).toBeInTheDocument()
     expect(within(panel()).queryByRole('meter')).not.toBeInTheDocument()
     expect(within(panel()).queryByText(/Mức nắm/)).not.toBeInTheDocument()
   })
@@ -565,7 +565,7 @@ describe('KnowledgeTreePage chart', () => {
     fireEvent.click(box(await chart(), /Nắm ý chính/))
 
     expect(within(panel()).getByText('Chưa đủ dữ liệu')).toBeInTheDocument()
-    expect(within(panel()).queryByText('Chưa có dữ liệu – hãy viết bài')).not.toBeInTheDocument()
+    expect(within(panel()).queryByText('Chưa có dữ liệu – hãy luyện tập')).not.toBeInTheDocument()
   })
 
   it('lists the error traps a point has, with their mastery, under that point only', async () => {

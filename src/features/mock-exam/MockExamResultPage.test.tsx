@@ -102,7 +102,7 @@ describe('MockExamResultPage', () => {
 
   it('tells a partly graded exam apart: no overall band, the missing skill marked, a refund note', async () => {
     api.getMockResult.mockResolvedValue(result({
-      overallBand: null, partial: true,
+      overallBand: null, partial: true, refundable: true,
       skills: [{ skill: 'LISTENING', band: 7 }, { skill: 'READING', band: 6.5 }, { skill: 'WRITING', band: 6 }],
     }))
     renderPage()
@@ -120,6 +120,39 @@ describe('MockExamResultPage', () => {
     await act(async () => { screen.getByRole('button', { name: 'Kiểm tra lại' }).click() })
 
     expect(await screen.findByRole('heading', { name: 'Kết quả thi thử IELTS' })).toBeInTheDocument()
+  })
+
+  it('keeps the refund notice for an older server during the frontend-first rollout', async () => {
+    api.getMockResult.mockResolvedValue(result({
+      overallBand: null, partial: true,
+      skills: [{ skill: 'LISTENING', band: 7 }, { skill: 'READING', band: 6.5 }, { skill: 'WRITING', band: 6 }],
+    }))
+    renderPage()
+    expect(await screen.findByText(/điểm sẽ được hoàn lại/)).toBeInTheDocument()
+  })
+
+  it('keeps a recoverable exam paid and shows the writing report while waiting for an examiner', async () => {
+    api.getMockResult.mockResolvedValue(result({
+      overallBand: null, partial: true, refundable: false, pendingExaminerSkills: ['WRITING'],
+      skills: [{ skill: 'LISTENING', band: 7 }, { skill: 'READING', band: 6.5 }, { skill: 'SPEAKING', band: 6 }],
+      sections: [{ skill: 'WRITING', title: 'Writing', essays: [{ attemptItemId: 'w1', task: 'TASK_1' }] }],
+    }))
+    renderPage()
+    expect(await screen.findByText(/Phần Writing đang chờ giáo viên chấm/)).toBeInTheDocument()
+    expect(screen.getByText(/Điểm đã trả không được hoàn/)).toBeInTheDocument()
+    expect(screen.queryByText(/điểm sẽ được hoàn lại/)).not.toBeInTheDocument()
+    expect(screen.getByText('WRITING report')).toBeInTheDocument()
+  })
+
+  it('explains the refund for a lost recording even when writing is waiting for an examiner', async () => {
+    api.getMockResult.mockResolvedValue(result({
+      overallBand: null, partial: true, refundable: true, pendingExaminerSkills: ['WRITING'],
+      skills: [{ skill: 'LISTENING', band: 7 }, { skill: 'READING', band: 6.5 }],
+    }))
+    renderPage()
+    expect(await screen.findByText(/Phần Writing đang chờ giáo viên chấm/)).toBeInTheDocument()
+    expect(screen.getByText(/điểm sẽ được hoàn lại/)).toBeInTheDocument()
+    expect(screen.queryByText(/Điểm đã trả không được hoàn/)).not.toBeInTheDocument()
   })
 
   it('sends a learner whose exam is still running back to it', async () => {

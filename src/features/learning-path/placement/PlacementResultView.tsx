@@ -174,7 +174,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
         {options?.retakesLeft === 0 && options.nextRetakeAt ? <p role="status">Mở lượt tiếp theo: {new Date(options.nextRetakeAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</p> : null}
       </section>}
 
-      {result.partial ? <p className="pl-report__partial" role="status">Một phần bài thi chưa thể chấm tự động. Kết quả chỉ tính các kỹ năng đã có band; kỹ năng chưa chấm không bị tính là 0.</p> : null}
+      {result.pendingExaminerSkills?.length ? <p className="pl-report__partial" role="status">Phần {result.pendingExaminerSkills.map((skill) => SKILL_META[skill].label).join(', ')} đang chờ giáo viên chấm. Band và khóa gợi ý sẽ cập nhật khi chấm xong.</p>
+        : result.partial ? <p className="pl-report__partial" role="status">Một phần bài thi chưa thể chấm tự động. Kết quả chỉ tính các kỹ năng đã có band; kỹ năng chưa chấm không bị tính là 0.</p> : null}
       {!past && result.reachedCeiling && result.pool && result.pool !== 'BAND_5_9' ? (
         <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề cao hơn">
           <div><h2>Bạn đạt mức tối đa của kho {placementPoolLabel(result.pool)}</h2><p>Thử kho cao hơn để kết quả phản ánh đầy đủ hơn trình độ của bạn.</p></div>
@@ -223,7 +224,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
             {SKILL_ORDER.map((skill) => {
               // One block per skill however many parts the test split it into; its band comes from the skill list.
               const sections = result.sections.filter((section) => section.skill === skill)
-              if (!bySkill.has(skill)) return <NotGradedReport key={skill} skill={skill} />
+              const pendingExaminer = result.pendingExaminerSkills?.includes(skill) ?? false
+              if (!bySkill.has(skill) && !(skill === 'WRITING' && sections.some((section) => section.essays.length))) return <NotGradedReport key={skill} pendingExaminer={pendingExaminer} skill={skill} />
               const band = bySkill.get(skill)?.band ?? null
               if (skill === 'READING' || skill === 'LISTENING') {
                 const parts = sections.map((section, index) => ({
@@ -234,10 +236,9 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
               }
               if (skill === 'WRITING') {
                 const tasks = sections.flatMap((section) => section.essays).map((essay, index) => {
-                  // Only the grade the report's band came from: a late one from Learning, after Assessment graded
-                  // the essay itself, would show other bands.
-                  const graded = grades?.writing?.find((candidate) => candidate.submission.task === essay.task
-                    && essay.band !== null && candidate.submission.overallBand === essay.band)
+                  const showAutomaticDetail = !pendingExaminer && essay.gradedBy !== 'EXAMINER' && essay.gradedBy !== null
+                  const graded = showAutomaticDetail ? grades?.writing?.find((candidate) => candidate.submission.task === essay.task
+                    && essay.band !== null && candidate.submission.overallBand === essay.band) : undefined
                   return {
                     title: essay.task === 'TASK_1' ? 'Task 1' : essay.task === 'TASK_2' ? 'Task 2' : `Task ${index + 1}`,
                     essay,
@@ -246,10 +247,12 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
                     gradedAt: result.completedAt,
                   }
                 })
-                return <WritingReport band={band} key={skill} partial={result.partial} tasks={tasks} />
+                return <WritingReport band={band} key={skill} partial={result.partial} pendingExaminer={pendingExaminer} tasks={tasks} />
               }
-              const detail = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
-              return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} reportAttemptId={detail ? attemptId : undefined} />
+              const automatic = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
+              const detail = !pendingExaminer && result.speakingFeedback?.gradedBy !== 'EXAMINER'
+                && result.speakingFeedback?.gradedBy !== null ? automatic : null
+              return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} pendingExaminer={pendingExaminer} reportAttemptId={detail ? attemptId : undefined} />
             })}
           </div>
         )}

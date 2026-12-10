@@ -1,3 +1,5 @@
+import { ExaminerFallbackActions } from '@/features/practice/ExaminerFallbackActions'
+import { writingFallbackAfterFailure } from '@/features/practice/examinerFallbackApi'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, CheckCircle2, CircleAlert, Hourglass, Loader2, PencilLine, RotateCcw } from 'lucide-react'
@@ -132,6 +134,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
     return texts && texts.length === sections.length ? texts : null
   }
   const [paragraphs, setParagraphs] = useState<string[]>(() => savedParts() ?? sections.map(() => ''))
+  const [fallbackId, setFallbackId] = useState<string | null>(block.latest?.examinerFallbackAvailable ? block.latest.id : null)
   const [outage, setOutage] = useState(false)
   const [grade, setGrade] = useState<EssayGrade | null>(null)
   const [lastText, setLastText] = useState('')
@@ -160,7 +163,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
 
   const waiting = unpaid ?? (readingBack && stored.error instanceof UnpaidEssayError ? stored.error : null)
   const shownGrade = waiting ? null : grade ?? (restored?.status === 'GRADED' ? restored : null)
-  const awaiting = sentId !== null || (shownGrade === null && block.latest?.status === 'AWAITING_EXAMINER')
+  const awaiting = sentId !== null || (shownGrade === null && block.latest?.status === 'AWAITING_EXAMINER' && !block.latest.examinerFallbackAvailable)
   const awaitingId = sentId ?? block.latest?.id ?? null
   const state: WritingBlockState = submitting ? 'GRADING' : shownGrade ? 'GRADED' : awaiting ? 'AWAITING_EXAMINER' : writingBlockState(block.latest)
   const learnerText = shownGrade?.essayText || lastText || restored?.essayText || ''
@@ -204,6 +207,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
     inFlight.current = true
     setDialog(null)
     setSubmitting(true)
+    setFallbackId(null)
     setError(null)
     setOutage(false)
     const target = revising ? reviseFrom : null
@@ -231,6 +235,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
       } else {
         const apiError = toApiError(reason)
         reportApiError(apiError)
+        setFallbackId(await writingFallbackAfterFailure(apiError))
         if (isOutage(apiError)) setOutage(true)
         else setError(writingMessage(apiError))
       }
@@ -443,10 +448,10 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
             <p className={`lp-essay__count${wordHint ? ' is-short' : ''}`} aria-live="polite">{`Số từ: ${words}`}</p>
             {wordHint ? <p className="lp-essay__count is-short" role="status">{wordHint}</p> : null}
             {revising ? <Button className="lp-btn" disabled={submitting} onClick={cancelRevision} type="button">Hủy sửa</Button> : null}
-            <Button className="lp-btn lp-btn--accent" disabled={!canSend || submitting} onClick={openSubmit} type="button">
+            {!fallbackId && <Button className="lp-btn lp-btn--accent" disabled={!canSend || submitting} onClick={openSubmit} type="button">
               {submitting ? <Loader2 aria-hidden="true" className="lp-spin" size={16} /> : null}
               {revising ? 'Nộp bản sửa' : 'Nộp bài'}
-            </Button>
+            </Button>}
           </footer>
         </div>
       ) : null}
@@ -464,6 +469,9 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
       ) : null}
       {shownGrade && !revising && revisionsLeft === 0 ? <p className="lp-essay__count">Bạn đã dùng hết lượt sửa của bài này.</p> : null}
 
+      {fallbackId && !awaiting && <ExaminerFallbackActions submissionId={fallbackId} skill="WRITING"
+        onRetry={openSubmit}
+        onSent={() => { setSentId(fallbackId); setFallbackId(null); onChanged() }} />}
       {outage && showEditor ? (
         <div className="lp-short__unpaid" role="alert">
           <CircleAlert aria-hidden="true" size={20} />
@@ -471,9 +479,9 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
             <strong>Hệ thống đang gián đoạn</strong>
             <p>Bài viết của bạn đã được lưu trên máy này.</p>
           </div>
-          <div className="lp-short__unpaid-actions">
+          {!fallbackId && <div className="lp-short__unpaid-actions">
             <Button className="lp-btn lp-btn--accent" disabled={!canSend || submitting} onClick={openSubmit} type="button">Thử lại</Button>
-          </div>
+          </div>}
         </div>
       ) : null}
 

@@ -17,6 +17,7 @@ export const submissionHistoryItemSchema = z.object({
   promptPreview: z.string().nullish(),
   band: z.number().nullish(),
   percent: z.number().nullish(),
+  awaitingExaminer: z.boolean().optional(),
   correctCount: z.number().int().nullish(),
   totalCount: z.number().int().nullish(),
   passed: z.boolean().nullish(),

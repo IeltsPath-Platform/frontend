@@ -1,4 +1,4 @@
-export type TopicStatus = 'PASSED' | 'IN_PROGRESS' | 'LOCKED'
+export type TopicStatus = 'PASSED' | 'COMPLETED' | 'IN_PROGRESS' | 'LOCKED'
 export type LessonStatus = 'LOCKED' | 'AVAILABLE' | 'COMPLETED'
 export type TestStatus = 'LOCKED' | 'AVAILABLE' | 'PASSED' | 'NONE'
 export type PracticeStatus = 'LOCKED' | 'REQUIRED' | 'PASSED'
@@ -254,6 +254,7 @@ export interface EssayChecklistItem {
 
 /** The newest submission the server holds for an essay block; its band and verdict show only once it is GRADED. */
 export interface EssayLatestSubmission {
+  examinerFallbackAvailable?: boolean
   id: string
   status: string
   overallBand: number | null
@@ -534,7 +535,7 @@ export interface PracticeEssay {
   maxWords?: number | null
   /** What a short answer is checked for; empty for a whole essay. */
   checklist?: EssayChecklistItem[]
-  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null } | null
+  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 /**
@@ -547,7 +548,7 @@ export interface PracticeRecorded {
   prompt: string
   durationSeconds: number | null
   passBand: number | null
-  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null } | null
+  latest: { id: string; status: string; overallBand: number | null; passed: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 export interface PracticeAttemptView {
@@ -991,7 +992,8 @@ export interface PracticeTestMilestone {
   /** 1-based position of the chặng after which the test opens, in the course's chặng order. */
   afterTopicSequence: number
   status: 'LOCKED' | 'AVAILABLE' | 'DONE'
-  /** Percent of the first result, or null before the test is done. */
+  awaitingExaminer?: boolean
+  /** Percent of the first result, or null before all grading is done. */
   percent: number | null
 }
 
@@ -1034,6 +1036,9 @@ export type PlacementSkill = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING'
 
 /** A graded placement: the overall band, the skill bands averaged into it and the report detail per section. */
 export interface PlacementResult {
+  pendingExaminerSkills?: PlacementSkill[]
+  /** Only mock exams return whether the fee and the 24-hour slot are refunded. */
+  refundable?: boolean
   attemptId: string
   overallBand: number | null
   completedAt: string | null
@@ -1047,6 +1052,7 @@ export interface PlacementResult {
   sections: PlacementReportSection[]
   /** Feedback from the placement Speaking grader; absent when the recording was not graded. */
   speakingFeedback?: {
+    gradedBy?: 'AI' | 'EXAMINER' | null
     summary: string | null
     criteria: { code: string; band: number | null; comment: string | null }[]
   } | null
@@ -1072,6 +1078,7 @@ export interface PlacementReportQuestion {
 }
 
 export interface PlacementReportEssay {
+  gradedBy?: 'AI' | 'EXAMINER' | null
   task: 'TASK_1' | 'TASK_2' | string | null
   /** Null while still being graded. */
   band: number | null
@@ -1192,13 +1199,22 @@ export interface AttemptItemResult {
   itemId: string
   number: number
   prompt: string
-  correct: boolean
+  correct: boolean | null
+  examinerReview?: TestExaminerReview | null
   yourAnswer: string | null
   correctAnswer?: string
   explanation?: string
 }
 
+export interface TestExaminerReview {
+  status: 'PENDING' | 'DONE'
+  band?: number | null
+  criteria?: Array<{ criterion: string; band: number; comment?: string | null }> | null
+  feedback?: string | null
+}
+
 export interface AttemptResult {
+  awaitingExaminer?: boolean
   attemptId: string
   topicId: string
   packageCode: string

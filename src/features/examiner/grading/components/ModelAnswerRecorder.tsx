@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Headphones, Mic, RotateCcw, Square, Trash2 } from 'lucide-react'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAudioRecorder } from '@/features/practice/hooks/useAudioRecorder'
 import { MAX_MODEL_ANSWER_SECONDS, formatAt } from '@/features/practice/speaking/speakingNotes'
 import { useSignedAudio } from '@/features/practice/speaking/useSignedAudio'
@@ -20,27 +21,26 @@ export function ModelAnswerRecorder({ jobId, value, onChange }: {
   onChange: (key: string) => void
 }) {
   const [uploading, setUploading] = useState(false)
-  const [problem, setProblem] = useState('')
+  const notify = useAdminErrorToast()
   /** The key of the take made on this page: it plays from the browser's own copy, with no round trip. */
   const [madeHere, setMadeHere] = useState('')
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   const send = useCallback(async (take: Blob, silent: boolean) => {
-    if (silent) { setProblem('Không nghe thấy tiếng trong bản thu. Hãy kiểm tra micro rồi thu lại.'); return }
+    if (silent) { notify('Không nghe thấy tiếng trong bản thu. Hãy kiểm tra micro rồi thu lại.'); return }
     setUploading(true)
-    setProblem('')
     try {
       const key = await uploadModelAnswer(jobId, take)
       if (!alive.current) return
       setMadeHere(key)
       onChange(key)
     } catch (reason) {
-      if (alive.current) setProblem(adminErrorMessage(reason))
+      if (alive.current) notify(adminErrorMessage(reason))
     } finally {
       if (alive.current) setUploading(false)
     }
-  }, [jobId, onChange])
+  }, [jobId, onChange, notify])
 
   const recorder = useAudioRecorder({ onSaved: (saved) => { void send(saved.blob, saved.silent) } })
   const { status, elapsedSeconds, stopRecording, startRecording, recordingUrl, errorMessage } = recorder
@@ -51,10 +51,13 @@ export function ModelAnswerRecorder({ jobId, value, onChange }: {
   const fetchUrl = useCallback(async () => (await getModelAnswerUrl(jobId, value)).url, [jobId, value])
   const { bindAudio, url: signedUrl, loading: signedLoading, error: signedError, load: loadSigned, fail: failSigned } = useSignedAudio(fetchUrl)
 
+  // The microphone and the signed address fail on their own, so each failure is announced once it arrives.
+  useEffect(() => { if (status === 'error' && errorMessage) notify(errorMessage) }, [status, errorMessage, notify])
+  useEffect(() => { if (signedError) notify(signedError) }, [signedError, notify])
+
   const recording = status === 'recording'
   const busy = status === 'requesting' || status === 'processing' || uploading
   const local = value !== '' && value === madeHere && recordingUrl !== null
-  const message = problem || (status === 'error' ? errorMessage : '')
 
   return (
     <div className="eg-model" role="group" aria-label="Giọng mẫu của giám khảo">
@@ -69,7 +72,6 @@ export function ModelAnswerRecorder({ jobId, value, onChange }: {
               <Headphones aria-hidden="true" size={16} />{signedLoading ? 'Đang tải…' : 'Nghe giọng mẫu'}
             </button>
           )}
-          {signedError ? <p className="adm-alert adm-alert--error" role="alert">{signedError}</p> : null}
         </div>
       ) : null}
 
@@ -90,8 +92,7 @@ export function ModelAnswerRecorder({ jobId, value, onChange }: {
           </button>
         ) : null}
       </div>
-      {!value && !recording && !message ? <p className="adm-muted">Nói câu trả lời tốt hơn cho câu này, tối đa 1 phút. Học viên sẽ nghe lại bản thu của bạn.</p> : null}
-      {message ? <p className="adm-alert adm-alert--error" role="alert">{message}</p> : null}
+      {!value && !recording ? <p className="adm-muted">Nói câu trả lời tốt hơn cho câu này, tối đa 1 phút. Học viên sẽ nghe lại bản thu của bạn.</p> : null}
     </div>
   )
 }

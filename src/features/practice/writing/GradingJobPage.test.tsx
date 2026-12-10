@@ -61,8 +61,15 @@ describe('the page a late-examiner notice opens', () => {
     server([job({ state: 'COMPLETED', canChoose: false })])
     show()
 
-    expect(await screen.findByRole('region', { name: 'Trạng thái chấm bài' })).toHaveTextContent('Giáo viên đã chấm xong bài này.')
+    expect(await screen.findByRole('region', { name: 'Trạng thái chấm bài' })).toHaveTextContent('Mở lại bài thi để xem điểm và nhận xét.')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Giáo viên đã chấm xong bài')
+  })
+
+  it('shows a system review without offering an examiner choice or cancellation', async () => {
+    server([job({ source: 'TEST', state: 'IN_POOL', examinerId: null, canChoose: false, canCancel: false, deadline: null })])
+    show()
+    expect(await screen.findByRole('region', { name: 'Trạng thái chấm bài' })).toHaveTextContent('Đang chờ giáo viên nhận chấm. Bạn không cần làm gì thêm.')
+    expect(screen.queryByRole('button', { name: /chọn|đổi|hủy|Tiếp tục chờ/i })).not.toBeInTheDocument()
   })
 
   describe('a late essay whose examiner can no longer be changed', () => {

@@ -21,16 +21,16 @@ export function tierMeta(tier: MasteryTier | null): TierMeta {
   return tier ? TIER_META[tier] : UNTOUCHED
 }
 
-export const WRITING_NO_DATA_LABEL = 'Chưa có dữ liệu – hãy viết bài'
+export const WRITING_NO_DATA_LABEL = 'Chưa có dữ liệu – hãy luyện tập'
 
-/** A Writing point counts only from the learner's own writing: without enough of it there is no percent to show, not 0%. */
+/** A Writing point without enough evidence has no percent to show, rather than a measured 0%. */
 export function hasNoWritingData(point: Pick<TreePoint, 'skill' | 'tier'>): boolean {
   return point.skill?.toUpperCase() === 'WRITING' && point.tier === 'INSUFFICIENT'
 }
 
 /**
- * How a point is labelled. Only a Writing point the learner has never written on asks for a piece of writing; one that has
- * been graded but not often enough reads as not enough data. A point of a lower course keeps its plain label.
+ * A Writing point with no evidence asks for practice; one with too little evidence reads as not enough data.
+ * A point of a lower course keeps its plain label.
  */
 export function pointTierMeta(
   point: Pick<TreePoint, 'skill' | 'tier'> & Partial<Pick<TreePoint, 'evidenceCount' | 'reference'>>,
@@ -38,7 +38,7 @@ export function pointTierMeta(
   const unwritten = point.skill?.toUpperCase() === 'WRITING' && !point.reference
     && (point.tier === null || (point.tier === 'INSUFFICIENT' && point.evidenceCount === 0))
   if (!unwritten) return tierMeta(point.tier)
-  return { label: WRITING_NO_DATA_LABEL, chip: 'locked', hint: 'Điểm Writing chỉ được tính từ bài viết của bạn. Hãy viết bài để có đánh giá.' }
+  return { label: WRITING_NO_DATA_LABEL, chip: 'locked', hint: 'Hãy viết bài hoặc làm câu hỏi Writing ở phần luyện tập, ôn tập để có đánh giá. Trắc nghiệm trong bài học không tính điểm thành thạo Writing.' }
 }
 
 const SKILL_ORDER = ['LISTENING', 'READING', 'WRITING', 'SPEAKING', 'GRAMMAR', 'VOCABULARY']

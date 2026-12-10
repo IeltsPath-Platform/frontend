@@ -10,6 +10,8 @@ export type ApiErrorCode =
   | 'SKILL_NOT_AVAILABLE'
   | 'TEST_LOCKED'
   | 'TEST_UNAVAILABLE'
+  | 'RESULT_PENDING_EXAMINER'
+  | 'COURSE_TEST_PENDING'
   /** A course's practice-test milestone is not open yet: the chặng it comes after is not done. */
   | 'PRACTICE_TEST_LOCKED'
   | 'PRACTICE_REQUIRED'
@@ -61,6 +63,7 @@ export type ApiErrorCode =
   | 'SERVER_ERROR'
 
 export interface ApiErrorDetails {
+  submissionId?: string
   topicId?: string
   courseId?: string
   lessonId?: string
@@ -161,6 +164,8 @@ const CODE_MAP: Record<string, ApiErrorCode> = {
   SKILL_NOT_AVAILABLE: 'SKILL_NOT_AVAILABLE',
   TEST_LOCKED: 'TEST_LOCKED',
   TEST_UNAVAILABLE: 'TEST_UNAVAILABLE',
+  RESULT_PENDING_EXAMINER: 'RESULT_PENDING_EXAMINER',
+  COURSE_TEST_PENDING: 'COURSE_TEST_PENDING',
   PRACTICE_TEST_LOCKED: 'PRACTICE_TEST_LOCKED',
   PRACTICE_TEST_NOT_FOUND: 'NOT_FOUND',
   PRACTICE_REQUIRED: 'PRACTICE_REQUIRED',
@@ -217,12 +222,15 @@ export function toApiError(error: unknown): ApiError {
       detail?: string
       message?: string
       code?: string
+      submissionId?: string
+      details?: { code?: string; submissionId?: string }
       lessonIds?: string[]
       nextHeartAt?: string
       refillCost?: number
       reviews?: Array<{ reviewId: string; lessonId?: string; knowledgePointId?: string; knowledgePointCode?: string; knowledgePointTitle?: string }>
     }
-    const code = (body.code && CODE_MAP[body.code]) || (error.status === 404 ? 'NOT_FOUND' : 'SERVER_ERROR')
+    const responseCode = body.details?.code ?? body.code
+    const code = (responseCode && CODE_MAP[responseCode]) || (error.status === 404 ? 'NOT_FOUND' : 'SERVER_ERROR')
     const reviews = body.reviews?.map((review) => ({
       reviewId: review.reviewId,
       knowledgePointCode: review.knowledgePointCode ?? review.knowledgePointId?.slice(0, 8) ?? 'KP',
@@ -231,6 +239,7 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(error.status, code, body.detail || body.message || error.message, {
       reviews,
       lessonIds: body.lessonIds,
+      submissionId: body.details?.submissionId ?? body.submissionId,
       ...heartsDetails(body),
     })
   }

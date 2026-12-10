@@ -76,6 +76,14 @@ function show(props: Partial<React.ComponentProps<typeof PracticeSpeaking>> = {}
 const graded = (overallBand: number) => ({ id: 'sub-1', status: 'GRADED', result: { overallBand, criteria: [] } })
 
 describe('the recorded answer of a lesson practice set', () => {
+  it.each(['NEEDS_EXAMINER', 'AWAITING_EXAMINER'])('offers the server-authorized send on reopening an unfinished answer (%s)', async (status) => {
+    api.getSpeakingSubmission.mockResolvedValue({ id: 'sub-1', status, examinerFallbackAvailable: true })
+    const { onFinish } = show({ recorded: [item({ latest: { id: 'sub-1', status, overallBand: null, passed: null, examinerFallbackAvailable: true } })] })
+    expect(await screen.findByRole('button', { name: 'Gửi giáo viên chấm' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi giáo viên chấm' }))
+    expect(screen.getByRole('button', { name: 'Gửi bài' })).toBeDisabled()
+    expect(onFinish).not.toHaveBeenCalled()
+  })
   beforeEach(() => {
     sender.send.mockReset()
     wallet.checkAccess.mockReset().mockResolvedValue({ balance: 12, subscription: null })

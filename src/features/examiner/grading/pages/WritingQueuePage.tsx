@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { AdminEmpty, AdminError, AdminLoading } from '@/features/admin/components/AdminState'
 import { InfiniteCount, InfiniteSentinel } from '@/features/admin/components/InfiniteSentinel'
@@ -46,7 +46,8 @@ function Row({ entry, skill }: { entry: GradingEntry; skill: Skill }) {
       <td><strong>{jobCode(entry.id)}</strong></td>
       <td>{jobKind(skill, entry.task)}</td>
       <td>{skill === 'SPEAKING' ? 'Speaking' : 'Writing'}</td>
-      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: entry.attemptType, source: entry.source, skill })}</span></td>
+      <td><span className="adm-badge adm-badge--muted">{sourceLabel({ attemptType: entry.attemptType, source: entry.source, skill })}</span>
+        {entry.systemSent && <span className="adm-badge adm-badge--muted">Hệ thống gửi</span>}</td>
       <td className={entry.overdue ? 'ex-overdue' : isDueSoon(entry) ? 'ex-due-soon' : undefined}>{deadlineText(entry)}</td>
       <td><span className={`adm-badge adm-badge--${badge.tone}`}>{badge.label}</span></td>
       <td><GradeAction entry={entry} /></td>
@@ -80,9 +81,7 @@ function DoneRow({ item, skill }: { item: CompletedItem; skill: Skill }) {
  */
 export function GradingQueuePage({ skill }: { skill: Skill }) {
   const name = skill === 'SPEAKING' ? 'Speaking' : 'Writing'
-  const location = useLocation()
   const [params] = useSearchParams()
-  const completed = (location.state as { completed?: boolean } | null)?.completed === true
   const [tab, setTab] = useState<Tab>(tabFromLink(params.get('tab')))
   const [source, setSource] = useState('')
   const [sort, setSort] = useState<QueueSort>('DUE_FIRST')
@@ -115,12 +114,10 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
   return (
     <AdminPage
       subtitle={skill === 'SPEAKING'
-        ? 'Nghe bài nói của học viên và chấm theo 4 tiêu chí. Chỉ gồm các bài học viên đã chọn bạn; bạn không thấy tên học viên.'
-        : 'Chỉ gồm các bài học viên đã chọn bạn chấm. Không có hàng đợi chung; bạn không thấy tên học viên.'}
+        ? 'Nghe bài nói của học viên và chấm theo 4 tiêu chí. Gồm các bài học viên đã chọn bạn và các bài hệ thống gửi khi AI chấm lỗi; bạn không thấy tên học viên.'
+        : 'Gồm các bài học viên đã chọn bạn chấm và các bài hệ thống gửi khi AI chấm lỗi (nhãn "Hệ thống gửi"); bạn không thấy tên học viên.'}
       title={skill === 'SPEAKING' ? 'Chấm Speaking' : 'Hàng đợi chấm bài'}>
       <div className="adm-eg-workspace-list">
-        {completed ? <p className="adm-alert" role="status">Đã hoàn tất chấm bài. Bài vừa chấm nằm ở tab "Đã chấm", bạn có thể xem lại bất cứ lúc nào.</p> : null}
-
         {/* The tabs below already count what waits and what is being graded; only what they cannot show is said here. */}
         {summary.status === 'success' && summary.data ? (
           <p aria-label="Số liệu hàng đợi" className="ex-queue-strip" role="status">
@@ -173,7 +170,7 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
             ? (showingDone ? `Bạn chưa chấm bài ${name} nào` : `Chưa có bài ${name} nào chờ bạn chấm`)
             : 'Không có bài nào khớp bộ lọc'}>
             {!hasAny
-              ? (showingDone ? 'Bài bạn chấm xong sẽ nằm ở đây để xem lại.' : 'Khi học viên chọn bạn chấm bài, bài sẽ xuất hiện ở đây.')
+              ? (showingDone ? 'Bài bạn chấm xong sẽ nằm ở đây để xem lại.' : 'Khi học viên chọn bạn chấm bài, hoặc hệ thống gửi bài vì AI chấm lỗi, bài sẽ xuất hiện ở đây.')
               : 'Đổi tab, nguồn hoặc mã bài để xem các bài khác.'}
           </AdminEmpty>
           : null}
@@ -209,7 +206,7 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
           : null}
 
         <p className="adm-muted adm-eg-note">
-          Bài vào hàng đợi khi học viên chọn bạn. Hạn chấm là 48 giờ kể từ lúc được chọn; quá hạn, học viên được báo và có thể chuyển bài cho
+          Bài vào hàng đợi khi học viên chọn bạn, hoặc khi hệ thống gửi vì AI chấm lỗi (bài này ai cũng nhận được, ai mở chấm trước thì giữ bài). Hạn chấm là 48 giờ kể từ lúc được chọn; quá hạn, học viên được báo và có thể chuyển bài cho
           giám khảo khác (tối đa 2 lần), bài đó sẽ rời hàng đợi của bạn.
           {limit ? ` Mỗi ngày bạn nhận tối đa ${limit} bài mới, Writing và Speaking cộng lại; đủ ${limit} bài thì học viên không chọn được bạn nữa đến hết ngày.` : ''}
         </p>

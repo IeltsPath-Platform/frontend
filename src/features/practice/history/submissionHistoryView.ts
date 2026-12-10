@@ -54,7 +54,8 @@ function essayStatus(status: string | null | undefined): Status {
 function speakingStatus(status: string | null | undefined): Status {
   if (status === 'GRADED') return { text: 'Đã chấm', tone: 'done' }
   if (status === 'CANCELLED') return { text: 'Đã hủy yêu cầu', tone: 'late' }
-  if (status === 'NEEDS_EXAMINER' || status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
+  if (status === 'NEEDS_EXAMINER') return { text: 'Chưa chấm được', tone: 'late' }
+  if (status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
   return { text: 'Đang chấm', tone: 'wait' }
 }
 
@@ -85,8 +86,9 @@ function speakingRow(item: SubmissionHistoryItem, where: string, title: string):
 /** A test taken inside a course: topic test, course test or a practice test milestone. */
 function testRow(item: SubmissionHistoryItem, meta: string, title: string, query: string): HistoryRow {
   return {
-    key: `${item.kind}:${item.id}`, tone: 'done', mark: percentMark(item.percent), meta, title,
-    facts: [`Nộp ${dateText(item.submittedAt)}`], status: 'Đã nộp',
+    key: `${item.kind}:${item.id}`, tone: item.awaitingExaminer ? 'wait' : 'done',
+    mark: item.awaitingExaminer ? null : percentMark(item.percent), meta, title,
+    facts: [`Nộp ${dateText(item.submittedAt)}`], status: item.awaitingExaminer ? 'Đang chờ giáo viên chấm' : 'Đã nộp',
     href: item.attemptId ? `/learn/tests/${item.attemptId}/result${query}` : null, openLabel: 'Xem kết quả',
   }
 }

@@ -2,11 +2,13 @@ import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { z } from 'zod'
+import { useToast } from '@/components/toast/toastContext'
 import { AdminField } from '@/features/admin/components/AdminField'
 import { requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { AdminError, AdminLoading } from '@/features/admin/components/AdminState'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminError } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { useAuthSession } from '@/features/auth/authSession'
@@ -61,7 +63,8 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (saved: 
     score: certificate.score ?? '',
   })))
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const [, setError] = useAdminError()
+  const { toast } = useToast()
   const rowKeys = rows.map((row) => row.key).join(',')
   // The fields follow the rows' keys; the values come in through the second argument of useFormErrors.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -77,12 +80,12 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (saved: 
     const result = toInput(band, accepting, rows)
     if ('problem' in result) return
     setSaving(true)
-    setMessage(null)
+    setError(null)
     try {
       onSaved(await saveExaminerProfile(result.input))
-      setMessage({ tone: 'ok', text: 'Đã lưu hồ sơ. Học viên thấy thông tin mới khi chọn người chấm.' })
+      toast({ title: 'Thành công', description: 'Đã lưu hồ sơ. Học viên thấy thông tin mới khi chọn người chấm.', tone: 'success' })
     } catch (reason) {
-      setMessage({ tone: 'error', text: adminErrorMessage(reason) })
+      setError(adminErrorMessage(reason))
     } finally {
       setSaving(false)
     }
@@ -142,7 +145,6 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (saved: 
         </div>
       </fieldset>
 
-      {message ? <p className={message.tone === 'ok' ? 'adm-alert' : 'adm-alert adm-alert--error'} role={message.tone === 'ok' ? 'status' : 'alert'}>{message.text}</p> : null}
       <div className="ex-form__actions">
         <button className="adm-btn adm-btn--primary" disabled={saving} type="submit">{saving ? 'Đang lưu…' : 'Lưu hồ sơ'}</button>
         <Link className="adm-btn" to="/examiner">Về tổng quan</Link>

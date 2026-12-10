@@ -35,7 +35,7 @@ export function writingBlockState(latest: EssayBlockData['latest']): WritingBloc
     case 'GRADED':
       return 'GRADED'
     case 'AWAITING_EXAMINER':
-      return 'AWAITING_EXAMINER'
+      return latest.examinerFallbackAvailable ? 'NOT_WRITTEN' : 'AWAITING_EXAMINER'
     case 'GRADING':
     case 'PAYMENT_PENDING':
       return 'GRADING'

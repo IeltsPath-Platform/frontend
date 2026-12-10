@@ -9,6 +9,7 @@ import { findJobOfReview } from '../writing/gradingJobApi'
 import type { MyGradingJob } from '../writing/gradingJobApi'
 import { formatDuration } from '../lib/time'
 import { MyRecordings } from './MyRecordings'
+import { ExaminerFallbackWaiting } from '../ExaminerFallbackWaiting'
 import { countByCategory } from './speakingNotes'
 import type { SpeakingSummary } from './speakingNotes'
 import { bandComment } from './speakingResultView'
@@ -94,7 +95,7 @@ function useSpeakingExaminerReview(submissionId: string): {
   return { review, examiner, job, error }
 }
 
-function Teacher({ examiner }: { examiner: Examiner | null }) {
+function Teacher({ examiner, systemSent }: { examiner: Examiner | null; systemSent?: boolean }) {
   // The profile is a nicety: when it cannot be read (or is still loading) the card says who is grading in general terms, so the
   // row keeps its two cards instead of leaving a gap beside the details.
   if (!examiner) {
@@ -103,7 +104,7 @@ function Teacher({ examiner }: { examiner: Examiner | null }) {
         <h3>Giáo viên chấm bài</h3>
         <div className="sx-teacher__who">
           <span className="we-avatar" aria-hidden="true"><UserRound size={26} /></span>
-          <div><strong>Giáo viên bạn đã chọn</strong></div>
+          <div><strong>{systemSent ? 'Giáo viên chấm bài' : 'Giáo viên bạn đã chọn'}</strong></div>
         </div>
         <p className="sx-teacher__bio">Giáo viên sẽ nghe từng câu trả lời và chấm theo 4 tiêu chí IELTS Speaking.</p>
         <p className="sx-note">Giáo viên không thấy tên bạn khi chấm.</p>
@@ -154,7 +155,7 @@ function Takeaways({ summary }: { summary: SpeakingSummary }) {
   )
 }
 
-function Steps({ sentAt, deadline }: { sentAt: string; deadline: string | null | undefined }) {
+function Steps({ sentAt, deadline, pool }: { sentAt: string; deadline: string | null | undefined; pool?: boolean }) {
   const due = dateTimeText(deadline)
   return (
     <ol className="sx-steps" aria-label="Tiến trình chấm bài">
@@ -166,7 +167,7 @@ function Steps({ sentAt, deadline }: { sentAt: string; deadline: string | null |
       <li className="is-current" aria-current="step">
         <span className="sx-steps__dot" />
         <b>Giáo viên đang chấm</b>
-        <small>{due ? `Hạn chấm: ${due}` : 'Tối đa 48 giờ'}</small>
+        <small>{pool ? 'Trong 4 ngày kể từ lúc gửi' : due ? `Hạn chấm: ${due}` : 'Tối đa 48 giờ'}</small>
       </li>
       <li>
         <span className="sx-steps__dot" />
@@ -177,10 +178,10 @@ function Steps({ sentAt, deadline }: { sentAt: string; deadline: string | null |
   )
 }
 
-function Details({ submission, job }: { submission: SpeakingSubmission; job: MyGradingJob | null }) {
+function Details({ submission, job, pool }: { submission: SpeakingSubmission; job: MyGradingJob | null; pool?: boolean }) {
   const seconds = submission.recordings.reduce((total, item) => total + (item.durationMs ?? 0), 0) / 1000
-  const sentAt = job?.requestedAt ?? submission.createdAt
-  const left = leftText(job?.deadline)
+  const sentAt = job?.requestedAt ?? (pool ? job?.createdAt : null) ?? submission.createdAt
+  const left = pool ? '' : leftText(job?.deadline)
   return (
     <section className="sx-card" aria-label="Bài đã gửi">
       <h3>Bài đã gửi</h3>
@@ -189,7 +190,7 @@ function Details({ submission, job }: { submission: SpeakingSubmission; job: MyG
         <div><dt>Số câu trả lời</dt><dd>{submission.recordings.length} câu · {formatDuration(seconds)}</dd></div>
         <div><dt>Gửi lúc</dt><dd>{dateTimeText(sentAt)}</dd></div>
         {left && <div><dt>Thời gian còn lại</dt><dd>{left}</dd></div>}
-        <div><dt>Chi phí</dt><dd className="sx-cost"><Ticket aria-hidden="true" size={15} />1 lượt giáo viên · không trừ point</dd></div>
+        <div><dt>Chi phí</dt><dd className="sx-cost"><Ticket aria-hidden="true" size={15} />{pool ? 'Điểm bằng một lần AI chấm · Premium không mất điểm' : '1 lượt giáo viên · không trừ point'}</dd></div>
       </dl>
     </section>
   )
@@ -199,9 +200,17 @@ function Details({ submission, job }: { submission: SpeakingSubmission; job: MyG
  * {@code onReview} hears each reading of the review (keep it stable, such as a `useCallback`): a lesson's practice page hands
  * the set in once the teacher is done, and offers a new answer when the request was cancelled.
  */
-export function SpeakingExaminerResult({ submission, onReview }: { submission: SpeakingSubmission; onReview?: (review: HumanReview) => void }) {
+export function SpeakingExaminerResult({ submission, onReview, onReload }: {
+  submission: SpeakingSubmission; onReview?: (review: HumanReview) => void; onReload?: () => void
+}) {
   const { review, examiner, job, error } = useSpeakingExaminerReview(submission.id)
   useEffect(() => { if (review) onReview?.(review) }, [review, onReview])
+  const poolWaiting = review?.systemSent && review.status !== 'DONE'
+  useEffect(() => {
+    if (!poolWaiting || !onReload) return
+    const timer = window.setInterval(onReload, POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [poolWaiting, onReload])
 
   if (!review) {
     return error
@@ -213,7 +222,9 @@ export function SpeakingExaminerResult({ submission, onReview }: { submission: S
 
   if (review.status === 'CANCELLED') {
     return <section className="sres-notice sres-notice--stop" role="alert"><span className="sres-notice__icon" aria-hidden="true"><AlertTriangle size={20} /></span>
-      <div><h2>Yêu cầu chấm đã bị hủy</h2><p>Lượt giáo viên chấm đã được hoàn lại. Bạn có thể ghi âm và gửi lại như một bài mới.</p></div></section>
+      <div><h2>Yêu cầu chấm đã bị hủy</h2><p>{review.systemSent
+        ? 'Phí chấm (nếu có) đã được hoàn lại. Bạn có thể chấm lại bằng AI hoặc gửi giáo viên lần nữa.'
+        : 'Lượt giáo viên chấm đã được hoàn lại. Bạn có thể ghi âm và gửi lại như một bài mới.'}</p></div></section>
   }
 
   if (review.status === 'PENDING') {
@@ -227,11 +238,12 @@ export function SpeakingExaminerResult({ submission, onReview }: { submission: S
               <p>Giáo viên sẽ nghe từng câu trả lời và chấm theo 4 tiêu chí IELTS Speaking. Bạn nhận thông báo ngay khi có kết quả; trang này cũng tự cập nhật nếu bạn để mở.</p>
             </div>
           </div>
-          <Steps deadline={job?.deadline} sentAt={job?.requestedAt ?? submission.createdAt} />
+          <Steps deadline={job?.deadline} pool={review.systemSent} sentAt={job?.requestedAt ?? (review.systemSent ? job?.createdAt : null) ?? submission.createdAt} />
+          {review.systemSent && <ExaminerFallbackWaiting reviewId={review.reviewSubmissionId} canCancel={job?.canCancel ?? false} onClosed={onReload} />}
         </section>
         <div className="sx-grid">
-          <Teacher examiner={examiner} />
-          <Details job={job} submission={submission} />
+          <Teacher examiner={examiner} systemSent={review.systemSent} />
+          <Details job={job} submission={submission} pool={review.systemSent} />
         </div>
         <MyRecordings submission={submission} />
         <section className="sx-card sx-next" aria-label="Trong lúc chờ">

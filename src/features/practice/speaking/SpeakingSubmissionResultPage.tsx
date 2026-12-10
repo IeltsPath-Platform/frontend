@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ExaminerFallbackActions } from '../ExaminerFallbackActions'
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, Lightbulb, Mic, Quote, Target, TrendingUp, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
@@ -11,6 +12,7 @@ import { PronunciationBreakdown } from './PronunciationBreakdown'
 import { commentBlocks, splitComment, type CommentBlock } from './speakingCommentBlocks'
 import { parseWeakness, type WeaknessToken } from './speakingWeakness'
 import { SpeakingExaminerResult } from './SpeakingExaminerResult'
+import { Button } from '@/components/ui/button'
 import { SpeakingWaitingPanel } from './SpeakingWaitingPanel'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { useSpeakingSubmissionResult } from './useSpeakingSubmissionResult'
@@ -324,11 +326,15 @@ export function SpeakingSubmissionResultPage() {
  * page shows this in itself after the answers are sent, so the learner is not taken to another page to wait. `justSent`
  * says the server has just taken the answers, so the wait starts at the speech analysis before the first status is read.
  */
-export function SpeakingResultScreen({ submissionId, justSent = false }: { submissionId: string; justSent?: boolean }) {
+export function SpeakingResultScreen({ submissionId, justSent = false, onRetryAnswer }: { submissionId: string; justSent?: boolean; onRetryAnswer?: () => void }) {
+  const navigate = useNavigate()
   const { submission, error, short, retry } = useSpeakingSubmissionResult(submissionId)
   const status = submission?.status
   const view = status === 'GRADED' && submission?.result ? parseSpeakingResult(submission.result) : null
   const working = status !== undefined && WORKING.has(status)
+  const retryAnswer = onRetryAnswer ?? (() => {
+    if (submission) navigate(`/practice/speaking/review/${submission.packageVersionId}?parts=${[...new Set(submission.recordings.map((recording) => recording.sectionId))].join(',')}`)
+  })
 
   // The answer of a teacher has its own, wider page with a soft background; the AI result keeps the flat one.
   const teacher = status === 'AWAITING_EXAMINER'
@@ -347,7 +353,11 @@ export function SpeakingResultScreen({ submissionId, justSent = false }: { submi
         <button type="button" onClick={retry}>Thử lại</button></Notice>}
       {status === 'NEEDS_EXAMINER' && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Hệ thống chấm đang lỗi">
         <p>Hệ thống chấm đang lỗi, vui lòng thử lại sau. Bạn không bị trừ point.</p></Notice>}
-      {submission && status === 'AWAITING_EXAMINER' && <SpeakingExaminerResult submission={submission} />}
+      {submission?.examinerFallbackAvailable && <ExaminerFallbackActions submissionId={submissionId} skill="SPEAKING" onSent={retry}
+        onRetry={retryAnswer} />}
+      {status === 'NEEDS_EXAMINER' && submission && !submission.recordings.some((recording) => recording.uploaded)
+        && <Button type="button" variant="outline" onClick={retryAnswer}>Ghi âm lại</Button>}
+      {submission && status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable && <SpeakingExaminerResult submission={submission} onReload={retry} />}
       {status === 'ABANDONED' && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Bài nộp đã dừng">
         <p>Bài này chưa được gửi đủ bản ghi nên đã dừng. Bạn có thể ghi âm và gửi lại.</p></Notice>}
       {error && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Có lỗi xảy ra"><p>{error}</p>

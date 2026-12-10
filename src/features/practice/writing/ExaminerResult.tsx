@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Ban, Check, Hourglass } from 'lucide-react'
+import { Ban, Check, ClipboardCheck, Hourglass, Inbox } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import type { EssayChecklistItem } from '~types/learningPath'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
@@ -19,6 +19,7 @@ import { findJobOfReview } from './gradingJobApi'
 import type { MyGradingJob } from './gradingJobApi'
 import { ExaminerStudyPoints } from './ExaminerStudyPoints'
 import { LateExaminerNotice } from './LateExaminerNotice'
+import { ExaminerFallbackWaiting } from '../ExaminerFallbackWaiting'
 import { criterionName, markByOffsets, shownMarks } from './reviewMarks'
 import type { WritingSubmission } from './writingApi'
 import { loadResultContext } from './writingText'
@@ -194,6 +195,8 @@ function Done({ review, essay, types, items }: { review: HumanReview; essay: str
             <ul className="we-codes" aria-label="Loại lỗi giáo viên ghi nhận">{(review.errorCodes ?? []).map((code) => <li key={code} title={types.get(code)?.fixHint ?? undefined}>{errorName(types, code)}</li>)}</ul>
           </div>
         )}
+        {!short && review.taskPoints && review.taskPoints.length > 0 ? <ExaminerChecklistResult taskPoints
+          rows={examinerChecklistRows(review.taskPoints, [])} /> : null}
       </section>
       <ExaminerStudyPoints points={readStudyPoints(review.studyPoints)} />
     </div>
@@ -219,7 +222,7 @@ function Step({ state, icon, title, note }: { state: 'done' | 'current' | 'next'
   return (
     <li aria-current={state === 'current' ? 'step' : undefined} className={`we-step is-${state}`}>
       <span aria-hidden="true" className="we-step__dot">{icon}</span>
-      <div>
+      <div className="we-step__body">
         <strong>{title}</strong>
         {note ? <small>{note}</small> : null}
       </div>
@@ -229,35 +232,51 @@ function Step({ state, icon, title, note }: { state: 'done' | 'current' | 'next'
 
 /**
  * Where the essay stands: sent, being graded (with the deadline when the job is known), review ready. The page checks again by
- * itself every minute, so there are no buttons here.
+ * itself every minute; an open pool request can also be cancelled.
  */
-function Waiting({ job }: { job: MyGradingJob | null }) {
-  const overdue = job?.state === 'OVERDUE'
+function Waiting({ job, examinerId, pool, reviewId, onClosed }: {
+  job: MyGradingJob | null; examinerId: string | null; pool: boolean; reviewId: string; onClosed?: () => void
+}) {
+  // Nobody has taken the essay yet while it sits in the shared pool, or while no examiner is attached to it.
+  const claimed = !!job?.claimedAt
+  const queued = pool ? !claimed : job ? job.state === 'IN_POOL' || (!job.examinerId && !examinerId) : !examinerId
+  const overdue = !queued && job?.state === 'OVERDUE'
   const deadline = dateTimeText(job?.deadline)
-  const graderNote = overdue ? 'Đã quá hạn 48 giờ' : deadline ? `Hạn chấm: ${deadline}` : 'Tối đa 48 giờ'
+  const sentAt = dateTimeText(job?.requestedAt ?? job?.createdAt)
+  const graderNote = pool ? 'Trong 4 ngày kể từ lúc gửi' : overdue ? 'Đã quá hạn 48 giờ' : deadline ? `Hạn chấm: ${deadline}` : 'Tối đa 48 giờ'
+  const badge = overdue ? 'Quá hạn' : queued ? 'Chờ nhận bài' : 'Đang chấm'
   return (
-    <section className="we-status" aria-label="Đang chờ giáo viên chấm">
+    <section className="we-status we-flow" aria-label="Đang chờ giáo viên chấm">
+      <header className="we-flow__head">
+        <h2>Tiến độ chấm bài</h2>
+        <span className={`we-flow__badge${overdue ? ' is-overdue' : ''}`}>{badge}</span>
+      </header>
       <ol className="we-steps">
-        <Step icon={<Check size={14} strokeWidth={3} />} note={dateTimeText(job?.requestedAt)} state="done" title="Đã gửi bài" />
-        <Step icon={<Hourglass size={13} />} note={graderNote} state="current" title="Giáo viên đang chấm" />
-        <Step note="Hiện ngay tại trang này" state="next" title="Có kết quả" />
+        <Step icon={<Check size={20} strokeWidth={3} />} note={sentAt ? `Lúc ${sentAt}` : undefined} state="done" title="Đã gửi bài" />
+        {queued
+          ? <Step icon={<Inbox size={20} />} note="Đang chờ có giáo viên nhận bài" state="current" title="Chờ giáo viên nhận bài" />
+          : claimed ? <Step icon={<Check size={20} strokeWidth={3} />} note="Giáo viên đã nhận bài" state="done" title="Giáo viên đã nhận" /> : null}
+        <Step icon={<Hourglass size={20} />} note={queued ? 'Bắt đầu khi giáo viên nhận bài' : graderNote} state={queued ? 'next' : 'current'} title="Giáo viên đang chấm" />
+        <Step icon={<ClipboardCheck size={20} />} note="Hiện ngay tại trang này" state="next" title="Có kết quả" />
       </ol>
+      {pool && <ExaminerFallbackWaiting reviewId={reviewId} canCancel={job?.canCancel ?? false} onClosed={onClosed} />}
     </section>
   )
 }
 
 /** The learner gave up a late request: nobody grades the essay, and the credit is back. */
-function Cancelled() {
+function Cancelled({ pool }: { pool: boolean }) {
   return (
     <section className="we-status" aria-label="Đã hủy yêu cầu chấm bài">
       <p className="we-status__title"><Ban aria-hidden="true" size={16} />Đã hủy yêu cầu chấm bài</p>
-      <p className="we-status__text">Giáo viên sẽ không chấm bài này nữa. Lượt giáo viên chấm của bạn đã được hoàn lại, bạn có thể viết lại hoặc gửi bài này cho một giáo viên khác.</p>
+      <p className="we-status__text">{pool ? 'Phí chấm (nếu có) đã được hoàn lại. Bạn có thể chấm lại bằng AI hoặc gửi giáo viên lần nữa.'
+        : 'Giáo viên sẽ không chấm bài này nữa. Lượt giáo viên chấm của bạn đã được hoàn lại, bạn có thể viết lại hoặc gửi bài này cho một giáo viên khác.'}</p>
     </section>
   )
 }
 
 /** An essay sent to a teacher: who grades it, then the review once it is done (checked again every minute until then). */
-export function ExaminerResult({ submission, submissionId }: { submission: WritingSubmission; submissionId: string }) {
+export function ExaminerResult({ submission, submissionId, onReload }: { submission: WritingSubmission; submissionId: string; onReload?: () => void }) {
   const review = useApiResource(`writing-review:${submissionId}`, () => getHumanReview(submissionId))
   const { reload } = review
   const done = review.data?.status === 'DONE'
@@ -277,13 +296,14 @@ export function ExaminerResult({ submission, submissionId }: { submission: Writi
   // What each marked error means; read only once there is a review to read, and the review still shows without it.
   const catalogue = useApiResource(`approved-error-types:${done}`, () => (done ? getApprovedErrorTypes().catch(() => []) : Promise.resolve([])))
   const types = useMemo(() => errorTypesByCode(catalogue.data), [catalogue.data])
-  const refresh = useCallback(() => { reload(); reloadJob() }, [reload, reloadJob])
+  const systemSent = review.data?.systemSent === true
+  const refresh = useCallback(() => { reload(); reloadJob(); if (systemSent) onReload?.() }, [reload, reloadJob, systemSent, onReload])
 
   useEffect(() => {
-    if (done || cancelled) return undefined
+    if (done || (cancelled && !systemSent)) return undefined
     const id = window.setInterval(refresh, POLL_MS)
     return () => window.clearInterval(id)
-  }, [done, cancelled, refresh])
+  }, [done, cancelled, systemSent, refresh])
 
   if (review.status === 'loading') return <PageSkeleton label="Đang tải kết quả chấm bài…" variant="article" />
   if (review.status === 'error' && review.error) return <ApiErrorState error={review.error} onRetry={reload} />
@@ -297,7 +317,7 @@ export function ExaminerResult({ submission, submissionId }: { submission: Writi
       <main className="wr-main we-detail">
         <LearnTrail items={historyTrail(title, origin)} />
         <h1 className="we-title">{title}</h1>
-        {!done && !cancelled && job.data && <LateExaminerNotice job={job.data} examinerName={profile.data?.displayName} onChanged={refresh} />}
+        {!systemSent && !done && !cancelled && job.data && <LateExaminerNotice job={job.data} examinerName={profile.data?.displayName} onChanged={refresh} />}
         {done ? (
           <>
             {teacher}
@@ -308,7 +328,7 @@ export function ExaminerResult({ submission, submissionId }: { submission: Writi
             <EssayPlain essay={essay} />
             <aside className="we-aside">
               {teacher}
-              {cancelled ? <Cancelled /> : <Waiting job={job.data} />}
+              {cancelled ? <Cancelled pool={systemSent} /> : <Waiting examinerId={examinerId} job={job.data} pool={systemSent} reviewId={data.reviewSubmissionId} onClosed={onReload} />}
             </aside>
           </div>
         )}

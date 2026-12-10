@@ -19,8 +19,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => { window.setTimeout
 export const stillGrading = (state: WritingGradeState) =>
   state.status === 'GRADING' || (state.status === 'PAYMENT_PENDING' && !state.code)
 
-function refused(status: number, code: string, message: string) {
-  return new HttpError(status, message, { code, message }, code)
+function refused(status: number, code: string, message: string, submissionId?: string) {
+  return new HttpError(status, message, { code, message, submissionId }, code)
 }
 
 /**
@@ -42,7 +42,7 @@ export async function awaitWritingGrade<T extends WritingGradeState>(sent: T, re
   if (current.status === 'FAILED') {
     throw current.failureCode === 'DAILY_LIMIT_REACHED'
       ? refused(429, 'DAILY_LIMIT_REACHED', 'Bạn đã đạt giới hạn số lần chấm bài trong hôm nay.')
-      : refused(503, 'GRADING_UNAVAILABLE', 'Dịch vụ chấm bài tạm thời không khả dụng; bạn chưa bị trừ điểm.')
+      : refused(503, 'GRADING_UNAVAILABLE', 'Dịch vụ chấm bài tạm thời không khả dụng; bạn chưa bị trừ điểm.', current.submissionId)
   }
   if (current.status === 'PAYMENT_PENDING') {
     throw current.code === 'INSUFFICIENT_POINTS'

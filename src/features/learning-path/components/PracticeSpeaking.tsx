@@ -1,3 +1,4 @@
+import { ExaminerFallbackActions } from '@/features/practice/ExaminerFallbackActions'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckCircle2, CircleAlert, Clock, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -46,7 +47,7 @@ interface PracticeSpeakingProps {
 export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finished, done }: PracticeSpeakingProps) {
   const [recordings, setRecordings] = useState<Record<string, SavedRecording>>({})
   const [submissionId, setSubmissionId] = useState<string | null>(() => {
-    const open = recorded.find((item) => item.latest && !ENDED_WITHOUT_GRADE.has(item.latest.status)
+    const open = recorded.find((item) => item.latest && (item.latest.examinerFallbackAvailable || !ENDED_WITHOUT_GRADE.has(item.latest.status))
       && !NOT_SENT.has(item.latest.status))
     return open?.latest?.id ?? null
   })
@@ -121,11 +122,12 @@ const RETRY_MS = 4000
  * handed in by itself (the teacher's grade then counts toward mastery as the AI's does). A request that was cancelled gives the
  * Premium credit back and lets the learner record again.
  */
-function ExaminerAnswer({ submission, finished, onFinish, onRetry, done }: {
+function ExaminerAnswer({ submission, finished, onFinish, onRetry, onReload, done }: {
   submission: SpeakingSubmission
   finished: boolean
   onFinish: () => Promise<void>
   onRetry: () => void
+  onReload: () => void
   done?: ReactNode
 }) {
   const [review, setReview] = useState<HumanReview | null>(null)
@@ -152,7 +154,7 @@ function ExaminerAnswer({ submission, finished, onFinish, onRetry, done }: {
   return (
     <div className="lp-rec__result">
       <div className="sres-page sres-page--teacher sres-embedded"><div className="sres-main">
-        <SpeakingExaminerResult onReview={onReview} submission={submission} />
+        <SpeakingExaminerResult onReview={onReview} submission={submission} onReload={onReload} />
       </div></div>
       {review?.status === 'CANCELLED' ? (
         <Button className="lp-btn lp-btn--accent" onClick={onRetry} type="button">Ghi âm lại</Button>
@@ -194,8 +196,8 @@ function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, d
     onFinish().catch((reason: unknown) => setFinishError(userMessage(toApiError(reason))))
   }, [graded, finished, tries, onFinish])
 
-  if (status === 'AWAITING_EXAMINER' && submission) {
-    return <ExaminerAnswer done={done} finished={finished} onFinish={onFinish} onRetry={onRetry} submission={submission} />
+  if (status === 'AWAITING_EXAMINER' && submission && !submission.examinerFallbackAvailable) {
+    return <ExaminerAnswer done={done} finished={finished} onFinish={onFinish} onRetry={onRetry} onReload={retry} submission={submission} />
   }
 
   if (graded) {
@@ -227,7 +229,7 @@ function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, d
     )
   }
 
-  if (status && ENDED_WITHOUT_GRADE.has(status)) {
+  if (status && (ENDED_WITHOUT_GRADE.has(status) || submission?.examinerFallbackAvailable)) {
     return (
       <div className="lp-rec__result" role="alert">
         <p className="lp-rec__band"><CircleAlert aria-hidden="true" size={18} />
@@ -235,9 +237,10 @@ function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, d
             ? 'Hệ thống chấm đang lỗi, vui lòng thử lại sau. Bạn không bị trừ point.'
             : 'Chưa nghe rõ giọng nói trong bản ghi nên bài chưa được chấm. Bạn không bị trừ point, hãy ghi lại và gửi lại.'}
         </p>
-        <Button className="lp-btn lp-btn--accent" onClick={onRetry} type="button">
+        {submission?.examinerFallbackAvailable ? <ExaminerFallbackActions submissionId={submissionId} skill="SPEAKING" inPractice
+          onRetry={onRetry} onSent={retry} /> : <Button className="lp-btn lp-btn--accent" onClick={onRetry} type="button">
           {status === 'NEEDS_EXAMINER' ? 'Thử lại' : 'Ghi âm lại'}
-        </Button>
+        </Button>}
       </div>
     )
   }

@@ -2,20 +2,23 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, Circle } from 'lucide-react'
 import { z } from 'zod'
+import { useToast } from '@/components/toast/toastContext'
 import { AdminError, AdminLoading } from '@/features/admin/components/AdminState'
 import { sourceLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminError } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
 import type { ErrorType } from '@/features/admin/error-types/types'
 import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingSpeaking, saveGradingDraft } from '../api/examinerGradingApi'
 import { BandStepper } from '../components/BandStepper'
 import { CommentBox } from '../components/CommentBox'
+import { GradingActionBar } from '../components/GradingActionBar'
 import { PromptCard } from '../components/PromptCard'
 import { RecordingPlayer } from '../components/RecordingPlayer'
 import { SpeakingErrorPicker } from '../components/SpeakingErrorPicker'
 import { SplitPane } from '../components/SplitPane'
-import { BLIND_NOTE, UNSUPPORTED_NOTE, timeOfDay } from '../lib/gradingLabels'
+import { BLIND_NOTE, UNSUPPORTED_NOTE } from '../lib/gradingLabels'
 import { MAX_FIX_FIRST, NOTE_LIMITS, type SpeakingNote } from '@/features/practice/speaking/speakingNotes'
 import {
   SPEAKING_CRITERIA, SPEAKING_OVERALL_PHRASES, SPEAKING_PHRASES, buildDetail, composeFeedback, isSpeakingErrorCode, restoreDetail,
@@ -27,16 +30,16 @@ import '../examiner-grading.css'
 
 const QUEUE = '/examiner/grading/speaking'
 
-interface Workspace { job: GradingSpeaking; draft: Draft | null; errorTypes: ErrorType[] }
+interface Workspace { job: GradingSpeaking; draft: Draft | null; errorTypes: ErrorType[]; systemSent: boolean }
 
 /**
  * Taking the job comes first: the recordings are only readable by the examiner who took it. The catalogue is shared with
  * Writing, so only the Speaking codes are offered.
  */
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
-  await claimGradingJob(jobId)
+  const entry = await claimGradingJob(jobId)
   const [job, draft, errorTypes] = await Promise.all([getGradingSpeaking(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
-  return { job, draft, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && isSpeakingErrorCode(type.code)) }
+  return { job, draft, systemSent: entry.systemSent === true, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && isSpeakingErrorCode(type.code)) }
 }
 
 function Step({ done, children }: { done: boolean; children: string }) {
@@ -56,12 +59,13 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
   // A code that is no longer offered (retired since the draft was saved) is not sent.
   const [errorCodes, setErrorCodes] = useState<string[]>(() => initial.errorCodes.filter((code) => errorTypes.some((type) => type.code === code)))
   const [detail, setDetail] = useState<DetailState>(() => restoreDetail(draft))
-  const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null)
   // The errors heard feed the learner's study record, which only a lesson in a course has: free practice of the four skills has none.
   const picksErrors = job.source !== 'PRACTICE'
   const [busy, setBusy] = useState<'save' | 'complete' | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const [, setError] = useAdminError()
+  const { toast } = useToast()
   const navigate = useNavigate()
 
   // The overall band is worked out from the four criteria, never chosen: a saved draft keeps the criteria, not a band of its own.
@@ -87,7 +91,7 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
     setError(null)
     try {
       await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations: [], errorCodes: picksErrors ? errorCodes : [], speakingDetail: buildDetail(detail) })
-      setSavedAt(new Date().toISOString())
+      toast({ title: 'Thành công', description: 'Đã lưu nháp.', tone: 'success' })
     } catch (reason) {
       setError(adminErrorMessage(reason))
     } finally {
@@ -99,15 +103,17 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
     if (busy) return
     const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: picksErrors ? errorCodes : [], feedback, annotations: [], speakingDetail: buildDetail(detail) })
     if (!body.success) {
-      setError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
+      setValidationError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
       setConfirming(false)
       return
     }
     setBusy('complete')
+    setValidationError(null)
     setError(null)
     try {
       await completeGrading(jobId, body.data)
-      void navigate(QUEUE, { state: { completed: true } })
+      toast({ title: 'Thành công', description: 'Đã hoàn tất chấm bài. Bài vừa chấm nằm ở tab "Đã chấm".', tone: 'success' })
+      void navigate(QUEUE)
     } catch (reason) {
       setError(adminErrorMessage(reason))
       setConfirming(false)
@@ -228,34 +234,25 @@ function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: Gr
           <Step done={detail.notes.length > 0}>Có ít nhất một ghi chú theo mốc thời gian (nên có, không bắt buộc)</Step>
         </ul>
       </section>
-      <footer className="eg-actionbar">
-        {error ? <p className="adm-alert adm-alert--error" role="alert">{error}</p> : null}
-        {confirming ? (
-          <div aria-label="Xác nhận hoàn tất" className="adm-alert" role="group">
-            <p>Sau khi hoàn tất, học viên nhận kết quả và bạn không sửa được nữa.</p>
-            <div className="adm-eg-actions">
-              <button className="adm-btn adm-btn--primary ex-action" disabled={busy !== null} onClick={() => void complete()} type="button">{busy === 'complete' ? 'Đang gửi…' : 'Xác nhận hoàn tất'}</button>
-              <button className="adm-btn ex-action" disabled={busy !== null} onClick={() => setConfirming(false)} type="button">Quay lại chấm</button>
-            </div>
-          </div>
-        ) : (
-          <div className="adm-eg-actions">
-            <button className="adm-btn ex-action" disabled={busy !== null} onClick={() => void saveDraft()} type="button">{busy === 'save' ? 'Đang lưu…' : 'Lưu nháp'}</button>
-            <button className="adm-btn adm-btn--primary ex-action" disabled={busy !== null || !check.ready} onClick={() => setConfirming(true)} type="button">Hoàn tất chấm</button>
-          </div>
-        )}
-        {savedAt ? <p className="adm-muted" role="status">Đã lưu nháp lúc {timeOfDay(savedAt)}</p> : null}
-      </footer>
+      <GradingActionBar
+        busy={busy}
+        confirming={confirming}
+        onAskConfirm={() => setConfirming(true)}
+        onBack={() => setConfirming(false)}
+        onConfirm={() => void complete()}
+        onSave={() => void saveDraft()}
+        ready={check.ready} />
+      {validationError && <p className="adm-field__error" role="alert">{validationError}</p>}
     </>
   )
 
-  return <SplitPane left={listenPane} right={<div aria-label="Chấm điểm" className="eg-scoring" role="region">{scoringPane}</div>} storageKey="examiner-grading-split" />
+  return <SplitPane left={listenPane} right={<div aria-label="Chấm điểm" className="eg-scoring" role="region" onChangeCapture={() => setValidationError(null)}>{scoringPane}</div>} storageKey="examiner-grading-split" />
 }
 
 function GradingWorkspace({ jobId }: { jobId: string }) {
   const workspace = useAdminResource(`speaking-grading-workspace:${jobId}`, (signal) => loadWorkspace(jobId, signal))
   const job = workspace.data?.job
-  const subtitle = job ? `${sourceLabel({ attemptType: null, source: job.source, skill: 'SPEAKING' })}. ${BLIND_NOTE.replace(', ghi lỗi trực tiếp trên bài viết', '')}` : undefined
+  const subtitle = job ? `${sourceLabel({ attemptType: null, source: job.source, skill: 'SPEAKING' })}${workspace.data?.systemSent ? ' · Hệ thống gửi' : ''}. ${BLIND_NOTE.replace(', ghi lỗi trực tiếp trên bài viết', '')}` : undefined
   return (
     <AdminPage actions={<Link className="adm-btn" to={QUEUE}>Danh sách bài</Link>} subtitle={subtitle} title="Chấm bài Speaking">
       {workspace.status === 'loading' ? <AdminLoading /> : null}

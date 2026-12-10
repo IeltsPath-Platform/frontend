@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { Check, ClipboardCheck, Loader2, Lock, RotateCcw } from 'lucide-react'
+import { Check, ClipboardCheck, Clock, Loader2, Lock, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { PracticeTestMilestone } from '~types/learningPath'
 
@@ -52,7 +52,9 @@ export function PracticeTestStop({
 
         {state === 'locked' ? null : (
           <div className="lp-checkpoint__action">
-            {milestone.status === 'DONE' && milestone.percent !== null ? (
+            {milestone.awaitingExaminer ? (
+              <span className="lp-chip"><Clock aria-hidden="true" size={14} />Đang chờ chấm</span>
+            ) : milestone.status === 'DONE' && milestone.percent !== null ? (
               <span className="lp-chip lp-chip--success">{milestone.percent}%</span>
             ) : null}
             <Button

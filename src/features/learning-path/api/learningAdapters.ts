@@ -141,7 +141,7 @@ export type LessonBlockDto = {
   solutions?: Array<{ questionVersionId: string; correctAnswer: string; explanation?: string }> | null
   /** The prompt of a writing block (`blockKind = ESSAY`). */
   question?: EssayQuestionDto | null
-  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null; examinerFallbackAvailable?: boolean } | null
   sampleAnswer?: string | null
 }
 
@@ -331,7 +331,7 @@ export type PracticeRecordedDto = {
   stem: string
   durationSeconds?: number | null
   passBand?: number | null
-  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 export type PracticeEssayDto = {
@@ -348,7 +348,7 @@ export type PracticeEssayDto = {
   format?: string | null
   maxWords?: number | null
   checklist?: Array<{ code: string; criterion: string }> | null
-  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null } | null
+  latestSubmission?: { id: string; status: string; overallBand?: number | null; passed?: boolean | null; examinerFallbackAvailable?: boolean } | null
 }
 
 export type EssayKnowledgeJudgmentDto = {
@@ -446,9 +446,11 @@ export type PracticeTestMilestoneDto = {
   afterTopicSequence: number
   status: 'LOCKED' | 'AVAILABLE' | 'DONE'
   percent?: number | null
+  awaitingExaminer?: boolean
 }
 
 export type LearnerAttemptResultDto = {
+  awaitingExaminer?: boolean
   id: string
   attemptId: string
   status?: string
@@ -458,7 +460,8 @@ export type LearnerAttemptResultDto = {
   items: Array<{
     attemptItemId: string
     questionVersionId: string
-    correct: boolean
+    correct: boolean | null
+    examinerReview?: import('~types/learningPath').TestExaminerReview | null
   }>
   solutions?: Array<{
     questionVersionId: string
@@ -681,6 +684,7 @@ function mapEssayBlock(block: LessonBlockDto, question: EssayQuestionDto): Essay
           status: block.latestSubmission.status,
           overallBand: block.latestSubmission.overallBand ?? null,
           passed: block.latestSubmission.passed ?? null,
+          examinerFallbackAvailable: block.latestSubmission.examinerFallbackAvailable,
         }
       : null,
   }
@@ -859,6 +863,7 @@ function mapPracticeRecorded(dto: PracticeRecordedDto): import('~types/learningP
           status: dto.latestSubmission.status,
           overallBand: dto.latestSubmission.overallBand ?? null,
           passed: dto.latestSubmission.passed ?? null,
+          examinerFallbackAvailable: dto.latestSubmission.examinerFallbackAvailable,
         }
       : null,
   }
@@ -889,6 +894,7 @@ function mapPracticeEssay(dto: PracticeEssayDto): import('~types/learningPath').
           status: dto.latestSubmission.status,
           overallBand: dto.latestSubmission.overallBand ?? null,
           passed: dto.latestSubmission.passed ?? null,
+          examinerFallbackAvailable: dto.latestSubmission.examinerFallbackAvailable,
         }
       : null,
   }
@@ -1087,7 +1093,8 @@ export function mapPracticeTestMilestone(dto: PracticeTestMilestoneDto): Practic
     title: dto.title,
     afterTopicSequence: dto.afterTopicSequence,
     status: dto.status,
-    percent: dto.percent == null ? null : Math.round(Number(dto.percent)),
+    awaitingExaminer: dto.awaitingExaminer ?? false,
+    percent: dto.awaitingExaminer || dto.percent == null ? null : Math.round(Number(dto.percent)),
   }
 }
 
@@ -1208,7 +1215,8 @@ export function mapAttemptResult(dto: LearnerAttemptResultDto, topicId: string):
     score: dto.score,
     maxScore: dto.maxScore,
     percent: dto.percent,
-    passed: dto.percent >= 70,
+    awaitingExaminer: dto.awaitingExaminer ?? false,
+    passed: !dto.awaitingExaminer && dto.percent >= 70,
     items: dto.items.map((item, index) => {
       const solution = solutions.get(item.questionVersionId)
       return {
@@ -1216,12 +1224,13 @@ export function mapAttemptResult(dto: LearnerAttemptResultDto, topicId: string):
         number: index + 1,
         prompt: '',
         correct: item.correct,
+        examinerReview: item.examinerReview,
         yourAnswer: null,
         ...(solution?.correctAnswer !== undefined ? { correctAnswer: solution.correctAnswer } : {}),
         ...(solution?.explanation !== undefined ? { explanation: solution.explanation } : {}),
       }
     }),
-    topicStatus: dto.percent >= 70 ? 'PASSED' : 'IN_PROGRESS',
+    topicStatus: dto.awaitingExaminer ? 'COMPLETED' : dto.percent >= 70 ? 'PASSED' : 'IN_PROGRESS',
     nextTopicId: null,
   }
 }
