@@ -14,6 +14,32 @@
 .sh-skill[aria-pressed="true"] { border-color: var(--wr-accent); background: #eaf1ff; color: var(--wr-accent); font-weight: 700; }
 .sh-skill:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 
+/* Practice tab: the skills and the graded filter sit in a column on the left, like the filter column of the practice catalogue. */
+.sh-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.sh-layout__list { display: grid; gap: 1rem; min-width: 0; }
+.sh-side { padding: 1.1rem 0.9rem; border: 1px solid var(--classroom-border); border-radius: 18px; background: #ffffff; box-shadow: 0 4px 20px rgb(0 0 0 / 4%); }
+.sh-side__label { margin: 0 0 0.6rem 0.2rem; color: var(--wr-accent); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.sh-side__skills { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.sh-side__item { display: grid; min-width: 0; }
+.sh-side__skill { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 44px; padding: 0.65rem 0.75rem; border: 1px solid transparent; border-radius: 10px; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; text-align: left; color: var(--wr-ink); cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.sh-side__skill:hover { background: var(--classroom-soft); color: var(--wr-accent); }
+.sh-side__skill[aria-pressed="true"] { background: var(--wr-accent); color: #ffffff; }
+.sh-side__skill:focus-visible, .sh-side__option:focus-visible { outline: 2px solid var(--wr-accent); outline-offset: 2px; }
+.sh-side__options { display: grid; gap: 0.25rem; margin: 0.35rem 0 0.25rem 1.1rem; padding: 0.15rem 0.2rem 0.15rem 0.6rem; border-left: 2px solid var(--classroom-border); }
+.sh-side__option { display: flex; align-items: center; gap: 0.65rem; min-height: 40px; padding: 0.5rem 0.65rem; border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; font-size: 0.85rem; text-align: left; color: var(--wr-ink); cursor: pointer; }
+.sh-side__option:hover { background: var(--classroom-soft); }
+.sh-side__option i { flex: none; width: 1rem; height: 1rem; border: 2px solid #cbd5e1; border-radius: 50%; background: #ffffff; }
+.sh-side__option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--wr-accent) 24%, #ffffff); background: var(--classroom-soft); color: var(--wr-accent); font-weight: 700; }
+.sh-side__option[aria-pressed="true"] i { border-color: var(--wr-accent); background: radial-gradient(circle, var(--wr-accent) 0 38%, #ffffff 42%); }
+@media (max-width: 760px) {
+  .sh-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .sh-side__skills { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sh-side__item { display: contents; }
+  .sh-side__skill { flex-direction: column; justify-content: center; gap: 0.25rem; padding: 0.5rem 0.25rem; font-size: 0.75rem; text-align: center; }
+  .sh-side__options { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0.2rem 0 0; padding: 0; border-left: 0; order: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .sh-side__skill { transition: none; } }
+
 /* The filter under the skills (Writing and Speaking): all, graded, not graded yet. Quieter than the skill chips above it. */
 .sh-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
 .sh-filters__label { margin-right: 0.25rem; font-size: 0.85rem; color: var(--wr-muted); }
