@@ -36,6 +36,7 @@ Token nằm ở [`src/features/admin/admin.css`](../../src/features/admin/admin.
 
 ## 3. Bảng
 
+- Ngoại lệ theo yêu cầu chủ dự án (2026-12-08): danh sách người dùng, nhật ký tài khoản và hàng đợi lỗi **phân trang** bằng `components/AdminPager.tsx`, không cuộn vô hạn.
 - Quyết định dùng cuộn vô hạn cho danh sách lớn được lưu tại [`global/admin-ui-infinite-scroll.md`](../global/admin-ui-infinite-scroll.md).
 - Danh sách lớn lấy từng trang ở máy chủ và tự tải tiếp gần cuối bằng `useInfiniteList` cùng `InfiniteSentinel`. `InfiniteCount` dính ở đầu danh sách, đầu bảng dính trong vùng cuộn, và STT tiếp tục qua các lần tải.
 - Khi tải thêm lỗi, giữ các dòng đã có và hiện nút “Thử lại” ngay ở cuối danh sách; thông báo dùng `role="status"`, không dùng toast. Danh sách ngắn cố định và cây dữ liệu giữ cách tải hiện có.

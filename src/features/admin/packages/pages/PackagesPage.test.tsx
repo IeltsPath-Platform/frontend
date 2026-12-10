@@ -108,9 +108,9 @@ describe('PackagesPage', () => {
     fireEvent.change(screen.getByLabelText('Lọc chủ đề'), { target: { value: topicId } })
     await waitFor(() => expect(screen.getByLabelText('Lọc bài học')).toBeEnabled())
     fireEvent.change(screen.getByLabelText('Lọc bài học'), { target: { value: 'lesson-one' } })
-    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId, topicId, lessonId: 'lesson-one', q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST'], page: 0, size: 25 }, expect.any(AbortSignal)))
+    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId, topicId, lessonId: 'lesson-one', q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], page: 0, size: 25 }, expect.any(AbortSignal)))
     fireEvent.change(screen.getByLabelText('Lọc khóa học'), { target: { value: '' } })
-    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId: undefined, topicId: undefined, lessonId: undefined, q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST'], page: 0, size: 25 }, expect.any(AbortSignal)))
+    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId: undefined, topicId: undefined, lessonId: undefined, q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], page: 0, size: 25 }, expect.any(AbortSignal)))
   })
   it('debounces search for 300 milliseconds and keeps literal percent and underscore text', async () => {
     vi.useFakeTimers()
@@ -138,7 +138,7 @@ describe('PackagesPage', () => {
     expect(offered).not.toContain('Đề luyện tập')
     expect(offered).not.toContain('Kiểm tra đầu vào')
     expect(screen.queryByLabelText('Lọc kho')).not.toBeInTheDocument()
-    expect(api.listPackages).toHaveBeenCalledWith(expect.objectContaining({ excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST'], page: 0, size: 25 }), expect.any(AbortSignal))
+    expect(api.listPackages).toHaveBeenCalledWith(expect.objectContaining({ excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], page: 0, size: 25 }), expect.any(AbortSignal))
   })
   it('loads more catalog rows and starts again from the first page when a filter changes', async () => {
     api.listPackages.mockImplementation((filters) => Promise.resolve(makeCatalogPage(

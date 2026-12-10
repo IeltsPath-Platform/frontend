@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { managerApi } from '../api/pointApi'
 import { splitEvenly } from '../data/selectors'
@@ -10,7 +11,7 @@ function digitsOf(text: string): number {
   return Number(text.replace(/\D/g, ''))
 }
 
-/** The message a refused action shows inside its dialog: the server's own Vietnamese sentence. */
+/** What a refused action says: the server's own Vietnamese sentence. */
 function messageOf(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback
 }
@@ -22,7 +23,7 @@ function AllocateBody({ batch, onClose, onDone }: {
 }) {
   const sales = useAdminResource('point-sales', (signal) => managerApi.sales(signal))
   const [amounts, setAmounts] = useState<Record<string, string>>({})
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
   const active = (sales.data ?? []).filter((sale) => sale.active)
   const pool = batch.pool
@@ -37,7 +38,6 @@ function AllocateBody({ batch, onClose, onDone }: {
 
   async function save() {
     setSaving(true)
-    setError('')
     try {
       await managerApi.allocate(batch.code, active
         .map((sale, index) => ({ saleId: sale.id, quantity: added[index] }))
@@ -45,7 +45,7 @@ function AllocateBody({ batch, onClose, onDone }: {
       onDone(`Đã phân bổ ${formatNumber(total)} key cho sale.`)
       onClose()
     } catch (cause) {
-      setError(messageOf(cause, 'Chưa phân bổ được key. Vui lòng thử lại.'))
+      notifyError(messageOf(cause, 'Chưa phân bổ được key. Vui lòng thử lại.'))
     } finally {
       setSaving(false)
     }
@@ -92,7 +92,6 @@ function AllocateBody({ batch, onClose, onDone }: {
         Đã chọn {formatNumber(total)} / {formatNumber(pool)} key chưa phân bổ ·{' '}
         {over ? `Vượt ${formatNumber(total - pool)} key` : `Còn lại ${formatNumber(pool - total)}`}
       </p>
-      {error ? <p className="adm-field__error" role="alert">{error}</p> : null}
       <div className="pm-dialog__actions pm-dialog__actions--split">
         <button className="adm-btn" disabled={pool === 0 || active.length === 0} onClick={splitAll} type="button">Chia đều</button>
         <span className="pm-inline">
@@ -128,16 +127,15 @@ export function ConfirmRevokeDialog({ count, open, onConfirm, onClose }: {
   onConfirm: () => Promise<void>
   onClose: () => void
 }) {
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
 
   async function confirm() {
     setSaving(true)
-    setError('')
     try {
       await onConfirm()
     } catch (cause) {
-      setError(messageOf(cause, 'Chưa thu hồi được key. Vui lòng thử lại.'))
+      notifyError(messageOf(cause, 'Chưa thu hồi được key. Vui lòng thử lại.'))
     } finally {
       setSaving(false)
     }
@@ -153,7 +151,6 @@ export function ConfirmRevokeDialog({ count, open, onConfirm, onClose }: {
               Key đã kích hoạt không bị ảnh hưởng. Key đã thu hồi không dùng lại được và việc này ghi vào nhật ký.
             </DialogDescription>
           </DialogHeader>
-          {error ? <p className="adm-field__error" role="alert">{error}</p> : null}
           <div className="pm-dialog__actions">
             <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
             <button className="adm-btn adm-btn--primary" disabled={count === 0 || saving} onClick={() => void confirm()} type="button">
@@ -175,16 +172,15 @@ function ReassignBody({ count, onConfirm, onClose }: {
   const active = (sales.data ?? []).filter((sale) => sale.active)
   const [saleId, setSaleId] = useState('')
   const chosen = saleId || active[0]?.id || ''
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
 
   async function confirm() {
     setSaving(true)
-    setError('')
     try {
       await onConfirm(chosen)
     } catch (cause) {
-      setError(messageOf(cause, 'Chưa chuyển được key. Vui lòng thử lại.'))
+      notifyError(messageOf(cause, 'Chưa chuyển được key. Vui lòng thử lại.'))
     } finally {
       setSaving(false)
     }
@@ -202,7 +198,6 @@ function ReassignBody({ count, onConfirm, onClose }: {
           {active.map((sale) => <option key={sale.id} value={sale.id}>{sale.displayName}</option>)}
         </select>
       </label>
-      {error ? <p className="adm-field__error" role="alert">{error}</p> : null}
       <div className="pm-dialog__actions">
         <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
         <button className="adm-btn adm-btn--primary" disabled={count === 0 || !chosen || saving} onClick={() => void confirm()} type="button">

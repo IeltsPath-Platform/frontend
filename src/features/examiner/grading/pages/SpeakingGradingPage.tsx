@@ -7,17 +7,19 @@ import { sourceLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
-import { claimGradingJob, completeGrading, getGradingDraft, getGradingSpeaking, saveGradingDraft } from '../api/examinerGradingApi'
+import type { ErrorType } from '@/features/admin/error-types/types'
+import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingSpeaking, saveGradingDraft } from '../api/examinerGradingApi'
 import { BandStepper } from '../components/BandStepper'
 import { CommentBox } from '../components/CommentBox'
 import { PromptCard } from '../components/PromptCard'
 import { RecordingPlayer } from '../components/RecordingPlayer'
+import { SpeakingErrorPicker } from '../components/SpeakingErrorPicker'
 import { SplitPane } from '../components/SplitPane'
 import { BLIND_NOTE, UNSUPPORTED_NOTE, timeOfDay } from '../lib/gradingLabels'
 import { MAX_FIX_FIRST, NOTE_LIMITS, type SpeakingNote } from '@/features/practice/speaking/speakingNotes'
 import {
-  SPEAKING_CRITERIA, SPEAKING_OVERALL_PHRASES, SPEAKING_PHRASES, buildDetail, composeFeedback, restoreDetail, restoreSpeakingDraft,
-  speakingChecklist, speakingOverall, summaryReady,
+  SPEAKING_CRITERIA, SPEAKING_OVERALL_PHRASES, SPEAKING_PHRASES, buildDetail, composeFeedback, isSpeakingErrorCode, restoreDetail,
+  restoreSpeakingDraft, speakingChecklist, speakingOverall, summaryReady,
   type DetailState, type SpeakingComments, type SpeakingKey, type SpeakingScores,
 } from '../lib/speakingCriteria'
 import { completionSchema, type Draft, type GradingSpeaking } from '../types'
@@ -25,13 +27,16 @@ import '../examiner-grading.css'
 
 const QUEUE = '/examiner/grading/speaking'
 
-interface Workspace { job: GradingSpeaking; draft: Draft | null }
+interface Workspace { job: GradingSpeaking; draft: Draft | null; errorTypes: ErrorType[] }
 
-/** Taking the job comes first: the recordings are only readable by the examiner who took it. */
+/**
+ * Taking the job comes first: the recordings are only readable by the examiner who took it. The catalogue is shared with
+ * Writing, so only the Speaking codes are offered.
+ */
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
   await claimGradingJob(jobId)
-  const [job, draft] = await Promise.all([getGradingSpeaking(jobId, signal), getGradingDraft(jobId, signal)])
-  return { job, draft }
+  const [job, draft, errorTypes] = await Promise.all([getGradingSpeaking(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
+  return { job, draft, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && isSpeakingErrorCode(type.code)) }
 }
 
 function Step({ done, children }: { done: boolean; children: string }) {
@@ -44,12 +49,16 @@ function Step({ done, children }: { done: boolean; children: string }) {
   )
 }
 
-function GradingForm({ jobId, job, draft }: { jobId: string; job: GradingSpeaking; draft: Draft | null }) {
+function GradingForm({ jobId, job, draft, errorTypes }: { jobId: string; job: GradingSpeaking; draft: Draft | null; errorTypes: ErrorType[] }) {
   const [initial] = useState(() => restoreSpeakingDraft(draft))
   const [scores, setScores] = useState<SpeakingScores>(initial.scores)
   const [comments, setComments] = useState<SpeakingComments>(initial.comments)
+  // A code that is no longer offered (retired since the draft was saved) is not sent.
+  const [errorCodes, setErrorCodes] = useState<string[]>(() => initial.errorCodes.filter((code) => errorTypes.some((type) => type.code === code)))
   const [detail, setDetail] = useState<DetailState>(() => restoreDetail(draft))
   const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null)
+  // The errors heard feed the learner's study record, which only a lesson in a course has: free practice of the four skills has none.
+  const picksErrors = job.source !== 'PRACTICE'
   const [busy, setBusy] = useState<'save' | 'complete' | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +86,7 @@ function GradingForm({ jobId, job, draft }: { jobId: string; job: GradingSpeakin
     setBusy('save')
     setError(null)
     try {
-      await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations: [], speakingDetail: buildDetail(detail) })
+      await saveGradingDraft(jobId, { band, criteria: criteria(), feedback, annotations: [], errorCodes: picksErrors ? errorCodes : [], speakingDetail: buildDetail(detail) })
       setSavedAt(new Date().toISOString())
     } catch (reason) {
       setError(adminErrorMessage(reason))
@@ -88,7 +97,7 @@ function GradingForm({ jobId, job, draft }: { jobId: string; job: GradingSpeakin
 
   async function complete() {
     if (busy) return
-    const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: [], feedback, annotations: [], speakingDetail: buildDetail(detail) })
+    const body = completionSchema.safeParse({ band, criteria: criteria(), errorCodes: picksErrors ? errorCodes : [], feedback, annotations: [], speakingDetail: buildDetail(detail) })
     if (!body.success) {
       setError('Mỗi band phải từ 0 đến 9, theo bước 0,5, và mọi tiêu chí cần có nhận xét.')
       setConfirming(false)
@@ -172,6 +181,7 @@ function GradingForm({ jobId, job, draft }: { jobId: string; job: GradingSpeakin
             : `(${working.bands.map((value) => value.toFixed(1)).join(' + ')}) ÷ 4 = ${Number(working.mean.toFixed(3))}, làm tròn thành ${working.band.toFixed(1)}.`}
         </p>
       </section>
+      {picksErrors ? <SpeakingErrorPicker errorTypes={errorTypes} onChange={setErrorCodes} selected={errorCodes} /> : null}
       <section className="adm-card eg-summary">
         <h2>Tổng kết cho học viên</h2>
         <p className="adm-muted">Học viên đọc phần này đầu tiên, nên viết ngắn gọn và cụ thể.</p>
@@ -245,13 +255,13 @@ function GradingForm({ jobId, job, draft }: { jobId: string; job: GradingSpeakin
 function GradingWorkspace({ jobId }: { jobId: string }) {
   const workspace = useAdminResource(`speaking-grading-workspace:${jobId}`, (signal) => loadWorkspace(jobId, signal))
   const job = workspace.data?.job
-  const subtitle = job ? `${sourceLabel({ attemptType: null, source: job.source })}. ${BLIND_NOTE.replace(', ghi lỗi trực tiếp trên bài viết', '')}` : undefined
+  const subtitle = job ? `${sourceLabel({ attemptType: null, source: job.source, skill: 'SPEAKING' })}. ${BLIND_NOTE.replace(', ghi lỗi trực tiếp trên bài viết', '')}` : undefined
   return (
     <AdminPage actions={<Link className="adm-btn" to={QUEUE}>Danh sách bài</Link>} subtitle={subtitle} title="Chấm bài Speaking">
       {workspace.status === 'loading' ? <AdminLoading /> : null}
       {workspace.status === 'error' ? <AdminError message={workspace.error!} onRetry={workspace.reload} /> : null}
       {workspace.data && job?.attemptId ? <p className="adm-alert" role="alert">{UNSUPPORTED_NOTE}</p> : null}
-      {workspace.data && job && !job.attemptId ? <GradingForm draft={workspace.data.draft} job={job} jobId={jobId} /> : null}
+      {workspace.data && job && !job.attemptId ? <GradingForm draft={workspace.data.draft} errorTypes={workspace.data.errorTypes} job={job} jobId={jobId} /> : null}
     </AdminPage>
   )
 }

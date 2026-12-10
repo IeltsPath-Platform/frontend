@@ -1,11 +1,32 @@
 import { ChevronRight } from 'lucide-react'
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { useAdminResource } from '../../lib/useAdminResource'
+import { describeAnswerSpec } from '../../questions/lib/versionForm'
 import { previewVersion } from '../api/packageApi'
+
+interface ChecklistLine { code: string; criterion: string; knowledgePointCode: string }
+
+/** A short writing answer: the one-line summary and the checklist items. There is no band to show for it. */
+function shortWriting(spec: unknown): { summary: string; items: ChecklistLine[] } | null {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null
+  const answer = spec as Record<string, unknown>
+  if (answer.type !== 'ESSAY' || answer.task !== 'SHORT') return null
+  const items = (Array.isArray(answer.checklist) ? answer.checklist : []).map((item): ChecklistLine => {
+    const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+    return {
+      code: typeof record.code === 'string' ? record.code : '',
+      criterion: typeof record.criterion === 'string' ? record.criterion : '',
+      knowledgePointCode: typeof record.knowledgePointCode === 'string' ? record.knowledgePointCode : '',
+    }
+  })
+  return { summary: describeAnswerSpec(JSON.stringify(answer)), items }
+}
 
 function answerText(spec: unknown) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return 'Chưa có đáp án tự chấm'
   const answer = spec as Record<string, unknown>
+  const short = shortWriting(answer)
+  if (short) return short.summary
   if (typeof answer.correct === 'string') return `Đáp án đúng: ${answer.correct}`
   if (Array.isArray(answer.accepted)) return `Đáp án chấp nhận: ${answer.accepted.filter((item): item is string => typeof item === 'string').join(' / ')}`
   return answer.type === 'ESSAY' ? 'Bài luận được chấm theo rubric.' : 'Không có đáp án tự chấm.'
@@ -55,6 +76,7 @@ export function PackagePreview({ packageId, versionId, onClose, embedded = false
             : Object.entries(item.options ?? {})
           const answer = answerOf.get(item.questionVersionId)
           const correct = correctKeys(answer?.answerSpec)
+          const short = shortWriting(answer?.answerSpec)
           return <li className="adm-pv-question" key={item.questionVersionId}>
             <span aria-hidden="true" className="adm-pv-question__number">{questionNumber}</span>
             <div className="adm-pv-question__body">
@@ -63,6 +85,9 @@ export function PackagePreview({ packageId, versionId, onClose, embedded = false
               {item.hint ? <p className="adm-pv-question__hint">Gợi ý: {item.hint}</p> : null}
               {answer ? <div className="adm-pv-answer">
                 <p className="adm-pv-answer__text">{answerText(answer.answerSpec)}</p>
+                {short && short.items.length > 0 ? <ul aria-label="Checklist chấm bài" className="adm-pv-checklist">{short.items.map((item, index) => <li key={`${item.code}-${index}`}>
+                  <strong>{item.code}</strong> · <code>{item.knowledgePointCode}</code> — {item.criterion}
+                </li>)}</ul> : null}
                 {answer.explanation ? <p className="adm-pv-answer__explanation">{answer.explanation}</p> : null}
               </div> : null}
             </div>

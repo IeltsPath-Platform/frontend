@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Coins, LogOut, Trophy, UserRound } from 'lucide-react'
+import { ChevronRight, Coins, History, LogOut, Trophy, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import styles from './UserTierDropdown.module.css'
 
@@ -151,6 +151,14 @@ export function UserTierDropdown({
             <span className={styles.menuCopy}>
               <strong>Thành tích của tôi</strong>
               <small>Tiến độ, huy hiệu và chuỗi học</small>
+            </span>
+            <ChevronRight className={styles.menuArrow} aria-hidden="true" size={16} />
+          </Link>
+          <Link to="/points" className={styles.menuLink} onClick={closeMenu}>
+            <span className={styles.menuIcon} aria-hidden="true"><History size={17} /></span>
+            <span className={styles.menuCopy}>
+              <strong>Lịch sử point</strong>
+              <small>Các lần cộng và trừ point</small>
             </span>
             <ChevronRight className={styles.menuArrow} aria-hidden="true" size={16} />
           </Link>

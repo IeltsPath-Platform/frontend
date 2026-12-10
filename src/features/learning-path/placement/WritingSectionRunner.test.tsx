@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SectionRunnerProps } from './PlacementExamShell'
 import { WritingSectionRunner } from './WritingSectionRunner'
 
-vi.mock('../api', () => ({ learningApi: {}, toApiError: (reason: unknown) => reason }))
+const learning = vi.hoisted(() => ({ submitLearnerSubmission: vi.fn() }))
+vi.mock('../api', () => ({ learningApi: learning, toApiError: (reason: unknown) => reason }))
 vi.mock('../lib/reviewGate', () => ({ reportApiError: vi.fn() }))
 
 const item = { id: 'item-1', sortOrder: 0, question: { number: 1, prompt: 'Describe your town.' } }
@@ -37,5 +38,35 @@ describe('WritingSectionRunner autosave', () => {
 
     act(() => { vi.advanceTimersByTime(1000) })
     expect(save.mock.calls).toEqual([['item-1', draft('My town is small')]])
+  })
+})
+
+describe('WritingSectionRunner when the exam time is up', () => {
+  it('sends the essay and hands the skill in without asking, once', async () => {
+    learning.submitLearnerSubmission.mockResolvedValue(undefined)
+    const save = vi.fn().mockResolvedValue(true)
+    const onComplete = vi.fn().mockResolvedValue(undefined)
+    const base = props('My town is small', save)
+    const view = render(<WritingSectionRunner {...base} onComplete={onComplete} />)
+    expect(onComplete).not.toHaveBeenCalled()
+
+    view.rerender(<WritingSectionRunner {...base} onComplete={onComplete} timeUp />)
+    await vi.waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+    expect(learning.submitLearnerSubmission).toHaveBeenCalledWith(
+      expect.objectContaining({ attemptItemId: 'item-1', skill: 'WRITING', textPayload: 'My town is small' }))
+    // Later renders while handing in do not send it a second time.
+    view.rerender(<WritingSectionRunner {...base} onComplete={onComplete} timeUp />)
+    expect(onComplete).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('WritingSectionRunner Task 1', () => {
+  it('shows the chart that came with the question', () => {
+    const base = props('', vi.fn())
+    const question = { number: 1, prompt: 'The chart shows sales.', images: [{ url: 'https://media.example/chart.webp', altText: 'Sales chart' }] }
+    base.group.sections[0].items = [{ ...item, question }] as unknown as typeof base.group.sections[0]['items']
+    const view = render(<WritingSectionRunner {...base} />)
+
+    expect(view.getByRole('img', { name: 'Sales chart' })).toHaveAttribute('src', 'https://media.example/chart.webp')
   })
 })

@@ -188,6 +188,9 @@ export function useAudioRecorder({ saved = null, onSaved }: RecorderOptions = {}
       void refreshInputs()
       const nextContext = new AudioContext()
       audioContext.current = nextContext
+      // Made after the microphone prompt, the context may start suspended (the click that began it is too old for the browser):
+      // it then measures nothing, and the take would read as silent. It is asked to run, not waited for, as that can take long.
+      if (nextContext.state === 'suspended') void nextContext.resume().catch(() => undefined)
       const analyser = nextContext.createAnalyser()
       analyser.fftSize = 256
       const source = nextContext.createMediaStreamSource(nextStream)
@@ -218,7 +221,8 @@ export function useAudioRecorder({ saved = null, onSaved }: RecorderOptions = {}
         const nextUrl = URL.createObjectURL(recording)
         url.current = nextUrl
         setRecordingUrl(nextUrl)
-        const noSound = loudest.current < SILENT_PEAK
+        // A level meter that never ran (a suspended context) proves nothing, so only a running one can call a take silent.
+        const noSound = audioContext.current?.state === 'running' && loudest.current < SILENT_PEAK
         setSilent(noSound)
         stopVisualizer()
         releaseMedia()

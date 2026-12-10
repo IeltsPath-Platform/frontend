@@ -2,7 +2,7 @@ import { HttpError } from '@/lib/httpClient'
 import { adminErrorMessage } from '../../lib/adminErrors'
 import type { ErrorCategory, ErrorType, ErrorTypeUpdate } from '../types'
 
-export const ERROR_CATEGORY_LABEL: Record<ErrorCategory, string> = { GRAMMAR: 'Ngữ pháp', VOCABULARY: 'Từ vựng', COHERENCE: 'Mạch lạc', TASK: 'Đáp ứng đề', READING_STRATEGY: 'Chiến lược đọc', LISTENING_STRATEGY: 'Chiến lược nghe', SPELLING_NUMBER: 'Chính tả & số' }
+export const ERROR_CATEGORY_LABEL: Record<ErrorCategory, string> = { GRAMMAR: 'Ngữ pháp', VOCABULARY: 'Từ vựng', COHERENCE: 'Mạch lạc', TASK: 'Đáp ứng đề', READING_STRATEGY: 'Chiến lược đọc', LISTENING_STRATEGY: 'Chiến lược nghe', SPELLING_NUMBER: 'Chính tả & số', PRONUNCIATION: 'Phát âm' }
 export const SEVERITY_LABEL: Record<number, string> = { 1: '1 · Nhẹ', 2: '2 · Vừa', 3: '3 · Nặng' }
 export function errorTypeMessage(reason: unknown) {
   const message = adminErrorMessage(reason)

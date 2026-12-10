@@ -73,14 +73,9 @@ describe('LessonSlides', () => {
     expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page', '4')
   })
 
-  it('downloads the signed URL and reloads the lesson resources after a PDF error', async () => {
+  it('reloads the lesson resources after a PDF error', async () => {
     const onRefresh = vi.fn()
     render(<LessonSlides slides={slides} onRefresh={onRefresh} />)
-    const download = await screen.findByRole('link', { name: 'Tải về Slide đầu' })
-    expect(download).toHaveAttribute('href', slides[0]!.url)
-    expect(download).toHaveAttribute('target', '_blank')
-    expect(download).toHaveAttribute('rel', 'noopener noreferrer')
-
     fireEvent.click(screen.getByRole('tab', { name: 'Slide 2: Slide sau' }))
     const mockLoad = await screen.findByText('Load mock PDF')
     fireEvent.click(mockLoad)

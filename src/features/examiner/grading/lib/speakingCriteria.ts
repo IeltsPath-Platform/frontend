@@ -62,11 +62,17 @@ export function speakingChecklist(scores: SpeakingScores, comments: SpeakingComm
   return { allGraded, allCommented, hasFeedback, ready: allGraded && allCommented && hasFeedback }
 }
 
-/** What the examiner had filled in when the draft was saved; anything that is not a Speaking criterion is dropped. */
+/** Every Speaking error code starts with this; the catalogue shares its categories with the Writing codes. */
+export const SPEAKING_ERROR_PREFIX = 'SPK_'
+
+export const isSpeakingErrorCode = (code: string) => code.startsWith(SPEAKING_ERROR_PREFIX)
+
+/** What the examiner had filled in when the draft was saved; anything that is not a Speaking criterion or code is dropped. */
 export function restoreSpeakingDraft(draft: Draft | null) {
   const scores = emptySpeakingScores()
   const comments = emptySpeakingComments()
   let feedback = ''
+  let errorCodes: string[] = []
   const parsed = draftPayloadSchema.safeParse(draft?.payload)
   if (parsed.success) {
     for (const item of parsed.data.criteria ?? []) {
@@ -74,8 +80,9 @@ export function restoreSpeakingDraft(draft: Draft | null) {
       if (criterion) { scores[criterion.key] = item.band ?? null; comments[criterion.key] = item.comment ?? '' }
     }
     feedback = parsed.data.feedback ?? ''
+    errorCodes = [...new Set((parsed.data.errorCodes ?? []).filter(isSpeakingErrorCode))]
   }
-  return { scores, comments, feedback }
+  return { scores, comments, feedback, errorCodes }
 }
 
 // ---- What the examiner adds to the bands -----------------------------------------------------------------------------------

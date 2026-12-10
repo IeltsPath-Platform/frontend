@@ -5,8 +5,8 @@ import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
 import { HistoryPane } from './HistoryPane'
 import {
-  createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadCourseHistory, loadKnowledgeHistory, loadPlacementHistory,
-  type HistoryFilter,
+  createCourseLoader, createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadKnowledgeHistory, loadPlacementHistory,
+  type CourseGroup, type HistoryFilter,
 } from './historyLoaders'
 import './submission-history.css'
 
@@ -27,6 +27,18 @@ const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
   { key: 'writing', label: 'Writing' },
   { key: 'speaking', label: 'Speaking' },
 ]
+
+const COURSE_GROUPS: ReadonlyArray<{ key: CourseGroup; param: string; label: string; empty: { title: string; description: string } }> = [
+  { key: 'ALL', param: 'all', label: 'Tất cả',
+    empty: { title: 'Bạn chưa nộp bài nào trong khóa học', description: 'Practice, bài nói, bài viết và bài thi bạn làm trong khóa học sẽ hiện ở đây.' } },
+  { key: 'PRACTICE', param: 'practice', label: 'Practice',
+    empty: { title: 'Bạn chưa làm Practice nào', description: 'Bộ Practice trắc nghiệm của từng kỹ năng sau bài học sẽ hiện ở đây.' } },
+  { key: 'LESSON', param: 'lesson', label: 'Bài nói và viết trong bài học',
+    empty: { title: 'Bạn chưa nộp bài nói hay bài viết nào trong bài học', description: 'Bài ghi âm Speaking và bài Writing bạn nộp ngay trong bài học sẽ hiện ở đây.' } },
+  { key: 'TEST', param: 'test', label: 'Bài thi',
+    empty: { title: 'Bạn chưa nộp bài thi nào trong khóa học', description: 'Bài thi topic, thi cuối khóa và practice test của khóa sẽ hiện ở đây.' } },
+]
+const courseGroupFromParam = (value: string | null): CourseGroup => COURSE_GROUPS.find((item) => item.param === value)?.key ?? 'ALL'
 
 const FILTERS: ReadonlyArray<{ key: HistoryFilter; label: string }> = [
   { key: 'ALL', label: 'Tất cả' },
@@ -66,6 +78,33 @@ function PracticeList({ skill, filter }: { skill: PracticeSkillKey; filter: Hist
       load={load}
       empty={{ ...empty, actionLabel: `Đến danh mục ${label}`, to: `/practice-tests?skill=${skill}` }}
     />
+  )
+}
+
+/** One list of what was submitted inside a course under one group. It is keyed by the group, so its loader is made once. */
+function CourseList({ group }: { group: CourseGroup }) {
+  const [load] = useState(() => createCourseLoader(group))
+  const current = COURSE_GROUPS.find((item) => item.key === group) ?? COURSE_GROUPS[0]
+  return (
+    <HistoryPane
+      paneKey={`course:${group}`}
+      label="Bài đã nộp trong khóa học"
+      load={load}
+      empty={{ ...current.empty, actionLabel: 'Đến khóa học của tôi', to: '/learn' }}
+    />
+  )
+}
+
+function CourseHistory({ group, onGroup }: { group: CourseGroup; onGroup: (group: CourseGroup) => void }) {
+  return (
+    <>
+      <div className="sh-skills" role="group" aria-label="Loại bài trong khóa học">
+        {COURSE_GROUPS.map((item) => (
+          <button aria-pressed={group === item.key} className="sh-skill" key={item.key} onClick={() => onGroup(item.key)} type="button">{item.label}</button>
+        ))}
+      </div>
+      <CourseList group={group} key={group} />
+    </>
   )
 }
 
@@ -112,8 +151,16 @@ export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'r
   const tab = legacyTeacher ? 'practice' : isTab(tabParam) ? tabParam : defaultTab
   const skill = legacyTeacher ? 'writing' : isSkill(skillParam) ? skillParam : defaultSkill
   const filter = filterFromParam(params.get('status'))
+  const group = courseGroupFromParam(params.get('group'))
 
   const open = (next: HistoryTab) => setParams(next === defaultTab ? {} : { tab: next }, { replace: true })
+  const openGroup = (next: CourseGroup) => {
+    const query = new URLSearchParams()
+    if (defaultTab !== 'course') query.set('tab', 'course')
+    const param = COURSE_GROUPS.find((item) => item.key === next)?.param
+    if (next !== 'ALL' && param) query.set('group', param)
+    setParams(query, { replace: true })
+  }
   const openSkill = (next: PracticeSkillKey) => setParams({ tab: 'practice', skill: next }, { replace: true })
   const openFilter = (next: HistoryFilter) =>
     setParams(next === 'ALL' ? { tab: 'practice', skill } : { tab: 'practice', skill, status: filterToParam(next) }, { replace: true })
@@ -135,20 +182,7 @@ export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'r
           ))}
         </div>
         <div aria-labelledby={`sh-tab-${tab}`} id="sh-panel" role="tabpanel">
-          {tab === 'course' && (
-            <HistoryPane
-              key="course"
-              paneKey="course"
-              label="Bài đã nộp trong khóa học"
-              load={loadCourseHistory}
-              empty={{
-                title: 'Bạn chưa nộp bài nào trong khóa học',
-                description: 'Practice, bài viết, bài nói và bài thi bạn làm trong khóa học sẽ hiện ở đây.',
-                actionLabel: 'Đến khóa học của tôi',
-                to: '/learn',
-              }}
-            />
-          )}
+          {tab === 'course' && <CourseHistory group={group} onGroup={openGroup} />}
           {tab === 'practice' && <PracticeHistory filter={filter} onFilter={openFilter} onSkill={openSkill} skill={skill} />}
           {tab === 'knowledge' && (
             <HistoryPane

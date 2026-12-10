@@ -37,6 +37,11 @@ export interface SpeakingResultView {
   focus: string[]
   partNotes: { partNo: number; note: string }[]
   bandLimits: string[]
+  /**
+   * The speech was not in English. The recogniser is set to English, so the words and sound scores it gave are guesses
+   * and the result is not shown; the learner is told to record again in English.
+   */
+  notEnglish: boolean
   transcripts: ResultTranscript[]
   transcriptWarning: string
   errors: ResultError[]
@@ -110,6 +115,7 @@ export function parseSpeakingResult(display: unknown): SpeakingResultView {
     partNotes: list(root.partNotes).map(obj).filter((item) => num(item.partNo) !== null && text(item.note) !== '')
       .map((item) => ({ partNo: num(item.partNo) as number, note: prose(item.note) })),
     bandLimits: list(root.bandLimits).map(obj).map((item) => text(item.message)).filter((item) => item !== ''),
+    notEnglish: list(root.bandLimits).map(obj).some((item) => text(item.reason) === 'NOT_ENGLISH'),
     transcripts: list(root.transcripts).map(obj).map((item) => ({
       partNo: num(item.partNo) ?? 0, questionNo: num(item.questionNo) ?? 0,
       question: text(item.question), transcript: text(item.transcript), words: words(item.words),

@@ -134,8 +134,8 @@ describe('package authoring API', () => {
 
   it('asks for a page and a page size', async () => {
     respond(page([summary], 40))
-    await expect(listPackages({ type: 'QUIZ', page: 1, size: 25 })).resolves.toEqual(page([summary], 40))
-    request(`${API_BASE_URL}/api/content/admin/packages?type=QUIZ&page=1&size=25`, 'GET')
+    await expect(listPackages({ type: 'MOCK_TEST', page: 1, size: 25 })).resolves.toEqual(page([summary], 40))
+    request(`${API_BASE_URL}/api/content/admin/packages?type=MOCK_TEST&page=1&size=25`, 'GET')
   })
 
   it('omits the query when no package filter is selected', async () => {
@@ -153,10 +153,10 @@ describe('package authoring API', () => {
   it('reads every page of a filtered list', async () => {
     const twoPages = (pageNo: number) => new Response(JSON.stringify({ ...page([summary], 101), page: pageNo, totalPages: 2 }), { status: 200 })
     fetchMock.mockResolvedValueOnce(twoPages(0)).mockResolvedValueOnce(twoPages(1))
-    await expect(listAllPackages({ type: 'QUIZ' })).resolves.toHaveLength(2)
+    await expect(listAllPackages({ type: 'MOCK_TEST' })).resolves.toHaveLength(2)
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      `${API_BASE_URL}/api/content/admin/packages?type=QUIZ&page=0&size=100`,
-      `${API_BASE_URL}/api/content/admin/packages?type=QUIZ&page=1&size=100`,
+      `${API_BASE_URL}/api/content/admin/packages?type=MOCK_TEST&page=0&size=100`,
+      `${API_BASE_URL}/api/content/admin/packages?type=MOCK_TEST&page=1&size=100`,
     ])
   })
 
@@ -246,7 +246,7 @@ describe('package authoring API', () => {
     () => createPackage({ ...createBody, placementPool: 'BAND_3_5' as never }),
     () => createPackage({ ...createBody, packageType: 'TOPIC_TEST' }),
     () => createPackage({ ...createBody, packageType: 'COURSE_TEST' }),
-    () => createPackage({ ...createBody, packageType: 'QUIZ', topicId: questionId }),
+    () => createPackage({ ...createBody, packageType: 'MOCK_TEST', topicId: questionId }),
     () => addSectionQuestion(packageId, draftId, sectionId, { questionVersionId: questionId, maxScore: 0 }),
     () => removeSectionQuestion(packageId, draftId, sectionId, 'invalid'),
     () => reorderSectionQuestions(packageId, draftId, sectionId, [sectionQuestionId, sectionQuestionId]),

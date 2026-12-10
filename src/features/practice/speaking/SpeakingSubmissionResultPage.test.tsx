@@ -86,6 +86,20 @@ describe('SpeakingSubmissionResultPage', () => {
     expect(api.settleSpeakingSubmission).not.toHaveBeenCalled()
   })
 
+  it('tells the learner the speech was not English instead of showing words and scores that are only guesses', async () => {
+    const notEnglish = { ...display, bandLimits: [{ reason: 'NOT_ENGLISH', cap: 2, message: 'Bài nói có đoạn không phải tiếng Anh nên band bị giới hạn.' }] }
+    api.getSpeakingSubmission.mockResolvedValue(submission('GRADED', notEnglish))
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bài nói này không phải tiếng Anh')
+    expect(screen.getByText(/ghi âm lại và trả lời bằng tiếng Anh/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Band Speaking' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Phát âm từng từ, từng âm' })).not.toBeInTheDocument()
+    expect(screen.queryByText('I am a student.')).not.toBeInTheDocument()
+    // The learner can still report the result.
+    expect(screen.getByRole('button', { name: 'Báo cáo SPEAKING_SUBMISSION sub-1' })).toBeInTheDocument()
+  })
+
   it('lets the learner report the AI result of a graded Speaking submission', async () => {
     api.getSpeakingSubmission.mockResolvedValue(submission('GRADED', display))
     renderPage()
@@ -168,7 +182,7 @@ describe('SpeakingSubmissionResultPage', () => {
     await userEvent.click(within(plans).getByRole('radio', { name: /Premium 30 Ngày/ }))
     await userEvent.click(within(plans).getByRole('button', { name: /Kích hoạt bằng Mã Key — Premium 30 Ngày/ }))
 
-    const key = await screen.findByRole('dialog', { name: /Kích hoạt Gói/ })
+    const key = await screen.findByRole('dialog', { name: /Nhập mã kích hoạt/ })
     expect(key).toHaveTextContent('Premium 30 Ngày')
   })
 

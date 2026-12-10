@@ -13,15 +13,22 @@ import './writing-examiner.css'
  * cancelled for them 48 hours after the late notice). {@code onChanged} runs after the examiner was replaced, the request
  * cancelled or the wait kept.
  */
-export function LateExaminerNotice(props: { job: MyGradingJob; examinerName?: string | null; onChanged: () => void }) {
+export function LateExaminerNotice(props: {
+  job: MyGradingJob
+  examinerName?: string | null
+  onChanged: () => void
+  /** Cancels a request that Learning does not hold, such as one about a mock exam; defaults to Learning's route. */
+  onCancelRequest?: () => Promise<unknown>
+}) {
   // A new examiner means a new deadline, so what was chosen before no longer applies: start the state afresh.
   return props.job.state === 'OVERDUE' ? <LateNotice key={`${props.job.id}:${props.job.requestedAt ?? ''}`} {...props} /> : null
 }
 
-function LateNotice({ job, examinerName, onChanged }: {
+function LateNotice({ job, examinerName, onChanged, onCancelRequest }: {
   job: MyGradingJob
   examinerName?: string | null
   onChanged: () => void
+  onCancelRequest?: () => Promise<unknown>
 }) {
   const kept = job.keptWaiting
   const [choosing, setChoosing] = useState(false)
@@ -38,7 +45,7 @@ function LateNotice({ job, examinerName, onChanged }: {
     setBusy(true)
     setError('')
     try {
-      await cancelRequest(reviewId)
+      await (onCancelRequest ? onCancelRequest() : cancelRequest(reviewId))
       setCancelling(false)
       onChanged()
     } catch (cause) {

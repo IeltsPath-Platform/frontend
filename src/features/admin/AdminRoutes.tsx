@@ -10,6 +10,7 @@ import { KnowledgeGraphPage } from './knowledge-graph/pages/KnowledgeGraphPage'
 import { OverviewPage } from './overview/pages/OverviewPage'
 import { UsersPage } from './users/pages/UsersPage'
 import { ServicesPage } from './system/pages/ServicesPage'
+import { DeadLetterPage } from './system/pages/DeadLetterPage'
 import { ActivityPage } from './system/pages/ActivityPage'
 import { SystemOverviewPage } from './system/pages/SystemOverviewPage'
 import { QuestionBankPage } from './questions/pages/QuestionBankPage'
@@ -21,6 +22,8 @@ import { PackagesPage } from './packages/pages/PackagesPage'
 import { PackageEditorPage } from './packages/pages/PackageEditorPage'
 import { PracticeLibraryPage } from './packages/pages/PracticeLibraryPage'
 import { PlacementTestsPage } from './packages/pages/PlacementTestsPage'
+import { MockTestsPage } from './packages/pages/MockTestsPage'
+import { WritingReviewSetsPage } from './packages/pages/WritingReviewSetsPage'
 import { AiDraftsPage } from './ai-drafts/pages/AiDraftsPage'
 import { AiDraftDetailPage } from './ai-drafts/pages/AiDraftDetailPage'
 import { CourseImportPage } from './course-import/pages/CourseImportPage'
@@ -104,7 +107,9 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
             <Route element={<PackageEditorPage />} path=":packageId" />
           </Route>
           <Route element={<PracticeLibraryPage />} path="practice-tests" />
+          <Route element={<WritingReviewSetsPage />} path="writing-review-sets" />
           <Route element={<PlacementTestsPage />} path="placement-tests" />
+          <Route element={<MockTestsPage />} path="mock-tests" />
           <Route element={<AdminVocabularyPage />} path="vocabulary" />
           <Route element={<CourseImportPage />} path="course-import" />
           <Route element={<CourseImportDraftPage />} path="course-import/:draftId" />
@@ -121,6 +126,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<Guard path="/admin/system"><SystemOverviewPage /></Guard>} path="system" />
           <Route element={<Guard path="/admin/users"><UsersPage /></Guard>} path="users" />
           <Route element={<Guard path="/admin/services"><ServicesPage /></Guard>} path="services" />
+          <Route element={<Guard path="/admin/dead-letters"><DeadLetterPage /></Guard>} path="dead-letters" />
           <Route element={<Guard path="/admin/activity"><ActivityPage /></Guard>} path="activity" />
           <Route element={<Guard path="/examiner"><LegacyExaminerRedirect /></Guard>} path="examiner/*" />
           <Route element={<Guard path="/examiner"><LegacyExaminerRedirect /></Guard>} path="grading/*" />

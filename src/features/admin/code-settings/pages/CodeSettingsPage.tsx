@@ -23,7 +23,7 @@ const KEYWORD_HELP: Record<CodeSetting['kind'], Array<[string, string]>> = {
   COURSE: [['{BAND}', 'band khóa học, ví dụ 6 hoặc 6.0 thành 6_0.'], ['{YYYY}', 'năm hiện tại.']],
   TOPIC: [['{COURSE}', 'mã khóa học đã chọn.'], ['{SKILL}', 'L, R, W hoặc S theo kỹ năng.']],
   LESSON: [['{TOPIC}', 'mã chủ đề chứa bài học.']],
-  PACKAGE: [['{COURSE}', 'mã khóa học của gói. Gói không thuộc khóa nào dùng PKG_{TYPE}{SEQ:3}.'], ['{TYPE}', 'viết tắt loại gói: PS, TT, CT, PT, MT, PL, QZ hoặc LS.']],
+  PACKAGE: [['{COURSE}', 'mã khóa học của gói. Gói không thuộc khóa nào dùng PKG_{TYPE}{SEQ:3}.'], ['{TYPE}', 'viết tắt loại gói: PS, TT, CT, PT, MT, PL hoặc LS.']],
   KNOWLEDGE_POINT: [['{PREFIX}', 'chữ đầu suy ra từ loại và kỹ năng.'], ['{LEVEL}', 'mức band 55, 60, 65 hoặc 70.'], ['{NAME}', 'tên điểm kiến thức đã chuẩn hóa.']],
   ERROR_TYPE: [['{NAME}', 'tên mã lỗi đã chuẩn hóa: chữ in hoa, bỏ dấu, nối bằng gạch dưới, tối đa 60 ký tự.']],
   QUESTION: [],

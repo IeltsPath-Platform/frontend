@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckCircle2, CircleAlert, Clock, Loader2, Mic } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CheckCircle2, CircleAlert, Clock, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
+import type { HumanReview } from '@/features/practice/writing/examinerApi'
+import { SpeakingExaminerResult } from '@/features/practice/speaking/SpeakingExaminerResult'
+import type { SpeakingSubmission } from '@/features/practice/speaking/speakingPracticeApi'
 import { SpeakingRecorder } from '@/features/practice/speaking/SpeakingRecorder'
 import { SpeakingWaitingPanel } from '@/features/practice/speaking/SpeakingWaitingPanel'
 import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
@@ -35,10 +38,10 @@ interface PracticeSpeakingProps {
 }
 
 /**
- * The recorded answer of a lesson's Practice set. The learner records, sends it to the AI (a popup confirms) and
- * follows the grading here. Once the answer is graded its result is shown in place
- * and the set is handed in by itself, which is when the grade reaches mastery. A failed or empty answer can be recorded and
- * sent again.
+ * The recorded answer of a lesson's Practice set. The learner records, sends it to the AI or, with Premium, to a teacher (a
+ * popup chooses and confirms) and follows the grading here. Once the answer is graded its result is shown in place
+ * and the set is handed in by itself, which is when the grade reaches mastery. A teacher has up to 48 hours: the page shows the
+ * wait, and the set is handed in when the teacher is done. A failed or empty answer can be recorded and sent again.
  */
 export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finished, done }: PracticeSpeakingProps) {
   const [recordings, setRecordings] = useState<Record<string, SavedRecording>>({})
@@ -61,15 +64,18 @@ export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finishe
 
   return (
     <section className="lp-rec" aria-label="Bài nói của bộ luyện tập">
-      <p className="lp-eyebrow lp-rec__eyebrow"><Mic aria-hidden="true" size={15} /> Luyện thêm · Trả lời bằng giọng nói</p>
       {recorded.map((item) => (
         <article className="lp-rec__item" key={item.id}>
+          <p className="lp-rec__tag">Question</p>
           <h2 className="lp-rec__prompt">{item.prompt}</h2>
-          {item.durationSeconds ? (
-            <p className="lp-rec__meta"><Clock aria-hidden="true" size={14} /> Nói khoảng {item.durationSeconds} giây</p>
-          ) : null}
           {submissionId ? null : (
             <SpeakingRecorder
+              // The time the question gives is the time the answer has: 3-2-1, then the clock runs down and the recording stops at zero.
+              answerSeconds={item.durationSeconds || undefined}
+              timeUpNext="bạn có thể nghe lại hoặc gửi chấm bài nói."
+              meta={item.durationSeconds ? (
+                <p className="lp-rec__meta"><Clock aria-hidden="true" size={14} /> Nói tối đa {item.durationSeconds} giây</p>
+              ) : null}
               onSaved={(recording) => setRecordings((current) => ({ ...current, [item.id]: recording }))}
               saved={recordings[item.id] ?? null}
             />
@@ -106,6 +112,64 @@ export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finishe
   )
 }
 
+/** Learning keeps the teacher's grade a moment after the review is done, so the first hand-ins may not find it yet. */
+const AUTO_RETRIES = 8
+const RETRY_MS = 4000
+
+/**
+ * An answer a teacher grades: the same waiting and result page as a free answer, and once the teacher is done the set is
+ * handed in by itself (the teacher's grade then counts toward mastery as the AI's does). A request that was cancelled gives the
+ * Premium credit back and lets the learner record again.
+ */
+function ExaminerAnswer({ submission, finished, onFinish, onRetry, done }: {
+  submission: SpeakingSubmission
+  finished: boolean
+  onFinish: () => Promise<void>
+  onRetry: () => void
+  done?: ReactNode
+}) {
+  const [review, setReview] = useState<HumanReview | null>(null)
+  const [tries, setTries] = useState(0)
+  const [failure, setFailure] = useState<string | null>(null)
+  const autoTries = useRef(0)
+  const handedIn = useRef(-1)
+  const onReview = useCallback((next: HumanReview) => setReview(next), [])
+  const graded = review?.status === 'DONE'
+
+  useEffect(() => {
+    if (!graded || finished || handedIn.current === tries) return
+    handedIn.current = tries
+    onFinish().then(() => setFailure(null)).catch((reason: unknown) => {
+      if (autoTries.current < AUTO_RETRIES) {
+        autoTries.current += 1
+        window.setTimeout(() => setTries((value) => value + 1), RETRY_MS)
+      } else {
+        setFailure(userMessage(toApiError(reason)))
+      }
+    })
+  }, [graded, finished, tries, onFinish])
+
+  return (
+    <div className="lp-rec__result">
+      <div className="sres-page sres-page--teacher sres-embedded"><div className="sres-main">
+        <SpeakingExaminerResult onReview={onReview} submission={submission} />
+      </div></div>
+      {review?.status === 'CANCELLED' ? (
+        <Button className="lp-btn lp-btn--accent" onClick={onRetry} type="button">Ghi âm lại</Button>
+      ) : null}
+      {graded && finished ? done : null}
+      {failure ? (
+        <p className="lp-hint lp-hint--warn" role="alert">
+          {failure}{' '}
+          <button className="lp-rec__link" onClick={() => { setFailure(null); autoTries.current = 0; setTries((value) => value + 1) }} type="button">
+            Thử lại
+          </button>
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /** Follows one submission until it ends, and hands the set in once it is graded. */
 function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, done, justSent }: {
   justSent: boolean
@@ -129,6 +193,10 @@ function AnswerProgress({ submissionId, passBand, onFinish, finished, onRetry, d
     handedIn.current = tries
     onFinish().catch((reason: unknown) => setFinishError(userMessage(toApiError(reason))))
   }, [graded, finished, tries, onFinish])
+
+  if (status === 'AWAITING_EXAMINER' && submission) {
+    return <ExaminerAnswer done={done} finished={finished} onFinish={onFinish} onRetry={onRetry} submission={submission} />
+  }
 
   if (graded) {
     const view = submission?.result ? parseSpeakingResult(submission.result) : null

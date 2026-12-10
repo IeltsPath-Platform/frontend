@@ -6,6 +6,9 @@ import { requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { updatePackageInfo } from '../api/packageApi'
+import { getExamQuarter, setExamQuarter } from '../api/examQuarterApi'
+import { useAdminResource } from '../../lib/useAdminResource'
+import { ExamQuarterSelect } from './ExamQuarterSelect'
 import { packageError } from '../lib/packageLabels'
 import { PLACEMENT_POOLS } from '@/features/learning-path/placement/placementPools'
 import type { PackageListItem, PracticeSource, UpdatePackageInfoRequest } from '../types'
@@ -26,6 +29,9 @@ export function PackageInfoDrawer({ pkg, sources, onSaved, onClose }: {
   const [sourceCode, setSourceCode] = useState(pkg.sourceCode ?? '')
   const [pool, setPool] = useState<PlacementPool | ''>(pkg.placementPool ?? '')
   const [pending, setPending] = useState(false)
+  const isMock = pkg.packageType === 'MOCK_TEST'
+  const savedQuarter = useAdminResource(`exam-quarter|${pkg.id}`, (signal) => isMock ? getExamQuarter(pkg.id, signal) : Promise.resolve(''))
+  const [chosenQuarter, setChosenQuarter] = useState<string | null>(null)
   const fail = useAdminErrorToast()
   // Mirrors the server rule: a placement test can change its pool only before its first publication.
   const poolLocked = pkg.packageType === 'PLACEMENT_TEST' && (pkg.status !== 'DRAFT' || pkg.currentPublishedVersionId !== null)
@@ -40,10 +46,13 @@ export function PackageInfoDrawer({ pkg, sources, onSaved, onClose }: {
     if (premium !== (pkg.accessLevel === 'PREMIUM')) body.accessLevel = premium ? 'PREMIUM' : 'FREE'
     if (pkg.packageType === 'PRACTICE_TEST' && sourceCode !== (pkg.sourceCode ?? '')) body.sourceCode = sourceCode
     if (pkg.packageType === 'PLACEMENT_TEST' && !poolLocked && pool && pool !== pkg.placementPool) body.placementPool = pool
-    if (Object.keys(body).length === 0) { onClose(); return }
+    const quarterChanged = isMock && chosenQuarter !== null && chosenQuarter !== savedQuarter.data
+    const infoChanged = Object.keys(body).length > 0
+    if (!infoChanged && !quarterChanged) { onClose(); return }
     setPending(true)
     try {
-      await updatePackageInfo(pkg.id, body)
+      if (infoChanged) await updatePackageInfo(pkg.id, body)
+      if (quarterChanged) await setExamQuarter(pkg.id, chosenQuarter)
       onSaved()
       onClose()
     } catch (reason) {
@@ -59,6 +68,7 @@ export function PackageInfoDrawer({ pkg, sources, onSaved, onClose }: {
         <input className="adm-input" maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} />
       </AdminField>
       <AdminSwitch checked={premium} onChange={setPremium}>Chỉ học viên Premium làm được</AdminSwitch>
+      {isMock ? <ExamQuarterSelect disabled={savedQuarter.status !== 'success'} value={chosenQuarter ?? savedQuarter.data ?? ''} onChange={setChosenQuarter} /> : null}
       {pkg.packageType === 'PRACTICE_TEST' ? (
         <label className="adm-field"><span>Nguồn đề</span>
           <select className="adm-select" value={sourceCode} onChange={(event) => setSourceCode(event.target.value)}>

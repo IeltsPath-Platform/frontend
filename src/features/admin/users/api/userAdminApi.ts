@@ -1,6 +1,6 @@
 ﻿import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
-import { userSchema, type CreateUserInput, type User, type UserStatus } from '../types'
+import { authEventPageSchema, userSchema, userStatsSchema, type CreateUserInput, type LockReason, type User, type UserStats, type UserStatus } from '../types'
 import type { PageResult } from '../../lib/useInfiniteList'
 
 const BASE = '/api/users'
@@ -8,35 +8,38 @@ const BASE = '/api/users'
 const userPageSchema = z.object({ content: z.array(userSchema), page: z.number(), size: z.number(), totalElements: z.number(), totalPages: z.number() })
 
 export async function listUsers(filter: { page: number; size: number; role?: string; status?: string; search?: string }, signal?: AbortSignal): Promise<PageResult<User>> {
-  const params = new URLSearchParams({ page: String(filter.page), size: String(filter.size) })
+  // The signed-in administrator manages their own account from their profile, so the server leaves it out.
+  const params = new URLSearchParams({ page: String(filter.page), size: String(filter.size), excludeSelf: 'true' })
   if (filter.role) params.set('role', filter.role)
   if (filter.status) params.set('status', filter.status)
   if (filter.search) params.set('search', filter.search)
   return userPageSchema.parse(await apiRequest<unknown>(`${BASE}?${params}`, { auth: true, signal }))
 }
 
-export async function listAllUsers(signal?: AbortSignal): Promise<User[]> {
-  return z.array(userSchema).parse(await apiRequest<unknown>(`${BASE}/admin/all`, { auth: true, signal }))
+export async function fetchUserStats(signal?: AbortSignal): Promise<UserStats> {
+  return userStatsSchema.parse(await apiRequest<unknown>(`${BASE}/admin/stats`, { auth: true, signal }))
+}
+
+export async function listAuthEvents(userId: string, page: number, size: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  return authEventPageSchema.parse(await apiRequest<unknown>(`${BASE}/${encodeURIComponent(userId)}/auth-events?${query}`, { auth: true, signal }))
+}
+
+/** The signed-in account, with `rootAdmin`. */
+export async function getMyAccount(signal?: AbortSignal): Promise<User> {
+  return userSchema.parse(await apiRequest<unknown>(`${BASE}/me`, { auth: true, signal }))
 }
 
 export async function createUser(input: CreateUserInput): Promise<User> {
   return userSchema.parse(await apiRequest<unknown>(BASE, { method: 'POST', auth: true, body: input }))
 }
 
-export async function updateUser(id: string, input: { fullName: string; phoneNumber: string | null }): Promise<User> {
-  return userSchema.parse(await apiRequest<unknown>(`${BASE}/${id}`, { method: 'PUT', auth: true, body: input }))
-}
-
 export async function updateUserRoles(id: string, roles: string[]): Promise<User> {
   return userSchema.parse(await apiRequest<unknown>(`${BASE}/${id}/roles`, { method: 'PUT', auth: true, body: { roles } }))
 }
 
-export async function updateUserStatus(id: string, status: UserStatus): Promise<User> {
-  return userSchema.parse(await apiRequest<unknown>(`${BASE}/${id}/status`, { method: 'PUT', auth: true, body: { status } }))
-}
-
-export async function deleteUser(id: string): Promise<User> {
-  return userSchema.parse(await apiRequest<unknown>(`${BASE}/${id}`, { method: 'DELETE', auth: true }))
+export async function updateUserStatus(id: string, status: UserStatus, lockReason?: LockReason): Promise<User> {
+  return userSchema.parse(await apiRequest<unknown>(`${BASE}/${id}/status`, { method: 'PUT', auth: true, body: { status, lockReason } }))
 }
 
 export async function resetUserPassword(id: string, newPassword: string): Promise<void> {

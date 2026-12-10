@@ -1,0 +1,22 @@
+/* The account popup, laid out sideways: who the account is on the left, what happened to it on the right. */
+.ud { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
+.ud-side { display: grid; gap: 14px; padding-right: 20px; border-right: 1px solid var(--adm-border); }
+
+.ud-profile { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.ud-avatar.um-avatar { width: 64px; height: 64px; font-size: 1.5rem; }
+.ud-profile__text { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.ud-profile__name { font-size: 1.1rem; overflow-wrap: anywhere; }
+.ud-profile__email { color: var(--adm-muted); font-size: .9rem; overflow-wrap: anywhere; }
+.ud-profile__badges { justify-content: center; margin-top: 4px; gap: 6px; }
+
+.ud-facts { display: grid; gap: 10px; margin: 0; }
+.ud-fact dt { font-size: .78rem; font-weight: 700; text-transform: uppercase; color: var(--adm-muted); }
+.ud-fact dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.ud .um-history { min-width: 0; align-content: start; }
+.ud .um-history h3 { margin: 0; font-size: 1.02rem; }
+
+@media (max-width: 760px) {
+  .ud { grid-template-columns: minmax(0, 1fr); }
+  .ud-side { padding-right: 0; padding-bottom: 14px; border-right: 0; border-bottom: 1px solid var(--adm-border); }
+}

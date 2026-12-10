@@ -1,12 +1,25 @@
 import { useState, type FormEvent } from 'react'
-import { adminErrorMessage } from '../../lib/adminErrors'
-import { accessAdminApi } from '../api/accessAdminApi'
-import type { User } from '../types'
+import { z } from 'zod'
+import { requiredText } from '@/lib/validation/fields'
+import { useFormErrors } from '@/lib/validation/useFormErrors'
+import { AdminField } from '@/features/admin/components/AdminField'
+import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
+import { managerApi, type Learner } from '../api/pointApi'
 
 const REASON_MAX = 500
 
+const adjustPointsSchema = z.object({
+  delta: z.string().superRefine((value, ctx) => {
+    const text = value.trim()
+    if (text === '') ctx.addIssue({ code: 'custom', message: 'Số điểm không được để trống.' })
+    else if (!/^-?\d+$/.test(text) || Number(text) === 0) ctx.addIssue({ code: 'custom', message: 'Số điểm phải là số nguyên khác 0.' })
+  }),
+  reason: requiredText('Lý do', REASON_MAX),
+})
+
 interface FormProps {
-  user: User
+  user: Learner
   onCancel: () => void
   onDone: (message: string) => void
 }
@@ -19,21 +32,21 @@ export function AdjustPointsForm({ user, onCancel, onDone }: FormProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [delta, setDelta] = useState('')
   const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
+  const form = useFormErrors(adjustPointsSchema, { delta, reason })
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (!form.validate()) return
     const amount = Number(delta)
-    if (!Number.isInteger(amount) || amount === 0) return setError('Nhập số điểm là số nguyên khác 0, số âm để trừ điểm.')
-    if (!reason.trim()) return setError('Nhập lý do điều chỉnh để lưu vào lịch sử điểm.')
     setSaving(true)
-    setError('')
     try {
-      const result = await accessAdminApi.adjustPoints({ userId: user.id, delta: amount, reason: reason.trim(), idempotencyKey })
-      onDone(`Đã ${amount > 0 ? 'cộng' : 'trừ'} ${Math.abs(amount)} điểm. Số dư mới: ${result.balanceAfter}.`)
+      const { balanceAfter } = await managerApi.adjustPoints({ userId: user.id, delta: amount, reason: reason.trim(), idempotencyKey })
+      const change = amount > 0 ? `Đã cộng ${amount} điểm cho ${user.email}.` : `Đã trừ ${-amount} điểm của ${user.email}.`
+      onDone(`${change} Số dư mới: ${balanceAfter}.`)
     } catch (reasonError) {
-      setError(adminErrorMessage(reasonError))
+      notifyError(adminErrorMessage(reasonError))
     } finally {
       setSaving(false)
     }
@@ -41,15 +54,12 @@ export function AdjustPointsForm({ user, onCancel, onDone }: FormProps) {
 
   return (
     <form className="um-form" noValidate onSubmit={submit}>
-      {error ? <p className="adm-alert adm-alert--error" role="alert">{error}</p> : null}
-      <label className="adm-field">
-        <span>Số điểm (âm để trừ)</span>
+      <AdminField label="Số điểm (âm để trừ)" {...form.field('delta')}>
         <input className="adm-input" inputMode="numeric" onChange={(event) => setDelta(event.target.value)} placeholder="Ví dụ: 50 hoặc -20" value={delta} />
-      </label>
-      <label className="adm-field">
-        <span>Lý do</span>
+      </AdminField>
+      <AdminField label="Lý do" {...form.field('reason')}>
         <textarea className="adm-input" maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} placeholder="Ví dụ: Hoàn điểm do lỗi chấm bài ngày 25/11" rows={3} value={reason} />
-      </label>
+      </AdminField>
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Hủy</button>
         <button className="adm-btn adm-btn--primary" disabled={saving} type="submit">{saving ? 'Đang lưu…' : 'Điều chỉnh điểm'}</button>

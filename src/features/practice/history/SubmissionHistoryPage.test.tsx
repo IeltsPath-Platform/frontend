@@ -112,10 +112,34 @@ describe('the page "Lịch sử nộp bài"', () => {
     expect(await screen.findByText('Question 2')).toBeInTheDocument()
     const rows = lines()
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent('Writing trong bài học')
+    expect(rows[0]).toHaveTextContent('Bài viết trong bài học')
     expect(within(rows[0]).getByRole('link', { name: 'Xem nhận xét' })).toHaveAttribute('href', `/practice/writing/submissions/${id(2)}/result?from=%2Fsubmission-history`)
     expect(rows[1]).toHaveTextContent('Practice · ')
     expect(calls).toContain('/api/learning/submission-history?scope=COURSE&page=0&size=10')
+  })
+
+  it('splits the course list into Practice, lesson recordings and essays, and tests, reading on until a group has lines', async () => {
+    server({ course: [
+      [entry(1, { kind: 'PRACTICE', skill: 'SPEAKING', correctCount: 3, totalCount: 3, promptPreview: null, task: null })],
+      [entry(2, { kind: 'SPEAKING', skill: 'SPEAKING', task: null, promptPreview: null, status: 'GRADED' })],
+    ] })
+    show()
+    await screen.findByText(/Practice · /)
+
+    const groups = within(screen.getByRole('group', { name: 'Loại bài trong khóa học' }))
+    expect(groups.getAllByRole('button').map((button) => button.textContent)).toEqual(['Tất cả', 'Practice', 'Bài nói và viết trong bài học', 'Bài thi'])
+
+    fireEvent.click(groups.getByRole('button', { name: 'Practice' }))
+    expect(await screen.findByText(/Practice · /)).toBeInTheDocument()
+    expect(lines()).toHaveLength(1)
+
+    fireEvent.click(groups.getByRole('button', { name: 'Bài nói và viết trong bài học' }))
+    await vi.waitFor(() => expect(lines()[0]).toHaveTextContent('Bài nói trong bài học'))
+    expect(lines()).toHaveLength(1)
+    expect(lines()[0]).not.toHaveTextContent('Practice')
+
+    fireEvent.click(groups.getByRole('button', { name: 'Bài thi' }))
+    expect(await screen.findByText('Bạn chưa nộp bài thi nào trong khóa học')).toBeInTheDocument()
   })
 
   it('names a lesson line by its topic with one call for the page, and never opens a lesson for its title', async () => {

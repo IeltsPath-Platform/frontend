@@ -29,6 +29,7 @@ export function FlashcardStudyPage() {
   const pending = useRef<{ cardId: string; correct: boolean; requestId: string } | null>(null)
 
   const [round, setRound] = useState(0)
+  const sessionId = useRef<string>(crypto.randomUUID())
 
   useEffect(() => {
     let live = true
@@ -39,6 +40,7 @@ export function FlashcardStudyPage() {
 
   function nextRound() {
     setQueue(null); setIndex(0); setFlipped(false); setScore({ remembered: 0, forgot: 0 }); setError('')
+    sessionId.current = crypto.randomUUID()
     setRound((value) => value + 1)
   }
 
@@ -55,7 +57,7 @@ export function FlashcardStudyPage() {
     setOwlReaction(reaction)
 
     try {
-      await flashcardApi.review(card.id, attempt.correct, attempt.requestId)
+      await flashcardApi.review(card.id, attempt.correct, attempt.requestId, sessionId.current)
       pending.current = null
       setScore((value) => attempt.correct ? { ...value, remembered: value.remembered + 1 } : { ...value, forgot: value.forgot + 1 })
       setIndex((value) => value + 1); setFlipped(false)

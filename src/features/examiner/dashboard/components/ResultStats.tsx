@@ -7,6 +7,9 @@ import { Panel } from './DashboardBlock'
 
 const DAYS = 7
 
+/** A Speaking answer has no task, so it is counted as Speaking; a Writing essay by its task (Task 1 or Task 2). */
+const kindLabel = (item: CompletedItem) => (item.skill === 'SPEAKING' ? 'Speaking' : taskLabel(item.task))
+
 /**
  * What the examiner graded, drawn from the newest finished jobs: how many per day, which bands, which task, where the essay came from.
  * No job is listed here; the finished jobs are a tab of the queue. `loadedAt` is when the numbers were fetched, so "the last 7 days" ends on that day.
@@ -28,12 +31,12 @@ export function ResultStats({ items, total, loadedAt }: { items: readonly Comple
           <ColumnChart columns={bandColumns(items)} summary="Số bài đã chấm theo band tổng, từ 5.0 trở xuống đến 8.0 trở lên" />
         </Panel>
 
-        <Panel title="Theo đề">
-          <BarList rows={countBy(items, (item) => taskLabel(item.task))} summary="Số bài đã chấm theo đề" />
+        <Panel title="Theo loại bài">
+          <BarList rows={countBy(items, kindLabel)} summary="Số bài đã chấm theo loại bài" />
         </Panel>
 
         <Panel title="Theo nguồn bài">
-          <BarList rows={countBy(items, (item) => sourceLabel({ attemptType: null, source: item.source }))} summary="Số bài đã chấm theo nguồn bài" />
+          <BarList rows={countBy(items, (item) => sourceLabel({ attemptType: null, source: item.source, skill: item.skill }))} summary="Số bài đã chấm theo nguồn bài" />
         </Panel>
       </div>
       {total > items.length ? <p className="adm-muted ov-unknown">Tính trên {items.length} bài chấm gần nhất.</p> : null}

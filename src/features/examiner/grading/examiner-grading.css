@@ -35,6 +35,13 @@
 .eg-criterion__head h2 { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.25; color: var(--adm-accent-strong); }
 .eg-criterion__hint { margin: 2px 0 0; font-size: .82rem; color: var(--adm-muted); }
 
+/* The Speaking error codes: one group of check boxes for each kind of error, wrapping on a narrow pane. */
+.eg-errors h2 { margin: 0 0 4px; font-size: 1.1rem; font-weight: 700; color: var(--adm-accent-strong); }
+.eg-errors__group { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--adm-border); border-radius: 6px; }
+.eg-errors__group legend { padding: 0 6px; font-size: .82rem; font-weight: 700; color: var(--adm-muted); }
+.eg-errors__item { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; cursor: pointer; }
+.eg-errors__item:focus-within { outline: 2px solid var(--adm-accent); outline-offset: 2px; border-radius: 4px; }
+
 /* The band control: small, on one line with the usual bands, wrapping only when the pane is narrow. */
 .eg-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .eg-band__quick { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -111,6 +118,17 @@
 .adm-eg-checklist { display: grid; gap: .35rem; margin: 0 0 .75rem; padding: 0; list-style: none; }
 .adm-eg-checklist li { display: flex; align-items: center; gap: .5rem; color: var(--adm-muted); }
 .adm-eg-checklist li.is-done { color: var(--adm-ok); }
+
+/* Short writing: one row per checklist item with its own Đạt / Chưa đạt choice; a judged row takes the colour of its verdict. */
+.eg-judge { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.eg-judge__count { margin: 0 0 8px; font-size: .85rem; color: var(--adm-muted); }
+.eg-judge__item { padding: 10px 12px; border: 1px solid var(--adm-border); border-left-width: 4px; border-radius: var(--adm-radius); background: var(--adm-surface); }
+.eg-judge__item.is-pass { border-left-color: var(--adm-ok); }
+.eg-judge__item.is-fail { border-left-color: var(--adm-danger); }
+.eg-judge__field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.eg-judge__criterion { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.eg-judge__choices { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.eg-judge__choice { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
 
 /* A finished review: the overall band is the headline, each criterion a card with its band large and its comment readable. */
 .eg-result { display: grid; gap: 14px; }

@@ -3,6 +3,7 @@ import { ArrowRight, Check, Mic, RotateCcw, SkipForward, Square } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { learningApi, toApiError } from '../api'
 import { reportApiError } from '../lib/reviewGate'
+import { useExamClock } from './examClock'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { partLabel } from './placementGroups'
 import type { TestSection } from '../lib/attemptSnapshot'
@@ -57,6 +58,8 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   const takeUrls = useRef<string[]>([])
   const recordings = useRef<Record<string, Blob>>({})
   const uploadedReferences = useRef<Record<string, string>>({})
+  const uploads = useRef<Record<string, Promise<string>>>({})
+  const examClock = useExamClock()
 
   useEffect(() => () => { takeUrls.current.forEach((url) => URL.revokeObjectURL(url)) }, [])
 
@@ -73,6 +76,14 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     takeUrls.current.push(url)
     recordings.current[itemId] = recording
     delete uploadedReferences.current[itemId]
+    // In a mock exam each take is sent as soon as it is recorded: when the time runs out only the submissions are left
+    // to send, which fits the short grace the server allows. A failed upload is retried when the section is handed in.
+    if (examClock) {
+      const upload = uploadSpeakingRecording(recording).then((uploaded) => uploaded.mediaReference)
+      uploads.current[itemId] = upload
+      upload.then((reference) => { if (uploads.current[itemId] === upload) uploadedReferences.current[itemId] = reference })
+        .catch(() => undefined)
+    }
     setTakes((previous) => ({ ...previous, [itemId]: url }))
   }
   // Recorded lengths live in the answer map, so a resumed section knows which questions are done.
@@ -111,6 +122,8 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   async function finish() {
     setFinishing(true)
     setError(null)
+    // Takes still on their way up finish first; any that failed are uploaded again below.
+    await Promise.allSettled(Object.values(uploads.current))
     const missingIndex = items.findIndex((item) => isRecorded(item.id)
       && !recordings.current[item.id] && !uploadedReferences.current[item.id])
     if (missingIndex >= 0) {
@@ -146,6 +159,14 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
       setFinishing(false)
     }
   }
+
+  // The time of a mock exam skill ran out: send the takes recorded so far and hand in, without the review step.
+  const handInOnTimeUp = useEffectEvent(() => { if (!finishing) void finish() })
+  useEffect(() => {
+    if (!props.timeUp) return
+    const timer = window.setTimeout(handInOnTimeUp, 0)
+    return () => window.clearTimeout(timer)
+  }, [props.timeUp])
 
   // Each question starts recording by itself once its countdown ends.
   useEffect(() => {

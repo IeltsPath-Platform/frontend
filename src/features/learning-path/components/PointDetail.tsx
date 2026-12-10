@@ -1,7 +1,7 @@
 import type { TreePoint } from '~types/learningPath'
 import { kindOf, useBlockingReview } from '../lib/blockingReviews'
 import { skillLabel } from '../lib/courseMeta'
-import { chapterLabel, masteryPercent, pointSkill, tierGroup, tierMeta } from '../lib/treeMeta'
+import { chapterLabel, masteryPercent, pointMasteryPercent, pointSkill, pointTierMeta, tierGroup, tierMeta } from '../lib/treeMeta'
 import { practiceNote, usePointPractice } from '../lib/usePointPractice'
 import { FreeBadge } from './FreeBadge'
 import { PointLessons } from './PointLessons'
@@ -80,8 +80,8 @@ export function PointDetail({ point, step, prerequisites, dependents, onSelect, 
 }) {
   const practice = usePointPractice(point, { backTo, depleted, onHeartsChanged })
   const group = tierGroup(point)
-  const tier = tierMeta(point.tier)
-  const percent = masteryPercent(point.mastery)
+  const tier = pointTierMeta(point)
+  const percent = pointMasteryPercent(point)
   const traps = point.errorTraps ?? []
   const noteId = `${point.knowledgePointId}-note`
   const skill = skillLabel(pointSkill(point)) ?? pointSkill(point)

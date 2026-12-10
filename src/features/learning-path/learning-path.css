@@ -2489,6 +2489,20 @@ a.lp-ltile:hover {
   outline-offset: 3px;
   border-radius: .25rem;
 }
+.lp-ltile__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .25rem 1.25rem;
+}
+.lp-ltile__go--review.is-optional {
+  color: var(--lp-muted);
+}
+.lp-ltile__go--lesson {
+  min-height: 44px;
+  text-decoration: none;
+}
 .lp-ltile__go svg {
   transition: transform .18s ease;
 }
@@ -2499,8 +2513,10 @@ a.lp-ltile:hover .lp-ltile__go svg {
   .lp-ltile {
     grid-template-columns: 2.1rem minmax(0, 1fr);
   }
-  .lp-ltile__go {
+  .lp-ltile__go,
+  .lp-ltile__actions {
     grid-column: 2;
+    justify-content: flex-start;
   }
 }
 
@@ -4760,9 +4776,48 @@ a.lp-step__row:hover {
 
 /* The recorded answer of a lesson's practice set: no frame of its own, the recorder is the only card inside the page. */
 .lp-rec { display: grid; gap: 1.1rem; }
-.lp-rec__eyebrow { display: flex; align-items: center; gap: .4rem; margin: 0; }
 .lp-rec__item { display: grid; gap: .6rem; }
-.lp-rec__prompt { margin: 0; font-size: clamp(1.1rem, 1.8vw, 1.35rem); font-weight: 700; line-height: 1.45; letter-spacing: -.01em; text-wrap: pretty; }
+/* Names the question the way the recorder names its state: a small rounded tag above the text. */
+.lp-rec__tag { justify-self: start; margin: 0; padding: .25rem .75rem; border-radius: 999px; background: var(--classroom-soft, #eef3ff); color: var(--site-blue, #1d4ed8); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+/* `.lp-root h2` would otherwise give the prompt and the recorder's heading the display font and its tight tracking. */
+.lp-root .lp-rec__prompt { margin: 0; font-family: var(--lp-ui); font-size: 1.05rem; font-weight: 600; line-height: 1.5; letter-spacing: 0; color: var(--lp-ink, #0f172a); }
+/* The question first, then one wide recorder, so the microphone is on the first screen without scrolling. */
+.lp-rec .sr-card { display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center; gap: 1rem 1.25rem; padding: 1.25rem 1.5rem 1.1rem; }
+.lp-rec .sr-card > * { grid-column: 1 / -1; }
+.lp-rec .sr-card > .sr-timer { grid-column: 1; }
+.lp-rec .sr-card > .sr-control { grid-column: 2; }
+.lp-rec .sr-card .audio-visualizer { block-size: 4.5rem; padding-block: .6rem; }
+.lp-rec .sr-time { font-family: var(--lp-ui); font-size: 2.4rem; letter-spacing: .02em; }
+.lp-rec .sr-orb { inline-size: 5.25rem; block-size: 5.25rem; box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--site-blue) 10%, transparent), 0 10px 24px color-mix(in srgb, var(--site-blue) 30%, transparent); }
+.lp-rec .sr-card { border-color: color-mix(in srgb, var(--site-blue) 14%, var(--classroom-border)); background: linear-gradient(180deg, color-mix(in srgb, var(--site-blue) 4%, var(--workspace-surface)), var(--workspace-surface) 55%); box-shadow: 0 10px 30px color-mix(in srgb, var(--site-navy) 7%, transparent); }
+.lp-rec .sr-card .audio-visualizer { border-radius: 1rem; }
+.lp-rec .sr-hint { font-size: .92rem; font-weight: 500; }
+.lp-rec .sr-playback { min-block-size: 44px; padding-inline: 1.6rem; border-radius: 999px; }
+.lp-rec .sr-wait { inset-inline-start: calc(50% + 3.4rem); }
+/* The heading only names the card for screen readers: the state chip and the hint already say it. */
+.lp-root .lp-rec .sr-heading { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lp-rec .sr-note { white-space: normal; }
+@media (min-width: 48rem) {
+  /* Clock, microphone and playback share one row of the wide card. */
+  .lp-rec .sr-card { grid-template-columns: 1fr 1.4fr 1fr; }
+  .lp-rec .sr-card > .sr-timer { grid-column: 1; grid-row: 3; }
+  .lp-rec .sr-card > .sr-control { grid-column: 2; grid-row: 3; }
+  .lp-rec .sr-card > .sr-playback { grid-column: 3; grid-row: 3; }
+}
+@media (max-width: 30rem) {
+  .lp-rec .sr-card > .sr-timer,
+  .lp-rec .sr-card > .sr-control { grid-column: 1 / -1; }
+}
+/* The study-time and warning lines above the question are notes, not headlines: one quiet size and the page font. */
+.lp-res-page .lp-hint { font-family: var(--lp-ui); font-size: .82rem; font-weight: 500; line-height: 1.4; }
+.lp-res-page .lp-hint--warn { font-weight: 600; }
+/* The retry button sits apart from the sentence instead of touching it. */
+.lp-res-page .lp-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+.lp-res-page .lp-hint button { block-size: 1.75rem; padding-inline: .75rem; font-size: .78rem; }
+.lp-res-card > .lp-hint--warn { margin-block-end: .9rem; padding: .5rem .8rem; border-radius: .6rem; background: color-mix(in srgb, var(--lp-accent-ink, #b45309) 8%, transparent); }
+/* The length of the answer sits in the recorder's top line, between its name and its state. */
+.lp-rec .sr-top { flex-wrap: wrap; gap: .4rem .75rem; }
+.lp-rec .sr-top .lp-rec__meta { margin-inline-end: auto; }
 .lp-rec__meta { display: inline-flex; align-items: center; gap: .35rem; justify-self: start; margin: 0; padding: .2rem .65rem; border-radius: 999px; background: var(--lp-soft, #f1f5f9); color: var(--lp-muted, #64748b); font-size: .8rem; font-weight: 600; }
 .lp-rec__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .lp-rec__result { display: grid; gap: 12px; }

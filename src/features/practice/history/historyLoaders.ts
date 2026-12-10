@@ -35,11 +35,46 @@ export async function resolveHistoryNames(items: readonly SubmissionHistoryItem[
   }
 }
 
-/** What the learner submitted inside a course. */
-export async function loadCourseHistory(page: number): Promise<HistoryPage> {
-  const result = await listSubmissionHistory('COURSE', null, page)
-  const names = await resolveHistoryNames(result.items)
-  return { rows: result.items.map((item) => courseRow(item, names)), hasNext: result.hasNext }
+/**
+ * Which of the learner's course submissions a list shows: everything, the Practice sets, the recordings and essays done inside a
+ * lesson, or the tests.
+ */
+export type CourseGroup = 'ALL' | 'PRACTICE' | 'LESSON' | 'TEST'
+
+const COURSE_GROUP_KINDS: Record<Exclude<CourseGroup, 'ALL'>, ReadonlySet<string>> = {
+  PRACTICE: new Set(['PRACTICE']),
+  LESSON: new Set(['SPEAKING', 'WRITING']),
+  TEST: new Set(['TOPIC_TEST', 'COURSE_TEST', 'PRACTICE_TEST']),
+}
+
+/** More server pages than this are not read to fill one page of a filtered list; "Xem thêm" goes on from where it stopped. */
+const MAX_READS_PER_PAGE = 6
+
+/**
+ * The loader of what the learner submitted inside a course, narrowed to one group. A narrowed list reads on through the server's
+ * pages until it has a page of lines, and remembers where each of its pages ended, so "Xem thêm" continues from there.
+ * Make one per group.
+ */
+export function createCourseLoader(group: CourseGroup): (page: number) => Promise<HistoryPage> {
+  const kinds = group === 'ALL' ? null : COURSE_GROUP_KINDS[group]
+  const starts: number[] = [0]
+  return async (page) => {
+    let serverPage = starts[page] ?? starts[starts.length - 1]
+    const rows: HistoryRow[] = []
+    let hasNext = true
+    // The whole list is one server page per page; only a narrowed one may need several to fill a page.
+    const maxReads = kinds ? MAX_READS_PER_PAGE : 1
+    for (let reads = 0; reads < maxReads && hasNext && rows.length < HISTORY_PAGE_SIZE; reads++) {
+      const result = await listSubmissionHistory('COURSE', null, serverPage)
+      const items = kinds ? result.items.filter((item) => kinds.has(item.kind)) : result.items
+      const names = await resolveHistoryNames(items)
+      rows.push(...items.map((item) => courseRow(item, names)))
+      hasNext = result.hasNext
+      serverPage += 1
+    }
+    starts[page + 1] = serverPage
+    return { rows, hasNext }
+  }
 }
 
 /** Which of the learner's Writing or Speaking answers a list shows: all of them, the graded ones, or those not graded yet. */
@@ -50,8 +85,6 @@ const matches = (row: HistoryRow, filter: HistoryFilter) =>
 
 const REVIEW_PAGE_SIZE = 50
 const MAX_REVIEW_PAGES = 6
-/** More server pages than this are not read to fill one page of a filtered list; "Xem thêm" goes on from where it stopped. */
-const MAX_READS_PER_PAGE = 6
 
 /**
  * How each answer sent to a teacher stands, by the id of the answer. Learning lists what was sent and Assessment holds the

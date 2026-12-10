@@ -11,7 +11,7 @@ describe('menuEntriesFor', () => {
     expect(summary(['CONTENT_AUTHOR'])).toEqual([
       'Tổng quan nội dung',
       { group: 'Chương trình học', items: ['Khóa học & chủ đề', 'Cây tri thức', 'Nhập khóa học từ Excel'] },
-      { group: 'Câu hỏi & đề', items: ['Ngân hàng câu hỏi', 'Đề & gói câu hỏi', 'Thư viện luyện đề', 'Đề đầu vào', 'Duyệt câu hỏi AI'] },
+      { group: 'Câu hỏi & đề', items: ['Ngân hàng câu hỏi', 'Đề & gói câu hỏi', 'Thư viện luyện đề', 'Đề đầu vào', 'Đề thi thử', 'Duyệt câu hỏi AI'] },
       { group: 'Chất lượng chấm', items: ['Rubric chấm Writing', 'Mã lỗi'] },
       'Thiết lập tham số',
     ])
@@ -22,8 +22,8 @@ describe('menuEntriesFor', () => {
     expect(grouped.map((item) => item.path).sort()).toEqual(menuFor(['CONTENT_AUTHOR']).map((item) => item.path).sort())
   })
 
-  it('shows an administrator the four system screens as plain links', () => {
-    expect(summary(['ADMIN'])).toEqual(['Tổng quan hệ thống', 'Người dùng', 'Dịch vụ', 'Hoạt động'])
+  it('shows an administrator the five system screens as plain links', () => {
+    expect(summary(['ADMIN'])).toEqual(['Tổng quan hệ thống', 'Người dùng', 'Dịch vụ', 'Hàng đợi lỗi', 'Thống kê học viên'])
   })
 
   it('shows an examiner every screen as a plain link, Writing and Speaking grading included, with nothing hidden in a flyout', () => {

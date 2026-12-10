@@ -10,6 +10,7 @@ export function overallBand(criteria: Record<CriterionKey, number>) {
 }
 
 export function taskLabel(task: string | null | undefined) {
+  if (task === 'SHORT') return 'Viết ngắn'
   return task === 'TASK_1' ? 'Task 1' : task === 'TASK_2' ? 'Task 2' : 'Chưa rõ Task'
 }
 
@@ -22,8 +23,18 @@ const SOURCE_LABEL: Record<string, string> = {
   LESSON: 'Bài học',
 }
 
-export function sourceLabel(entry: Pick<QueueEntry, 'attemptType' | 'source'>) {
+/**
+ * A Speaking answer comes either from a lesson's practice set in a course or from the free practice of the four skills; the
+ * examiner must be able to tell them apart, so a Speaking job names them by where the learner was, not by the generic label.
+ */
+const SPEAKING_SOURCE_LABEL: Record<string, string> = {
+  LESSON: 'Trong khóa học',
+  PRACTICE: 'Luyện 4 kỹ năng',
+}
+
+export function sourceLabel(entry: Pick<QueueEntry, 'attemptType' | 'source'> & { skill?: string | null }) {
   const key = entry.attemptType ?? entry.source ?? ''
+  if (entry.skill === 'SPEAKING' && SPEAKING_SOURCE_LABEL[key]) return SPEAKING_SOURCE_LABEL[key]
   return SOURCE_LABEL[key] ?? (key || 'Không rõ nguồn')
 }
 

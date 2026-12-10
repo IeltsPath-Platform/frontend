@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { HttpError } from '@/lib/httpClient'
 import { loadProducts, managerApi } from '../api/pointApi'
@@ -13,14 +14,13 @@ import { AsyncBlock } from '../shared/AsyncBlock'
 export function IssueDirectPage() {
   const products = useAdminResource('point-products', (signal) => loadProducts(signal))
   const [issued, setIssued] = useState<IssuedCode | null>(null)
-  const [error, setError] = useState('')
+  const notifyError = useAdminErrorToast()
   const inFlight = useRef(false)
   const unanswered = useRef<{ productId: string; key: string } | null>(null)
 
   async function issue(productId: string, productName: string) {
     if (inFlight.current) return
     inFlight.current = true
-    setError('')
     const key = unanswered.current?.productId === productId ? unanswered.current.key : crypto.randomUUID()
     unanswered.current = { productId, key }
     try {
@@ -30,7 +30,7 @@ export function IssueDirectPage() {
     } catch (cause) {
       const unknown = !(cause instanceof HttpError) || cause.isNetworkError
       if (!unknown) unanswered.current = null
-      setError(cause instanceof Error ? cause.message : 'Chưa phát được key. Vui lòng thử lại.')
+      notifyError(cause instanceof Error ? cause.message : 'Chưa phát được key. Vui lòng thử lại.')
     } finally {
       inFlight.current = false
     }
@@ -44,8 +44,6 @@ export function IssueDirectPage() {
           <p>Phát một key từ kho chung cho học viên không qua nhân viên sale. Key được ghi nhật ký như khi sale phát.</p>
         </div>
       </section>
-
-      {error ? <p className="adm-field__error" role="alert">{error}</p> : null}
 
       <AsyncBlock resource={products} label="Đang tải sản phẩm">
         {(list) => (

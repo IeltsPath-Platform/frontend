@@ -1,0 +1,10 @@
+/* Dead-letter screen: two rows of one-tap filters over a single table of queues. */
+.dlq-filters { display: grid; gap: 10px; }
+.dlq-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dlq-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; background: var(--adm-surface); color: var(--adm-text); border: 1px solid var(--adm-border); border-radius: 999px; font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; }
+.dlq-chip:hover { border-color: var(--adm-accent); }
+.dlq-chip[aria-pressed="true"] { background: var(--adm-accent-strong); border-color: var(--adm-accent-strong); color: #fff; }
+.dlq-count { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--adm-surface-2); color: var(--adm-muted); font-size: .74rem; line-height: 20px; text-align: center; }
+.dlq-count.is-waiting { background: var(--adm-danger); color: #fff; }
+.dlq-table td small { display: block; color: var(--adm-muted); font-size: .78rem; overflow-wrap: anywhere; }
+.dlq-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; overflow-wrap: anywhere; }

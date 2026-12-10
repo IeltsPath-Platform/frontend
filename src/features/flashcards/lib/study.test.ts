@@ -15,6 +15,11 @@ describe('isTypedAnswerCorrect', () => {
     expect(isTypedAnswerCorrect('polution', 'pollution')).toBe(false)
     expect(isTypedAnswerCorrect('   ', 'pollution')).toBe(false)
   })
+
+  it('treats missing Vietnamese accents as a mistake', () => {
+    expect(isTypedAnswerCorrect('o nhiem', 'ô nhiễm')).toBe(false)
+    expect(isTypedAnswerCorrect('  Ô   NHIỄM. ', 'ô nhiễm')).toBe(true)
+  })
 })
 
 describe('buildChoices', () => {

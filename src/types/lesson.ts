@@ -1,5 +1,5 @@
 /** The resources, vocabulary, exercises and embedded Practice of a lesson page. */
-export type LessonTab = 'slides' | 'summary' | 'documents' | 'vocabulary' | 'exercises' | 'practice'
+export type LessonTab = 'slides' | 'summary' | 'documents' | 'vocabulary' | 'exercises' | 'writing' | 'practice'
 
 export interface LessonSlideItem {
   id: string

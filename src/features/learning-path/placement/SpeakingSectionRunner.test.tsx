@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ExamClockContext } from './examClock'
 import type { SectionRunnerProps } from './PlacementExamShell'
 import { SpeakingSectionRunner } from './SpeakingSectionRunner'
 import { readSpeakingTakes } from './speakingTakes'
@@ -92,6 +93,33 @@ describe('SpeakingSectionRunner', () => {
     expect(mocks.upload).toHaveBeenCalledTimes(2)
     expect(props.onComplete).toHaveBeenCalledTimes(1)
     expect(readSpeakingTakes('attempt-1')).toEqual({ 'item-1': 'submission-1' })
+  }, 10000)
+
+  it('in a mock exam sends each take as soon as it is recorded, so the time-up hand-in only submits', async () => {
+    mocks.upload.mockResolvedValue({ mediaReference: 'speaking/user/early.webm', contentType: 'audio/webm', sizeBytes: 5 })
+    const view = render(
+      <ExamClockContext.Provider value={{ title: 'Thi thử IELTS', remainingSeconds: 600 }}>
+        <SpeakingSectionRunner {...props} />
+      </ExamClockContext.Provider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    await new Promise((resolve) => window.setTimeout(resolve, 3100))
+    await waitFor(() => expect(mocks.start).toHaveBeenCalled())
+    act(() => { mocks.stop() })
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1))
+    expect(mocks.submit).not.toHaveBeenCalled()
+
+    view.rerender(
+      <ExamClockContext.Provider value={{ title: 'Thi thử IELTS', remainingSeconds: 0 }}>
+        <SpeakingSectionRunner {...props} timeUp />
+      </ExamClockContext.Provider>,
+    )
+    await waitFor(() => expect(props.onComplete).toHaveBeenCalledTimes(1))
+    expect(mocks.upload).toHaveBeenCalledTimes(1)
+    expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({ audioReference: 'speaking/user/early.webm' }))
   }, 10000)
 
   it('opens each part on its own, gives the long turn a minute and records for as long as the question allows', async () => {

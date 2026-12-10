@@ -162,6 +162,166 @@ describe('buildVersionRequest', () => {
   })
 })
 
+function shortForm(overrides: Partial<ReturnType<typeof initialFormState>> = {}) {
+  return {
+    ...initialFormState('ESSAY', 1),
+    stem: 'Write two sentences about the trend.',
+    essayTask: 'SHORT' as const,
+    shortFormat: 'PARAGRAPH' as const,
+    minWords: '20',
+    maxWords: '80',
+    knowledgePoints: [{ knowledgePointId: 'kp1', weight: 1 }],
+    checklist: [
+      { code: 'OV_TREND', knowledgePointCode: 'W11_OVERVIEW', criterion: 'Nêu được xu hướng chính' },
+      { code: 'OV_COMPARE', knowledgePointCode: 'W12_COMPARE', criterion: 'So sánh được hai mốc' },
+    ],
+    ...overrides,
+  }
+}
+
+describe('short writing', () => {
+  it('builds the SHORT spec with a format, a word range, an optional chart and the checklist, and no band', () => {
+    const result = buildVersionRequest('ESSAY', shortForm({ chartFacts: ' Sales rose. ' }))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const spec = JSON.parse(result.body.answerSpecJson ?? '')
+    expect(spec).toEqual({
+      type: 'ESSAY',
+      task: 'SHORT',
+      format: 'PARAGRAPH',
+      minWords: 20,
+      maxWords: 80,
+      chartFacts: 'Sales rose.',
+      checklist: [
+        { code: 'OV_TREND', knowledgePointCode: 'W11_OVERVIEW', criterion: 'Nêu được xu hướng chính' },
+        { code: 'OV_COMPARE', knowledgePointCode: 'W12_COMPARE', criterion: 'So sánh được hai mốc' },
+      ],
+    })
+    expect(spec).not.toHaveProperty('passBand')
+  })
+
+  it('leaves the chart facts out when blank', () => {
+    const result = buildVersionRequest('ESSAY', shortForm({ chartFacts: '  ' }))
+
+    expect(result.ok && JSON.parse(result.body.answerSpecJson ?? '')).not.toHaveProperty('chartFacts')
+  })
+
+  it('rejects an empty checklist', () => {
+    const result = buildVersionRequest('ESSAY', shortForm({ checklist: [] }))
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems).toContain('Checklist cần ít nhất một mục.')
+  })
+
+  it('rejects items missing a criterion or knowledge point', () => {
+    const result = buildVersionRequest('ESSAY', shortForm({
+      checklist: [
+        { code: '', knowledgePointCode: '', criterion: ' ' },
+      ],
+    }))
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems).toEqual(expect.arrayContaining([
+      'Mục checklist 1 cần có mô tả tiêu chí.',
+      'Mục checklist 1 cần chọn KP.',
+    ]))
+  })
+
+  it('sends the flag of an optional item only and wants a required item for every knowledge point', () => {
+    const item = (code: string, required?: boolean) => ({ code, knowledgePointCode: 'W11_OVERVIEW', criterion: 'Criterion', required })
+    const result = buildVersionRequest('ESSAY', shortForm({ checklist: [item('A', true), item('B', false)] }))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const spec = JSON.parse(result.body.answerSpecJson ?? '') as { checklist: Array<{ required?: boolean }> }
+    expect(spec.checklist.map((entry) => entry.required)).toEqual([undefined, false])
+
+    const optionalOnly = buildVersionRequest('ESSAY', shortForm({ checklist: [item('A', false)] }))
+    expect(optionalOnly.ok).toBe(false)
+    if (optionalOnly.ok) return
+    expect(optionalOnly.problems).toContain('Mỗi KP trong checklist cần ít nhất một mục bắt buộc.')
+  })
+
+  it('keeps saved item codes and numbers the new or repeated ones', () => {
+    const item = (code: string) => ({ code, knowledgePointCode: 'W11_OVERVIEW', criterion: 'Criterion' })
+    const result = buildVersionRequest('ESSAY', shortForm({ checklist: [item(''), item('ITEM_1'), item('OV_TREND'), item('OV_TREND')] }))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const spec = JSON.parse(result.body.answerSpecJson ?? '') as { checklist: Array<{ code: string }> }
+    expect(spec.checklist.map((entry) => entry.code)).toEqual(['ITEM_2', 'ITEM_1', 'OV_TREND', 'ITEM_3'])
+  })
+
+  it('rejects a knowledge point that is not one of the question\'s own, when the codes are known', () => {
+    const form = shortForm()
+    expect(buildVersionRequest('ESSAY', form, { knowledgePointCodes: ['W11_OVERVIEW'] }).ok).toBe(false)
+    expect(buildVersionRequest('ESSAY', form, { knowledgePointCodes: ['W11_OVERVIEW', 'W12_COMPARE'] }).ok).toBe(true)
+  })
+
+  it('allows at most 4 different knowledge points in the checklist', () => {
+    const checklist = ['K1', 'K2', 'K3', 'K4', 'K5'].map((kp, index) => ({ code: `C${index}`, knowledgePointCode: kp, criterion: `Criterion ${index}` }))
+
+    expect(buildVersionRequest('ESSAY', shortForm({ checklist: checklist.slice(0, 4) })).ok).toBe(true)
+    const result = buildVersionRequest('ESSAY', shortForm({ checklist }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems).toContain('Checklist chỉ gắn tối đa 4 KP khác nhau.')
+  })
+
+  it('requires 1 <= minWords <= maxWords', () => {
+    expect(buildVersionRequest('ESSAY', shortForm({ minWords: '0' })).ok).toBe(false)
+    expect(buildVersionRequest('ESSAY', shortForm({ maxWords: '' })).ok).toBe(false)
+    expect(buildVersionRequest('ESSAY', shortForm({ minWords: '1', maxWords: '1' })).ok).toBe(true)
+    const inverted = buildVersionRequest('ESSAY', shortForm({ minWords: '90', maxWords: '80' }))
+    expect(inverted.ok).toBe(false)
+    if (inverted.ok) return
+    expect(inverted.problems).toContain('Số từ tối đa phải lớn hơn hoặc bằng số từ tối thiểu.')
+  })
+
+  it('reads a stored SHORT spec back and builds the same spec again', () => {
+    const json = JSON.stringify({
+      type: 'ESSAY', task: 'SHORT', format: 'REWRITE', minWords: 15, maxWords: 60, chartFacts: 'Up',
+      checklist: [{ code: 'RW_1', knowledgePointCode: 'W20_PARAPHRASE', criterion: 'Đổi cấu trúc câu' }],
+    })
+    const version: QuestionVersion = {
+      id: 'v1', versionNumber: 1, stem: 'Rewrite it', status: 'PUBLISHED', answerSpecJson: json, options: [],
+      knowledgePoints: [{ knowledgePointId: 'kp9', weight: 1 }],
+    }
+
+    const form = formStateFromVersion('ESSAY', version, 2)
+
+    expect(form).toMatchObject({ essayTask: 'SHORT', shortFormat: 'REWRITE', minWords: '15', maxWords: '60', chartFacts: 'Up' })
+    expect(form.checklist).toEqual([{ code: 'RW_1', knowledgePointCode: 'W20_PARAPHRASE', criterion: 'Đổi cấu trúc câu' }])
+    const rebuilt = buildVersionRequest('ESSAY', form)
+    expect(rebuilt.ok && JSON.parse(rebuilt.body.answerSpecJson ?? '')).toEqual(JSON.parse(json))
+  })
+
+  it('tolerates a stored SHORT spec without a usable checklist', () => {
+    const version: QuestionVersion = {
+      id: 'v1', versionNumber: 1, stem: 's', status: 'DRAFT', answerSpecJson: '{"type":"ESSAY","task":"SHORT","format":"nope","checklist":"x"}', options: [],
+    }
+
+    const form = formStateFromVersion('ESSAY', version, 2)
+
+    expect(form).toMatchObject({ essayTask: 'SHORT', shortFormat: 'PARAGRAPH', checklist: [] })
+  })
+
+  it('describes a stored SHORT spec in one line', () => {
+    const json = '{"type":"ESSAY","task":"SHORT","format":"REWRITE","minWords":15,"maxWords":60,"checklist":[{"code":"A"},{"code":"B"}]}'
+
+    expect(describeAnswerSpec(json)).toBe('Viết ngắn · Viết lại câu · 15–60 từ · 2 mục checklist')
+  })
+
+  it('keeps Task 1 and Task 2 specs unchanged', () => {
+    const task2 = buildVersionRequest('ESSAY', { ...initialFormState('ESSAY', 1), stem: 'Discuss.' })
+    expect(task2.ok && JSON.parse(task2.body.answerSpecJson ?? '')).toEqual({ type: 'ESSAY', task: 'TASK_2', minWords: 250, passBand: 6 })
+    expect(describeAnswerSpec('{"type":"ESSAY","task":"TASK_1","minWords":150,"passBand":6.5}')).toBe('Bài luận TASK_1, tối thiểu 150 từ, đạt từ band 6.5.')
+  })
+})
+
 describe('choice rows', () => {
   it('ignores rows that keep only their preset key and asks for a key when there is content', () => {
     const form = initialFormState('MULTIPLE_CHOICE', 1)

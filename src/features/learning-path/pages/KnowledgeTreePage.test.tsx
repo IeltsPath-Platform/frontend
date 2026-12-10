@@ -538,6 +538,36 @@ describe('KnowledgeTreePage chart', () => {
     expect(within(panel()).getByText('Vững')).toBeInTheDocument()
   })
 
+  it('asks a Writing point with no data for a piece of writing instead of showing 0%', async () => {
+    vi.mocked(learningApi.getLearnerTree).mockResolvedValue({
+      courseId: 'course-1',
+      knowledgePoints: [{
+        ...base, knowledgePointId: 'wr', code: 'W60_PARAGRAPH', name: 'Viết đoạn văn', skill: 'WRITING', mastery: 0, tier: 'INSUFFICIENT', evidenceCount: 0,
+      }],
+    })
+    renderTree()
+    const point = box(await chart(), /Viết đoạn văn/)
+    expect(point).toHaveTextContent('—')
+    expect(point).not.toHaveTextContent('0%')
+    fireEvent.click(point)
+
+    expect(within(panel()).getByText('Chưa có dữ liệu – hãy viết bài')).toBeInTheDocument()
+    expect(within(panel()).queryByRole('meter')).not.toBeInTheDocument()
+    expect(within(panel()).queryByText(/Mức nắm/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the usual wording for a Reading point that has too little data', async () => {
+    vi.mocked(learningApi.getLearnerTree).mockResolvedValue({
+      courseId: 'course-1',
+      knowledgePoints: [{ ...base, mastery: 0.1, tier: 'INSUFFICIENT', evidenceCount: 1 }],
+    })
+    renderTree()
+    fireEvent.click(box(await chart(), /Nắm ý chính/))
+
+    expect(within(panel()).getByText('Chưa đủ dữ liệu')).toBeInTheDocument()
+    expect(within(panel()).queryByText('Chưa có dữ liệu – hãy viết bài')).not.toBeInTheDocument()
+  })
+
   it('lists the error traps a point has, with their mastery, under that point only', async () => {
     vi.mocked(learningApi.getLearnerTree).mockResolvedValue({
       courseId: 'course-1',

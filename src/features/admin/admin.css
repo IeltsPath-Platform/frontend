@@ -338,3 +338,6 @@ tr.adm-infinite__sentinel > td { padding: 8px; }
 :is(.adm-drawer, .adm-modal) .adm-btn:not(.adm-btn--danger):not(.adm-btn--destructive):hover:not(:disabled) { background: var(--adm-accent); border-color: var(--adm-accent); color: #fff; }
 :is(.adm-drawer, .adm-modal) .adm-btn:not(.adm-btn--danger):not(.adm-btn--destructive):active:not(:disabled) { transform: scale(.97); }
 :is(.adm-drawer, .adm-modal) .adm-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.adm-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: .85rem; color: var(--adm-muted); }
+.adm-pager__buttons { display: inline-flex; gap: 8px; }

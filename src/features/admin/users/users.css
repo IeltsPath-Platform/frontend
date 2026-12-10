@@ -54,13 +54,6 @@
   margin: 0;
 }
 
-.um-editor-section {
-  display: grid;
-  gap: 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--adm-border);
-}
-
 .um-status--active {
   background: var(--adm-success-soft);
   color: var(--adm-success);
@@ -88,3 +81,7 @@
   }
 
 }
+
+/* The root administrator: the one account that changes roles and manages other administrators. */
+.um-root-badge { background: var(--adm-text); color: var(--adm-surface); border-color: var(--adm-text); }
+.um-role-note { margin: 8px 0 0; font-size: .8125rem; color: var(--adm-muted, var(--adm-text)); }

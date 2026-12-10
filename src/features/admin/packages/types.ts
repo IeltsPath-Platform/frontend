@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const packageStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
-export const PACKAGE_TYPES = ['MOCK_TEST', 'PLACEMENT_TEST', 'PRACTICE_SET', 'PRACTICE_TEST', 'QUIZ', 'LESSON', 'TOPIC_TEST', 'COURSE_TEST'] as const
+export const PACKAGE_TYPES = ['MOCK_TEST', 'PLACEMENT_TEST', 'PRACTICE_SET', 'PRACTICE_TEST', 'LESSON', 'TOPIC_TEST', 'COURSE_TEST'] as const
 export const packageTypeSchema = z.enum(PACKAGE_TYPES)
 export const placementPoolSchema = z.enum(['BAND_0_3', 'BAND_3_5', 'BAND_5_9'])
 export const sectionSkillSchema = z.enum(['READING', 'LISTENING', 'WRITING', 'SPEAKING'])

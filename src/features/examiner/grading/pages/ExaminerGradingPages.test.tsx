@@ -43,6 +43,10 @@ const ERROR_TYPES = [
   errorType({ id: 'e2', code: 'LINKER_MISUSE', name: 'Linker misuse', category: 'COHERENCE', reviewStatus: 'APPROVED' }),
   errorType({ id: 'e3', code: 'SKIM_FAIL', name: 'Skimming', category: 'READING_STRATEGY' }),
   errorType({ id: 'e4', code: 'OLD_CODE', name: 'Retired', status: 'INACTIVE' }),
+  // The catalogue holds the Speaking codes among the Writing ones, in the same categories.
+  errorType({ id: 'e5', code: 'SPK_TENSE_ERROR', name: 'Sai thì của động từ', category: 'GRAMMAR' }),
+  errorType({ id: 'e6', code: 'SPK_WORD_CHOICE', name: 'Chọn từ sai nghĩa', category: 'VOCABULARY' }),
+  errorType({ id: 'e7', code: 'SPK_RETIRED', name: 'Mã Speaking đã bỏ', category: 'GRAMMAR', status: 'INACTIVE' }),
 ]
 
 type Call = { path: string; query: URLSearchParams; method: string; body: unknown }
@@ -440,16 +444,18 @@ describe('SpeakingGradingPage', () => {
     jobId, attemptId: null, attemptItemId: null, prompt: 'Part 1: Hometown', essay: null, task: null, rubric: null, source: 'PRACTICE', skill: 'SPEAKING',
     recordings: [{ index: 0, partNo: 1, questionNo: 1, question: 'Do you work or study?', durationMs: 12000 }], ...overrides,
   })
-  function speakingServer({ draft = null as unknown, complete = () => json(null, 204) }: { draft?: unknown; complete?: () => Response } = {}) {
+  /** A lesson's answer by default: only it has the list of errors heard, free practice of the four skills does not. */
+  function speakingServer({ draft = null as unknown, complete = () => json(null, 204), source = 'LESSON' }: { draft?: unknown; complete?: () => Response; source?: string } = {}) {
     backend(({ path, method }) => {
       if (path.endsWith('/claim')) return json(entry({ status: 'PROCESSING', skill: 'SPEAKING' }))
-      if (path.endsWith('/essay')) return json(speakingJob())
+      if (path.endsWith('/essay')) return json(speakingJob({ source }))
       if (path.endsWith('/draft') && method === 'GET') return draft ? json({ payload: draft, savedAt: '2026-12-02T09:00:00Z' }) : json(null, 204)
       if (path.endsWith('/draft')) return json(null, 204)
       if (path.endsWith('/recordings/0/url')) return json({ url: 'https://signed.example/a.wav', expiresInSeconds: 900 })
       if (path.endsWith('/model-answers') && method === 'POST') return json({ mediaReference: MODEL_KEY, contentType: 'audio/webm', sizeBytes: 1 }, 201)
       if (path.endsWith('/model-answer-url')) return json({ url: 'https://signed.example/model.webm', expiresInSeconds: 900 })
       if (path.endsWith('/human-review') && method === 'POST') return complete()
+      if (path === '/api/content/error-types') return json(ERROR_TYPES)
       return json({})
     })
   }
@@ -621,6 +627,67 @@ describe('SpeakingGradingPage', () => {
     expect(screen.getByLabelText('Điểm mạnh')).toHaveValue('Nháp điểm mạnh.')
     expect(screen.getByLabelText('Việc cần sửa trước 1')).toHaveValue('Nháp việc 1')
     expect(screen.getByLabelText('Để lên band kế tiếp')).toHaveValue('Nháp band.')
+  })
+
+  it('offers only the active Speaking codes and sends the ones the examiner heard with the grade', async () => {
+    speakingServer()
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+
+    const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
+    expect(within(picker).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent))
+      .toEqual(['Sai thì của động từ', 'Chọn từ sai nghĩa'])
+    expect(within(picker).getByText('Chưa chọn lỗi nào.')).toBeInTheDocument()
+    // Choosing none is allowed; each choice can be taken back.
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    expect(within(picker).getByText('Đã chọn 2 lỗi.')).toBeInTheDocument()
+
+    await gradeFourCriteria()
+    writeSummary()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
+    expect(posted().errorCodes).toEqual(['SPK_TENSE_ERROR', 'SPK_WORD_CHOICE'])
+    expect(posted().annotations).toEqual([])
+  })
+
+  it('has no list of errors heard for free practice of the four skills, and sends none', async () => {
+    speakingServer({ source: 'PRACTICE' })
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+
+    expect(screen.queryByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })).not.toBeInTheDocument()
+
+    await gradeFourCriteria()
+    writeSummary()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/human-review'))).toBe(true))
+    expect(posted().errorCodes).toEqual([])
+  })
+
+  it('keeps the chosen codes in the draft and brings back only those still offered', async () => {
+    speakingServer({
+      draft: { band: null, criteria: [], feedback: '', annotations: [], errorCodes: ['SPK_WORD_CHOICE', 'SPK_RETIRED', 'VERB_FORM'] },
+    })
+    show(`/examiner/grading/speaking/${jobId}`)
+    await screen.findByText('Do you work or study?')
+
+    const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
+    expect(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' })).toBeChecked()
+    expect(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' })).not.toBeChecked()
+    expect(within(picker).getByText('Đã chọn 1 lỗi.')).toBeInTheDocument()
+
+    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.path.endsWith('/draft'))).toBe(true))
+    const saved = calls.find((call) => call.method === 'PUT' && call.path.endsWith('/draft'))!.body as { errorCodes: string[] }
+    expect(saved.errorCodes).toEqual(['SPK_WORD_CHOICE', 'SPK_TENSE_ERROR'])
   })
 
   it('rounds the overall band to the nearest half band', async () => {
@@ -926,5 +993,141 @@ describe('WritingGradingPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('ID bài chấm không hợp lệ.')
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('WritingGradingPage: short writing', () => {
+  beforeEach(setup)
+  afterEach(teardown)
+
+  const CHECKLIST = [{ code: 'OV_TREND', criterion: 'States the overall trend' }, { code: 'DATA_FIG', criterion: 'Quotes a figure' }]
+  const SHORT_ESSAY = 'Sales rose sharply to 40 percent.'
+  const shortEssay = (overrides = {}) => essay({ task: 'SHORT', prompt: 'Describe the main trend.', essay: SHORT_ESSAY, checklist: CHECKLIST, ...overrides })
+  const open = async () => { show(`/examiner/grading/writing/${jobId}`); await screen.findByText(/Sales rose sharply/) }
+  const judge = (criterion: string, label: 'Đạt' | 'Chưa đạt') =>
+    fireEvent.click(within(screen.getByRole('group', { name: criterion })).getByRole('radio', { name: label }))
+  const judgeAll = () => { judge('States the overall trend', 'Đạt'); judge('Quotes a figure', 'Chưa đạt') }
+  const finish = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tất chấm' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Xác nhận hoàn tất' })).getByRole('button', { name: 'Xác nhận hoàn tất' }))
+  }
+  const posted = () => calls.find((call) => call.method === 'POST' && call.path.endsWith('/human-review'))!
+
+  it('shows the checklist with a choice per item and no band, criterion or overall band to fill in', async () => {
+    workspaceServer({ essayBody: shortEssay() })
+    await open()
+
+    expect(screen.getByText(/Viết ngắn · Luyện tập/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Danh sách kiểm tra' })).toBeInTheDocument()
+    for (const item of CHECKLIST) {
+      const group = screen.getByRole('group', { name: item.criterion })
+      expect(within(group).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).checked)).toEqual([false, false])
+    }
+    expect(screen.getByText('Đã chấm 0 / 2 mục')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Band tổng')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Band /)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Nhận xét Task Response/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Chấm Đạt hoặc Chưa đạt cho từng mục/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeDisabled()
+  })
+
+  it('opens "Hoàn tất chấm" only once every item is judged', async () => {
+    workspaceServer({ essayBody: shortEssay() })
+    await open()
+
+    judge('States the overall trend', 'Đạt')
+    expect(screen.getByText('Đã chấm 1 / 2 mục')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeDisabled()
+
+    judge('Quotes a figure', 'Chưa đạt')
+    expect(screen.getByText('Đã chấm 2 / 2 mục')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeEnabled()
+
+    // Changing a verdict keeps the item judged.
+    judge('Quotes a figure', 'Đạt')
+    expect(screen.getByText('Đã chấm 2 / 2 mục')).toBeInTheDocument()
+  })
+
+  it('sends the judgment of every item and the marked errors, with no band, criteria or comment, then returns to the queue', async () => {
+    workspaceServer({ essayBody: shortEssay() })
+    await open()
+    fireEvent.change(screen.getByLabelText(/Đoạn có lỗi/), { target: { value: 'rose sharply' } })
+    fireEvent.change(screen.getByLabelText('Loại lỗi'), { target: { value: 'VERB_FORM' } })
+    fireEvent.change(screen.getByLabelText('Gợi ý sửa'), { target: { value: 'increased sharply' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm lỗi' }))
+    judgeAll()
+    finish()
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/examiner/grading/writing'))
+    expect(await screen.findByText(/Đã hoàn tất chấm bài/)).toBeInTheDocument()
+    expect(posted().path).toBe(`/api/assessments/grading-jobs/${jobId}/human-review`)
+    expect(posted().body).toEqual({
+      checklist: [{ code: 'OV_TREND', judgment: 'PASS' }, { code: 'DATA_FIG', judgment: 'FAIL' }],
+      errorCodes: ['VERB_FORM'],
+      annotations: [{ excerpt: 'rose sharply', start: 6, end: 18, errorCode: 'VERB_FORM', suggestion: 'increased sharply' }],
+    })
+  })
+
+  it('adds the optional comment when one is written', async () => {
+    workspaceServer({ essayBody: shortEssay() })
+    await open()
+    fireEvent.change(screen.getByLabelText('Nhận xét thêm'), { target: { value: 'Cần dẫn số liệu.' } })
+    judgeAll()
+    finish()
+
+    await waitFor(() => expect(posted()).toBeDefined())
+    expect(posted().body).toMatchObject({ feedback: 'Cần dẫn số liệu.' })
+  })
+
+  it('shows the reason the server gave when the checklist is not judged as it expects, and keeps every verdict', async () => {
+    const message = 'Cần chấm đạt hoặc chưa đạt cho tất cả các mục của danh sách kiểm tra, mỗi mục một lần.'
+    workspaceServer({
+      essayBody: shortEssay(),
+      complete: () => json({ message, code: 'CHECKLIST_INCOMPLETE', details: { expectedCodes: 'OV_TREND,DATA_FIG' } }, 422),
+    })
+    await open()
+    judgeAll()
+    finish()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(within(screen.getByRole('group', { name: 'States the overall trend' })).getByRole('radio', { name: 'Đạt' })).toBeChecked()
+    expect(within(screen.getByRole('group', { name: 'Quotes a figure' })).getByRole('radio', { name: 'Chưa đạt' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Hoàn tất chấm' })).toBeEnabled()
+    expect(screen.getByTestId('location')).toHaveTextContent(`/examiner/grading/writing/${jobId}`)
+  })
+
+  it('saves a draft with the verdicts so far, an item not judged yet as null', async () => {
+    workspaceServer({ essayBody: shortEssay() })
+    await open()
+    judge('States the overall trend', 'Chưa đạt')
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+
+    expect(await screen.findByText(/Đã lưu nháp lúc/)).toBeInTheDocument()
+    const put = calls.find((call) => call.method === 'PUT')!
+    expect(put.body).toEqual({
+      checklist: [{ code: 'OV_TREND', judgment: 'FAIL' }, { code: 'DATA_FIG', judgment: null }],
+      feedback: '', annotations: [], errorCodes: [],
+    })
+  })
+
+  it('brings back the verdicts and the comment of a saved draft', async () => {
+    workspaceServer({
+      essayBody: shortEssay(),
+      draft: { savedAt: '2026-12-07T09:00:00Z', payload: { checklist: [{ code: 'DATA_FIG', judgment: 'FAIL' }, { code: 'OV_TREND', judgment: null }], feedback: 'Nháp.' } },
+    })
+    await open()
+
+    expect(within(screen.getByRole('group', { name: 'Quotes a figure' })).getByRole('radio', { name: 'Chưa đạt' })).toBeChecked()
+    expect(within(screen.getByRole('group', { name: 'States the overall trend' })).getByRole('radio', { name: 'Đạt' })).not.toBeChecked()
+    expect(screen.getByLabelText('Nhận xét thêm')).toHaveValue('Nháp.')
+    expect(screen.getByText('Đã chấm 1 / 2 mục')).toBeInTheDocument()
+  })
+
+  it('does not offer a form for a short answer that came without a checklist', async () => {
+    workspaceServer({ essayBody: shortEssay({ checklist: null }) })
+    show(`/examiner/grading/writing/${jobId}`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('không có danh sách kiểm tra')
+    expect(screen.queryByRole('button', { name: 'Hoàn tất chấm' })).not.toBeInTheDocument()
   })
 })

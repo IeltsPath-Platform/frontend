@@ -17,6 +17,8 @@ export interface TestSection {
   items: TestItem[]
   startedAt: string | null
   completedAt: string | null
+  /** When a mock exam section locks; null for every other attempt. */
+  deadlineAt?: string | null
 }
 
 function parseJson(raw: string | null): unknown {
@@ -134,7 +136,13 @@ function toQuestion(itemId: string, raw: string, sortOrderFallback = 0): Questio
       : value.options,
   )
   if (options === undefined) return null
+  const images = Array.isArray(value.images)
+    ? value.images.flatMap((image) => (isRecord(image) && typeof image.url === 'string'
+      ? [{ url: image.url, altText: typeof image.altText === 'string' ? image.altText : null }]
+      : []))
+    : []
   return {
+    ...(images.length > 0 ? { images } : {}),
     id: itemId,
     number,
     prompt,
@@ -154,6 +162,7 @@ export function parseAttemptStructure(structure: AttemptStructure): TestSection[
       snapshot: toSectionSnapshot(section.snapshot),
       startedAt: section.startedAt ?? null,
       completedAt: section.completedAt ?? null,
+      ...(section.deadlineAt ? { deadlineAt: section.deadlineAt } : {}),
       items: [...section.items]
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map((item) => ({

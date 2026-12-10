@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { menuFor, rolesFor } from './adminMenu'
 
 describe('adminMenu', () => {
-  it('shows administrators only the four system screens', () => {
+  it('shows administrators only the five system screens', () => {
     expect(menuFor(['ADMIN']).map((item) => item.path)).toEqual([
-      '/admin/system', '/admin/users', '/admin/services', '/admin/activity',
+      '/admin/system', '/admin/users', '/admin/services', '/admin/dead-letters', '/admin/activity',
     ])
   })
 
   it('shows content authors their content screens', () => {
     expect(menuFor(['CONTENT_AUTHOR']).map((item) => item.path)).toEqual([
       '/content-author', '/content-author/courses', '/content-author/knowledge-graph', '/content-author/questions', '/content-author/packages',
-      '/content-author/practice-tests', '/content-author/placement-tests', '/content-author/course-import',
+      '/content-author/practice-tests', '/content-author/placement-tests', '/content-author/mock-tests', '/content-author/course-import',
       '/content-author/rubrics', '/content-author/error-types', '/content-author/ai-drafts',
       '/content-author/settings',
     ])

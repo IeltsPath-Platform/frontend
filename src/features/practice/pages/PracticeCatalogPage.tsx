@@ -199,22 +199,28 @@ function PracticeCatalog({ skill, onOpenTest }: PracticeCatalogPageProps & { ski
     [cards, formatsUnavailable, selectedFormats],
   )
 
-  const practiceCards = useMemo(() => visibleCards.map((card): PracticeCard => ({
-    id: cardKey(card),
-    title: card.title,
-    passageBadge: partBadge(config, card.scope, card.parts[0]?.partNo ?? partNo),
-    skill,
-    imageUrl: card.coverUrl ?? undefined,
-    bulletPoints: [
-      ...card.formats.slice(0, 3).map(practiceFormatLabel),
-      `${card.questionCount} ${config.unit} · ${formatDuration(card.timeLimitSeconds)}`,
-    ],
-    formatLabels: card.formats.slice(0, 3).map(practiceFormatLabel),
-    meta: `${card.questionCount} ${config.unit} · ${formatDuration(card.timeLimitSeconds)}`,
-    questionsCount: card.questionCount,
-    requiredFeatureKey: card.requiredFeatureKey,
-    isPremium: session.tier === 'PREMIUM',
-  })), [visibleCards, config, partNo, skill, session.tier])
+  const practiceCards = useMemo(() => visibleCards.map((card): PracticeCard => {
+    // A Speaking part is paced by the answer clock, so its card shows no minutes.
+    const meta = skill === 'speaking'
+      ? `${card.questionCount} ${config.unit}`
+      : `${card.questionCount} ${config.unit} · ${formatDuration(card.timeLimitSeconds)}`
+    return {
+      id: cardKey(card),
+      title: card.title,
+      passageBadge: partBadge(config, card.scope, card.parts[0]?.partNo ?? partNo),
+      skill,
+      imageUrl: card.coverUrl ?? undefined,
+      bulletPoints: [
+        ...card.formats.slice(0, 3).map(practiceFormatLabel),
+        meta,
+      ],
+      formatLabels: card.formats.slice(0, 3).map(practiceFormatLabel),
+      meta,
+      questionsCount: card.questionCount,
+      requiredFeatureKey: card.requiredFeatureKey,
+      isPremium: session.tier === 'PREMIUM',
+    }
+  }), [visibleCards, config, partNo, skill, session.tier])
 
   function selectPart(next: PracticePart) {
     setPart(next)

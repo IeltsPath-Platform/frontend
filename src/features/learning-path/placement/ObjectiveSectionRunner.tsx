@@ -25,7 +25,7 @@ interface Part {
  * with numbered questions, like the real test. Parts are switched from the bar or by walking through the questions.
  */
 export function ObjectiveSectionRunner(props: SectionRunnerProps) {
-  const { group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete } = props
+  const { group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, timeUp } = props
   const isListening = group.skill === 'LISTENING'
   const parts: Part[] = []
   group.sections.forEach((section, index) => {
@@ -72,8 +72,6 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
     if (focusTick > 0) scrollToCurrent()
   }, [focusTick])
 
-  if (!part) return null
-
   function goTo(index: number) {
     if (!allItems[index]) return
     setCurrent(index)
@@ -111,6 +109,16 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
       setFinishing(false)
     }
   }
+
+  // The time of a mock exam skill ran out: hand in what is answered, without the confirmation.
+  const handInOnTimeUp = useEffectEvent(() => { if (!finishing) void finish() })
+  useEffect(() => {
+    if (!timeUp) return
+    const timer = window.setTimeout(handInOnTimeUp, 0)
+    return () => window.clearTimeout(timer)
+  }, [timeUp])
+
+  if (!part) return null
 
   const numbers = part.items.map((item, index) => item.question?.number ?? part.start + index + 1)
   const range = numbers.length > 1 ? `${numbers[0]}–${numbers.at(-1)}` : String(numbers[0] ?? '')
