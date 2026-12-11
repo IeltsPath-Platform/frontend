@@ -58,7 +58,7 @@ export function ExaminerPickDialog({ words, minWords, busy, error, onSend, onBac
             {busy ? 'Đang gửi…' : picked ? `Gửi cho ${picked.displayName} · ${credits} lượt` : 'Chọn một giáo viên'}
           </button>
         </div>
-        <p className="ww-dialog-note">{note ?? 'Gửi giáo viên chấm dùng 1 lượt của gói Premium, không trừ point. Bài sẽ được khóa sau khi gửi.'}</p>
+        <p className="ww-dialog-note">{note ?? 'Gửi giáo viên chấm dùng 1 lượt chấm trong ngày của gói Premium, không trừ point. Bài sẽ được khóa sau khi gửi.'}</p>
       </DialogContent>
     </Dialog>
   )

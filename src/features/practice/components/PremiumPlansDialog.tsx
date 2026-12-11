@@ -47,7 +47,7 @@ export function PremiumPlansDialog({ open, onClose, onChoose }: {
                 {product.featured && <em>Phổ biến nhất</em>}
               </span>
               <span className="sres-plans__option-days">{product.premiumDays} ngày Premium</span>
-              <span className="sres-plans__option-credits"><strong>{product.humanGradingCredits}</strong> lượt chấm giáo viên</span>
+              <span className="sres-plans__option-credits"><strong>{product.humanGradingCredits}</strong> lượt chấm giáo viên mỗi ngày</span>
             </label>
           ))}
         </div>
@@ -55,7 +55,7 @@ export function PremiumPlansDialog({ open, onClose, onChoose }: {
         <Button type="button" className="sres-plans__cta" aria-label={`Kích hoạt bằng Mã Key — ${chosen.name}`} onClick={() => onChoose(chosen)}>
           <KeyRound aria-hidden="true" /> Kích hoạt bằng Mã Key
         </Button>
-        <p className="sres-plans__note">Lượt chấm giáo viên thuộc chu kỳ Premium đang hoạt động; khi gói hết hạn, lượt chưa dùng sẽ bị hủy. Không cần thanh toán trực tiếp tại đây: nhập Activation Key được cấp.</p>
+        <p className="sres-plans__note">Lượt chấm giáo viên được cấp mới mỗi ngày trong thời gian Premium; lượt chưa dùng của ngày trước không cộng dồn. Không cần thanh toán trực tiếp tại đây: nhập Activation Key được cấp.</p>
       </DialogContent>
     </Dialog>
   )

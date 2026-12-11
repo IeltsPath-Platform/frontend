@@ -106,7 +106,7 @@ export function KeyActivationDialog({ product, isLoggedIn, client, onClose, onAc
             ) : (
               <div className="space-y-1">
                 <p className="text-3xl font-bold text-primary">+{result.premiumDaysGranted} ngày Premium</p>
-                <p className="text-sm text-muted-foreground">Kèm {result.humanGradingCreditsGranted} lượt chấm giáo viên.</p>
+                <p className="text-sm text-muted-foreground">Kèm {result.humanGradingCreditsGranted} lượt chấm giáo viên mỗi ngày.</p>
               </div>
             )}
             <Button type="button" className="min-h-11 w-full" onClick={close}>Hoàn tất</Button>
