@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getMyPointsMock, meMock, getProfileMock, tryRestoreSessionMock } = vi.hoisted(() => ({
+const { getMyPointsMock, getMySubscriptionMock, meMock, getProfileMock, tryRestoreSessionMock } = vi.hoisted(() => ({
   getMyPointsMock: vi.fn(),
+  getMySubscriptionMock: vi.fn(),
   meMock: vi.fn(),
   getProfileMock: vi.fn(),
   tryRestoreSessionMock: vi.fn(),
 }))
 
 vi.mock('./api/accessApi', () => ({
-  accessApi: { getMyPoints: getMyPointsMock },
+  accessApi: { getMyPoints: getMyPointsMock, getMySubscription: getMySubscriptionMock },
 }))
 
 vi.mock('./api/authApi', () => ({
@@ -25,7 +26,13 @@ vi.mock('@/lib/httpClient', () => ({
   tryRestoreSession: tryRestoreSessionMock,
 }))
 
-import { clearAuthSession, hydrateAuthSession, reloadSessionPoints } from './authSession'
+import { act, renderHook } from '@testing-library/react'
+import { clearAuthSession, hydrateAuthSession, reloadSessionPoints, useAuthSession } from './authSession'
+
+function watchTier() {
+  const { result } = renderHook(() => useAuthSession())
+  return () => result.current.tier
+}
 
 describe('authSession points hydration', () => {
   beforeEach(() => {
@@ -34,6 +41,7 @@ describe('authSession points hydration', () => {
     tryRestoreSessionMock.mockResolvedValue(true)
     getProfileMock.mockResolvedValue({ avatarReference: null })
     getMyPointsMock.mockResolvedValue({ userId: 'u-1', balance: 120, totalCredited: 120, totalDebited: 0 })
+    getMySubscriptionMock.mockResolvedValue(null)
   })
 
   it('skips fetching points for staff accounts without CUSTOMER role', async () => {
@@ -63,5 +71,43 @@ describe('authSession points hydration', () => {
     await hydrateAuthSession()
 
     expect(getMyPointsMock).toHaveBeenCalledTimes(1)
+  })
+
+  const learner = {
+    id: 'learner-1',
+    email: 'learner@example.com',
+    fullName: 'Learner',
+    roles: [{ id: 'r-2', name: 'CUSTOMER' }],
+    hasPassword: true,
+  }
+
+  it('marks a learner with an active subscription as PREMIUM', async () => {
+    meMock.mockResolvedValue(learner)
+    getMySubscriptionMock.mockResolvedValue({ status: 'ACTIVE', endsAt: new Date(Date.now() + 86_400_000).toISOString() })
+
+    const tier = watchTier()
+
+    await act(async () => { await hydrateAuthSession() })
+
+    expect(tier()).toBe('PREMIUM')
+  })
+
+  it('keeps a learner without a subscription, or past its end, as FREE', async () => {
+    meMock.mockResolvedValue(learner)
+    const tier = watchTier()
+    await act(async () => { await hydrateAuthSession() })
+    expect(tier()).toBe('FREE')
+
+    getMySubscriptionMock.mockResolvedValue({ status: 'ACTIVE', endsAt: new Date(Date.now() - 1000).toISOString() })
+    await act(async () => { await reloadSessionPoints() })
+    expect(tier()).toBe('FREE')
+  })
+
+  it('does not read a subscription for staff accounts', async () => {
+    meMock.mockResolvedValue({ ...learner, roles: [{ id: 'r-1', name: 'ADMIN' }] })
+
+    await hydrateAuthSession()
+
+    expect(getMySubscriptionMock).not.toHaveBeenCalled()
   })
 })

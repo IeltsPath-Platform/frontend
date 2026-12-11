@@ -121,12 +121,13 @@ beforeEach(() => {
 })
 
 describe('who may open which area', () => {
-  it('sends a sale who opens the manager area to the sale screen', async () => {
+  it('tells a sale who opens the manager area that the page is not theirs', async () => {
     signedIn(['SALES_STAFF'])
     renderAt('/point-management/sale-manager/overview')
 
-    expect(await screen.findByRole('heading', { name: 'Phát hành key' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bạn không có quyền truy cập trang này.')
     expect(screen.queryByRole('heading', { name: 'Tổng quan kho key' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Phát hành key' })).not.toBeInTheDocument()
   })
 
   it('shows the manager overview to the staff manager', async () => {
@@ -136,9 +137,16 @@ describe('who may open which area', () => {
     expect(await screen.findByRole('heading', { name: 'Tổng quan kho key' })).toBeInTheDocument()
   })
 
-  it('sends a learner who opens either area back to the learner home', async () => {
+  it('tells a learner who opens either area that the page is not theirs', async () => {
     signedIn(['CUSTOMER'])
     renderAt('/point-management/sale/issue')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bạn không có quyền truy cập trang này.')
+  })
+
+  it('sends a user who opens the bare address to the page their role starts on', async () => {
+    signedIn(['CUSTOMER'])
+    renderAt('/point-management/unknown')
 
     expect(await screen.findByText('Trang học viên')).toBeInTheDocument()
   })
@@ -219,6 +227,22 @@ describe('manager batch detail', () => {
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Chọn key IP-****-****-ABCD' }))
     expect(screen.getByRole('button', { name: 'Thu hồi…' })).toBeEnabled()
+  })
+
+  it('revokes the unused keys with the note typed in the confirmation', async () => {
+    signedIn(['STAFF_MANAGER'])
+    api.manager.batch.mockResolvedValue(batch())
+    api.search.keys.mockResolvedValue(cursorPage([key()]))
+    api.manager.revokeUnused.mockResolvedValue({ changed: 8, skipped: 2 })
+    renderAt('/point-management/sale-manager/batches/B-2611-001')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Thu hồi key chưa dùng…' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Ghi chú/ }), 'Đợt bị hủy')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Thu hồi 8 key' }))
+
+    expect(api.manager.revokeUnused).toHaveBeenCalledWith('B-2611-001', 'Đợt bị hủy')
+    expect(await screen.findByText(/Đã thu hồi 8 key; bỏ qua 2 key đã kích hoạt, hết hạn hoặc đã thu hồi\./)).toBeInTheDocument()
   })
 
   it('reveals a full code only when asked, and then shows it', async () => {

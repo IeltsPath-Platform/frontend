@@ -272,13 +272,13 @@ export function BatchDetailPage() {
             <ConfirmRevokeDialog
               count={dialog === 'revoke-unused' ? unused : revocable}
               onClose={close}
-              onConfirm={() => run(async () => {
+              onConfirm={(note) => run(async () => {
                 if (dialog === 'revoke-unused') {
-                  const result = await managerApi.revokeUnused(item.code)
-                  return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt.`
+                  const result = await managerApi.revokeUnused(item.code, note || undefined)
+                  return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt, hết hạn hoặc đã thu hồi.`
                 }
-                const result = await managerApi.revoke(selectedKeys.map((key) => key.id))
-                return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt hoặc đã thu hồi.`
+                const result = await managerApi.revoke(selectedKeys.map((key) => key.id), note || undefined)
+                return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt, hết hạn hoặc đã thu hồi.`
               })}
               open={dialog === 'revoke-selected' || dialog === 'revoke-unused'}
             />

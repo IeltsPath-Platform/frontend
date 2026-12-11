@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { RequireAuth } from '@/features/auth/AuthGuards'
+import { RequireAuth, RequireRole } from '@/features/auth/AuthGuards'
 import { useAuthSession } from '@/features/auth/authSession'
-import { hasAnyRole, signInDestination } from '@/features/auth/staffRoles'
+import { signInDestination } from '@/features/auth/staffRoles'
 import { AdjustPointsPage } from './sale-manager/AdjustPointsPage'
 import { BatchCreatedPage } from './sale-manager/BatchCreatedPage'
 import { BatchDetailPage } from './sale-manager/BatchDetailPage'
@@ -15,23 +14,19 @@ import { IssuePage } from './sale/IssuePage'
 import { PointLayout } from './shared/PointLayout'
 import { MANAGER_BASE, SALE_BASE } from './shared/point-menu'
 
-/**
- * Lets the children through only to the roles that may see this area. Anyone else goes to the page their own role starts
- * on, so a sale who types the manager's address lands on the sale's screen.
- */
-function RoleArea({ roles, children }: { roles: readonly string[]; children: ReactNode }) {
+/** The address with no screen: the user goes to the page their own role starts on. */
+function OwnStartPage() {
   const session = useAuthSession()
-  if (!hasAnyRole(session.roles, roles)) return <Navigate replace to={signInDestination(session.roles)} />
-  return <>{children}</>
+  return <Navigate replace to={signInDestination(session.roles)} />
 }
 
-/** The key screens: the sales manager's area and the sale's area, each open only to its own role. */
+/** The key screens: the sales manager's area and the sale's area; a user of another role reads that the page is not theirs. */
 export function PointManagementRoutes() {
   return (
     <RequireAuth>
       <Routes>
         <Route
-          element={<RoleArea roles={['STAFF_MANAGER']}><PointLayout area="manager" /></RoleArea>}
+          element={<RequireRole roles={['STAFF_MANAGER']}><PointLayout area="manager" /></RequireRole>}
           path="sale-manager"
         >
           <Route element={<Navigate replace to={`${MANAGER_BASE}/overview`} />} index />
@@ -44,7 +39,7 @@ export function PointManagementRoutes() {
           <Route element={<AdjustPointsPage />} path="points" />
         </Route>
         <Route
-          element={<RoleArea roles={['SALES_STAFF']}><PointLayout area="sale" /></RoleArea>}
+          element={<RequireRole roles={['SALES_STAFF']}><PointLayout area="sale" /></RequireRole>}
           path="sale"
         >
           <Route element={<Navigate replace to={`${SALE_BASE}/issue`} />} index />
@@ -52,7 +47,7 @@ export function PointManagementRoutes() {
           <Route element={<IssuedKeysPage />} path="issued" />
           <Route element={<Navigate replace to={`${SALE_BASE}/issue`} />} path="my-keys" />
         </Route>
-        <Route element={<Navigate replace to={`${MANAGER_BASE}/overview`} />} path="*" />
+        <Route element={<OwnStartPage />} path="*" />
       </Routes>
     </RequireAuth>
   )

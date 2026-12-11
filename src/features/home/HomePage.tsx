@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Gem, KeyRound } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
-import { useAuthSession } from '@/features/auth/authSession'
+import { reloadSessionPoints, useAuthSession } from '@/features/auth/authSession'
 import { HomeHeroSection } from './components/HomeHeroSection'
 import { ConsultationSection } from './components/ConsultationSection'
 import { HomeIntroductionSection } from './components/HomeIntroductionSection'
 import { LearningOrbitSection } from './components/LearningOrbitSection'
 import { PricingCards } from './components/PricingCards'
 import { KeyActivationDialog } from './components/KeyActivationDialog'
+import { useSessionAccessClient } from './useSessionAccessClient'
 import { LearnerFeedbackCarousel } from './components/LearnerFeedbackCarousel'
 import { QualityCommitmentSection } from './components/QualityCommitmentSection'
 import { TeacherSection } from './components/TeacherSection'
@@ -28,9 +29,11 @@ type AccessState =
   | { status: 'idle' | 'loading' | 'unavailable'; subscription: null; error?: undefined }
   | Pick<AccessResult, 'status' | 'subscription' | 'error'>
 
-export function HomePage({ accessClient }: HomePageProps) {
+export function HomePage({ accessClient: injectedClient }: HomePageProps) {
   useHomeScrollReveal()
   const { isLoggedIn } = useAuthSession()
+  const sessionClient = useSessionAccessClient()
+  const accessClient = injectedClient ?? sessionClient
   const [activationProduct, setActivationProduct] = useState<ActivationProduct | null>(null)
   const [accessResult, setAccessResult] = useState<AccessResult | null>(null)
   const [accessRefresh, setAccessRefresh] = useState(0)
@@ -69,6 +72,8 @@ export function HomePage({ accessClient }: HomePageProps) {
 
   const handleActivated = useCallback((): void => {
     setAccessRefresh((value) => value + 1)
+    // The plan and the Points balance in the account menu follow the key that was just redeemed.
+    reloadSessionPoints().catch(() => undefined)
   }, [])
 
   return (
