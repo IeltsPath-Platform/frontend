@@ -9,7 +9,7 @@ export const serviceInstanceSchema = z.object({
 
 export const serviceSchema = z.object({
   serviceId: z.string(),
-  status: z.enum(['UP', 'DOWN']),
+  status: z.enum(['UP', 'DOWN', 'UNKNOWN', 'OUT_OF_SERVICE']),
   instances: z.array(serviceInstanceSchema),
 })
 

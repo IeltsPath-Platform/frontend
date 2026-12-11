@@ -1,3 +1,4 @@
+import { useDebouncedAdminSearch } from '../../adminSearch'
 import { useState } from 'react'
 import { Eye, Hand, Undo2 } from 'lucide-react'
 import { AdminRowMenu, type RowMenuItem } from '../../components/AdminRowMenu'
@@ -5,9 +6,9 @@ import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminStat
 import { adminErrorMessage } from '../../lib/adminErrors'
 import { useAdminError } from '../../lib/useAdminError'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
-import { useInfiniteList } from '../../lib/useInfiniteList'
+import { useCursorList } from '../../lib/useCursorList'
 import { AdminPage } from '../../pages/AdminPage'
-import { listWorkItems, updateWorkItem } from '../api/workQueueApi'
+import { searchWorkItems, updateWorkItem } from '../api/workQueueApi'
 import { AiResultReportModal } from '../components/AiResultReportModal'
 import { KIND_HELP, KIND_LABEL, deadlineTag, doneLabel, detailText, statusLabel, subjectText } from '../lib/workQueueLabels'
 import { WORK_KINDS_BY_QUEUE, type WorkItem, type WorkKind, type WorkQueueName, type WorkUpdate } from '../types'
@@ -48,6 +49,7 @@ function WorkRow({ item, number, busy, onUpdate, onReview }: {
       <td><span className={`adm-badge ${KIND_TONE[kind] ?? ''}`} title={KIND_HELP[kind]}>{KIND_LABEL[kind] ?? item.kind}</span></td>
       <td>
         {subject}
+        <div className="adm-muted"><code>{item.subjectRef ?? item.id}</code></div>
         {item.status === 'DONE' && outcome ? <small className="adm-muted wq-outcome">{outcome}</small> : null}
       </td>
       <td className="adm-muted">{detailText(item)}</td>
@@ -65,6 +67,7 @@ function WorkRow({ item, number, busy, onUpdate, onReview }: {
 
 /** The work of the examiners: the reports learners filed against an AI result, which they decide from here. */
 export function WorkQueuePage({ queue = 'EXAMINER' }: { queue?: WorkQueueName }) {
+  const query = useDebouncedAdminSearch()
   const kinds = WORK_KINDS_BY_QUEUE[queue]
   const [kind, setKind] = useState<WorkKind | ''>('')
   const [status, setStatus] = useState<StatusFilter>('ACTIVE')
@@ -73,9 +76,9 @@ export function WorkQueuePage({ queue = 'EXAMINER' }: { queue?: WorkQueueName })
   const [, setError] = useAdminError()
   // A queue with one kind needs no kind filter: it always asks for that kind.
   const kindFilter = kind || (kinds.length === 1 ? kinds[0] : undefined)
-  const filterKey = `work-queue:${queue}:${kindFilter ?? ''}:${status}`
-  const items = useInfiniteList(filterKey, (page, signal) =>
-    listWorkItems({ queue, kind: kindFilter, status: status === 'ALL' ? undefined : status, page, size: 25 }, signal))
+  const filterKey = `work-queue:${queue}:${kindFilter ?? ''}:${status}:${query}`
+  const items = useCursorList(filterKey, (cursor, signal) =>
+    searchWorkItems({ queue, kind: kindFilter, status: status === 'ALL' ? undefined : status, q: query }, cursor, signal))
 
   /** Returns whether the change was saved, so a form can stay open when it was not. */
   async function update(id: string, change: WorkUpdate): Promise<boolean> {

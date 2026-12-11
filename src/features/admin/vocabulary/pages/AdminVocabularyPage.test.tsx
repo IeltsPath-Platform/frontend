@@ -1,18 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cursorPage } from '@/test/cursor-fixtures'
 import { AdminVocabularyPage } from './AdminVocabularyPage'
 
 const { api, media } = vi.hoisted(() => ({
   api: {
-    getCatalogVocabulary: vi.fn(),
-    getVocabularyItem: vi.fn(),
     updateAdminItem: vi.fn(),
-    getAdminTopics: vi.fn(),
     createAdminTopic: vi.fn(),
     updateAdminTopic: vi.fn(),
     deleteAdminTopic: vi.fn(),
-    getAdminSets: vi.fn(),
     createAdminSet: vi.fn(),
     updateAdminSet: vi.fn(),
     deleteAdminSet: vi.fn(),
@@ -20,7 +17,12 @@ const { api, media } = vi.hoisted(() => ({
   media: { uploadAdminImage: vi.fn() },
 }))
 
+const { search } = vi.hoisted(() => ({
+  search: { items: vi.fn(), topics: vi.fn(), sets: vi.fn(), item: vi.fn(), topicsByIds: vi.fn(), words: vi.fn(), reorderVisible: vi.fn() },
+}))
+
 vi.mock('@/features/vocabulary/api/notebookApi', () => ({ notebookApi: api }))
+vi.mock('../adminVocabularyApi', () => ({ adminVocabularyApi: search }))
 vi.mock('@/features/admin/media/api/mediaUploadApi', () => media)
 
 function show() {
@@ -30,9 +32,10 @@ function show() {
 describe('AdminVocabularyPage catalog covers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.getCatalogVocabulary.mockResolvedValue({ items: [] })
-    api.getAdminTopics.mockResolvedValue([])
-    api.getAdminSets.mockResolvedValue([])
+    search.items.mockResolvedValue(cursorPage([]))
+    search.topics.mockResolvedValue(cursorPage([]))
+    search.sets.mockResolvedValue(cursorPage([]))
+    search.topicsByIds.mockResolvedValue([])
     api.createAdminTopic.mockResolvedValue({})
     api.createAdminSet.mockResolvedValue({})
     media.uploadAdminImage.mockResolvedValue({
@@ -88,17 +91,16 @@ describe('AdminVocabularyPage catalog covers', () => {
 describe('AdminVocabularyPage item form', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.getCatalogVocabulary.mockResolvedValue({ items: [] })
-    api.getAdminTopics.mockResolvedValue([])
-    api.getAdminSets.mockResolvedValue([])
+    search.items.mockResolvedValue(cursorPage([]))
+    search.topics.mockResolvedValue(cursorPage([]))
+    search.sets.mockResolvedValue(cursorPage([]))
+    search.topicsByIds.mockResolvedValue([])
     api.updateAdminItem.mockResolvedValue({})
   })
 
   it('preserves exact UK and US values when saving a word with both pronunciations', async () => {
-    api.getCatalogVocabulary.mockResolvedValue({
-      items: [{ id: 'word-1', lemma: 'resilience', senses: [] }],
-    })
-    api.getVocabularyItem.mockResolvedValue({
+    search.items.mockResolvedValue(cursorPage([{ id: 'word-1', lemma: 'resilience', senses: [] }]))
+    search.item.mockResolvedValue({
       id: 'word-1',
       lemma: 'resilience',
       ipaUk: '/rɪˈzɪl.jəns/',
@@ -144,10 +146,8 @@ describe('AdminVocabularyPage item form', () => {
   })
 
   it('keeps UK fields empty and preserves US fields when word only has US pronunciation', async () => {
-    api.getCatalogVocabulary.mockResolvedValue({
-      items: [{ id: 'word-2', lemma: 'apartment', senses: [] }],
-    })
-    api.getVocabularyItem.mockResolvedValue({
+    search.items.mockResolvedValue(cursorPage([{ id: 'word-2', lemma: 'apartment', senses: [] }]))
+    search.item.mockResolvedValue({
       id: 'word-2',
       lemma: 'apartment',
       ipaUk: null,

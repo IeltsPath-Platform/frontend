@@ -29,6 +29,7 @@ const ADMIN = '/api/content/admin/ai-drafts'
 export async function fetchAiDrafts(query: AiDraftQuery = {}, signal?: AbortSignal): Promise<AiDraft[]> {
   const parsed = aiDraftQuerySchema.parse(query)
   const params = new URLSearchParams()
+  if (parsed.q) params.set('q', parsed.q)
   if (parsed.kind !== undefined) (Array.isArray(parsed.kind) ? parsed.kind : [parsed.kind]).forEach((kind) => params.append('kind', kind))
   if (parsed.status !== undefined) params.set('status', parsed.status)
   if (parsed.page !== undefined) params.set('page', String(parsed.page))

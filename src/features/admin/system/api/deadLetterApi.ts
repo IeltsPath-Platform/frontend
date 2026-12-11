@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cursorPageSchema, cursorSearchParams } from '../../lib/cursorPage'
 import { apiRequest } from '@/lib/httpClient'
 
 /** The services that let an administrator replay failed messages, with what their queues carry and the path of each one's API. */
@@ -43,4 +44,12 @@ export async function listDeadLetters(service: DeadLetterService, signal?: Abort
 
 export async function replayDeadLetters(service: DeadLetterService, queue: string) {
   return replaySchema.parse(await apiRequest<unknown>(`${service.path}/${encodeURIComponent(queue)}/replay`, { method: 'POST', auth: true }))
+}
+
+const queueMetadataSchema = z.object({ id: z.string(), service: z.enum(['access', 'assessment', 'learning', 'notification', 'content', 'library', 'community', 'game']),
+  serviceName: z.string(), scope: z.string(), deadLetterQueue: z.string(), queue: z.string(), messages: z.number().nonnegative().nullable() })
+export async function searchDeadLetterQueues(q: string, service: string, includeEmpty: boolean, sort: string, cursor: string | null, signal: AbortSignal) {
+  return cursorPageSchema(queueMetadataSchema).and(z.object({ checkedAt: z.string(), partial: z.boolean(),
+    unavailableServices: z.record(z.string(), z.string()), messageCounts: z.record(z.string(), z.number().nullable()) }))
+    .parse(await apiRequest<unknown>(`/api/admin/system/dead-letter-queues/search?${cursorSearchParams({ q, service, includeEmpty, sort }, cursor)}`, { auth: true, signal }))
 }

@@ -1,17 +1,18 @@
-﻿import { z } from 'zod'
+import { searchContent, contentSummary } from '../../course-drafts/api/contentSearchApi'
+import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
+import { packageListItemSchema } from '../types'
+import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
 import {
   AUDIO_CONTENT_TYPES, AUDIO_MAX_BYTES, addSectionQuestionRequestSchema, audioRequestSchema, audioUploadSchema,
   contentPackageSchema, createPackageRequestSchema, packageFiltersSchema, packagePageSchema, packagePreviewSchema,
   packageSectionSchema, packageVersionSchema, passageRequestSchema, practiceSourceSchema, publicationScheduleSchema,
   publishedPackageSchema, sectionAudioSchema, sectionOrderSchema, sectionQuestionOrderSchema, sectionQuestionSchema, sectionRequestSchema,
-  type AddSectionQuestionRequest, type AudioRequest, type CreatePackageRequest, type PackageFilters, type PackageListItem, type PassageRequest, type SectionRequest,
+  type AddSectionQuestionRequest, type AudioRequest, type CreatePackageRequest, type PackageFilters, type PassageRequest, type SectionRequest,
   type UpdatePackageInfoRequest, updatePackageInfoRequestSchema,
 } from '../types'
 
 const BASE = '/api/content/admin/packages'
-const ALL_PAGE_SIZE = 100
-const MAX_PAGES = 20
 const packagePath = (id: string) => `${BASE}/${z.guid().parse(id)}`
 const sectionsPath = (id: string, versionId: string) => `${packagePath(id)}/versions/${z.guid().parse(versionId)}/sections`
 const versionPath = (id: string, versionId: string) => `${packagePath(id)}/versions/${z.guid().parse(versionId)}`
@@ -23,17 +24,6 @@ export async function listPackages(filters: PackageFilters = {}, signal?: AbortS
   for (const [key, value] of Object.entries(rest)) if (value !== undefined) params.set(key, String(value))
   for (const type of excludeTypes ?? []) params.append('excludeType', type)
   return packagePageSchema.parse(await apiRequest<unknown>(`${BASE}${params.size ? `?${params}` : ''}`, { auth: true, signal }))
-}
-
-/** Every package matching the filters, read page by page. For a screen that manages one small kind of package. */
-export async function listAllPackages(filters: PackageFilters = {}, signal?: AbortSignal) {
-  const items: PackageListItem[] = []
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await listPackages({ ...filters, page, size: ALL_PAGE_SIZE }, signal)
-    items.push(...result.content)
-    if (page + 1 >= result.totalPages) break
-  }
-  return items
 }
 
 export async function createPackage(body: CreatePackageRequest) {
@@ -146,3 +136,10 @@ export async function restorePackage(id: string) {
 export async function listPracticeSources(signal?: AbortSignal) {
   return z.array(practiceSourceSchema).parse(await apiRequest<unknown>('/api/content/practice-tests/sources', { auth: true, signal }))
 }
+
+export function searchPackages(filters: PackageFilters, cursor: string | null, signal?: AbortSignal) {
+  const { page: _page, size, excludeTypes, ...rest } = filters
+  void _page
+  return searchContent('packages', packageListItemSchema, { ...rest, excludeType: excludeTypes }, cursor, signal, Math.min(size ?? 20, 50))
+}
+export function packageSummary(filters: ContentFilters, signal?: AbortSignal) { return contentSummary('packages', filters, signal) }

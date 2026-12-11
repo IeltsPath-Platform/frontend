@@ -61,7 +61,7 @@ export function PackageTestTable({ kind, rows, sourceNames, busy, actions }: {
                 <td><span className={`adm-badge${archived ? ' adm-badge--muted' : pkg.status === 'PUBLISHED' ? ' adm-badge--ok' : ''}`}>{PACKAGE_STATUS_LABEL[pkg.status]}</span></td>
                 <td className="adm-col-actions">
                   <AdminRowMenu label={`Hành động của ${pkg.code}`} disabled={busy} items={[
-                    { key: 'open', label: 'Soạn đề', ariaLabel: `Soạn ${pkg.title}`, icon: <Pencil aria-hidden="true" size={16} />, onSelect: () => actions.onOpen(pkg) },
+                    { key: 'open', label: 'Sửa nội dung đề', ariaLabel: `Sửa nội dung đề ${pkg.title}`, icon: <Pencil aria-hidden="true" size={16} />, onSelect: () => actions.onOpen(pkg) },
                     { key: 'edit', label: 'Sửa thông tin', ariaLabel: `Sửa thông tin ${pkg.title}`, icon: <Eye aria-hidden="true" size={16} />, onSelect: () => actions.onEdit(pkg) },
                     archived
                       ? { key: 'restore', label: 'Khôi phục', ariaLabel: `Khôi phục ${pkg.title}`, icon: <ArchiveRestore aria-hidden="true" size={16} />, separatorBefore: true, onSelect: () => actions.onToggleVisibility(pkg) }

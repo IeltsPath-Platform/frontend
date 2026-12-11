@@ -1,3 +1,4 @@
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
 import { z } from 'zod'
 import { apiRequest } from '@/lib/httpClient'
 import { rubricSchema, rubricVersionSchema, type RubricRequest, type WritingTask } from '../types'
@@ -19,4 +20,12 @@ export async function updateRubric(body: RubricRequest) {
 }
 export async function activateRubric(code: string, version: number) {
   return rubricSchema.parse(await apiRequest<unknown>(`/api/content/admin/rubrics/${encodeURIComponent(code)}/${version}/activate`, { auth: true, method: 'POST' }))
+}
+
+export async function fetchAuthorRubric(code: string, version: number, signal?: AbortSignal) {
+  return rubricSchema.parse(await apiRequest<unknown>('/api/content/admin/rubrics/' + encodeURIComponent(code) + '/' + version, { auth: true, signal }))
+}
+export async function latestRubricVersion(code: string, signal?: AbortSignal) {
+  const page = await searchContent('rubrics/versions', rubricVersionSchema, { code, sort: 'versionDesc' }, null, signal, 1)
+  return page.content[0]?.version ?? 0
 }

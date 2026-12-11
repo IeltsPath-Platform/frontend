@@ -140,7 +140,7 @@ describe('AdminRoutes', () => {
     expect(menu).toHaveTextContent('Ngân hàng câu hỏi')
     expect(menu).not.toHaveTextContent('Người dùng')
     expect(screen.getByRole('heading', { name: 'Tổng quan nội dung' })).toBeInTheDocument()
-    expect(screen.getByRole('searchbox')).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/content-author')
     expect(screen.getByRole('link', { name: 'Trang chủ biên soạn nội dung' })).toHaveAttribute('href', '/content-author')
     expect(screen.getByText('BIÊN SOẠN')).toBeInTheDocument()

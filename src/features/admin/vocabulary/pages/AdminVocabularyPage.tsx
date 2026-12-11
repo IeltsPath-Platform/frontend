@@ -1,8 +1,14 @@
-import { useEffect, useState, useCallback } from 'react'
-import { useForm, type FieldValues, type Resolver } from 'react-hook-form'
+import { useDebouncedAdminSearch } from '../../adminSearch'
+import { useCursorList } from '../../lib/useCursorList'
+import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
+import { AdminError } from '../../components/AdminState'
+import { useState } from 'react'
+import { TopicSearchPicker } from '../components/TopicSearchPicker'
+import { VocabularySetWords } from '../components/VocabularySetWords'
+import { adminVocabularyApi, type AdminSet } from '../adminVocabularyApi'
+import { useForm, useWatch, type FieldValues, type Resolver } from 'react-hook-form'
 import {
   BookOpen,
-  Search,
   Plus,
   Edit2,
   Trash2,
@@ -18,9 +24,7 @@ import { useToast } from '@/components/toast/toastContext'
 import { uploadAdminImage } from '@/features/admin/media/api/mediaUploadApi'
 import {
   notebookApi,
-  type VocabularyCatalogItem,
   type VocabularyTopic,
-  type VocabularySetSummary,
   type VocabularyItemDetail,
   type AdminItemPayload,
   type AdminSensePayload,
@@ -63,9 +67,15 @@ export function AdminVocabularyPage() {
   // --------------------------------------------------------------------------
   // Tab 1: Items & Senses
   // --------------------------------------------------------------------------
-  const [itemSearchQuery, setItemSearchQuery] = useState('')
-  const [catalogItems, setCatalogItems] = useState<VocabularyCatalogItem[]>([])
-  const [loadingItems, setLoadingItems] = useState(false)
+  const keyword = useDebouncedAdminSearch()
+  const [status, setStatus] = useState('')
+  const [cefr, setCefr] = useState('')
+  const [lang, setLang] = useState('all')
+  const [filterTopic, setFilterTopic] = useState('')
+  const catalogKey = `admin-vocabulary:${tab}:${keyword}:${status}:${cefr}:${lang}:${filterTopic}`
+  const catalog = useCursorList(catalogKey, (cursor, signal) => adminVocabularyApi.items({ q: keyword, status: status || undefined, cefr: cefr || undefined, lang, topicId: filterTopic || undefined }, cursor, signal))
+  const catalogItems = catalog.items
+  const loadingItems = catalog.status === 'loading'
   const [selectedItemDetail, setSelectedItemDetail] = useState<VocabularyItemDetail | null>(null)
   const [loadingItemDetail, setLoadingItemDetail] = useState(false)
   const [editingSenseId, setEditingSenseId] = useState<string | null>(null)
@@ -96,42 +106,12 @@ export function AdminVocabularyPage() {
       exampleTranslation: '',
     },
   })
-
-  // Search catalog items
-  const handleSearchItems = useCallback((q: string) => {
-    setLoadingItems(true)
-    notebookApi
-      .getCatalogVocabulary({ q: q.trim(), size: 25 })
-      .then((data) => {
-        setCatalogItems(data.items || [])
-      })
-      .catch(() => {
-        toast({ title: 'Lỗi', description: 'Không thể tìm kiếm từ vựng.', tone: 'error' })
-      })
-      .finally(() => {
-        setLoadingItems(false)
-      })
-  }, [toast])
-
-  useEffect(() => {
-    if (tab === 'ITEMS' && catalogItems.length === 0) {
-      let active = true
-      notebookApi
-        .getCatalogVocabulary({ q: '', size: 25 })
-        .then((data) => {
-          if (active) setCatalogItems(data.items || [])
-        })
-        .catch(() => {})
-      return () => {
-        active = false
-      }
-    }
-  }, [tab, catalogItems.length])
+  const senseTopicId = useWatch({ control: senseForm.control, name: 'topicId' })
 
   const handleSelectItem = (id: string) => {
     setLoadingItemDetail(true)
-    notebookApi
-      .getVocabularyItem(id)
+    adminVocabularyApi
+      .item(id)
       .then((detail) => {
         setSelectedItemDetail(detail)
         itemForm.reset({
@@ -191,8 +171,9 @@ export function AdminVocabularyPage() {
   // --------------------------------------------------------------------------
   // Tab 2: Topics CRUD
   // --------------------------------------------------------------------------
-  const [topics, setTopics] = useState<VocabularyTopic[]>([])
-  const [loadingTopics, setLoadingTopics] = useState(false)
+  const topicList = useCursorList(`admin-vocabulary-topics:${tab}:${keyword}:${status}`, (cursor, signal) => adminVocabularyApi.topics({ q: keyword, status: status || undefined }, cursor, signal))
+  const topics = topicList.items
+  const loadingTopics = topicList.status === 'loading'
   const [isTopicModalOpen, setIsTopicModalOpen] = useState(false)
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null)
   const [topicCoverPreview, setTopicCoverPreview] = useState<string | null>(null)
@@ -210,29 +191,7 @@ export function AdminVocabularyPage() {
     },
   })
 
-  const loadTopics = useCallback(() => {
-    setLoadingTopics(true)
-    notebookApi
-      .getAdminTopics()
-      .then((data) => setTopics(data || []))
-      .catch(() => toast({ title: 'Lỗi', description: 'Không thể tải danh sách chủ đề.', tone: 'error' }))
-      .finally(() => setLoadingTopics(false))
-  }, [toast])
-
-  useEffect(() => {
-    if (tab === 'TOPICS') {
-      let active = true
-      notebookApi
-        .getAdminTopics()
-        .then((data) => {
-          if (active) setTopics(data || [])
-        })
-        .catch(() => {})
-      return () => {
-        active = false
-      }
-    }
-  }, [tab])
+  const loadTopics = topicList.refresh
 
   const handleOpenCreateTopic = () => {
     setEditingTopicId(null)
@@ -306,8 +265,9 @@ export function AdminVocabularyPage() {
   // --------------------------------------------------------------------------
   // Tab 3: Sets CRUD & Reordering
   // --------------------------------------------------------------------------
-  const [sets, setSets] = useState<VocabularySetSummary[]>([])
-  const [loadingSets, setLoadingSets] = useState(false)
+  const setList = useCursorList(`admin-vocabulary-sets:${tab}:${keyword}:${status}:${cefr}:${filterTopic}`, (cursor, signal) => adminVocabularyApi.sets({ q: keyword, status: status || undefined, cefr: cefr || undefined, topicId: filterTopic || undefined }, cursor, signal))
+  const sets = setList.items
+  const loadingSets = setList.status === 'loading'
   const [isSetModalOpen, setIsSetModalOpen] = useState(false)
   const [editingSetId, setEditingSetId] = useState<string | null>(null)
   const [setCoverPreview, setSetCoverPreview] = useState<string | null>(null)
@@ -315,8 +275,6 @@ export function AdminVocabularyPage() {
 
   // Reordering modal
   const [reorderSetId, setReorderSetId] = useState<string | null>(null)
-  const [reorderItems, setReorderItems] = useState<VocabularyCatalogItem[]>([])
-  const [loadingReorder, setLoadingReorder] = useState(false)
 
   const setForm = useForm<AdminSetPayload>({
     resolver: resolverFor<AdminSetPayload>(adminSetSchema),
@@ -331,30 +289,9 @@ export function AdminVocabularyPage() {
       status: 'ACTIVE',
     },
   })
+  const [setKind, setTopicId] = useWatch({ control: setForm.control, name: ['kind', 'topicId'] })
 
-  const loadSets = useCallback(() => {
-    setLoadingSets(true)
-    notebookApi
-      .getAdminSets()
-      .then((data) => setSets(data || []))
-      .catch(() => toast({ title: 'Lỗi', description: 'Không thể tải danh sách bộ từ.', tone: 'error' }))
-      .finally(() => setLoadingSets(false))
-  }, [toast])
-
-  useEffect(() => {
-    if (tab === 'SETS') {
-      let active = true
-      notebookApi
-        .getAdminSets()
-        .then((data) => {
-          if (active) setSets(data || [])
-        })
-        .catch(() => {})
-      return () => {
-        active = false
-      }
-    }
-  }, [tab])
+  const loadSets = setList.refresh
 
   const handleOpenCreateSet = () => {
     setEditingSetId(null)
@@ -372,14 +309,14 @@ export function AdminVocabularyPage() {
     setIsSetModalOpen(true)
   }
 
-  const handleOpenEditSet = (s: VocabularySetSummary) => {
+  const handleOpenEditSet = (s: AdminSet) => {
     setEditingSetId(s.id)
     setForm.reset({
       title: s.title,
       description: s.description || '',
       kind: s.kind,
       cefrLevel: s.cefrLevel || '',
-      topicId: '',
+      topicId: s.topicId || '',
       coverKey: s.coverKey,
       sortOrder: s.sortOrder,
       status: s.status,
@@ -429,43 +366,7 @@ export function AdminVocabularyPage() {
     }
   }
 
-  // Open Reordering modal
-  const handleOpenReorder = (setId: string) => {
-    setReorderSetId(setId)
-    setLoadingReorder(true)
-    notebookApi
-      .getSetWords(setId, { size: 100 })
-      .then((data) => {
-        setReorderItems(data.items || [])
-      })
-      .catch(() => {
-        toast({ title: 'Lỗi', description: 'Không thể tải từ trong bộ.', tone: 'error' })
-      })
-      .finally(() => {
-        setLoadingReorder(false)
-      })
-  }
-
-  // Move item up / down in reorder list
-  const handleMoveItem = (fromIdx: number, toIdx: number) => {
-    if (toIdx < 0 || toIdx >= reorderItems.length) return
-    const next = [...reorderItems]
-    const item = next.splice(fromIdx, 1)[0]
-    next.splice(toIdx, 0, item)
-    setReorderItems(next)
-  }
-
-  const handleSaveReorder = async () => {
-    if (!reorderSetId) return
-    try {
-      const senseIds = reorderItems.flatMap((i) => i.senses.map((s) => s.id))
-      await notebookApi.updateAdminSetItems(reorderSetId, senseIds)
-      toast({ title: 'Thành công', description: 'Đã lưu thứ tự từ vựng trong bộ.', tone: 'success' })
-      setReorderSetId(null)
-    } catch {
-      toast({ title: 'Lỗi', description: 'Không thể cập nhật thứ tự từ vựng.', tone: 'error' })
-    }
-  }
+  const handleOpenReorder = (setId: string) => setReorderSetId(setId)
 
   return (
     <AdminPage
@@ -539,48 +440,22 @@ export function AdminVocabularyPage() {
           </button>
         </div>
 
+        <div className="adm-filters">
+          <select className="adm-select" aria-label="Trạng thái từ vựng" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Mọi trạng thái</option><option value="ACTIVE">Đang dùng</option><option value="INACTIVE">Ngừng dùng</option></select>
+          {tab !== 'TOPICS' ? <><select className="adm-select" aria-label="Trình độ CEFR" value={cefr} onChange={(event) => setCefr(event.target.value)}><option value="">Mọi trình độ</option>{['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((level) => <option key={level}>{level}</option>)}</select><TopicSearchPicker value={filterTopic} onChange={setFilterTopic} /></> : null}
+          {tab === 'ITEMS' ? <select className="adm-select" aria-label="Ngôn ngữ tìm kiếm" value={lang} onChange={(event) => setLang(event.target.value)}><option value="all">Từ và nghĩa</option><option value="en">Từ tiếng Anh</option><option value="vi">Nghĩa tiếng Việt</option></select> : null}
+        </div>
         {/* ---------------- TAB 1: ITEMS & SENSES ---------------- */}
         {tab === 'ITEMS' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(400px, 2fr)', gap: '1.5rem', alignItems: 'start' }}>
             {/* Left Column: Item Search & Selection */}
             <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '1rem', padding: '1.25rem' }}>
-              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                <input
-                  type="text"
-                  placeholder="Tìm từ (VD: abandon, policy)..."
-                  value={itemSearchQuery}
-                  onChange={(e) => setItemSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSearchItems(itemSearchQuery)
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '0.5rem',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.875rem',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => handleSearchItems(itemSearchQuery)}
-                  style={{
-                    background: '#2563eb',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.5rem',
-                    padding: '0.5rem 0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Search size={16} />
-                </button>
-              </div>
-
+              <InfiniteCount items={catalogItems.length} total={catalog.total} noun="từ" />
+              {catalog.status === 'error' ? <AdminError message={catalog.error!} onRetry={catalog.reload} /> : null}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '560px', overflowY: 'auto' }}>
                 {loadingItems ? (
                   <p style={{ textAlign: 'center', color: '#64748b', fontSize: '0.85rem' }}>Đang tìm kiếm…</p>
-                ) : catalogItems.length === 0 ? (
+                ) : catalog.status === 'error' ? null : catalogItems.length === 0 ? (
                   <p style={{ textAlign: 'center', color: '#64748b', fontSize: '0.85rem' }}>Không tìm thấy từ nào.</p>
                 ) : (
                   catalogItems.map((item) => (
@@ -610,6 +485,7 @@ export function AdminVocabularyPage() {
                     </div>
                   ))
                 )}
+                <InfiniteSentinel hasMore={catalog.hasMore} itemCount={catalogItems.length} loadingMore={catalog.loadingMore} moreError={catalog.moreError} noun="từ" onReachEnd={catalog.loadMore} onRetry={catalog.retryMore} resetKey={catalogKey} />
               </div>
             </div>
 
@@ -785,6 +661,7 @@ export function AdminVocabularyPage() {
 
                         {editingSenseId === s.id && (
                           <form onSubmit={senseForm.handleSubmit(handleSaveSense)} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginTop: '0.75rem' }}>
+                            <TopicSearchPicker value={senseTopicId || ''} onChange={(id) => senseForm.setValue('topicId', id, { shouldDirty: true })} />
                             <div>
                               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>CEFR Level</label>
                               <select
@@ -870,7 +747,7 @@ export function AdminVocabularyPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                  Danh sách chủ đề từ vựng ({topics.length})
+                  Danh sách chủ đề từ vựng ({topicList.total ?? '…'})
                 </h3>
               </div>
               <button
@@ -893,6 +770,8 @@ export function AdminVocabularyPage() {
               </button>
             </div>
 
+            {topicList.status === 'error' ? <AdminError message={topicList.error ?? 'Không tải được chủ đề.'} onRetry={topicList.reload} /> : null}
+            <InfiniteCount items={topics.length} total={topicList.total} noun="chủ đề" />
             {loadingTopics ? (
               <Loading label="Đang tải chủ đề…" />
             ) : (
@@ -908,6 +787,7 @@ export function AdminVocabularyPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {!topics.length ? <tr><td colSpan={6}>Không có chủ đề khớp từ khóa.</td></tr> : null}
                   {topics.map((t) => (
                     <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: '#64748b' }}>{t.sortOrder}</td>
@@ -944,6 +824,7 @@ export function AdminVocabularyPage() {
                 </tbody>
               </table>
             )}
+            <InfiniteSentinel hasMore={topicList.hasMore} itemCount={topics.length} loadingMore={topicList.loadingMore} moreError={topicList.moreError} noun="chủ đề" onReachEnd={topicList.loadMore} onRetry={topicList.retryMore} resetKey={keyword} />
           </div>
         )}
 
@@ -953,7 +834,7 @@ export function AdminVocabularyPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                  Danh sách bộ từ vựng ({sets.length})
+                  Danh sách bộ từ vựng ({setList.total ?? '…'})
                 </h3>
               </div>
               <button
@@ -976,6 +857,8 @@ export function AdminVocabularyPage() {
               </button>
             </div>
 
+            {setList.status === 'error' ? <AdminError message={setList.error ?? 'Không tải được bộ từ.'} onRetry={setList.reload} /> : null}
+            <InfiniteCount items={sets.length} total={setList.total} noun="bộ từ" />
             {loadingSets ? (
               <Loading label="Đang tải bộ từ…" />
             ) : (
@@ -991,6 +874,7 @@ export function AdminVocabularyPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {!sets.length ? <tr><td colSpan={6}>Không có bộ từ khớp từ khóa.</td></tr> : null}
                   {sets.map((s) => (
                     <tr key={s.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '0.75rem 0.5rem', fontWeight: 800, color: '#0f172a' }}>{s.title}</td>
@@ -1039,6 +923,7 @@ export function AdminVocabularyPage() {
                 </tbody>
               </table>
             )}
+            <InfiniteSentinel hasMore={setList.hasMore} itemCount={sets.length} loadingMore={setList.loadingMore} moreError={setList.moreError} noun="bộ từ" onReachEnd={setList.loadMore} onRetry={setList.retryMore} resetKey={keyword} />
           </div>
         )}
       </div>
@@ -1111,6 +996,7 @@ export function AdminVocabularyPage() {
             </div>
 
             <form onSubmit={setForm.handleSubmit(handleSaveSet)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {setKind === 'TOPIC' ? <TopicSearchPicker value={setTopicId || ''} onChange={(id) => setForm.setValue('topicId', id, { shouldDirty: true })} /> : null}
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Tiêu đề bộ từ<Required /></label>
                 <input type="text" {...setForm.register('title')} placeholder="VD: Từ vựng Band 6.5 - 7.5" style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }} />
@@ -1179,70 +1065,8 @@ export function AdminVocabularyPage() {
               </button>
             </div>
 
-            <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: '#64748b' }}>
-              Dùng các nút lên / xuống để thay đổi vị trí từ trong lộ trình học của bộ từ này.
-            </p>
+            <VocabularySetWords setId={reorderSetId} />
 
-            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.4rem', paddingRight: '0.5rem' }}>
-              {loadingReorder ? (
-                <Loading label="Đang tải danh sách từ…" />
-              ) : reorderItems.length === 0 ? (
-                <p style={{ textAlign: 'center', color: '#64748b' }}>Bộ từ này chưa có từ vựng nào.</p>
-              ) : (
-                reorderItems.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.6rem 0.85rem',
-                      background: '#f8fafc',
-                      borderRadius: '0.5rem',
-                      border: '1px solid #e2e8f0',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontWeight: 800, color: '#64748b', fontSize: '0.8rem', width: '24px' }}>
-                        #{idx + 1}
-                      </span>
-                      <span style={{ fontWeight: 800, color: '#0f172a' }}>{item.lemma}</span>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        ({item.senses[0]?.vietnameseMeaning || item.senses[0]?.englishDefinition || ''})
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '0.3rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveItem(idx, idx - 1)}
-                        disabled={idx === 0}
-                        style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: 'white', cursor: idx === 0 ? 'not-allowed' : 'pointer' }}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveItem(idx, idx + 1)}
-                        disabled={idx === reorderItems.length - 1}
-                        style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: 'white', cursor: idx === reorderItems.length - 1 ? 'not-allowed' : 'pointer' }}
-                      >
-                        ↓
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
-              <button type="button" onClick={() => setReorderSetId(null)} style={{ padding: '0.5rem 1rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer' }}>
-                Hủy
-              </button>
-              <button type="button" onClick={handleSaveReorder} style={{ padding: '0.5rem 1.25rem', borderRadius: '0.4rem', border: 'none', background: '#2563eb', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
-                Lưu thứ tự
-              </button>
-            </div>
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cursorPageSchema, cursorSearchParams } from '../../lib/cursorPage'
 import { apiRequest } from '@/lib/httpClient'
 import { WORK_KINDS, WORK_STATUSES, workItemSchema, type WorkItem, type WorkKind, type WorkQueueName, type WorkStatus, type WorkUpdate } from '../types'
 import type { PageResult } from '../../lib/useInfiniteList'
@@ -6,8 +7,9 @@ import type { PageResult } from '../../lib/useInfiniteList'
 const BASE = '/api/learning/admin/work-items'
 
 /** One queue (the examiners' unless told otherwise), optionally narrowed to one kind or one status. */
-export async function listWorkItems(filter: { queue?: WorkQueueName; kind?: WorkKind; status?: WorkStatus | 'ACTIVE'; page: number; size: number }, signal?: AbortSignal): Promise<PageResult<WorkItem>> {
+export async function listWorkItems(filter: { queue?: WorkQueueName; kind?: WorkKind; status?: WorkStatus | 'ACTIVE'; q?: string; page: number; size: number }, signal?: AbortSignal): Promise<PageResult<WorkItem>> {
   const params = new URLSearchParams({ queue: filter.queue ?? 'EXAMINER' })
+  if (filter.q) params.set('q', filter.q)
   params.set('page', String(filter.page))
   params.set('size', String(filter.size))
   if (filter.kind) params.set('kind', z.enum(WORK_KINDS).parse(filter.kind))
@@ -25,4 +27,9 @@ export async function updateWorkItem(id: string, update: WorkUpdate): Promise<vo
     if (value) body[key] = value
   }
   await apiRequest<unknown>(`${BASE}/${z.guid().parse(id)}`, { auth: true, method: 'PATCH', body })
+}
+
+export async function searchWorkItems(filter: { queue?: WorkQueueName; kind?: WorkKind; status?: WorkStatus | 'ACTIVE'; q?: string }, cursor: string | null, signal: AbortSignal) {
+  const params = cursorSearchParams({ ...filter, queue: filter.queue ?? 'EXAMINER', sort: 'CREATED_ASC' }, cursor, 25)
+  return cursorPageSchema(workItemSchema).parse(await apiRequest<unknown>(`${BASE}/search?${params}`, { auth: true, signal }))
 }

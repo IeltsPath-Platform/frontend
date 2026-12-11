@@ -1,26 +1,56 @@
+import { useDebouncedAdminSearch } from '../../adminSearch'
+import { useContentList } from '../../course-drafts/lib/useContentList'
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
+import { rubricVersionSchema } from '../types'
+import { useAdminErrorToast } from '../../lib/useAdminError'
+import { adminErrorMessage } from '../../lib/adminErrors'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Eye, Pencil, PencilLine } from 'lucide-react'
+import { Eye, Pencil } from 'lucide-react'
 import { useToast } from '@/components/toast/toastContext'
 import { AdminDrawer, AdminModal } from '../../components/AdminLayer'
 import { AdminRowMenu } from '../../components/AdminRowMenu'
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { useAdminResource } from '../../lib/useAdminResource'
 import { AdminPage } from '../../pages/AdminPage'
-import { fetchActiveRubrics, fetchDraftRubrics } from '../api/rubricApi'
+import { fetchAuthorRubric } from '../api/rubricApi'
 import { RubricCriteriaGrid } from '../components/RubricCriteriaGrid'
 import { RubricEditor } from '../components/RubricEditor'
 import { RubricView } from '../components/RubricView'
 import { RubricVersionDraftAction } from '../components/RubricVersionDraftAction'
-import { rubricDraft, rubricRequest } from '../lib/rubricDraft'
-import { RUBRIC_VERSIONS_ENABLED } from '../rubricFlags'
+import { rubricRequest } from '../lib/rubricDraft'
 import { type Rubric, type RubricRequest, type WritingTask } from '../types'
 import '../rubrics.css'
 
+
+function ActiveRubric({ code, version, disabled, onView, onCreate }: {
+  code: string; version: number; disabled: boolean; onView: (rubric: Rubric) => void; onCreate: (body: RubricRequest) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const detail = useAdminResource('active-rubric-detail|' + code + ':' + version + ':' + expanded,
+    (signal) => expanded ? fetchAuthorRubric(code, version, signal) : Promise.resolve(null))
+  const rubric = detail.data
+  return <section className="adm-block" aria-label={'Rubric đang dùng ' + code}>
+    <header className="rb-head"><h2 className="rb-title">{code} · Phiên bản {version}</h2>
+      <button className="adm-btn" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Thu gọn' : 'Mở rubric'}</button>
+    </header>
+    {expanded && detail.status === 'loading' ? <AdminLoading /> : null}
+    {expanded && detail.status === 'error' ? <AdminError message={detail.error!} onRetry={detail.reload} /> : null}
+    {expanded && rubric ? <>
+      <button className="adm-btn" type="button" onClick={() => onView(rubric)}><Eye aria-hidden="true" size={16} />Xem chi tiết</button>
+      <RubricVersionDraftAction rubric={rubric} disabled={disabled} onCreate={onCreate} />
+      <RubricCriteriaGrid rubric={rubric} />
+    </> : null}
+  </section>
+}
+
 function TaskRubrics({ task }: { task: WritingTask }) {
   const { toast } = useToast()
-  const active = useAdminResource(`rubrics-active|${task}`, (signal) => fetchActiveRubrics(task, signal))
-  const drafts = useAdminResource(`rubrics-drafts|${task}`, (signal) => fetchDraftRubrics(task, signal))
+  const q = useDebouncedAdminSearch()
+  const active = useContentList('rubrics/versions', rubricVersionSchema, { task, status: 'ACTIVE', q }, { getId: (row) => row.code + ':' + row.version })
+  const fail = useAdminErrorToast()
+  const drafts = useContentList('rubrics', rubricVersionSchema, { task, q }, { getId: (row) => row.code + ':' + row.version })
+
   const [editing, setEditing] = useState<{ body: RubricRequest; persisted: boolean } | null>(null)
   const [viewing, setViewing] = useState<Rubric | null>(null)
   function reload() { active.reload(); drafts.reload() }
@@ -36,33 +66,13 @@ function TaskRubrics({ task }: { task: WritingTask }) {
       </section>
     ) : null}
 
-    {activeRubrics.map((rubric) => {
-      const nextDraft = !RUBRIC_VERSIONS_ENABLED && drafts.status === 'success' ? rubricDraft(rubric, [...activeRubrics, ...(drafts.data ?? [])]) : null
-      return <section aria-label={`Rubric đang dùng ${rubric.code}`} className="adm-block" key={`${rubric.code}-${rubric.version}`}>
-        <header className="rb-head">
-          <div className="rb-head__text">
-            <h2 className="rb-title">{rubric.code} · Phiên bản {rubric.version}</h2>
-            <span className="adm-badge adm-badge--ok">Đang dùng</span>
-            <span className="adm-muted rb-meta">{rubric.criteria.length} tiêu chí · {rubric.examples.length} bài mẫu</span>
-          </div>
-          <div className="rb-head__actions">
-            <button className="adm-btn" onClick={() => setViewing(rubric)} type="button"><Eye aria-hidden="true" size={16} />Xem chi tiết</button>
-            {RUBRIC_VERSIONS_ENABLED ? <RubricVersionDraftAction rubric={rubric} disabled={!!editing} onCreate={(body) => setEditing({ body, persisted: false })} /> : (
-              <div className="rb-draft-action">
-                {nextDraft ? <p className="adm-muted">Bản tiếp theo: {nextDraft.version} (theo các phiên bản đã tải).</p> : null}
-                <button className="adm-btn adm-btn--primary" disabled={!nextDraft || !!editing} onClick={() => { if (nextDraft) setEditing({ body: nextDraft, persisted: false }) }} type="button">
-                  <PencilLine aria-hidden="true" size={16} />Tạo bản nháp từ bản đang dùng
-                </button>
-              </div>
-            )}
-          </div>
-        </header>
-        <RubricCriteriaGrid rubric={rubric} />
-      </section>
-    })}
+    {activeRubrics.map((rubric) => <ActiveRubric key={rubric.code + ':' + rubric.version}
+      code={rubric.code} version={rubric.version} disabled={!!editing}
+      onView={setViewing} onCreate={(body) => setEditing({ body, persisted: false })} />)}
+    <ContentListFooter list={active} noun="rubric đang dùng" />
 
     <section aria-label="Bản nháp" className="adm-block">
-      <h2 className="rb-title">Bản nháp<span className="rb-count">{drafts.data?.length ?? 0}</span></h2>
+      <h2 className="rb-title">Bản nháp<span className="rb-count">{drafts.total ?? 0}</span></h2>
       {drafts.status === 'loading' ? <AdminLoading label="Đang tải bản nháp…" /> : null}
       {drafts.status === 'error' ? <AdminError message={drafts.error!} onRetry={drafts.reload} /> : null}
       {drafts.status === 'success' ? (
@@ -83,10 +93,10 @@ function TaskRubrics({ task }: { task: WritingTask }) {
                   <td className="adm-stt">{index + 1}</td>
                   <td><code>{rubric.code}</code></td>
                   <td>Bản nháp {rubric.version}</td>
-                  <td>{rubric.criteria.length} tiêu chí · {rubric.examples.length} bài mẫu</td>
+                  <td>{rubric.criterionCount ?? 0} tiêu chí · {rubric.exampleCount ?? 0} bài mẫu</td>
                   <td className="adm-col-actions">
                     <AdminRowMenu disabled={!!editing} label={`Hành động của bản nháp ${rubric.version}`} items={[
-                      { key: 'edit', label: 'Sửa bản nháp', ariaLabel: `Sửa bản nháp ${rubric.version}`, icon: <Pencil aria-hidden="true" size={16} />, onSelect: () => setEditing({ body: rubricRequest(rubric), persisted: true }) },
+                      { key: 'edit', label: 'Sửa bản nháp', ariaLabel: `Sửa bản nháp ${rubric.version}`, icon: <Pencil aria-hidden="true" size={16} />, onSelect: () => { void fetchAuthorRubric(rubric.code, rubric.version).then((detail) => setEditing({ body: rubricRequest(detail), persisted: true })).catch((error) => fail(adminErrorMessage(error))) } },
                     ]} />
                   </td>
                 </tr>
@@ -95,6 +105,7 @@ function TaskRubrics({ task }: { task: WritingTask }) {
           </table>
         </div>
       ) : null}
+      <ContentListFooter list={drafts} noun="bản nháp" />
     </section>
 
     {viewing ? (
