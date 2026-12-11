@@ -8,6 +8,7 @@ import { sectionQuestionRequestSchema } from '../../ai-drafts/types'
 import type { PackageSection } from '../types'
 import { HttpError } from '@/lib/httpClient'
 import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
+import '../../ai-drafts/drafts.css'
 
 const QUESTION_OPTIONS = {
   LISTENING: [['MULTIPLE_CHOICE', 'Trắc nghiệm'], ['FILL_IN_BLANK', 'Điền từ'], ['SHORT_ANSWER', 'Trả lời ngắn']],

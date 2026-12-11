@@ -10,8 +10,10 @@ import {
   questionGenerationRequestSchema,
   questionDraftItemPatchSchema,
   practiceSetDraftSchema,
+  lessonQuestionDraftSchema,
   practiceSetGenerationRequestSchema,
   type AiDraft,
+  type LessonQuestionDraft,
   type AiDraftQuery,
   type PracticeSetDraft,
   type PracticeSetGenerationRequest,
@@ -70,6 +72,12 @@ export async function requestPracticeSetDraft(body: PracticeSetGenerationRequest
 export async function getPracticeSetDraft(id: string, signal?: AbortSignal): Promise<PracticeSetDraft> {
   const draftId = z.guid().parse(id)
   return practiceSetDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/${draftId}`, { auth: true, signal }))
+}
+
+/** A question draft of a lesson, with the state of its lesson and of the source it was written from. */
+export async function getLessonQuestionDraft(id: string, signal?: AbortSignal): Promise<LessonQuestionDraft> {
+  const draftId = z.guid().parse(id)
+  return lessonQuestionDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/questions/${draftId}`, { auth: true, signal }))
 }
 
 export async function approveQuestionDraft(id: string, body: ApproveQuestionDraftRequest): Promise<QuestionDraft> {
