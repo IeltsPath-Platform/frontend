@@ -65,7 +65,7 @@ export function PracticeLibraryPage() {
       {catalog.tests.status === 'error' ? <AdminError message={catalog.tests.error ?? 'Không tải được đề luyện.'} onRetry={catalog.tests.reload} /> : null}
       {catalog.tests.status === 'success' && catalog.rows.length === 0 ? <AdminEmpty title="Chưa có đề luyện nào">Bấm “Tạo đề luyện” để bắt đầu.</AdminEmpty> : null}
       {catalog.rows.length > 0 ? (
-        <PackageTestTable kind="practice" rows={visible} stats={catalog.stats} sourceNames={sourceNames} busy={catalog.busy} actions={{
+        <PackageTestTable kind="practice" rows={visible} sourceNames={sourceNames} busy={catalog.busy} actions={{
           onOpen: (pkg) => navigate(`/content-author/packages/${pkg.id}`),
           onEdit: setEditing,
           onToggleVisibility: (pkg) => void catalog.toggleVisibility(pkg),

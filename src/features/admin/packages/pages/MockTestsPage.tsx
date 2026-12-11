@@ -46,7 +46,7 @@ export function MockTestsPage() {
       ) : null}
       {catalog.tests.status === 'success' && catalog.rows.length === 0 ? <AdminEmpty title="Chưa có đề thi thử nào">Bấm “Tạo đề thi thử” để bắt đầu.</AdminEmpty> : null}
       {catalog.rows.length > 0 ? (
-        <PackageTestTable kind="mock" rows={visible} stats={catalog.stats} sourceNames={new Map()} busy={catalog.busy} actions={{
+        <PackageTestTable kind="mock" rows={visible} sourceNames={new Map()} busy={catalog.busy} actions={{
           onOpen: (pkg) => navigate(`/content-author/packages/${pkg.id}`),
           onEdit: setEditing,
           onToggleVisibility: (pkg) => void catalog.toggleVisibility(pkg),

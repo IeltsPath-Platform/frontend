@@ -3,9 +3,8 @@ import { useAdminConfirm } from '../../lib/useAdminConfirm'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { useAdminResource } from '../../lib/useAdminResource'
 import { archivePackage, listAllPackages, restorePackage } from '../api/packageApi'
-import { listPackageStats } from '../api/packageStatsApi'
 import { packageError } from './packageLabels'
-import type { PackageListItem, PackageStats } from '../types'
+import type { PackageListItem } from '../types'
 
 /** The copy of the hide confirmation: a practice test leaves the library, a placement test leaves the placement choice. */
 export interface HideCopy {
@@ -15,19 +14,12 @@ export interface HideCopy {
 }
 
 /**
- * The shared state of a screen that manages one test type: the tests, their attempt statistics, and hiding or
- * restoring one (with a confirmation before hiding). Statistics are read from Assessment; if that fails the screen
- * still works and shows dashes.
+ * The shared state of a screen that manages one test type: the tests and hiding or restoring one (with a confirmation
+ * before hiding).
  */
 export function useTestCatalog(type: 'PRACTICE_TEST' | 'PLACEMENT_TEST' | 'MOCK_TEST', hide: HideCopy) {
   const tests = useAdminResource(`test-catalog:${type}`, (signal) => listAllPackages({ type }, signal))
   const rows = useMemo(() => tests.data ?? [], [tests.data])
-  const ids = rows.map((row) => row.id).join(',')
-  const statsResource = useAdminResource(`test-catalog-stats:${type}:${ids}`,
-    (signal) => (rows.length ? listPackageStats(rows.map((row) => row.id), signal) : Promise.resolve([] as PackageStats[])))
-  const stats = useMemo(() => statsResource.status === 'success'
-    ? new Map((statsResource.data ?? []).map((item) => [item.packageId, item]))
-    : undefined, [statsResource.status, statsResource.data])
   const [busy, setBusy] = useState(false)
   const fail = useAdminErrorToast()
   const { confirm, confirmDialog } = useAdminConfirm()
@@ -48,5 +40,5 @@ export function useTestCatalog(type: 'PRACTICE_TEST' | 'PLACEMENT_TEST' | 'MOCK_
     }
   }
 
-  return { tests, rows, stats, busy, toggleVisibility, confirmDialog }
+  return { tests, rows, busy, toggleVisibility, confirmDialog }
 }
