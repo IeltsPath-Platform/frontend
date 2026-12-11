@@ -3,7 +3,9 @@
 @media (max-width: 640px) { .ls-grid { grid-template-columns: minmax(0, 1fr); } }
 .ls-foot { justify-content: flex-end; }
 .ls-textarea { min-height: 160px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.ls-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.ls-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ls-toolbar .adm-input { flex: 1 1 auto; min-width: 0; max-width: 420px; }
+.ls-toolbar .adm-btn { flex: none; white-space: nowrap; }
 .ls-statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .ls-statusbar__actions { margin-left: auto; display: inline-flex; gap: 8px; }
 .adm-bcard__head h4 { flex: 1; min-width: 0; margin: 0; font-size: .95rem; font-weight: 700; }
