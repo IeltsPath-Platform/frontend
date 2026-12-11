@@ -29,6 +29,7 @@ import { ReadingHistoryPage } from '@/features/practice/reading/ReadingHistoryPa
 import { HomePage } from '@/features/home/HomePage'
 import { AccountDeletedPage, AccountDeletionPage } from '@/features/profile/pages/AccountDeletionPage'
 import { PrivacyPolicyPage } from '@/features/legal/pages/PrivacyPolicyPage'
+import { TermsOfUsePage } from '@/features/legal/pages/TermsOfUsePage'
 import { ExaminerDetailPage } from '@/features/home/pages/ExaminerDetailPage'
 import { ExpertsDirectoryPage } from '@/features/home/pages/ExpertsDirectoryPage'
 import { DeckDetailPage } from '@/features/flashcards/pages/DeckDetailPage'
@@ -227,7 +228,7 @@ function AppContent() {
       <Route path="/lessons/:lessonId" element={<LessonRedirect />} />
       <Route path="/mentors" element={<LearnerOrGuest><ExpertsDirectoryPage /></LearnerOrGuest>} />
       <Route path="/mentors/:mentorSlug" element={<LearnerOrGuest><ExaminerDetailPage /></LearnerOrGuest>} />
-      <Route path="/terms" element={<RouteStatusPage title="Điều khoản sử dụng" />} />
+      <Route path="/terms" element={<TermsOfUsePage />} />
       <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/copyright" element={<RouteStatusPage title="Chính sách bản quyền" />} />
       <Route path="*" element={<NotFoundPage />} />

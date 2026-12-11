@@ -1,27 +1,11 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
-import { SiteNavbar } from '@/components/SiteNavbar'
-
-const CONTACT_EMAIL = 'theenglishspace01@gmail.com'
-const CONTACT_PHONE = '0888.861.786'
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-9">
-      <h2 className="text-xl font-bold">{title}</h2>
-      <div className="mt-3 space-y-3 text-[var(--classroom-text-muted)]">{children}</div>
-    </section>
-  )
-}
-
-function Bullets({ items }: { items: ReactNode[] }) {
-  return (
-    <ul className="list-disc space-y-2 pl-5">
-      {items.map((item, index) => <li key={index}>{item}</li>)}
-    </ul>
-  )
-}
+import {
+  LegalBullets as Bullets,
+  LegalContact,
+  LegalDocument,
+  LegalSection as Section,
+} from '../components/LegalDocument'
 
 /**
  * Public privacy policy linked from the site footer and from the store listings. The statements mirror what the
@@ -29,24 +13,19 @@ function Bullets({ items }: { items: ReactNode[] }) {
  */
 export function PrivacyPolicyPage() {
   return (
-    <>
-      <SiteNavbar />
-      <main className="flex min-h-dvh justify-center bg-[var(--classroom-canvas)] px-6 py-24 text-[var(--classroom-text)]">
-        <article
-          className="flex w-full max-w-3xl flex-col rounded-3xl border border-[var(--classroom-border)] bg-white p-8 shadow-[var(--classroom-shadow)]"
-          aria-labelledby="privacy-heading"
-        >
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[var(--classroom-soft)] text-[var(--classroom-primary)]">
-            <ShieldCheck aria-hidden="true" size={26} />
-          </span>
-          <p className="mt-5 text-sm font-bold uppercase tracking-[0.12em] text-[var(--classroom-primary)]">IeltsPath</p>
-          <h1 id="privacy-heading" className="mt-2 text-3xl font-extrabold">Chính sách bảo mật</h1>
-          <p className="mt-3 text-sm text-[var(--classroom-text-muted)]">Cập nhật lần cuối: 11/12/2026</p>
-          <p className="mt-4 text-[var(--classroom-text-muted)]">
-            Chính sách này áp dụng cho website và ứng dụng IeltsPath do CÔNG TY CỔ PHẦN GD&amp;ĐT The Space (mã số thuế
-            0110883975, Tòa nhà Hoà Phát, 257 Giải Phóng, Bạch Mai, Hà Nội) vận hành. Dưới đây là những dữ liệu chúng tôi
-            thu thập, dùng để làm gì, chia sẻ với ai và giữ trong bao lâu.
-          </p>
+    <LegalDocument
+      id="privacy-heading"
+      title="Chính sách bảo mật"
+      updated="11/12/2026"
+      icon={ShieldCheck}
+      intro={
+        <>
+          Chính sách này áp dụng cho website và ứng dụng IeltsPath do CÔNG TY CỔ PHẦN GD&amp;ĐT The Space (mã số thuế
+          0110883975, Tòa nhà Hoà Phát, 257 Giải Phóng, Bạch Mai, Hà Nội) vận hành. Dưới đây là những dữ liệu chúng tôi
+          thu thập, dùng để làm gì, chia sẻ với ai và giữ trong bao lâu.
+        </>
+      }
+    >
 
           <Section title="1. Dữ liệu chúng tôi thu thập">
             <Bullets
@@ -86,7 +65,7 @@ export function PrivacyPolicyPage() {
                 'Supabase: lưu trữ tệp như ảnh đại diện và bản ghi âm.',
                 'Google: đăng nhập bằng Google, và Firebase Cloud Messaging để gửi thông báo đẩy tới ứng dụng.',
                 'Nhà cung cấp dịch vụ gửi email: chuyển email xác minh, đặt lại mật khẩu và thông báo tới hộp thư của bạn.',
-                'Giám khảo của chúng tôi: xem bài Writing và Speaking được gửi để chấm.',
+                'Giáo viên của chúng tôi: xem bài Writing và Speaking được gửi để chấm.',
               ]}
             />
             <p>
@@ -98,7 +77,7 @@ export function PrivacyPolicyPage() {
             <p>
               Tên hiển thị, ảnh đại diện, bài viết và bình luận cộng đồng của bạn hiển thị cho người dùng khác. Hồ sơ mặc
               định ở chế độ công khai; bạn có thể chuyển sang riêng tư trong mục Hồ sơ, phần Quyền riêng tư. Bài làm, kết
-              quả, flashcard và ghi chú của bạn là riêng tư, chỉ bạn và giám khảo được giao chấm bài đó xem được.
+              quả, flashcard và ghi chú của bạn là riêng tư, chỉ bạn và giáo viên được giao chấm bài đó xem được.
             </p>
             <p>
               Hãy cân nhắc trước khi viết thông tin cá nhân (số điện thoại, địa chỉ, ảnh có thể nhận ra bạn) vào bài viết
@@ -151,18 +130,9 @@ export function PrivacyPolicyPage() {
           </Section>
 
           <Section title="9. Liên hệ">
-            <p>
-              CÔNG TY CỔ PHẦN GD&amp;ĐT The Space, Tòa nhà Hoà Phát, 257 Giải Phóng, Bạch Mai, Hà Nội.
-              <br />
-              Email:{' '}
-              <a className="font-semibold text-[var(--classroom-primary)] underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-              <br />
-              Điện thoại: {CONTACT_PHONE}
-            </p>
+            <LegalContact />
             <p>Khi chính sách thay đổi, chúng tôi cập nhật trang này và ghi lại ngày cập nhật ở đầu trang.</p>
           </Section>
-        </article>
-      </main>
-    </>
+    </LegalDocument>
   )
 }
