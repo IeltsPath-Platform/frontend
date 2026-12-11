@@ -305,6 +305,11 @@ tr.adm-infinite__sentinel > td { padding: 8px; }
 .adm-rowmenu__item:disabled { opacity: .4; cursor: not-allowed; }
 .adm-rowmenu__item.is-danger { color: var(--adm-danger); }
 .adm-rowmenu__item.is-danger:hover:not(:disabled), .adm-rowmenu__item.is-danger:focus-visible { background: rgb(196 45 45 / 8%); }
+/* A button that is only an icon: the actions of a row or a card. */
+.adm-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; background: var(--adm-surface); border: 1px solid var(--adm-border); border-radius: 6px; color: var(--adm-text); cursor: pointer; }
+.adm-icon-btn:hover:not(:disabled) { border-color: var(--adm-accent); color: var(--adm-accent); }
+.adm-icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.adm-icon-btn--danger:hover:not(:disabled) { border-color: var(--adm-danger); background: rgb(196 45 45 / 8%); color: var(--adm-danger); }
 .adm-icon-btn.adm-rowmenu__trigger { background: transparent; border-color: transparent; color: var(--adm-muted); }
 .adm-icon-btn.adm-rowmenu__trigger:hover:not(:disabled), .adm-icon-btn.adm-rowmenu__trigger[aria-expanded="true"] { background: var(--adm-surface-2); border-color: transparent; color: var(--adm-text); }
 .adm-icon-btn.adm-rowmenu__trigger { border-radius: 8px; transition: background-color .12s, color .12s, transform .12s; }

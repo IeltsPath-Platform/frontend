@@ -64,10 +64,11 @@ export const questionGenerationRequestSchema = z.object({
   questionType: z.enum(QUESTION_DRAFT_TYPES),
   count: z.number().int().min(1).max(QUESTION_DRAFT_MAX_ITEMS),
   instructions: z.string().max(500).nullable().optional(),
-  lessonId: z.guid().optional(),
-  blockId: z.guid().optional(),
+  // The server answers with the stored request, in which a place that was not given is null.
+  lessonId: z.guid().nullish(),
+  blockId: z.guid().nullish(),
   /** The passage or transcript of the lesson the questions are written from; the server keeps its text in `source`. */
-  sourceAssetId: z.guid().optional(),
+  sourceAssetId: z.guid().nullish(),
   source: z.object({ type: z.string(), text: z.string().optional() }).nullish(),
 })
 
@@ -174,6 +175,8 @@ export const lessonQuestionSourcesSchema = z.object({
   sources: z.array(z.object({
     assetId: z.guid(), blockId: z.guid(), sortOrder: z.number().int(), type: z.enum(['PASSAGE', 'TRANSCRIPT']),
     words: z.number().int().nonnegative(), excerpt: z.string(),
+    /** The points of the lesson the author tied this source to. */
+    knowledgePointIds: z.array(z.guid()).default([]),
   })),
   points: z.array(z.object({ knowledgePointId: z.guid(), sourceType: z.enum(['PASSAGE', 'TRANSCRIPT']).nullable() })),
 })

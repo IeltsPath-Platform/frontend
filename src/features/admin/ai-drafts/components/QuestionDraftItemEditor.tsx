@@ -6,6 +6,8 @@ import { requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { questionDraftItemPatchSchema, type QuestionDraftItem, type QuestionDraftItemPatch } from '../types'
 import { useAdminError } from '../../lib/useAdminError'
+import { useApprovedErrorTypes } from '../../error-types/lib/useApprovedErrorTypes'
+import { ErrorCodeSelect } from './ErrorCodeSelect'
 
 /**
  * The stem and the explanation always; a choice question also needs a key and a content for each option (the keys must
@@ -53,6 +55,7 @@ export function QuestionDraftItemEditor({ item, index, disabled, onSave, onCance
   const [correct, setCorrect] = useState(item.answerSpec.type === 'CHOICE' ? item.answerSpec.correct : '')
   const [accepted, setAccepted] = useState(item.answerSpec.type === 'FILL' ? item.answerSpec.accepted.join('\n') : '')
   const [, setError] = useAdminError()
+  const errorTypes = useApprovedErrorTypes()
   const choice = item.answerSpec.type === 'CHOICE'
   const schema = useMemo(() => itemSchema(choice, options.length), [choice, options.length])
   const form = useFormErrors(schema, {
@@ -87,7 +90,7 @@ export function QuestionDraftItemEditor({ item, index, disabled, onSave, onCance
               if (correct === option.optionKey) setCorrect(nextKey)
               setOptions((current) => current.map((value, vi) => vi === oi ? { ...value, optionKey: nextKey } : value))
             }} /></AdminField>
-            {option.optionKey !== correct ? <label className="adm-field"><span>Mã lỗi lựa chọn {oi + 1} (không bắt buộc)</span><input className="adm-input" maxLength={100} value={option.errorCode} onChange={(event) => setOptions((current) => current.map((value, vi) => vi === oi ? { ...value, errorCode: event.target.value } : value))} /></label> : null}
+            {option.optionKey !== correct ? <ErrorCodeSelect label={`Mã lỗi lựa chọn ${oi + 1} (không bắt buộc)`} onChange={(errorCode) => setOptions((current) => current.map((value, vi) => vi === oi ? { ...value, errorCode } : value))} types={errorTypes} value={option.errorCode} /> : null}
           </div>
           <AdminField label={`Nội dung lựa chọn ${oi + 1}`} {...form.field(`o${oi}_content`)}><textarea className="adm-textarea" maxLength={4000} value={option.content} onChange={(event) => setOptions((current) => current.map((value, vi) => vi === oi ? { ...value, content: event.target.value } : value))} /></AdminField>
           <button className="adm-btn adm-btn--small" type="button" disabled={disabled || options.length <= 2} onClick={() => setOptions((current) => current.filter((_, vi) => vi !== oi))}>Gỡ lựa chọn {oi + 1}</button>

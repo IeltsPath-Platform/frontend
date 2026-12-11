@@ -8,6 +8,7 @@ import { optionalText, requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { fetchCodeSuggestion } from '../../code-settings/api/codeSettingsApi'
 import { useGeneratedCode } from '../../code-settings/lib/useGeneratedCode'
+import '../lessons.css'
 
 export function NewLessonForm({ topicId, onCreated, onCancel }: { topicId: string; onCreated: () => void; onCancel: () => void }) {
   const [title, setTitle] = useState('')
@@ -41,11 +42,11 @@ export function NewLessonForm({ topicId, onCreated, onCancel }: { topicId: strin
 
   return (
     <form aria-label="Bài học mới" noValidate onSubmit={(event) => void submit(event)}>
-      <div className="adm-filters adm-filters--fields">
+      <div className="ls-new-fields">
         <AdminField label="Mã bài học" {...form.field('code')}>
           <input autoFocus className="adm-input" disabled={generated.locked} maxLength={100} onChange={(event) => generated.onType(event.target.value)} value={code} />
         </AdminField>
-        <AdminField className="ls-grow" label="Tiêu đề" {...form.field('title')}>
+        <AdminField label="Tiêu đề" {...form.field('title')}>
           <input className="adm-input" maxLength={255} onChange={(event) => setTitle(event.target.value)} value={title} />
         </AdminField>
       </div>

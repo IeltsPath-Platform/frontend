@@ -13,6 +13,7 @@ const itemId = (index: number) => `10000000-0000-4000-8000-00000000000${index + 
 vi.mock('../api/aiDraftApi', () => api)
 vi.mock('../../packages/api/sectionDraftApi', () => sectionApi)
 vi.mock('../draftFlags', () => ({ QUESTION_DRAFTS_ENABLED: true }))
+vi.mock('../../error-types/api/errorTypeApi', () => ({ fetchErrorTypes: vi.fn().mockResolvedValue([]) }))
 function show(id = draftId) {
   return render(<MemoryRouter initialEntries={[`/content-author/ai-drafts/${id}`]}><Routes><Route path="/content-author/ai-drafts/:draftId" element={<AiDraftDetailPage />} /></Routes></MemoryRouter>)
 }

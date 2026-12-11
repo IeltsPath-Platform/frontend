@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL } from '@/lib/env'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { AI_DRAFT_STATUSES, QUESTION_DRAFT_TYPES, aiDraftSchema, questionDraftSchema, type AiDraft, type AiDraftQuery, type QuestionGenerationRequest } from '../types'
-import { approveQuestionDraft, deleteQuestionDraftItem, fetchAiDraft, fetchAiDrafts, patchQuestionDraftItem, rejectAiDraft, requestQuestionDraft } from './aiDraftApi'
+import { approveQuestionDraft, deleteQuestionDraftItem, fetchAiDraft, fetchAiDrafts, fetchOpenLessonQuestionDraft, patchQuestionDraftItem, rejectAiDraft, requestQuestionDraft } from './aiDraftApi'
 
 const id = '00000000-0000-4000-8000-000000000001'
 const base = `${API_BASE_URL}/api/content/admin/ai-drafts`
@@ -64,6 +64,13 @@ describe('AI draft API', () => {
     fetchMock.mockResolvedValue(json([draft, { ...draft, id: '00000000-0000-4000-8000-000000000004', kind: 'UNKNOWN' }, { ...draft, id: '00000000-0000-4000-8000-000000000005', status: 'UNKNOWN' }]))
     await expect(fetchAiDrafts({ kind: ['QUESTIONS', 'SECTION_QUESTIONS'] })).resolves.toEqual([draft])
     expect(fetchMock.mock.calls[0]![0]).toBe(`${base}?kind=QUESTIONS&kind=SECTION_QUESTIONS`)
+  })
+
+  it('reads the request as the server stores it, with null for what was not chosen', async () => {
+    const stored = { ...generationRequest, difficulty: 'MEDIUM', lessonId: id, blockId: null, sourceAssetId: null, source: null }
+    fetchMock.mockImplementation(async () => json({ ...draft, request: stored }, 202))
+    await expect(requestQuestionDraft({ ...generationRequest, lessonId: id })).resolves.toMatchObject({ id, request: { lessonId: id, blockId: null } })
+    await expect(fetchOpenLessonQuestionDraft(id)).resolves.toMatchObject({ id, status: 'QUEUED' })
   })
 
   it('fetches a detail with generic result JSON preserved', async () => {

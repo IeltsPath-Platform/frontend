@@ -227,10 +227,6 @@ ul.adm-vocab-note { padding: 0; list-style: none; display: grid; gap: 4px; }
 .adm-tcard__num { flex: none; color: var(--adm-muted); font-size: .85rem; font-weight: 600; }
 .adm-tcard__count { flex: none; font-size: .85rem; white-space: nowrap; }
 .adm-tcard__actions { display: flex; flex: none; gap: 4px; }
-.adm-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; background: var(--adm-surface); border: 1px solid var(--adm-border); border-radius: 6px; color: var(--adm-text); cursor: pointer; }
-.adm-icon-btn:hover:not(:disabled) { border-color: var(--adm-accent); color: var(--adm-accent); }
-.adm-icon-btn:disabled { opacity: .4; cursor: not-allowed; }
-.adm-icon-btn--danger:hover:not(:disabled) { border-color: var(--adm-danger); background: rgb(196 45 45 / 8%); color: var(--adm-danger); }
 .adm-tcard__body { padding: 16px 18px 20px; }
 @media (max-width: 640px) { .adm-tcard__head { flex-wrap: wrap; } .adm-tcard__title { flex-basis: 100%; } .adm-tcard__actions { margin-left: auto; } }
 @media (prefers-reduced-motion: reduce) { .adm-tcard__toggle svg { transition: none; } }

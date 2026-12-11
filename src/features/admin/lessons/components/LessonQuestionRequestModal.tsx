@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { HttpError } from '@/lib/httpClient'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { AdminField } from '../../components/AdminField'
 import { AdminModal } from '../../components/AdminLayer'
+import { adminErrorCode, adminErrorDetails } from '../../lib/adminErrors'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { requestQuestionDraft } from '../../ai-drafts/api/aiDraftApi'
 import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
@@ -11,6 +11,7 @@ import '../../ai-drafts/drafts.css'
 import { QUESTION_DRAFT_TYPES, type LessonQuestionSources, type QuestionDraftType } from '../../ai-drafts/types'
 import { getAiAllowance } from '../../packages/api/sectionDraftApi'
 import { fetchLessonQuestionSources } from '../api/lessonApi'
+import { useLessonPoints } from '../lib/useLessonPoints'
 import type { LessonEditor } from '../types'
 
 /** A source shorter than this many words is enough for only a few questions; the server holds the same limit. */
@@ -20,6 +21,10 @@ const TYPE_LABEL: Record<QuestionDraftType, string> = {
   MULTIPLE_CHOICE: 'Trắc nghiệm', TRUE_FALSE_NOT_GIVEN: 'Đúng / Sai / Không có thông tin', FILL_IN_BLANK: 'Điền từ', SHORT_ANSWER: 'Trả lời ngắn',
 }
 const SOURCE_LABEL = { PASSAGE: 'Bài đọc', TRANSCRIPT: 'Đoạn nghe' } as const
+
+function sourceOption(source: LessonQuestionSources['sources'][number]) {
+  return <option key={source.assetId} value={source.assetId}>{`${SOURCE_LABEL[source.type]} · ${source.words} từ · ${source.excerpt.slice(0, 60)}`}</option>
+}
 
 /**
  * Asks the AI for questions on one knowledge point of the lesson. A Reading or Listening strategy point is practised on a
@@ -37,6 +42,7 @@ export function LessonQuestionRequestModal({ lesson, blockId, onClose, onCreated
   const [allowance, setAllowance] = useState<{ limit: number; remaining: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const fail = useAdminErrorToast()
+  const points = useLessonPoints(lesson)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,7 +52,11 @@ export function LessonQuestionRequestModal({ lesson, blockId, onClose, onCreated
   }, [lesson.id])
 
   const sourceType = sources?.points.find((point) => point.knowledgePointId === knowledgePointId)?.sourceType ?? null
-  const candidates = useMemo(() => sources?.sources.filter((source) => source.type === sourceType) ?? [], [sources, sourceType])
+  // The sources tied to the chosen point come first, so the first one is picked unless the author picks another.
+  const ofType = sources?.sources.filter((source) => source.type === sourceType) ?? []
+  const tied = ofType.filter((source) => source.knowledgePointIds.includes(knowledgePointId))
+  const others = ofType.filter((source) => !tied.includes(source))
+  const candidates = [...tied, ...others]
   const sourceAssetId = candidates.some((source) => source.assetId === chosenSource) ? chosenSource : candidates[0]?.assetId ?? ''
   const source = candidates.find((candidate) => candidate.assetId === sourceAssetId)
   const types = QUESTION_DRAFT_TYPES.filter((type) => type !== 'TRUE_FALSE_NOT_GIVEN' || sourceType === 'PASSAGE')
@@ -57,7 +67,7 @@ export function LessonQuestionRequestModal({ lesson, blockId, onClose, onCreated
     questionType: z.enum(QUESTION_DRAFT_TYPES),
     count: z.string().refine((value) => /^[1-9]\d*$/.test(value) && Number(value) <= maxCount, `Số câu phải từ 1 đến ${maxCount}.`),
     sourceAssetId: sourceType ? z.string().min(1, sourceType === 'PASSAGE'
-      ? 'Bài học chưa có bài đọc. Hãy thêm bài đọc trước.' : 'Bài học chưa có đoạn nghe có transcript.') : z.string(),
+      ? 'Bài học chưa có bài đọc. Hãy thêm bài đọc trước.' : 'Bài học chưa có đoạn nghe. Hãy thêm đoạn nghe trước.') : z.string(),
   }), [maxCount, sourceType])
   const form = useFormErrors(schema, { knowledgePointId, questionType: safeType, count, sourceAssetId })
 
@@ -71,10 +81,9 @@ export function LessonQuestionRequestModal({ lesson, blockId, onClose, onCreated
         ...(sourceType && sourceAssetId ? { sourceAssetId } : {}) })
       onCreated(draft.id)
     } catch (reason) {
-      if (reason instanceof HttpError && reason.status === 409 && reason.code === 'LESSON_DRAFT_OPEN') {
-        const body = reason.body as { details?: { draftId?: unknown } } | null
-        if (typeof body?.details?.draftId === 'string') { onCreated(body.details.draftId); return }
-      }
+      // The lesson has a draft that is not finished: open that one instead of only refusing.
+      const { draftId } = adminErrorDetails(reason)
+      if (adminErrorCode(reason) === 'LESSON_DRAFT_OPEN' && typeof draftId === 'string') { onCreated(draftId); return }
       fail(aiDraftError(reason))
     } finally { setBusy(false) }
   }
@@ -82,15 +91,18 @@ export function LessonQuestionRequestModal({ lesson, blockId, onClose, onCreated
   return <AdminModal onClose={onClose} size="wide" stacked top title="Sinh câu hỏi bằng AI">
     {() => <form className="adm-form" noValidate onSubmit={(event) => void submit(event)}>
       <AdminField label="Điểm kiến thức" {...form.field('knowledgePointId')}>
-        <select className="adm-select" value={knowledgePointId} onChange={(event) => setKnowledgePointId(event.target.value)}>
+        <select className="adm-select" value={knowledgePointId} onChange={(event) => { setKnowledgePointId(event.target.value); setChosenSource('') }}>
           <option value="">Chọn điểm kiến thức</option>
-          {lesson.knowledgePointIds.map((id) => { const point = lesson.knowledgePoints.find((item) => item.id === id); return <option key={id} value={id}>{point?.name ?? point?.code ?? id}</option> })}
+          {points.map((point) => <option key={point.id} value={point.id}>{point.label}</option>)}
         </select>
       </AdminField>
       {sourceType ? <AdminField label={sourceType === 'PASSAGE' ? 'Bài đọc nguồn' : 'Đoạn nghe nguồn'} {...form.field('sourceAssetId')}>
         <select className="adm-select" value={sourceAssetId} onChange={(event) => setChosenSource(event.target.value)}>
           {candidates.length === 0 ? <option value="">Chưa có nguồn</option> : null}
-          {candidates.map((candidate) => <option key={candidate.assetId} value={candidate.assetId}>{`${SOURCE_LABEL[candidate.type]} · ${candidate.words} từ · ${candidate.excerpt.slice(0, 60)}`}</option>)}
+          {tied.length > 0 && others.length > 0 ? <>
+            <optgroup label="Đã gắn với điểm này">{tied.map(sourceOption)}</optgroup>
+            <optgroup label="Nguồn khác của bài">{others.map(sourceOption)}</optgroup>
+          </> : candidates.map(sourceOption)}
         </select>
       </AdminField> : null}
       <AdminField label="Dạng câu hỏi" {...form.field('questionType')}>

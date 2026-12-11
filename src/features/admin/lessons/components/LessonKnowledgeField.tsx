@@ -1,7 +1,7 @@
+import { useEffect } from 'react'
 import { KnowledgeSelectField } from '../../components/KnowledgeSelectField'
 import { z } from 'zod'
 import { AdminError, AdminLoading } from '../../components/AdminState'
-import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
 import { useContentList } from '../../course-drafts/lib/useContentList'
 import { treeNodeSchema } from '../../knowledge-graph/types'
 import { CEFR_LEVELS, type CefrLevel } from '../../knowledge-graph/types'
@@ -27,6 +27,11 @@ export function LessonKnowledgeField({ title, value, onChange, skill, disabled, 
 }) {
   const selected = useContentList('knowledge-points', treeNodeSchema, { ids: value, includeInactive: true }, { enabled: value.length > 0, size: 50 })
   const context = useContentList('knowledge-points/context', contextSchema, { knowledgePointIds: value, includeInactive: true }, { enabled: warnMissingPrerequisites && value.length > 0, size: 50 })
+  // The warning is only right once every relation is in, so the remaining pages are fetched without waiting for a click.
+  const { hasMore, loadingMore, moreError, loadMore } = context
+  useEffect(() => {
+    if (warnMissingPrerequisites && hasMore && !loadingMore && !moreError) loadMore()
+  }, [warnMissingPrerequisites, hasMore, loadingMore, moreError, loadMore])
   const nodes = [...new Map([...selected.items, ...context.items.flatMap((edge) => [edge.fromNode, edge.toNode])].map((point) => [point.id, point])).values()]
   const knowledge = { ...selected, data: selected.data ? { nodes, edges: context.items } : null }
 
@@ -44,11 +49,7 @@ export function LessonKnowledgeField({ title, value, onChange, skill, disabled, 
     {warnMissingPrerequisites && value.length > 0 ? <>
       {context.status === 'loading' ? <AdminLoading label="Đang kiểm tra tiên quyết…" /> : null}
       {context.status === 'error' ? <AdminError message={context.error!} onRetry={context.reload} /> : null}
-      {context.hasMore ? <p className="adm-muted">Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.</p> : null}
-      <details><summary>Xem các quan hệ tiên quyết đã tải ({context.items.length})</summary>
-        <ul>{context.items.map((edge) => <li key={edge.id}>{edge.fromNode.code} → {edge.toNode.code}</li>)}</ul>
-        <ContentListFooter list={context} noun="quan hệ" />
-      </details>
+      {context.moreError ? <AdminError message={context.moreError} onRetry={context.retryMore} /> : null}
     </> : null}
     {groups.length > 0 ? <div className="adm-alert ls-kp-prerequisites" role="note">
       <p>Thiếu điểm kiến thức tiên quyết:</p>

@@ -14,6 +14,7 @@ const { api, content, http, questions, vocab } = vi.hoisted(() => ({
     fetchLesson: vi.fn(), updateLesson: vi.fn(), setLessonKnowledgePoints: vi.fn(), addBlock: vi.fn(), updateBlock: vi.fn(),
     deleteBlock: vi.fn(), reorderBlocks: vi.fn(), publishLesson: vi.fn(), archiveLesson: vi.fn(),
     fetchLessonResources: vi.fn(), createLessonResource: vi.fn(), updateLessonResource: vi.fn(), deleteLessonResource: vi.fn(),
+    fetchLessonQuestionSources: vi.fn(), fetchAsset: vi.fn(),
   },
   content: { searchContent: vi.fn() },
   http: { apiRequest: vi.fn() },
@@ -42,8 +43,8 @@ function lesson(overrides: Partial<LessonEditor> = {}): LessonEditor {
   }
 }
 
-function renderPage(onClose = vi.fn()) {
-  render(<LessonEditorDrawer fallbackTitle="Bài đang mở" lessonId="l1" onClose={onClose} topicName="Reading" />)
+function renderPage(onClose = vi.fn(), topicSkill?: string | null) {
+  render(<LessonEditorDrawer fallbackTitle="Bài đang mở" lessonId="l1" onClose={onClose} topicName="Reading" topicSkill={topicSkill} />)
   return onClose
 }
 
@@ -74,6 +75,21 @@ describe('LessonEditorDrawer', () => {
     expect(within(header).getByText('L1 · Reading')).toBeInTheDocument()
     expect(popup.querySelector('.adm-drawer__body')).not.toHaveTextContent('Nháp')
     expect(screen.queryByRole('button', { name: /Xuất bản|Lưu trữ/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { skill: 'READING', offered: ['Bài đọc'] },
+    { skill: 'LISTENING', offered: ['Đoạn nghe'] },
+    { skill: 'WRITING', offered: [] },
+    { skill: 'SPEAKING', offered: [] },
+    { skill: null, offered: ['Bài đọc', 'Đoạn nghe'] },
+  ])('offers the sources a topic of skill $skill needs: $offered', async ({ skill, offered }) => {
+    renderPage(vi.fn(), skill)
+
+    const blocks = await screen.findByRole('region', { name: 'Các block' })
+    const shown = within(blocks).getAllByRole('button').map((button) => button.textContent?.trim())
+    expect(shown.filter((name) => name === 'Bài đọc' || name === 'Đoạn nghe')).toEqual(offered)
+    expect(within(blocks).getByRole('button', { name: /^\s*Bài tập$/ })).toBeInTheDocument()
   })
 
   it('shows the blocks in order with the lesson status', async () => {
@@ -135,7 +151,7 @@ describe('LessonEditorDrawer', () => {
     expect(within(form).queryByText('Thiếu điểm kiến thức tiên quyết:')).not.toBeInTheDocument()
   })
 
-  it('identifies partial prerequisite context and appends its continuation before adding newly discovered prerequisites', async () => {
+  it('loads the remaining prerequisite relations by itself before warning about newly discovered prerequisites', async () => {
     const first = nodes[0]!
     const prerequisite: TreeNode = { id: 'kp2', code: 'R54_FIND', name: 'Finding details', kind: 'STRATEGY', status: 'ACTIVE' }
     nodes.push(prerequisite)
@@ -148,14 +164,10 @@ describe('LessonEditorDrawer', () => {
       return cursorPage(ids ? nodes.filter((node) => ids.includes(node.id)) : nodes)
     })
     renderPage()
-    await screen.findByText('Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.')
-    expect(screen.queryByRole('note')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText('Xem các quan hệ tiên quyết đã tải (1)'))
-    fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
     const warning = await screen.findByRole('note')
     expect(warning).toHaveTextContent('R54_FIND')
     expect(content.searchContent).toHaveBeenCalledWith('knowledge-points/context', expect.anything(), { knowledgePointIds: ['kp1'], includeInactive: true }, 'context-next', expect.any(AbortSignal), 50)
-    expect(screen.queryByText('Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Xem các quan hệ tiên quyết/)).not.toBeInTheDocument()
     fireEvent.click(within(warning).getByRole('button', { name: 'Thêm tiên quyết' }))
     // The chosen points are looked up again for the new selection, so the table comes back once that answers.
     expect(await within(await screen.findByRole('table', { name: 'Knowledge point của bài' })).findByText('R54_FIND')).toBeInTheDocument()
@@ -167,6 +179,39 @@ describe('LessonEditorDrawer', () => {
     fireEvent.click(await within(section).findByRole('button', { name: 'Bỏ R55_SCAN' }))
     expect(await within(section).findByText('Chưa gắn điểm kiến thức nào.')).toBeInTheDocument()
     expect(within(section).getByText('0/50')).toBeInTheDocument()
+  })
+
+  it('keeps asking the AI for questions off until the chosen knowledge points are saved', async () => {
+    renderPage()
+    const section = await screen.findByRole('region', { name: 'Knowledge point của bài' })
+    const ask = screen.getByRole('button', { name: /^\s*Sinh câu hỏi bằng AI$/ })
+    await waitFor(() => expect(ask).toBeEnabled())
+    fireEvent.click(await within(section).findByRole('button', { name: 'Bỏ R55_SCAN' }))
+    await waitFor(() => expect(ask).toBeDisabled())
+    expect(ask).toHaveAttribute('title', 'Bấm Lưu để lưu điểm kiến thức vừa chọn trước khi sinh câu hỏi.')
+  })
+
+  it('ties a source already in the lesson to a knowledge point from its edit button', async () => {
+    api.fetchLesson.mockResolvedValue(lesson({ blocks: [{ id: 'a1', blockType: 'ASSET', sortOrder: 1, textContent: null, assetId: 'asset1', vocabularySenseIds: [], knowledgePointIds: [], questions: [] }] }))
+    api.updateBlock.mockResolvedValue(undefined)
+    api.fetchAsset.mockResolvedValue({ id: 'asset1', assetType: 'PASSAGE', textContent: 'A passage.' })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa block 1' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Gắn điểm kiến thức' })
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'R55_SCAN · Scanning' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(api.updateBlock).toHaveBeenCalledWith('l1', 'a1', { blockType: 'ASSET', assetId: 'asset1', knowledgePointIds: ['kp1'] }))
+  })
+
+  it('names the knowledge points in the list of the AI question request', async () => {
+    api.fetchLessonQuestionSources.mockResolvedValue({ sources: [], points: [{ knowledgePointId: 'kp1', sourceType: null }] })
+    renderPage()
+    const ask = await screen.findByRole('button', { name: /^\s*Sinh câu hỏi bằng AI$/ })
+    await waitFor(() => expect(ask).toBeEnabled())
+    fireEvent.click(ask)
+    const dialog = await screen.findByRole('dialog', { name: 'Sinh câu hỏi bằng AI' })
+    expect(await within(dialog).findByRole('option', { name: 'R55_SCAN · Scanning' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('option', { name: 'kp1' })).not.toBeInTheDocument()
   })
 
   describe('vocabulary block as a table', () => {

@@ -1,4 +1,9 @@
-.ls-grow { flex: 1 1 260px; }
+/* Fields of the new-lesson form stack, each as wide as the form, so a long generated code is not cut off. */
+.ls-new-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ls-new-fields .adm-input { width: 100%; }
+/* A lesson may have up to 50 points: the list scrolls inside its own box. */
+.ls-point-checks { display: grid; gap: 8px; max-height: 190px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--adm-border); border-radius: 8px; }
+.ls-point-checks label { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
 .ls-grid { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 0 12px; }
 @media (max-width: 640px) { .ls-grid { grid-template-columns: minmax(0, 1fr); } }
 .ls-foot { justify-content: flex-end; }
