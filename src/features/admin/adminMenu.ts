@@ -15,7 +15,7 @@ export interface AdminMenuItem {
   /** Items sharing a group sit under one sidebar icon and open as a flyout on hover. */
   group?: MenuGroupId
   /** A number shown on the item: how many learners' reports of AI results wait for an examiner. */
-  count?: 'openAiReports'
+  count?: 'openAiReports' | 'openWritingJobs' | 'openSpeakingJobs'
 }
 
 export type MenuGroupId = 'curriculum' | 'questions' | 'grading'
@@ -34,11 +34,10 @@ export const ADMIN_MENU: readonly AdminMenuItem[] = [
   { path: '/admin/activity', label: 'Thống kê học viên', icon: Activity, roles: ['ADMIN'] },
   { path: '/examiner', label: 'Tổng quan chấm bài', icon: LayoutDashboard, roles: ['EXAMINER'] },
   // Shown as plain links, never folded into a flyout: an examiner must see where to grade without hovering or clicking.
-  { path: '/examiner/grading/writing', label: 'Chấm Writing', icon: PenLine, roles: ['EXAMINER'] },
-  { path: '/examiner/grading/speaking', label: 'Chấm Speaking', icon: Mic, roles: ['EXAMINER'] },
+  { path: '/examiner/grading/writing', label: 'Chấm Writing', icon: PenLine, roles: ['EXAMINER'], count: 'openWritingJobs' },
+  { path: '/examiner/grading/speaking', label: 'Chấm Speaking', icon: Mic, roles: ['EXAMINER'], count: 'openSpeakingJobs' },
   { path: '/examiner/work-items', label: 'Việc cần làm', icon: ListTodo, roles: ['EXAMINER'], count: 'openAiReports' },
   { path: '/examiner/profile', label: 'Hồ sơ của tôi', icon: UserRound, roles: ['EXAMINER'], offMenu: true },
-  { path: '/examiner/knowledge-graph', label: 'Cây tri thức', icon: Network, roles: ['EXAMINER'] },
   { path: '/content-author', label: 'Tổng quan nội dung', icon: LayoutDashboard, roles: ['CONTENT_AUTHOR'] },
   { path: '/content-author/courses', label: 'Khóa học & chủ đề', icon: Library, roles: ['CONTENT_AUTHOR'], group: 'curriculum' },
   { path: '/content-author/knowledge-graph', label: 'Cây tri thức', icon: Network, roles: ['CONTENT_AUTHOR'], group: 'curriculum' },
@@ -91,7 +90,7 @@ export function rolesFor(path: string): readonly StaffRole[] {
   if (path === '/admin/vocabulary' || path === '/content-author/vocabulary') {
     return ['CONTENT_AUTHOR']
   }
-  if (path === '/admin/knowledge-graph') return ['CONTENT_AUTHOR', 'EXAMINER']
+  if (path === '/admin/knowledge-graph') return ['CONTENT_AUTHOR']
   const canonical = path
     .replace(/^\/admin\/examiner(?=\/|$)/, '/examiner')
     .replace(/^\/admin\/grading(?=\/|$)/, '/examiner/grading')

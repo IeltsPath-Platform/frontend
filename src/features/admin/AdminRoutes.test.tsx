@@ -66,12 +66,18 @@ describe('AdminRoutes', () => {
     ['/admin/examiner?period=week#summary', '/examiner?period=week#summary', 'Tổng quan chấm bài'],
     ['/admin/examiner/profile?from=dashboard#bio', '/examiner/profile?from=dashboard#bio', 'Hồ sơ của tôi'],
     ['/admin/grading/speaking?tab=queued#queue', '/examiner/grading/speaking?tab=queued#queue', 'Chấm Speaking'],
-    ['/admin/knowledge-graph?course=one#tree', '/examiner/knowledge-graph?course=one#tree', 'Cây tri thức'],
   ])('forwards the examiner legacy URL %s to its matching workspace page', (legacy, canonical, heading) => {
     auth.mockReturnValue(session(['EXAMINER']))
     renderAt(legacy)
     expect(screen.getByTestId('location').textContent).toBe(canonical)
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+  })
+
+  it('sends an examiner away from the knowledge graph, which only content authors may open', () => {
+    auth.mockReturnValue(session(['EXAMINER']))
+    renderAt('/examiner/knowledge-graph')
+    expect(screen.getByTestId('location').textContent).toBe('/examiner')
+    expect(screen.getByRole('heading', { name: 'Tổng quan chấm bài' })).toBeInTheDocument()
   })
 
   it.each([
@@ -140,7 +146,7 @@ describe('AdminRoutes', () => {
     expect(screen.getByText('BIÊN SOẠN')).toBeInTheDocument()
   })
 
-  it('redirects examiners to their dashboard and shows grading, their profile and the knowledge graph in the menu', () => {
+  it('redirects examiners to their dashboard and shows the grading screens in the menu, without the knowledge graph', () => {
     auth.mockReturnValue(session(['EXAMINER']))
     renderAt('/admin')
 
@@ -152,7 +158,7 @@ describe('AdminRoutes', () => {
     expect(menu).toHaveTextContent('Chấm Writing')
     expect(menu).toHaveTextContent('Chấm Speaking')
     expect(menu).not.toHaveTextContent('Hồ sơ của tôi')
-    expect(menu).toHaveTextContent('Cây tri thức')
+    expect(menu).not.toHaveTextContent('Cây tri thức')
     expect(menu).not.toHaveTextContent('Bài học')
     expect(menu).not.toHaveTextContent('Người dùng')
     expect(screen.getByRole('heading', { name: 'Tổng quan chấm bài' })).toBeInTheDocument()
