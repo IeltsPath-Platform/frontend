@@ -2,8 +2,17 @@
 import { apiRequest } from '@/lib/httpClient'
 import { authEventPageSchema, userSchema, userStatsSchema, type CreateUserInput, type LockReason, type User, type UserStats, type UserStatus } from '../types'
 import type { PageResult } from '../../lib/useInfiniteList'
+import { cursorPageSchema, cursorSearchParams } from '../../lib/cursorPage'
 
 const BASE = '/api/users'
+
+export async function searchUsers(filter: { role?: string; status?: string; q?: string; sort?: string }, cursor: string | null, signal?: AbortSignal) {
+  return cursorPageSchema(userSchema).parse(await apiRequest<unknown>(`${BASE}/admin/users/search?${cursorSearchParams({ ...filter, excludeSelf: true }, cursor)}`, { auth: true, signal }))
+}
+
+export async function searchAuthEvents(userId: string, filter: { q?: string; eventType?: string; from?: string; to?: string }, cursor: string | null, signal?: AbortSignal) {
+  return cursorPageSchema(authEventPageSchema.shape.items.element).parse(await apiRequest<unknown>(`${BASE}/admin/users/${encodeURIComponent(userId)}/auth-events/search?${cursorSearchParams(filter, cursor)}`, { auth: true, signal }))
+}
 
 const userPageSchema = z.object({ content: z.array(userSchema), page: z.number(), size: z.number(), totalElements: z.number(), totalPages: z.number() })
 

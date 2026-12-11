@@ -1,29 +1,27 @@
+import { useDebouncedAdminSearch } from '../../adminSearch'
 import { Link, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
-import { useInfiniteList } from '../../lib/useInfiniteList'
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
+import { useCursorList } from '../../lib/useCursorList'
 import { AdminPage } from '../../pages/AdminPage'
-import { fetchAiDrafts } from '../api/aiDraftApi'
 import { DraftUnavailable } from '../components/DraftUnavailable'
 import { QUESTION_DRAFTS_ENABLED } from '../draftFlags'
 import { DRAFT_STATUS_LABEL, aiDraftFailure, draftBadgeClass, draftIsRunning, draftLoadError } from '../lib/aiDraftLabels'
 import { useDraftPolling } from '../lib/useDraftPolling'
-import { AI_DRAFT_STATUSES, type AiDraftStatus } from '../types'
+import { aiDraftSchema, AI_DRAFT_STATUSES, type AiDraftStatus } from '../types'
 import '../drafts.css'
 
 const PAGE_SIZE = 20
 
 function DraftList() {
+  const query = useDebouncedAdminSearch()
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('status')
   const status = rawStatus === 'ALL' ? undefined : AI_DRAFT_STATUSES.find((item) => item === rawStatus) ?? 'READY'
-  const key = `question-drafts:${status ?? 'ALL'}`
-  const resource = useInfiniteList(key, async (page, signal) => {
-    const content = await fetchAiDrafts({ kind: ['QUESTIONS', 'SECTION_QUESTIONS'], ...(status ? { status } : {}), page, size: PAGE_SIZE }, signal).catch(draftLoadError)
-    const hasMore = content.length === PAGE_SIZE
-    return { content, page, totalElements: hasMore ? null : page * PAGE_SIZE + content.length, totalPages: null, hasMore }
-  })
+  const key = `question-drafts:${status ?? 'ALL'}:${query}`
+  const resource = useCursorList(key, (cursor, signal) => searchContent('ai-drafts', aiDraftSchema, { q: query, kind: ['QUESTIONS', 'SECTION_QUESTIONS'], status }, cursor, signal, PAGE_SIZE).catch(draftLoadError))
   const drafts = resource.items
   const running = resource.status === 'success' && drafts.some((draft) => draftIsRunning(draft.status))
   useDraftPolling(running, resource.refresh)

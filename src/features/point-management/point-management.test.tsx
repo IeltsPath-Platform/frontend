@@ -3,18 +3,25 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
-import type { BatchDto, KeyDto, PageDto, Product, SaleDto, StockDto } from './data/types'
+import { cursorPage } from '@/test/cursor-fixtures'
+import type { BatchDto, CountsDto, KeyDto, Product } from './data/types'
 import { PointManagementRoutes } from './routes'
 
 const { session, api } = vi.hoisted(() => ({
   session: vi.fn(),
   api: {
-    loadProducts: vi.fn(),
+    searchProducts: vi.fn(),
+    search: {
+      counts: vi.fn(),
+      batches: vi.fn(),
+      keys: vi.fn(),
+      salesByIds: vi.fn(),
+      sales: vi.fn(),
+      issued: vi.fn(),
+      learners: vi.fn(),
+    },
     manager: {
-      overview: vi.fn(),
-      listBatches: vi.fn(),
       batch: vi.fn(),
-      batchKeys: vi.fn(),
       createBatch: vi.fn(),
       allocate: vi.fn(),
       revokeUnused: vi.fn(),
@@ -23,15 +30,11 @@ const { session, api } = vi.hoisted(() => ({
       revoke: vi.fn(),
       reveal: vi.fn(),
       issueDirect: vi.fn(),
-      sales: vi.fn(),
       exportBatch: vi.fn(),
-      learners: vi.fn(),
       adjustPoints: vi.fn(),
     },
     sale: {
-      stock: vi.fn(),
       issue: vi.fn(),
-      issued: vi.fn(),
       reveal: vi.fn(),
     },
   },
@@ -44,7 +47,8 @@ vi.mock('@/features/auth/authSession', async (importOriginal) => ({
 }))
 
 vi.mock('./api/pointApi', () => ({
-  loadProducts: api.loadProducts,
+  searchProducts: api.searchProducts,
+  pointSearch: api.search,
   managerApi: api.manager,
   saleApi: api.sale,
 }))
@@ -65,10 +69,6 @@ function renderAt(path: string) {
       </Routes>
     </MemoryRouter>,
   )
-}
-
-function emptyPage<T>(): PageDto<T> {
-  return { items: [], total: 0, page: 0, size: 20 }
 }
 
 function batch(overrides: Partial<BatchDto> = {}): BatchDto {
@@ -106,18 +106,18 @@ function key(overrides: Partial<KeyDto> = {}): KeyDto {
   }
 }
 
-const stock: StockDto = {
-  byProduct: [{ key: pointsProduct.id, label: pointsProduct.name, byState: { READY: 2, ISSUED: 0, ACTIVATED: 0, REVOKED: 0, EXPIRED: 0 } }],
-  byBatch: [],
-}
+const stockRow: CountsDto = { key: pointsProduct.id, label: pointsProduct.name, byState: { READY: 2, ISSUED: 0, ACTIVATED: 0, REVOKED: 0, EXPIRED: 0 } }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  api.loadProducts.mockResolvedValue([pointsProduct])
-  api.manager.overview.mockResolvedValue({ byBatch: [], byProduct: [] })
-  api.manager.listBatches.mockResolvedValue(emptyPage<BatchDto>())
-  api.manager.sales.mockResolvedValue([] as SaleDto[])
-  api.sale.stock.mockResolvedValue(stock)
+  api.searchProducts.mockResolvedValue(cursorPage([pointsProduct]))
+  api.search.counts.mockImplementation((scope: string, group: string) => Promise.resolve(cursorPage(scope === 'sale' && group === 'products' ? [stockRow] : [])))
+  api.search.batches.mockResolvedValue(cursorPage([]))
+  api.search.keys.mockResolvedValue(cursorPage([]))
+  api.search.salesByIds.mockResolvedValue([])
+  api.search.sales.mockResolvedValue(cursorPage([]))
+  api.search.issued.mockResolvedValue(cursorPage([]))
+  api.search.learners.mockResolvedValue(cursorPage([]))
 })
 
 describe('who may open which area', () => {
@@ -218,7 +218,7 @@ describe('manager batch detail', () => {
   it('lists the keys with masked codes and keeps revoke disabled until a key is picked', async () => {
     signedIn(['STAFF_MANAGER'])
     api.manager.batch.mockResolvedValue(batch())
-    api.manager.batchKeys.mockResolvedValue({ items: [key()], total: 1, page: 0, size: 10 })
+    api.search.keys.mockResolvedValue(cursorPage([key()]))
     renderAt('/point-management/sale-manager/batches/B-2611-001')
 
     expect(await screen.findByText('IP-****-****-ABCD')).toBeInTheDocument()
@@ -248,7 +248,7 @@ describe('manager batch detail', () => {
   it('reveals a full code only when asked, and then shows it', async () => {
     signedIn(['STAFF_MANAGER'])
     api.manager.batch.mockResolvedValue(batch())
-    api.manager.batchKeys.mockResolvedValue({ items: [key()], total: 1, page: 0, size: 10 })
+    api.search.keys.mockResolvedValue(cursorPage([key()]))
     api.manager.reveal.mockResolvedValue({ code: 'IP-KKKK-LLLL-MMMM' })
     renderAt('/point-management/sale-manager/batches/B-2611-001')
 
@@ -276,11 +276,17 @@ describe('manager issuing a key directly', () => {
   })
 })
 
+async function chooseProduct() {
+  const list = await screen.findByRole('group', { name: 'Sản phẩm' })
+  await userEvent.click(within(list).getByRole('button', { name: pointsProduct.name }))
+}
+
 describe('creating a batch', () => {
   it('refuses a quantity above the limit before it sends anything', async () => {
     signedIn(['STAFF_MANAGER'])
     renderAt('/point-management/sale-manager/batches/new')
 
+    await chooseProduct()
     const quantity = await screen.findByRole('textbox', { name: 'Số lượng key' })
     await userEvent.clear(quantity)
     await userEvent.type(quantity, '1001')
@@ -294,9 +300,9 @@ describe('creating a batch', () => {
     signedIn(['STAFF_MANAGER'])
     api.manager.createBatch.mockResolvedValue(batch({ code: 'B-2611-002' }))
     api.manager.batch.mockResolvedValue(batch({ code: 'B-2611-002' }))
-    api.manager.batchKeys.mockResolvedValue({ items: [], total: 0, page: 0, size: 5 })
     renderAt('/point-management/sale-manager/batches/new')
 
+    await chooseProduct()
     await userEvent.click(await screen.findByRole('button', { name: 'Xem lại & tạo' }))
     await userEvent.click(await screen.findByRole('checkbox', { name: /Tôi đã kiểm tra/ }))
     await userEvent.click(screen.getByRole('button', { name: /Tạo 1.000 key/ }))
@@ -312,7 +318,7 @@ describe('the sales manager adjusts points', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     signedIn(['STAFF_MANAGER'])
-    api.manager.learners.mockResolvedValue({ content: [{ id: 'u-1', email: 'hoc@example.com', fullName: 'Học Viên', status: 'ACTIVE' }], totalElements: 1, totalPages: 1 })
+    api.search.learners.mockResolvedValue(cursorPage([{ id: 'u-1', email: 'hoc@example.com', fullName: 'Học Viên', status: 'ACTIVE' }]))
   })
 
   it('asks for a reason, then reports the new balance', async () => {

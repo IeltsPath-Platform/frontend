@@ -1,3 +1,4 @@
+import { cursorPage } from '@/test/cursor-fixtures'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +8,7 @@ import { ExaminerDashboardPage } from './ExaminerDashboardPage'
 import { ExaminerProfilePage } from './ExaminerProfilePage'
 
 const EXAMINER = '20000000-0000-4000-8000-0000000000e1'
-vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userId: '20000000-0000-4000-8000-0000000000e1', userName: 'Lê Hiếu' }) }))
+vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userId: '20000000-0000-4000-8000-0000000000e1', userName: 'Lê Hiếu', roles: ['EXAMINER'], status: 'authenticated' }) }))
 
 const summary = (overrides = {}) => ({ queued: 6, processing: 2, dueSoon: 3, overdue: 1, completedToday: 3, completedThisWeek: 11, receivedToday: 7, dailyLimit: 10, overdueLimit: 5, ...overrides })
 const profile = (overrides = {}) => ({
@@ -19,7 +20,7 @@ const job = (index: number, overrides = {}) => ({
   task: 'TASK_2', status: 'QUEUED', claimedAt: null, createdAt: '2026-10-21T01:00:00Z', waitSeconds: 7200 + index, overdue: false, hasDraft: false, ...overrides,
 })
 
-type Call = { path: string; method: string; body: unknown }
+type Call = { path: string; query: URLSearchParams; method: string; body: unknown }
 const calls: Call[] = []
 const fetchMock = vi.fn<typeof fetch>()
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -30,18 +31,20 @@ const graded = (index: number, overrides = {}) => ({
 })
 
 function server({ summaryBody = summary(), profileBody = profile(), queued = [job(1)], processing = [], finished = [] }: {
-  summaryBody?: unknown; profileBody?: unknown; queued?: unknown[]; processing?: unknown[]; finished?: unknown[]
+  summaryBody?: unknown; profileBody?: unknown; queued?: ReturnType<typeof job>[]; processing?: ReturnType<typeof job>[]; finished?: unknown[]
 } = {}) {
   fetchMock.mockImplementation(async (input, options = {}) => {
     const url = new URL(String(input))
-    const call = { path: url.pathname, method: options.method ?? 'GET', body: typeof options.body === 'string' ? JSON.parse(options.body) : options.body }
+    const call = { path: url.pathname, query: url.searchParams, method: options.method ?? 'GET', body: typeof options.body === 'string' ? JSON.parse(options.body) : options.body }
     calls.push(call)
     if (url.pathname === '/api/assessments/examiners/me/summary') return json(summaryBody)
     if (url.pathname === '/api/assessments/examiners/me/completed') return json({ content: finished, page: 0, size: 5, totalElements: finished.length })
     if (url.pathname === '/api/users/me/examiner-profile') return json({ ...(profileBody as object), ...(call.body as object) })
     if (url.pathname.startsWith('/api/users/examiners/')) return json(profileBody)
-    const list = url.searchParams.get('status') === 'PROCESSING' ? processing : queued
-    return json({ content: list, page: 0, size: 100, totalElements: list.length })
+    expect(url.pathname).toBe('/api/assessments/grading-jobs/search')
+    expect(url.searchParams.get('status')).toBe('QUEUED,PROCESSING')
+    const list = [...queued, ...processing].sort((left, right) => right.waitSeconds - left.waitSeconds)
+    return json(cursorPage(list.slice(0, 50), { size: 50, totalElements: list.length, hasMore: list.length > 50, nextCursor: list.length > 50 ? 'dashboard-next' : null }))
   })
 }
 
@@ -159,6 +162,11 @@ describe('ExaminerDashboardPage', () => {
     expect(within(todo).queryByRole('table')).not.toBeInTheDocument()
     expect(within(todo).getByRole('link', { name: 'Chấm bài' })).toHaveAttribute('href', `/examiner/grading/writing/${job(5).id}`)
     expect(within(todo).getByText('Còn 5 bài khác trong hàng đợi.')).toBeInTheDocument()
+    const search = calls.filter((call) => call.path === '/api/assessments/grading-jobs/search')
+    expect(search).toHaveLength(1)
+    expect(search[0]!.query.get('sort')).toBe('ATTENTION_FIRST')
+    expect(search[0]!.query.get('size')).toBe('50')
+    expect(search[0]!.query.has('cursor')).toBe(false)
   })
 
   it('says so when nothing waits for the examiner', async () => {
@@ -211,7 +219,7 @@ describe('ExaminerDashboardPage', () => {
       if (path === '/api/assessments/examiners/me/summary') return json(summary())
       if (path === '/api/assessments/examiners/me/completed') return json({ content: [graded(1)], page: 0, size: 100, totalElements: 250 })
       if (path.startsWith('/api/users/examiners/')) return json(profile())
-      return json({ content: [], page: 0, size: 100, totalElements: 0 })
+      return json({ ...cursorPage([], { size: 50 }), page: 0 })
     })
     show('/examiner')
 
@@ -260,7 +268,7 @@ describe('ExaminerDashboardPage', () => {
       const path = new URL(String(input)).pathname
       if (path === '/api/assessments/examiners/me/summary') return json({ message: 'Dịch vụ chấm bài đang bận' }, 503)
       if (path.startsWith('/api/users/examiners/')) return json(profile())
-      return json({ content: [], page: 0, size: 20, totalElements: 0 })
+      return json({ ...cursorPage([]), page: 0 })
     })
     show('/examiner')
 
@@ -274,7 +282,7 @@ describe('ExaminerDashboardPage', () => {
       if (path === '/api/assessments/examiners/me/summary') return json(summary())
       if (path === '/api/assessments/examiners/me/completed') return json({ message: 'Không đọc được bài đã chấm' }, 503)
       if (path.startsWith('/api/users/examiners/')) return json(profile())
-      return json({ content: [], page: 0, size: 100, totalElements: 0 })
+      return json({ ...cursorPage([], { size: 50 }), page: 0 })
     })
     show('/examiner')
 

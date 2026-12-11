@@ -10,7 +10,7 @@ import { useAdminError } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
 import type { ErrorType } from '@/features/admin/error-types/types'
-import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingSpeaking, saveGradingDraft } from '../api/examinerGradingApi'
+import { claimGradingJob, completeGrading, lookupActiveErrorTypes, getGradingDraft, getGradingSpeaking, saveGradingDraft } from '../api/examinerGradingApi'
 import { BandStepper } from '../components/BandStepper'
 import { CommentBox } from '../components/CommentBox'
 import { GradingActionBar } from '../components/GradingActionBar'
@@ -21,7 +21,7 @@ import { SplitPane } from '../components/SplitPane'
 import { BLIND_NOTE, UNSUPPORTED_NOTE } from '../lib/gradingLabels'
 import { MAX_FIX_FIRST, NOTE_LIMITS, type SpeakingNote } from '@/features/practice/speaking/speakingNotes'
 import {
-  SPEAKING_CRITERIA, SPEAKING_OVERALL_PHRASES, SPEAKING_PHRASES, buildDetail, composeFeedback, isSpeakingErrorCode, restoreDetail,
+  SPEAKING_CRITERIA, SPEAKING_OVERALL_PHRASES, SPEAKING_PHRASES, buildDetail, composeFeedback, restoreDetail,
   restoreSpeakingDraft, speakingChecklist, speakingOverall, summaryReady,
   type DetailState, type SpeakingComments, type SpeakingKey, type SpeakingScores,
 } from '../lib/speakingCriteria'
@@ -38,8 +38,9 @@ interface Workspace { job: GradingSpeaking; draft: Draft | null; errorTypes: Err
  */
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
   const entry = await claimGradingJob(jobId)
-  const [job, draft, errorTypes] = await Promise.all([getGradingSpeaking(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
-  return { job, draft, systemSent: entry.systemSent === true, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && isSpeakingErrorCode(type.code)) }
+  const [job, draft] = await Promise.all([getGradingSpeaking(jobId, signal), getGradingDraft(jobId, signal)])
+  const errorTypes = await lookupActiveErrorTypes('SPEAKING', restoreSpeakingDraft(draft).errorCodes, signal)
+  return { job, draft, systemSent: entry.systemSent === true, errorTypes }
 }
 
 function Step({ done, children }: { done: boolean; children: string }) {

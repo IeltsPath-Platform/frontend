@@ -1,3 +1,6 @@
+import { cursorPage } from '@/test/cursor-fixtures'
+import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
+import type { TreeNode } from '../../knowledge-graph/types'
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
@@ -6,20 +9,25 @@ import type { VocabularySenseCard } from '@/features/learning-path/api/lessonVoc
 import type { LessonEditor } from '../types'
 import { LessonEditorDrawer } from './LessonEditorDrawer'
 
-const { api, graph, questions, vocab } = vi.hoisted(() => ({
+const { api, content, http, questions, vocab } = vi.hoisted(() => ({
   api: {
     fetchLesson: vi.fn(), updateLesson: vi.fn(), setLessonKnowledgePoints: vi.fn(), addBlock: vi.fn(), updateBlock: vi.fn(),
-    deleteBlock: vi.fn(), reorderBlocks: vi.fn(), publishLesson: vi.fn(), archiveLesson: vi.fn(), searchVocabulary: vi.fn(), suggestVocabulary: vi.fn(),
+    deleteBlock: vi.fn(), reorderBlocks: vi.fn(), publishLesson: vi.fn(), archiveLesson: vi.fn(),
     fetchLessonResources: vi.fn(), createLessonResource: vi.fn(), updateLessonResource: vi.fn(), deleteLessonResource: vi.fn(),
   },
-  graph: { fetchKnowledgeTree: vi.fn() },
-  questions: { listQuestions: vi.fn(), getQuestion: vi.fn(), listVersionPassages: vi.fn().mockResolvedValue([]) },
+  content: { searchContent: vi.fn() },
+  http: { apiRequest: vi.fn() },
+  questions: { searchQuestions: vi.fn(), getQuestion: vi.fn(), listVersionPassages: vi.fn().mockResolvedValue([]) },
   vocab: { getLessonVocabularySenses: vi.fn() },
 }))
 vi.mock('../api/lessonApi', () => api)
-vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
+vi.mock('@/lib/httpClient', async (original) => ({ ...await original<typeof import('@/lib/httpClient')>(), apiRequest: http.apiRequest }))
 vi.mock('../../questions/api/questionApi', () => questions)
 vi.mock('@/features/learning-path/api/lessonVocabularyApi', () => vocab)
+
+let nodes: TreeNode[] = []
+let edges: Array<{ id: string; from: string; to: string; fromNode: TreeNode; toNode: TreeNode }> = []
 
 function lesson(overrides: Partial<LessonEditor> = {}): LessonEditor {
   return {
@@ -44,10 +52,17 @@ describe('LessonEditorDrawer', () => {
     vi.clearAllMocks()
     api.fetchLesson.mockResolvedValue(lesson())
     api.fetchLessonResources.mockResolvedValue({ lessonId: 'l1', summaryMarkdown: null, slides: [], documents: [] })
-    graph.fetchKnowledgeTree.mockResolvedValue({ nodes: [{ id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' }], edges: [] })
-    questions.listQuestions.mockResolvedValue({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 })
+    nodes = [{ id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' }]
+    edges = []
+    content.searchContent.mockReset().mockImplementation(async (resource: string, _schema: unknown, filters: ContentFilters) => {
+      if (resource === 'knowledge-points/context') return cursorPage(edges)
+      expect(resource).toBe('knowledge-points')
+      const ids = filters.ids as readonly string[] | undefined
+      return cursorPage(ids ? nodes.filter((node) => ids.includes(node.id)) : nodes)
+    })
+    questions.searchQuestions.mockResolvedValue(cursorPage([]))
     vocab.getLessonVocabularySenses.mockResolvedValue([])
-    api.suggestVocabulary.mockResolvedValue({ content: [], page: 0, size: 20, hasMore: false })
+    http.apiRequest.mockReset().mockResolvedValue(cursorPage([]))
   })
 
   it('shows the status beside the title in the header, not in the body, and carries no publish or archive button', async () => {
@@ -73,13 +88,10 @@ describe('LessonEditorDrawer', () => {
   })
 
   it('chooses the knowledge points of the lesson in a picker and saves them with the lesson information', async () => {
-    graph.fetchKnowledgeTree.mockResolvedValue({
-      nodes: [
-        { id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' },
-        { id: 'kp2', code: 'R55_SKIM', name: 'Skimming', kind: 'STRATEGY', status: 'ACTIVE', cefrLevel: 'B1' },
-      ],
-      edges: [],
-    })
+    nodes = [
+      { id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' },
+      { id: 'kp2', code: 'R55_SKIM', name: 'Skimming', kind: 'STRATEGY', status: 'ACTIVE', cefrLevel: 'B1' },
+    ]
     api.setLessonKnowledgePoints.mockResolvedValue(undefined)
     renderPage()
 
@@ -88,7 +100,7 @@ describe('LessonEditorDrawer', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Sửa lựa chọn' }))
 
     const picker = await screen.findByRole('dialog', { name: 'Chọn điểm kiến thức' })
-    expect(within(picker).getByRole('region', { name: 'Cấp B1' })).toHaveTextContent('R55_SKIM')
+    expect(await within(picker).findByRole('region', { name: 'Cấp B1' })).toHaveTextContent('R55_SKIM')
     expect(within(picker).getByRole('region', { name: 'Chưa xếp cấp' })).toHaveTextContent('R55_SCAN')
     fireEvent.click(within(picker).getByRole('checkbox', { name: /R55_SKIM/ }))
     fireEvent.click(within(picker).getByRole('button', { name: 'Xong' }))
@@ -102,13 +114,11 @@ describe('LessonEditorDrawer', () => {
   })
 
   it('warns about missing direct prerequisites at lesson level and can add them without warning on a text block', async () => {
-    graph.fetchKnowledgeTree.mockResolvedValue({
-      nodes: [
-        { id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' },
-        { id: 'kp2', code: 'R54_FIND', name: 'Finding details', kind: 'STRATEGY', status: 'ACTIVE' },
-      ],
-      edges: [{ from: 'kp2', to: 'kp1' }],
-    })
+    nodes = [
+      { id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' },
+      { id: 'kp2', code: 'R54_FIND', name: 'Finding details', kind: 'STRATEGY', status: 'ACTIVE' },
+    ]
+    edges = [{ id: 'kp2-kp1', from: 'kp2', to: 'kp1', fromNode: nodes[1]!, toNode: nodes[0]! }]
     renderPage()
 
     const section = await screen.findByRole('region', { name: 'Knowledge point của bài' })
@@ -125,11 +135,37 @@ describe('LessonEditorDrawer', () => {
     expect(within(form).queryByText('Thiếu điểm kiến thức tiên quyết:')).not.toBeInTheDocument()
   })
 
+  it('identifies partial prerequisite context and appends its continuation before adding newly discovered prerequisites', async () => {
+    const first = nodes[0]!
+    const prerequisite: TreeNode = { id: 'kp2', code: 'R54_FIND', name: 'Finding details', kind: 'STRATEGY', status: 'ACTIVE' }
+    nodes.push(prerequisite)
+    const dependent: TreeNode = { ...first, id: 'kp3', code: 'R56_NEXT', name: 'Next point' }
+    const existing = { id: 'kp1-kp3', from: 'kp1', to: 'kp3', fromNode: first, toNode: dependent }
+    const relation = { id: 'kp2-kp1', from: 'kp2', to: 'kp1', fromNode: prerequisite, toNode: first }
+    content.searchContent.mockImplementation(async (resource: string, _schema: unknown, filters: ContentFilters, cursor: string | null) => {
+      if (resource === 'knowledge-points/context') return cursor ? cursorPage([relation], { totalElements: null }) : cursorPage([existing], { totalElements: 2, hasMore: true, nextCursor: 'context-next' })
+      const ids = filters.ids as readonly string[] | undefined
+      return cursorPage(ids ? nodes.filter((node) => ids.includes(node.id)) : nodes)
+    })
+    renderPage()
+    await screen.findByText('Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Xem các quan hệ tiên quyết đã tải (1)'))
+    fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
+    const warning = await screen.findByRole('note')
+    expect(warning).toHaveTextContent('R54_FIND')
+    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points/context', expect.anything(), { knowledgePointIds: ['kp1'], includeInactive: true }, 'context-next', expect.any(AbortSignal), 50)
+    expect(screen.queryByText('Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.')).not.toBeInTheDocument()
+    fireEvent.click(within(warning).getByRole('button', { name: 'Thêm tiên quyết' }))
+    // The chosen points are looked up again for the new selection, so the table comes back once that answers.
+    expect(await within(await screen.findByRole('table', { name: 'Knowledge point của bài' })).findByText('R54_FIND')).toBeInTheDocument()
+  })
+
   it('removes a knowledge point from the table with its cross', async () => {
     renderPage()
     const section = await screen.findByRole('region', { name: 'Knowledge point của bài' })
     fireEvent.click(await within(section).findByRole('button', { name: 'Bỏ R55_SCAN' }))
-    expect(within(section).getByText('Chưa gắn điểm kiến thức nào.')).toBeInTheDocument()
+    expect(await within(section).findByText('Chưa gắn điểm kiến thức nào.')).toBeInTheDocument()
     expect(within(section).getByText('0/50')).toBeInTheDocument()
   })
 
@@ -183,7 +219,7 @@ describe('LessonEditorDrawer', () => {
 
     it('adds a word found in the search, and saves the block only with the popup\'s Lưu', async () => {
       api.fetchLesson.mockResolvedValue(vocabularyLesson(['s1']))
-      api.suggestVocabulary.mockResolvedValue({ content: [{ id: 'w3', lemma: 'humid', ipa: null, status: 'ACTIVE', senses: [{ id: 's3', partOfSpeech: 'adjective', vietnameseMeaning: 'ẩm ướt', englishDefinition: null, status: 'ACTIVE' }] }], page: 0, size: 20, hasMore: false })
+      http.apiRequest.mockResolvedValue({ content: [{ id: 'w3', lemma: 'humid', ipa: null, status: 'ACTIVE', senses: [{ id: 's3', partOfSpeech: 'adjective', vietnameseMeaning: 'ẩm ướt', englishDefinition: null, status: 'ACTIVE' }] }], size: 20, hasMore: false, nextCursor: null, totalElements: 1 })
       renderPage()
       const section = await screen.findByRole('region', { name: 'Từ vựng của block 1' })
       fireEvent.click(within(section).getByRole('button', { name: 'Thêm từ vựng' }))
@@ -300,8 +336,8 @@ describe('LessonEditorDrawer', () => {
   it('requests ownership and previews for the exercise block being edited', async () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa block 2' }))
-    await waitFor(() => expect(questions.listQuestions).toHaveBeenCalledWith(
-      expect.objectContaining({ include: 'ownership,preview', exceptBlockId: 'b2' }), expect.any(AbortSignal),
+    await waitFor(() => expect(questions.searchQuestions).toHaveBeenCalledWith(
+      expect.objectContaining({ include: 'ownership,preview', exceptBlockId: 'b2' }), null, expect.any(AbortSignal),
     ))
   })
 

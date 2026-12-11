@@ -1,3 +1,4 @@
+import { cursorPage } from '@/test/cursor-fixtures'
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerConfirm } from '@/test/confirm'
@@ -5,19 +6,19 @@ import { HttpError } from '@/lib/httpClient'
 import type { LessonEditor, TopicOption } from '../types'
 import { TopicLessonsDrawer } from './TopicLessonsDrawer'
 
-const { api, graph, questions, vocab } = vi.hoisted(() => ({
+const { api, content, questions, vocab } = vi.hoisted(() => ({
   api: {
-    fetchLessons: vi.fn(), createLesson: vi.fn(), reorderLessons: vi.fn(), fetchLesson: vi.fn(), updateLesson: vi.fn(),
+    createLesson: vi.fn(), reorderLessons: vi.fn(), fetchLesson: vi.fn(), updateLesson: vi.fn(),
     setLessonKnowledgePoints: vi.fn(), addBlock: vi.fn(), updateBlock: vi.fn(), deleteBlock: vi.fn(), reorderBlocks: vi.fn(),
     publishLesson: vi.fn(), archiveLesson: vi.fn(), searchVocabulary: vi.fn(), fetchLessonResources: vi.fn(),
     createLessonResource: vi.fn(), updateLessonResource: vi.fn(), deleteLessonResource: vi.fn(),
   },
-  graph: { fetchKnowledgeTree: vi.fn() },
-  questions: { listQuestions: vi.fn(), getQuestion: vi.fn(), listVersionPassages: vi.fn().mockResolvedValue([]) },
+  content: { searchContent: vi.fn() },
+  questions: { searchQuestions: vi.fn(), getQuestion: vi.fn(), listVersionPassages: vi.fn().mockResolvedValue([]) },
   vocab: { getLessonVocabularySenses: vi.fn() },
 }))
 vi.mock('../api/lessonApi', () => api)
-vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 vi.mock('../../questions/api/questionApi', () => questions)
 vi.mock('@/features/learning-path/api/lessonVocabularyApi', () => vocab)
 
@@ -45,11 +46,15 @@ function show(onClose = vi.fn()) {
 describe('TopicLessonsDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.fetchLessons.mockResolvedValue([summary('l1', 'Lesson one', 1), summary('l2', 'Lesson two', 2)])
+    content.searchContent.mockReset().mockImplementation(async (resource: string) => {
+      if (resource === 'topics/t1/lessons') return cursorPage([summary('l1', 'Lesson one', 1), summary('l2', 'Lesson two', 2)])
+      if (resource === 'knowledge-points/context') return cursorPage([])
+      expect(resource).toBe('knowledge-points')
+      return cursorPage([{ id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' }])
+    })
     api.fetchLesson.mockResolvedValue(lesson)
     api.fetchLessonResources.mockResolvedValue({ lessonId: 'l1', summaryMarkdown: null, slides: [], documents: [] })
-    graph.fetchKnowledgeTree.mockResolvedValue({ nodes: [{ id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' }], edges: [] })
-    questions.listQuestions.mockResolvedValue({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 })
+    questions.searchQuestions.mockResolvedValue(cursorPage([]))
     vocab.getLessonVocabularySenses.mockResolvedValue([])
   })
 
@@ -60,17 +65,17 @@ describe('TopicLessonsDrawer', () => {
     expect(drawer).toHaveTextContent('R-SKIM · Bài học của chủ đề')
     expect(await within(drawer).findByText('Lesson one')).toBeInTheDocument()
     expect(within(drawer).getAllByText('Nháp')).toHaveLength(2)
-    expect(api.fetchLessons).toHaveBeenCalledWith('t1', expect.anything())
+    expect(content.searchContent).toHaveBeenCalledWith('topics/t1/lessons', expect.anything(), { q: '' }, null, expect.any(AbortSignal), undefined)
   })
 
   it('says so when the topic has no lessons yet', async () => {
-    api.fetchLessons.mockResolvedValue([])
+    content.searchContent.mockResolvedValue(cursorPage([]))
     show()
     expect(await screen.findByText('Chủ đề này chưa có bài học')).toBeInTheDocument()
   })
 
   it('shows a load error with a retry', async () => {
-    api.fetchLessons.mockRejectedValueOnce(new HttpError(503, 'Không tải được bài học'))
+    content.searchContent.mockRejectedValueOnce(new HttpError(503, 'Không tải được bài học'))
     show()
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được bài học')
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
@@ -88,7 +93,7 @@ describe('TopicLessonsDrawer', () => {
     show()
     await chooseFromRowMenu(1, 'Xuất bản Lesson one')
     await waitFor(() => expect(api.publishLesson).toHaveBeenCalledWith('l1'))
-    await waitFor(() => expect(api.fetchLessons).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(content.searchContent.mock.calls.filter(([resource]) => resource === 'topics/t1/lessons')).toHaveLength(2))
   })
 
   it('lists why a publish was refused', async () => {
@@ -103,7 +108,7 @@ describe('TopicLessonsDrawer', () => {
   })
 
   it('archives a published lesson only after confirmation', async () => {
-    api.fetchLessons.mockResolvedValue([{ ...summary('l1', 'Lesson one', 1), status: 'PUBLISHED' as const }])
+    content.searchContent.mockResolvedValue(cursorPage([{ ...summary('l1', 'Lesson one', 1), status: 'PUBLISHED' as const }]))
     api.archiveLesson.mockResolvedValue(undefined)
     show()
     await chooseFromRowMenu(1, 'Lưu trữ Lesson one')
@@ -112,11 +117,11 @@ describe('TopicLessonsDrawer', () => {
     await chooseFromRowMenu(1, 'Lưu trữ Lesson one')
     await answerConfirm(true)
     await waitFor(() => expect(api.archiveLesson).toHaveBeenCalledWith('l1'))
-    await waitFor(() => expect(api.fetchLessons).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(content.searchContent.mock.calls.filter(([resource]) => resource === 'topics/t1/lessons')).toHaveLength(2))
   })
 
   it('offers to publish an archived lesson again and no archive action', async () => {
-    api.fetchLessons.mockResolvedValue([{ ...summary('l1', 'Lesson one', 1), status: 'ARCHIVED' as const }])
+    content.searchContent.mockResolvedValue(cursorPage([{ ...summary('l1', 'Lesson one', 1), status: 'ARCHIVED' as const }]))
     api.publishLesson.mockResolvedValue(undefined)
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Hành động của bài 1' }))
@@ -130,7 +135,7 @@ describe('TopicLessonsDrawer', () => {
     show()
     await chooseFromRowMenu(1, 'Đưa Lesson one xuống')
     await waitFor(() => expect(api.reorderLessons).toHaveBeenCalledWith('t1', ['l2', 'l1']))
-    await waitFor(() => expect(api.fetchLessons).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(content.searchContent.mock.calls.filter(([resource]) => resource === 'topics/t1/lessons')).toHaveLength(2))
   })
 
   it('shows why a reorder failed', async () => {
@@ -155,7 +160,7 @@ describe('TopicLessonsDrawer', () => {
       code: 'R-SKIM-3', title: 'Lesson three', summary: '', summaryMarkdown: '', estimatedMinutes: null,
     }))
     expect(await screen.findByRole('dialog', { name: 'Skimming' })).toBeInTheDocument()
-    await waitFor(() => expect(api.fetchLessons).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(content.searchContent.mock.calls.filter(([resource]) => resource === 'topics/t1/lessons')).toHaveLength(2))
   })
 
   it('does not send a lesson without a code and a title', async () => {
@@ -181,7 +186,7 @@ describe('TopicLessonsDrawer', () => {
     expect(await screen.findByRole('dialog', { name: 'Skimming' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Lesson one' })).not.toBeInTheDocument()
     expect(await screen.findByText('Lesson two')).toBeInTheDocument()
-    await waitFor(() => expect(api.fetchLessons).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(content.searchContent.mock.calls.filter(([resource]) => resource === 'topics/t1/lessons')).toHaveLength(2))
     expect(onClose).not.toHaveBeenCalled()
   })
 

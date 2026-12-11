@@ -31,7 +31,7 @@ describe('AdminSidebar groups', () => {
     const links = within(flyout('Câu hỏi & đề')).getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(links).toEqual(['/content-author/questions', '/content-author/packages', '/content-author/practice-tests', '/content-author/placement-tests', '/content-author/mock-tests', '/content-author/ai-drafts'])
     const curriculum = within(flyout('Chương trình học')).getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(curriculum).toEqual(['/content-author/courses', '/content-author/knowledge-graph', '/content-author/course-import'])
+    expect(curriculum).toEqual(['/content-author/courses', '/content-author/knowledge-graph'])
   })
 
   it('opens the sub-menu when the pointer rests on the icon and closes it when the pointer leaves', async () => {
@@ -129,8 +129,7 @@ describe('AdminSidebar count of waiting reports', () => {
     const fetchMock = examinerWith(() => page(4))
 
     expect(await screen.findByRole('link', { name: 'Việc cần làm, 4 báo cáo kết quả AI đang chờ' })).toHaveAttribute('href', '/examiner/work-items')
-    const url = new URL(String(fetchMock.mock.calls[0][0]))
-    expect(url.pathname).toBe('/api/learning/admin/work-items')
+    const [url] = reportCountCalls(fetchMock)
     expect(Object.fromEntries(url.searchParams)).toMatchObject({ queue: 'EXAMINER', kind: 'AI_RESULT_REPORT', status: 'ACTIVE', size: '1' })
   })
 
@@ -153,7 +152,7 @@ describe('AdminSidebar count of waiting reports', () => {
     total = 1
     window.dispatchEvent(new Event('ai-result-reports-changed'))
     expect(await screen.findByRole('link', { name: 'Việc cần làm, 1 báo cáo kết quả AI đang chờ' })).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(reportCountCalls(fetchMock)).toHaveLength(2)
   })
 
   it('asks nothing for staff without the examiner work item', () => {
@@ -163,6 +162,13 @@ describe('AdminSidebar count of waiting reports', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+/** The examiner menu also counts the essays and speaking tests waiting for grading, so pick out the report count. */
+function reportCountCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return fetchMock.mock.calls
+    .map(([input]) => new URL(String(input)))
+    .filter((url) => url.pathname === '/api/learning/admin/work-items')
+}
 
 async function waitForCalls(fetchMock: ReturnType<typeof vi.fn>) {
   const { waitFor } = await import('@/test/render')

@@ -21,7 +21,8 @@ import {
 } from '../lib/versionForm'
 import { SHORT_FORMAT_LABEL, questionErrorText } from '../lib/labels'
 import type { VersionRequest } from '../types'
-import { fetchKnowledgeTree } from '../../knowledge-graph/api/knowledgeGraphApi'
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
+import { treeNodeSchema } from '../../knowledge-graph/types'
 import type { KnowledgeTree } from '../../knowledge-graph/types'
 import { KnowledgePointPicker } from './KnowledgePointPicker'
 import { ShortChecklistEditor } from './ShortChecklistEditor'
@@ -127,11 +128,11 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
   const fixedOptions = questionType === 'TRUE_FALSE_NOT_GIVEN'
   const isShort = shape === 'ESSAY' && form.essayTask === 'SHORT'
   // The knowledge points of the question are looked up by code only while a short writing checklist is being edited.
-  const knowledge = useAdminResource(
-    `short-checklist-knowledge-${isShort}`,
-    (signal) => (isShort ? fetchKnowledgeTree({}, signal) : Promise.resolve(EMPTY_TREE)),
-  )
   const linkedIds = form.knowledgePoints.map((link) => link.knowledgePointId)
+  const knowledge = useAdminResource(
+    `short-checklist-knowledge-${isShort}:${linkedIds.join(",")}`,
+    (signal) => (isShort && linkedIds.length > 0 ? searchContent('knowledge-points', treeNodeSchema, { ids: linkedIds, includeInactive: true }, null, signal, 50).then((page) => ({ nodes: page.content, edges: [] })) : Promise.resolve(EMPTY_TREE)),
+  )
   const linkedPoints = (knowledge.data?.nodes ?? [])
     .filter((node) => linkedIds.includes(node.id))
     .map((node) => ({ code: node.code, name: node.name }))

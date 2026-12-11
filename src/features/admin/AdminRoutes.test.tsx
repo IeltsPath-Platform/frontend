@@ -140,13 +140,13 @@ describe('AdminRoutes', () => {
     expect(menu).toHaveTextContent('Ngân hàng câu hỏi')
     expect(menu).not.toHaveTextContent('Người dùng')
     expect(screen.getByRole('heading', { name: 'Tổng quan nội dung' })).toBeInTheDocument()
-    expect(screen.getByRole('searchbox')).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/content-author')
     expect(screen.getByRole('link', { name: 'Trang chủ biên soạn nội dung' })).toHaveAttribute('href', '/content-author')
     expect(screen.getByText('BIÊN SOẠN')).toBeInTheDocument()
   })
 
-  it('redirects examiners to their dashboard and shows grading, their profile and the knowledge graph in the menu', () => {
+  it('redirects examiners to their dashboard and shows the grading screens in the menu, without the knowledge graph', () => {
     auth.mockReturnValue(session(['EXAMINER']))
     renderAt('/admin')
 
@@ -158,7 +158,7 @@ describe('AdminRoutes', () => {
     expect(menu).toHaveTextContent('Chấm Writing')
     expect(menu).toHaveTextContent('Chấm Speaking')
     expect(menu).not.toHaveTextContent('Hồ sơ của tôi')
-    expect(menu).toHaveTextContent('Cây tri thức')
+    expect(menu).not.toHaveTextContent('Cây tri thức')
     expect(menu).not.toHaveTextContent('Bài học')
     expect(menu).not.toHaveTextContent('Người dùng')
     expect(screen.getByRole('heading', { name: 'Tổng quan chấm bài' })).toBeInTheDocument()

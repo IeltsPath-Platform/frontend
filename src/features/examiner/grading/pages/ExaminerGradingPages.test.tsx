@@ -1,3 +1,6 @@
+import { useState, type ReactNode } from 'react'
+import { cursorPage } from '@/test/cursor-fixtures'
+import { AdminSearchContext } from '@/features/admin/adminSearch'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +14,7 @@ import { GradingJobRedirect } from './GradingJobRedirect'
 import { SpeakingQueuePage, WritingQueuePage } from './WritingQueuePage'
 
 const EXAMINER = '20000000-0000-4000-8000-0000000000e1'
-vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userId: '20000000-0000-4000-8000-0000000000e1' }) }))
+vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ userId: '20000000-0000-4000-8000-0000000000e1', roles: ['EXAMINER'], status: 'authenticated' }) }))
 
 /** jsdom has no microphone: a take "finishes" the moment the button is pressed, as if the examiner had spoken and stopped. */
 vi.mock('@/features/practice/hooks/useAudioRecorder', async () => {
@@ -36,7 +39,7 @@ const otherJob = '10000000-0000-4000-8000-000000000002'
 const ESSAY = 'The figure have rose dramatically. Business led in 2010.'
 
 const entry = (overrides = {}) => ({ id: jobId, attemptId: null, attemptType: null, source: 'PRACTICE', skill: 'WRITING', task: 'TASK_2', status: 'QUEUED', reason: 'HUMAN_CREDIT', assignedExaminerId: null, claimedAt: null, createdAt: '2026-10-21T01:00:00Z', waitSeconds: 7200, overdue: false, requestedExaminerId: null, hasDraft: false, ...overrides })
-const page = (content: unknown[], totalElements = content.length) => ({ content, page: 0, size: 20, totalElements })
+const page = (content: unknown[], totalElements = content.length) => ({ ...cursorPage(content, { totalElements }), counts: { ALL: totalElements, QUEUED: totalElements, PROCESSING: 0, DUE_SOON: 0, OVERDUE: 0 } })
 const essay = (overrides = {}) => ({ jobId, attemptId: null, attemptItemId: null, prompt: 'Some people think cities should plant trees.', essay: ESSAY, task: 'TASK_2', rubric: null, source: 'PRACTICE', ...overrides })
 const errorType = (overrides = {}) => ({ id: 'e1', code: 'VERB_FORM', name: 'Verb form', category: 'GRAMMAR', severity: 2, knowledgePointId: null, fixHint: 'Check the verb form.', status: 'ACTIVE', reviewStatus: 'DRAFT', ...overrides })
 const ERROR_TYPES = [
@@ -62,21 +65,39 @@ function backend(respond: (call: Call) => Response) {
     return respond(call)
   })
 }
+
+function errorCatalog(query: URLSearchParams) {
+  expect(query.get('active')).toBe('true')
+  expect(query.get('sort')).toBe('code')
+  const speaking = query.get('skill') === 'SPEAKING'
+  const selected = query.get('codes')?.split(',')
+  const rows = ERROR_TYPES.filter((type) => type.status === 'ACTIVE'
+    && (speaking ? type.code.startsWith('SPK_') : !type.code.startsWith('SPK_') && ['GRAMMAR', 'VOCABULARY', 'COHERENCE', 'TASK', 'SPELLING_NUMBER'].includes(type.category))
+    && (!selected || selected.includes(type.code))
+    && (!query.get('category') || type.category === query.get('category'))
+    && (!query.get('q') || `${type.code} ${type.name}`.toLowerCase().includes(query.get('q')!.toLowerCase())))
+  return json(cursorPage(rows, { size: Number(query.get('size')), totalElements: rows.length }))
+}
+
 /** A server that holds one job: the learner's essay, a draft if given, and the catalogue. */
 function workspaceServer({ draft = null, essayBody = essay(), claim = () => json(entry({ status: 'PROCESSING' })), complete = () => json(null, 204) }: { draft?: unknown; essayBody?: unknown; claim?: () => Response; complete?: () => Response } = {}) {
-  backend(({ path, method }) => {
+  backend(({ path, method, query }) => {
     if (path.endsWith('/claim')) return claim()
     if (path.endsWith('/essay')) return json(essayBody)
     if (path.endsWith('/human-review/draft')) return method === 'PUT' ? json(null, 204) : draft ? json(draft) : json(null, 204)
     if (path.endsWith('/human-review')) return complete()
-    if (path === '/api/content/error-types') return json(ERROR_TYPES)
+    if (path === '/api/content/admin/error-types/search') return errorCatalog(query)
     return json(page([]))
   })
+}
+function SearchHarness({ children }: { children: ReactNode }) {
+  const [query, setQuery] = useState('')
+  return <AdminSearchContext.Provider value={{ query, setQuery }}><input aria-label="Tìm theo mã bài" value={query} onChange={(event) => setQuery(event.target.value)} />{children}</AdminSearchContext.Provider>
 }
 function Location() { const { pathname } = useLocation(); return <output data-testid="location">{pathname}</output> }
 function show(path = '/examiner/grading/writing', state?: unknown) {
   const [pathname, search] = path.split('?')
-  return render(<ToastProvider><MemoryRouter initialEntries={[{ pathname, search: search ? `?${search}` : '', state }]}><Routes>
+  return render(<ToastProvider><MemoryRouter initialEntries={[{ pathname, search: search ? `?${search}` : '', state }]}><SearchHarness><Routes>
     <Route path="/examiner/grading/writing" element={<WritingQueuePage />} />
     <Route path="/examiner/grading/writing/:jobId" element={<WritingGradingPage />} />
     <Route path="/examiner/grading/writing/:jobId/review" element={<GradedReviewPage />} />
@@ -84,7 +105,7 @@ function show(path = '/examiner/grading/writing', state?: unknown) {
     <Route path="/examiner" element={<p>Trang chủ giám khảo</p>} />
     <Route path="/examiner/grading/speaking" element={<SpeakingQueuePage />} />
     <Route path="/examiner/grading/speaking/:jobId" element={<SpeakingGradingPage />} />
-  </Routes><Location /></MemoryRouter></ToastProvider>)
+  </Routes><Location /></SearchHarness></MemoryRouter></ToastProvider>)
 }
 const setup = () => { calls.length = 0; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); setAccessToken('test-access-token'); window.localStorage.clear() }
 const teardown = () => { clearAccessToken(); vi.unstubAllGlobals(); vi.restoreAllMocks() }
@@ -102,15 +123,40 @@ const gradedReview = (overrides = {}) => ({
   annotations: [{ excerpt: 'have rose', start: 11, end: 20, errorCode: 'VERB_FORM', suggestion: 'have risen' }],
   completedAt: '2026-10-26T03:30:00Z', ...overrides,
 })
-function queueServer({ queued = [], processing = [], finished = [], summary = summaryBody(), profile = profileBody() }: { queued?: unknown[]; processing?: unknown[]; finished?: unknown[]; summary?: unknown; profile?: unknown } = {}) {
+function queueServer({ queued = [], processing = [], finished = [], summary = summaryBody(), profile = profileBody() }: {
+  queued?: ReturnType<typeof entry>[]; processing?: ReturnType<typeof entry>[]; finished?: ReturnType<typeof graded>[]; summary?: unknown; profile?: unknown
+} = {}) {
   backend(({ path, query, body }) => {
     if (path === '/api/assessments/examiners/me/summary') return json(summary)
-    if (path === '/api/assessments/examiners/me/completed') return json(page(finished))
     if (path === '/api/users/me/examiner-profile') return json({ ...(profile as object), ...(body as object) })
     if (path.startsWith('/api/users/examiners/')) return json(profile)
-    return json(page(query.get('status') === 'PROCESSING' ? processing : queued))
+    const q = (query.get('q') ?? '').replace(/^#/, '').toLowerCase()
+    const size = Number(query.get('size') ?? 20)
+    const cursor = query.get('cursor')
+    const offset = cursor ? Number(cursor.split('-')[1]) : 0
+    if (path === '/api/assessments/examiners/me/completed/search') {
+      const rows = finished.filter((row) => (!query.get('skill') || row.skill === query.get('skill'))
+        && (!query.get('source') || row.source === query.get('source')) && (!q || row.jobId.includes(q)))
+      const hasMore = offset + size < rows.length
+      return json(cursorPage(rows.slice(offset, offset + size), { size, hasMore, nextCursor: hasMore ? `completed-${offset + size}` : null, totalElements: cursor ? null : rows.length }))
+    }
+    expect(path).toBe('/api/assessments/grading-jobs/search')
+    expect(query.get('status')).toBe('QUEUED,PROCESSING')
+    expect(query.get('mode')).toBe('HUMAN')
+    const matches = [...queued, ...processing].filter((row) => (!query.get('skill') || row.skill === query.get('skill'))
+      && (!query.get('source') || row.source === query.get('source')) && (!q || row.id.includes(q)))
+    const isProcessing = (row: ReturnType<typeof entry>) => row.status === 'PROCESSING' || row.hasDraft
+    const isDueSoon = (row: ReturnType<typeof entry>) => !row.overdue && row.waitSeconds >= 36 * 3600
+    const counts = { ALL: matches.length, QUEUED: matches.filter((row) => !isProcessing(row)).length,
+      PROCESSING: matches.filter(isProcessing).length, DUE_SOON: matches.filter(isDueSoon).length, OVERDUE: matches.filter((row) => row.overdue).length }
+    const rows = matches.filter((row) => (!query.get('workState') || (query.get('workState') === 'PROCESSING' ? isProcessing(row) : !isProcessing(row)))
+      && (!query.get('deadline') || (query.get('deadline') === 'OVERDUE' ? row.overdue : isDueSoon(row))))
+      .sort((left, right) => query.get('sort') === 'DUE_LAST' ? left.waitSeconds - right.waitSeconds : right.waitSeconds - left.waitSeconds)
+    const hasMore = offset + size < rows.length
+    return json({ ...cursorPage(rows.slice(offset, offset + size), { size, hasMore, nextCursor: hasMore ? `queue-${offset + size}` : null, totalElements: cursor ? null : rows.length }), counts })
   })
 }
+
 const rowsOfTable = () => screen.getAllByRole('row').slice(1)
 
 describe('WritingQueuePage', () => {
@@ -125,9 +171,12 @@ describe('WritingQueuePage', () => {
     show()
 
     expect(await screen.findByText('Quá hạn 8 giờ')).toBeInTheDocument()
-    const listCalls = calls.filter((call) => call.path === '/api/assessments/grading-jobs')
-    expect(listCalls.map((call) => call.query.get('status')).sort()).toEqual(['PROCESSING', 'QUEUED'])
-    expect(listCalls.every((call) => call.query.get('mode') === 'HUMAN' && call.query.get('size') === '100')).toBe(true)
+    const listCalls = calls.filter((call) => call.path === '/api/assessments/grading-jobs/search')
+    expect(listCalls).toHaveLength(1)
+    expect(listCalls[0]!.query.get('status')).toBe('QUEUED,PROCESSING')
+    expect(listCalls[0]!.query.get('skill')).toBe('WRITING')
+    expect(listCalls[0]!.query.has('cursor')).toBe(false)
+    expect(listCalls.every((call) => call.query.get('mode') === 'HUMAN' && call.query.get('size') === '20')).toBe(true)
     const rows = rowsOfTable()
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent('Writing · Task 1')
@@ -151,6 +200,8 @@ describe('WritingQueuePage', () => {
     expect(line).toHaveTextContent('1 bài quá hạn 48 giờ')
     expect(screen.queryByRole('list', { name: 'Số liệu hàng đợi' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Chờ chấm (1)' })).toBeInTheDocument()
+    expect(line).toHaveTextContent('(tối đa mỗi ngày)')
+    expect(screen.getByText(/Mỗi ngày bạn nhận tối đa 10 bài mới/)).toBeInTheDocument()
     expect(screen.getByText(/Mỗi ngày bạn nhận tối đa 10 bài mới/)).toBeInTheDocument()
   })
 
@@ -159,7 +210,7 @@ describe('WritingQueuePage', () => {
     const first = show('/examiner/grading/writing?tab=processing')
     await screen.findByRole('table')
     expect(screen.getByRole('button', { name: /^Đang chấm/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(rowsOfTable()).toHaveLength(1)
+    await waitFor(() => expect(rowsOfTable()).toHaveLength(1))
     first.unmount()
 
     show('/examiner/grading/writing?tab=queued')
@@ -171,6 +222,7 @@ describe('WritingQueuePage', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Đã chấm (2)' }))
 
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Xem lại' })).toHaveLength(2))
     const rows = rowsOfTable()
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('7.0')
@@ -180,7 +232,7 @@ describe('WritingQueuePage', () => {
     expect(screen.queryByLabelText('Hạn chấm')).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Nguồn'), { target: { value: 'LESSON' } })
-    expect(rowsOfTable()).toHaveLength(1)
+    await waitFor(() => expect(rowsOfTable()).toHaveLength(1))
   })
 
   it('opens on the finished jobs when asked to, and says so when there are none', async () => {
@@ -230,7 +282,7 @@ describe('WritingQueuePage', () => {
 
     await screen.findByRole('table')
     expect(screen.getByRole('button', { name: button })).toHaveAttribute('aria-pressed', 'true')
-    expect(rowsOfTable()).toHaveLength(1)
+    await waitFor(() => expect(rowsOfTable()).toHaveLength(1))
     expect(rowsOfTable()[0]).toHaveTextContent(badge)
   })
 
@@ -240,10 +292,11 @@ describe('WritingQueuePage', () => {
     await screen.findByRole('table')
 
     const options = within(screen.getByLabelText('Nguồn')).getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual(['Tất cả', 'Bài học', 'Luyện tập'])
+    expect(options.slice(0, 3)).toEqual(['Tất cả', 'Bài học', 'Luyện tập'])
+    expect(Array.from(screen.getByLabelText('Nguồn').querySelectorAll('option')).map((option) => option.value)).toEqual(['', 'LESSON', 'PRACTICE', 'TEST', 'MOCK', 'PLACEMENT', 'OFFICIAL_PRACTICE', 'TOPIC_GATE', 'COURSE_GATE'])
 
     fireEvent.change(screen.getByLabelText('Nguồn'), { target: { value: 'LESSON' } })
-    expect(screen.getByText('Không có bài nào khớp bộ lọc')).toBeInTheDocument()
+    expect(await screen.findByText('Chưa có bài Writing nào chờ bạn chấm')).toBeInTheDocument()
   })
 
   it('narrows the list by tab, source and job code', async () => {
@@ -256,47 +309,50 @@ describe('WritingQueuePage', () => {
     expect(screen.getByRole('button', { name: 'Tất cả (3)' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Đang chấm (1)' }))
-    expect(rowsOfTable()).toHaveLength(1)
+    await waitFor(() => expect(rowsOfTable()).toHaveLength(1))
     expect(rowsOfTable()[0]).toHaveTextContent('Tiếp tục chấm')
 
     fireEvent.click(screen.getByRole('button', { name: 'Tất cả (3)' }))
     fireEvent.change(screen.getByLabelText('Nguồn'), { target: { value: 'LESSON' } })
-    expect(rowsOfTable()).toHaveLength(1)
+    await waitFor(() => expect(rowsOfTable()).toHaveLength(1))
     expect(rowsOfTable()[0]).toHaveTextContent('Bài học')
 
     fireEvent.change(screen.getByLabelText('Nguồn'), { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Tìm theo mã bài'), { target: { value: '#200000' } })
-    expect(rowsOfTable()).toHaveLength(1)
-    expect(rowsOfTable()[0]).toHaveTextContent('#200000')
+    await waitFor(() => expect(rowsOfTable()).toHaveLength(1))
+    await waitFor(() => expect(rowsOfTable()[0]).toHaveTextContent('#200000'))
     fireEvent.change(screen.getByLabelText('Tìm theo mã bài'), { target: { value: 'khong-co' } })
-    expect(screen.getByText('Không có bài nào khớp bộ lọc')).toBeInTheDocument()
+    expect(await screen.findByText('Không có bài nào khớp từ khóa')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Tìm theo mã bài'), { target: { value: '' } })
     fireEvent.change(screen.getByLabelText('Hạn chấm'), { target: { value: 'DUE_LAST' } })
-    expect(rowsOfTable()[0]).toHaveTextContent('Còn 2 ngày')
+    await waitFor(() => expect(rowsOfTable()[0]).toHaveTextContent('Còn 2 ngày'))
   })
 
-  it('shows ten jobs first and ten more each time the list is scrolled to its end', async () => {
+  it('loads each server cursor page when the queue is scrolled to its end', async () => {
     const observer = mockIntersectionObserver()
     try {
-      const many = Array.from({ length: 25 }, (_, index) => entry({ id: `10000000-0000-4000-8000-00000000${String(1000 + index)}`, waitSeconds: 1000 + index }))
+      const many = Array.from({ length: 45 }, (_, index) => entry({ id: `10000000-0000-4000-8000-00000000${String(1000 + index)}`, waitSeconds: 1000 + index }))
       queueServer({ queued: many })
       const { container } = show()
 
-      expect(await screen.findByText('Đang hiện 10 / 25 bài')).toBeInTheDocument()
-      expect(rowsOfTable()).toHaveLength(10)
+      expect(await screen.findByText('Đang hiện 20 / 45 bài')).toBeInTheDocument()
+      expect(rowsOfTable()).toHaveLength(20)
       expect(screen.queryByRole('button', { name: 'Sau ›' })).not.toBeInTheDocument()
 
       const end = container.querySelector('.adm-infinite__sentinel')!
       await waitFor(() => expect(observer.isObserved(end)).toBe(true))
       act(() => observer.intersect(end))
-      expect(await screen.findByText('Đang hiện 20 / 25 bài')).toBeInTheDocument()
-      expect(rowsOfTable()).toHaveLength(20)
+      expect(await screen.findByText('Đang hiện 40 / 45 bài')).toBeInTheDocument()
+      expect(rowsOfTable()).toHaveLength(40)
+      expect(calls.filter((call) => call.path.endsWith('/grading-jobs/search')).map((call) => call.query.get('cursor'))).toEqual([null, 'queue-20'])
+      await waitFor(() => expect(observer.isObserved(end)).toBe(true))
 
       act(() => observer.intersect(end))
-      expect(await screen.findByText('Đang hiện 25 / 25 bài')).toBeInTheDocument()
-      expect(rowsOfTable()).toHaveLength(25)
-      expect(screen.getByText('Đã hiện tất cả 25 bài.')).toBeInTheDocument()
+      expect(await screen.findByText('Đang hiện 45 / 45 bài')).toBeInTheDocument()
+      expect(rowsOfTable()).toHaveLength(45)
+      expect(screen.getByText('Đã hiện tất cả 45 bài.')).toBeInTheDocument()
+      expect(calls.filter((call) => call.path.endsWith('/grading-jobs/search')).map((call) => call.query.get('cursor'))).toEqual([null, 'queue-20', 'queue-40'])
     } finally {
       observer.reset()
     }
@@ -448,7 +504,7 @@ describe('SpeakingGradingPage', () => {
   })
   /** A lesson's answer by default: only it has the list of errors heard, free practice of the four skills does not. */
   function speakingServer({ draft = null as unknown, complete = () => json(null, 204), source = 'LESSON' }: { draft?: unknown; complete?: () => Response; source?: string } = {}) {
-    backend(({ path, method }) => {
+    backend(({ path, method, query }) => {
       if (path.endsWith('/claim')) return json(entry({ status: 'PROCESSING', skill: 'SPEAKING' }))
       if (path.endsWith('/essay')) return json(speakingJob({ source }))
       if (path.endsWith('/draft') && method === 'GET') return draft ? json({ payload: draft, savedAt: '2026-12-02T09:00:00Z' }) : json(null, 204)
@@ -457,7 +513,7 @@ describe('SpeakingGradingPage', () => {
       if (path.endsWith('/model-answers') && method === 'POST') return json({ mediaReference: MODEL_KEY, contentType: 'audio/webm', sizeBytes: 1 }, 201)
       if (path.endsWith('/model-answer-url')) return json({ url: 'https://signed.example/model.webm', expiresInSeconds: 900 })
       if (path.endsWith('/human-review') && method === 'POST') return complete()
-      if (path === '/api/content/error-types') return json(ERROR_TYPES)
+      if (path === '/api/content/admin/error-types/search') return errorCatalog(query)
       return json({})
     })
   }
@@ -637,14 +693,15 @@ describe('SpeakingGradingPage', () => {
     await screen.findByText('Do you work or study?')
 
     const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
+    await within(picker).findByRole('checkbox', { name: /SPK_WORD_CHOICE/ })
     expect(within(picker).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent))
-      .toEqual(['Sai thì của động từ', 'Chọn từ sai nghĩa'])
+      .toEqual(['Sai thì của động từ · SPK_TENSE_ERROR', 'Chọn từ sai nghĩa · SPK_WORD_CHOICE'])
     expect(within(picker).getByText('Chưa chọn lỗi nào.')).toBeInTheDocument()
     // Choosing none is allowed; each choice can be taken back.
-    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
-    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' }))
-    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
-    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: /Chọn từ sai nghĩa/ }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: /Sai thì của động từ/ }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: /Chọn từ sai nghĩa/ }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: /Chọn từ sai nghĩa/ }))
     expect(within(picker).getByText('Đã chọn 2 lỗi.')).toBeInTheDocument()
 
     await gradeFourCriteria()
@@ -681,11 +738,12 @@ describe('SpeakingGradingPage', () => {
     await screen.findByText('Do you work or study?')
 
     const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
-    expect(within(picker).getByRole('checkbox', { name: 'Chọn từ sai nghĩa' })).toBeChecked()
-    expect(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' })).not.toBeChecked()
+    expect(await within(picker).findByRole('checkbox', { name: /Chọn từ sai nghĩa/ })).toBeChecked()
+    expect(calls.some((call) => call.path.endsWith('/error-types/search') && call.query.get('codes') === 'SPK_WORD_CHOICE,SPK_RETIRED' && call.query.get('skill') === 'SPEAKING')).toBe(true)
+    expect(within(picker).getByRole('checkbox', { name: /Sai thì của động từ/ })).not.toBeChecked()
     expect(within(picker).getByText('Đã chọn 1 lỗi.')).toBeInTheDocument()
 
-    fireEvent.click(within(picker).getByRole('checkbox', { name: 'Sai thì của động từ' }))
+    fireEvent.click(within(picker).getByRole('checkbox', { name: /Sai thì của động từ/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.path.endsWith('/draft'))).toBe(true))
     const saved = calls.find((call) => call.method === 'PUT' && call.path.endsWith('/draft'))!.body as { errorCodes: string[] }
@@ -707,7 +765,7 @@ describe('WritingGradingPage', () => {
   beforeEach(setup)
   afterEach(teardown)
 
-  const open = async () => { show(`/examiner/grading/writing/${jobId}`); await screen.findByText(/dramatically/) }
+  const open = async () => { show(`/examiner/grading/writing/${jobId}`); await screen.findByText(/dramatically/); await screen.findByRole('radio', { name: /Verb form/ }) }
   const band = (label: string, value: string) => fireEvent.change(screen.getByLabelText(`Band ${label}`), { target: { value } })
   const comment = (label: string, value: string) => fireEvent.change(screen.getByLabelText(`Nhận xét ${label}`), { target: { value } })
   const CRITERIA_LABELS = ['Task Response / Achievement', 'Coherence and Cohesion', 'Lexical Resource', 'Grammatical Range and Accuracy']
@@ -753,7 +811,7 @@ describe('WritingGradingPage', () => {
   })
   const markError = (excerpt = 'have rose') => {
     fireEvent.change(screen.getByLabelText(/Đoạn có lỗi/), { target: { value: excerpt } })
-    fireEvent.change(screen.getByLabelText('Loại lỗi'), { target: { value: 'VERB_FORM' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Verb form · VERB_FORM/ }))
     fireEvent.change(screen.getByLabelText('Gợi ý sửa'), { target: { value: 'have risen' } })
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lỗi' }))
   }
@@ -778,7 +836,7 @@ describe('WritingGradingPage', () => {
 
     expect(calls[0].method).toBe('POST')
     expect(calls[0].path).toBe(`/api/assessments/grading-jobs/${jobId}/claim`)
-    expect(calls.map((call) => call.path)).toEqual(expect.arrayContaining([`/api/assessments/grading-jobs/${jobId}/essay`, `/api/assessments/grading-jobs/${jobId}/human-review/draft`, '/api/content/error-types']))
+    expect(calls.map((call) => call.path)).toEqual(expect.arrayContaining([`/api/assessments/grading-jobs/${jobId}/essay`, `/api/assessments/grading-jobs/${jobId}/human-review/draft`, '/api/content/admin/error-types/search']))
     expect(screen.getByText('Some people think cities should plant trees.')).toBeInTheDocument()
     expect(screen.getByText(/Bạn không thấy tên học viên/)).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Bài viết của học viên' })).toHaveTextContent(ESSAY)
@@ -789,10 +847,12 @@ describe('WritingGradingPage', () => {
     workspaceServer()
     await open()
 
-    const kinds = within(screen.getByLabelText('Loại lỗi')).getAllByRole('option').map((option) => option.textContent)
-    expect(kinds).toEqual(['Chọn loại lỗi', 'Verb form · VERB_FORM', 'Linker misuse · LINKER_MISUSE'])
+    const picker = screen.getByRole('group', { name: 'Các mã lỗi phù hợp' })
+    const kinds = within(picker).getAllByRole('radio').map((option) => option.closest('label')?.textContent)
+    expect(kinds).toEqual(['Verb form · VERB_FORM', 'Linker misuse · LINKER_MISUSE'])
     fireEvent.change(screen.getByLabelText('Nhóm lỗi'), { target: { value: 'COHERENCE' } })
-    expect(within(screen.getByLabelText('Loại lỗi')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Chọn loại lỗi', 'Linker misuse · LINKER_MISUSE'])
+    await waitFor(() => expect(within(picker).getAllByRole('radio').map((option) => option.closest('label')?.textContent)).toEqual(['Linker misuse · LINKER_MISUSE']))
+    expect(calls.filter((call) => call.path.endsWith('/error-types/search')).at(-1)?.query.get('category')).toBe('COHERENCE')
   })
 
   it('marks an error from a typed quote: it is highlighted, numbered and listed with its correction', async () => {
@@ -817,7 +877,7 @@ describe('WritingGradingPage', () => {
     await open()
 
     fireEvent.change(screen.getByLabelText(/Đoạn có lỗi/), { target: { value: 'not in the essay' } })
-    fireEvent.change(screen.getByLabelText('Loại lỗi'), { target: { value: 'VERB_FORM' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Verb form · VERB_FORM/ }))
     fireEvent.change(screen.getByLabelText('Gợi ý sửa'), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lỗi' }))
 
@@ -1040,7 +1100,7 @@ describe('WritingGradingPage: short writing', () => {
   const CHECKLIST = [{ code: 'OV_TREND', criterion: 'States the overall trend' }, { code: 'DATA_FIG', criterion: 'Quotes a figure' }]
   const SHORT_ESSAY = 'Sales rose sharply to 40 percent.'
   const shortEssay = (overrides = {}) => essay({ task: 'SHORT', prompt: 'Describe the main trend.', essay: SHORT_ESSAY, checklist: CHECKLIST, ...overrides })
-  const open = async () => { show(`/examiner/grading/writing/${jobId}`); await screen.findByText(/Sales rose sharply/) }
+  const open = async () => { show(`/examiner/grading/writing/${jobId}`); await screen.findByText(/Sales rose sharply/); await screen.findByRole('radio', { name: /Verb form/ }) }
   const judge = (criterion: string, label: 'Đạt' | 'Chưa đạt') =>
     fireEvent.click(within(screen.getByRole('group', { name: criterion })).getByRole('radio', { name: label }))
   const judgeAll = () => { judge('States the overall trend', 'Đạt'); judge('Quotes a figure', 'Chưa đạt') }
@@ -1089,7 +1149,7 @@ describe('WritingGradingPage: short writing', () => {
     workspaceServer({ essayBody: shortEssay() })
     await open()
     fireEvent.change(screen.getByLabelText(/Đoạn có lỗi/), { target: { value: 'rose sharply' } })
-    fireEvent.change(screen.getByLabelText('Loại lỗi'), { target: { value: 'VERB_FORM' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Verb form · VERB_FORM/ }))
     fireEvent.change(screen.getByLabelText('Gợi ý sửa'), { target: { value: 'increased sharply' } })
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lỗi' }))
     judgeAll()

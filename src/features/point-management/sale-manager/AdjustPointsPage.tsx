@@ -2,21 +2,17 @@ import { useState } from 'react'
 import { useToast } from '@/components/toast/toastContext'
 import { useAdminSearch } from '@/features/admin/adminSearch'
 import { AdminModal } from '@/features/admin/components/AdminLayer'
-import { useAdminResource } from '@/features/admin/lib/useAdminResource'
-import { managerApi, type Learner } from '../api/pointApi'
+import { pointSearch, type Learner } from '../api/pointApi'
 import { AsyncBlock } from '../shared/AsyncBlock'
-import { Pager } from '../shared/Pager'
-import { usePage } from '../shared/paging'
+import { usePointCursor } from '../shared/usePointCursor'
+import { CursorFooter } from '../shared/CursorFooter'
 import { AdjustPointsForm } from './AdjustPointsForm'
 
-const PAGE_SIZE = 10
 
 /** The sales manager finds a learner with the search box, then adds or removes their points. */
 export function AdjustPointsPage() {
   const search = useAdminSearch().query.trim()
-  const [pageNumber, setPageNumber] = usePage(search)
-  const learners = useAdminResource(`point-learners:${search}:${pageNumber}`, (signal) => managerApi.learners(
-    { search, page: pageNumber - 1, size: PAGE_SIZE }, signal))
+  const learners = usePointCursor(`point-learners:${search}`, (cursor, signal) => pointSearch.learners(search, cursor, signal))
   const [chosen, setChosen] = useState<Learner | null>(null)
   const { toast } = useToast()
 
@@ -42,7 +38,7 @@ export function AdjustPointsPage() {
                     <thead><tr><th className="adm-stt" scope="col">STT</th><th scope="col">Email</th><th scope="col">Họ tên</th><th className="adm-col-actions" scope="col">Hành động</th></tr></thead>
                     <tbody>{page.content.map((learner, index) => (
                       <tr key={learner.id}>
-                        <td className="adm-stt">{(pageNumber - 1) * PAGE_SIZE + index + 1}</td>
+                        <td className="adm-stt">{index + 1}</td>
                         <td>{learner.email}</td>
                         <td>{learner.fullName || '—'}</td>
                         <td className="adm-col-actions">
@@ -55,13 +51,7 @@ export function AdjustPointsPage() {
                     ))}</tbody>
                   </table>
                 </div>
-                <Pager
-                  onPage={setPageNumber}
-                  page={pageNumber}
-                  pageCount={Math.max(1, page.totalPages)}
-                  shown={page.content.length}
-                  total={page.totalElements}
-                />
+                <CursorFooter list={learners} resetKey={search} noun="học viên" />
               </>
             )
           )}

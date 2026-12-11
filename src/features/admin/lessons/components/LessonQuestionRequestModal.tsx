@@ -1,43 +1,85 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { useToast } from '@/components/toast/toastContext'
+import { HttpError } from '@/lib/httpClient'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { AdminField } from '../../components/AdminField'
 import { AdminModal } from '../../components/AdminLayer'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { requestQuestionDraft } from '../../ai-drafts/api/aiDraftApi'
 import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
-import { QUESTION_DRAFT_TYPES, type QuestionDraftType } from '../../ai-drafts/types'
+import '../../ai-drafts/drafts.css'
+import { QUESTION_DRAFT_TYPES, type LessonQuestionSources, type QuestionDraftType } from '../../ai-drafts/types'
+import { getAiAllowance } from '../../packages/api/sectionDraftApi'
+import { fetchLessonQuestionSources } from '../api/lessonApi'
 import type { LessonEditor } from '../types'
 
-const schema = z.object({ knowledgePointId: z.string().min(1, 'Chọn điểm kiến thức.'), questionType: z.enum(QUESTION_DRAFT_TYPES), count: z.string().regex(/^(?:[1-9]|10)$/, 'Số câu phải từ 1 đến 10.') })
+/** A source shorter than this many words is enough for only a few questions; the server holds the same limit. */
+const SHORT_SOURCE_WORDS = 80
+const SHORT_SOURCE_MAX_COUNT = 3
+const TYPE_LABEL: Record<QuestionDraftType, string> = {
+  MULTIPLE_CHOICE: 'Trắc nghiệm', TRUE_FALSE_NOT_GIVEN: 'Đúng / Sai / Không có thông tin', FILL_IN_BLANK: 'Điền từ', SHORT_ANSWER: 'Trả lời ngắn',
+}
+const SOURCE_LABEL = { PASSAGE: 'Bài đọc', TRANSCRIPT: 'Đoạn nghe' } as const
 
-export function LessonQuestionRequestModal({ lesson, blockId, onClose }: { lesson: LessonEditor; blockId?: string; onClose: () => void }) {
+/**
+ * Asks the AI for questions on one knowledge point of the lesson. A Reading or Listening strategy point is practised on a
+ * text, so the form asks which passage or transcript of the lesson to write from; the other points need none.
+ */
+export function LessonQuestionRequestModal({ lesson, blockId, onClose, onCreated }: {
+  lesson: LessonEditor; blockId?: string; onClose: () => void; onCreated: (draftId: string) => void
+}) {
   const [knowledgePointId, setKnowledgePointId] = useState(lesson.knowledgePointIds[0] ?? '')
   const [questionType, setQuestionType] = useState<QuestionDraftType>('MULTIPLE_CHOICE')
   const [count, setCount] = useState('5')
   const [instructions, setInstructions] = useState('')
+  const [chosenSource, setChosenSource] = useState('')
+  const [sources, setSources] = useState<LessonQuestionSources | null>(null)
+  const [allowance, setAllowance] = useState<{ limit: number; remaining: number } | null>(null)
   const [busy, setBusy] = useState(false)
-  const form = useFormErrors(schema, { knowledgePointId, questionType, count })
   const fail = useAdminErrorToast()
-  const { toast } = useToast()
-  const navigate = useNavigate()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchLessonQuestionSources(lesson.id, controller.signal).then(setSources).catch(() => setSources(null))
+    void getAiAllowance(controller.signal).then(setAllowance).catch(() => setAllowance(null))
+    return () => controller.abort()
+  }, [lesson.id])
+
+  const sourceType = sources?.points.find((point) => point.knowledgePointId === knowledgePointId)?.sourceType ?? null
+  const candidates = useMemo(() => sources?.sources.filter((source) => source.type === sourceType) ?? [], [sources, sourceType])
+  const sourceAssetId = candidates.some((source) => source.assetId === chosenSource) ? chosenSource : candidates[0]?.assetId ?? ''
+  const source = candidates.find((candidate) => candidate.assetId === sourceAssetId)
+  const types = QUESTION_DRAFT_TYPES.filter((type) => type !== 'TRUE_FALSE_NOT_GIVEN' || sourceType === 'PASSAGE')
+  const maxCount = source && source.words < SHORT_SOURCE_WORDS ? SHORT_SOURCE_MAX_COUNT : 10
+  const safeType = types.includes(questionType) ? questionType : 'MULTIPLE_CHOICE'
+  const schema = useMemo(() => z.object({
+    knowledgePointId: z.string().min(1, 'Chọn điểm kiến thức.'),
+    questionType: z.enum(QUESTION_DRAFT_TYPES),
+    count: z.string().refine((value) => /^[1-9]\d*$/.test(value) && Number(value) <= maxCount, `Số câu phải từ 1 đến ${maxCount}.`),
+    sourceAssetId: sourceType ? z.string().min(1, sourceType === 'PASSAGE'
+      ? 'Bài học chưa có bài đọc. Hãy thêm bài đọc trước.' : 'Bài học chưa có đoạn nghe có transcript.') : z.string(),
+  }), [maxCount, sourceType])
+  const form = useFormErrors(schema, { knowledgePointId, questionType: safeType, count, sourceAssetId })
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || !form.validate()) return
     setBusy(true)
     try {
-      const draft = await requestQuestionDraft({ knowledgePointId, questionType, count: Number(count), instructions: instructions.trim() || undefined, lessonId: lesson.id, ...(blockId ? { blockId } : {}) })
-      toast({ title: 'Đã gửi yêu cầu', description: 'Đang sinh câu hỏi.', tone: 'success' })
-      onClose()
-      navigate(`/content-author/ai-drafts/${draft.id}`)
-    } catch (reason) { fail(aiDraftError(reason)) }
-    finally { setBusy(false) }
+      const draft = await requestQuestionDraft({ knowledgePointId, questionType: safeType, count: Number(count),
+        instructions: instructions.trim() || undefined, lessonId: lesson.id, ...(blockId ? { blockId } : {}),
+        ...(sourceType && sourceAssetId ? { sourceAssetId } : {}) })
+      onCreated(draft.id)
+    } catch (reason) {
+      if (reason instanceof HttpError && reason.status === 409 && reason.code === 'LESSON_DRAFT_OPEN') {
+        const body = reason.body as { details?: { draftId?: unknown } } | null
+        if (typeof body?.details?.draftId === 'string') { onCreated(body.details.draftId); return }
+      }
+      fail(aiDraftError(reason))
+    } finally { setBusy(false) }
   }
 
-  return <AdminModal onClose={onClose} size="wide" title="Sinh câu hỏi bằng AI">
+  return <AdminModal onClose={onClose} size="wide" stacked top title="Sinh câu hỏi bằng AI">
     {() => <form className="adm-form" noValidate onSubmit={(event) => void submit(event)}>
       <AdminField label="Điểm kiến thức" {...form.field('knowledgePointId')}>
         <select className="adm-select" value={knowledgePointId} onChange={(event) => setKnowledgePointId(event.target.value)}>
@@ -45,14 +87,21 @@ export function LessonQuestionRequestModal({ lesson, blockId, onClose }: { lesso
           {lesson.knowledgePointIds.map((id) => { const point = lesson.knowledgePoints.find((item) => item.id === id); return <option key={id} value={id}>{point?.name ?? point?.code ?? id}</option> })}
         </select>
       </AdminField>
+      {sourceType ? <AdminField label={sourceType === 'PASSAGE' ? 'Bài đọc nguồn' : 'Đoạn nghe nguồn'} {...form.field('sourceAssetId')}>
+        <select className="adm-select" value={sourceAssetId} onChange={(event) => setChosenSource(event.target.value)}>
+          {candidates.length === 0 ? <option value="">Chưa có nguồn</option> : null}
+          {candidates.map((candidate) => <option key={candidate.assetId} value={candidate.assetId}>{`${SOURCE_LABEL[candidate.type]} · ${candidate.words} từ · ${candidate.excerpt.slice(0, 60)}`}</option>)}
+        </select>
+      </AdminField> : null}
       <AdminField label="Dạng câu hỏi" {...form.field('questionType')}>
-        <select className="adm-select" value={questionType} onChange={(event) => setQuestionType(event.target.value as QuestionDraftType)}>
-          <option value="MULTIPLE_CHOICE">Trắc nghiệm</option><option value="TRUE_FALSE_NOT_GIVEN">Đúng / Sai / Không có thông tin</option><option value="FILL_IN_BLANK">Điền từ</option><option value="SHORT_ANSWER">Trả lời ngắn</option>
+        <select className="adm-select" value={safeType} onChange={(event) => setQuestionType(event.target.value as QuestionDraftType)}>
+          {types.map((type) => <option key={type} value={type}>{TYPE_LABEL[type]}</option>)}
         </select>
       </AdminField>
       <AdminField label="Số câu" {...form.field('count')}><input className="adm-input" inputMode="numeric" value={count} onChange={(event) => setCount(event.target.value)} /></AdminField>
       <label className="adm-field"><span>Yêu cầu thêm (không bắt buộc)</span><textarea className="adm-textarea" maxLength={500} value={instructions} onChange={(event) => setInstructions(event.target.value)} /></label>
-      <div className="adm-form-footer"><button className="adm-btn" disabled={busy} onClick={onClose} type="button">Đóng</button><button className="adm-btn adm-btn--primary" disabled={busy} type="submit">{busy ? 'Đang gửi…' : 'Sinh câu hỏi'}</button></div>
+      <p className="adm-ai-allowance">Còn {allowance?.remaining ?? '—'}/{allowance?.limit ?? 20} lượt hôm nay</p>
+      <div className="adm-form-footer"><button className="adm-btn" disabled={busy} onClick={onClose} type="button">Đóng</button><button className="adm-btn adm-btn--primary" disabled={busy || allowance?.remaining === 0} type="submit">{busy ? 'Đang gửi…' : 'Sinh câu hỏi'}</button></div>
     </form>}
   </AdminModal>
 }

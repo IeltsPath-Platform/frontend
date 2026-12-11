@@ -17,7 +17,7 @@ const HOME = '/examiner'
 export function GradingJobRedirect() {
   const { jobId } = useParams<{ jobId: string }>()
   const id = z.guid().safeParse(jobId)
-  const jobs = useAdminResource(`grading-job-queue:${jobId}`, (signal) => listMyOpenGradingJobs(signal))
+  const jobs = useAdminResource(`grading-job-queue:${jobId}`, (signal) => listMyOpenGradingJobs(signal, id.success ? id.data : 'invalid'))
 
   if (!id.success) return <Navigate replace to={HOME} />
   if (jobs.status === 'success' && jobs.data) {

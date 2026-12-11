@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { ContentSelect } from '../../course-drafts/components/ContentSelect'
+import { useDebouncedAdminSearch } from '../../adminSearch'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { Eye, Pencil } from 'lucide-react'
@@ -6,12 +8,9 @@ import { AdminDrawer } from '../../components/AdminLayer'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminRowMenu } from '../../components/AdminRowMenu'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
-import { fetchCourses } from '../../courses/api/courseApi'
-import { fetchLessons, fetchTopics } from '../../lessons/api/lessonApi'
-import { useAdminResource } from '../../lib/useAdminResource'
-import { useInfiniteList } from '../../lib/useInfiniteList'
+import { useCursorList } from '../../lib/useCursorList'
 import { AdminPage } from '../../pages/AdminPage'
-import { listPackages } from '../api/packageApi'
+import { searchPackages } from '../api/packageApi'
 import { PackageCreateForm } from '../components/PackageCreateForm'
 import { PackageEditorDrawer } from './PackageEditorPage'
 import { PackagePreviewDialog } from '../components/PackagePreviewDialog'
@@ -32,15 +31,10 @@ export function PackagesPage() {
   const [topicId, setTopicId] = useState('')
   const [lessonId, setLessonId] = useState('')
   const [previewing, setPreviewing] = useState<{ id: string; title: string } | null>(null)
-  const [text, setText] = useState('')
-  const [query, setQuery] = useState('')
-  useEffect(() => { const timer = window.setTimeout(() => setQuery(text.trim()), 300); return () => window.clearTimeout(timer) }, [text])
-  const courses = useAdminResource('package-filter-courses', fetchCourses)
-  const topics = useAdminResource('package-filter-topics', fetchTopics)
-  const lessons = useAdminResource(`package-filter-lessons:${topicId}`, (signal) => topicId ? fetchLessons(topicId, signal) : Promise.resolve([]))
+  const query = useDebouncedAdminSearch()
   const filters: PackageFilters = { type: type as PackageFilters['type'] || undefined, status: status as PackageFilters['status'] || undefined, courseId: courseId || undefined, topicId: topicId || undefined, lessonId: lessonId || undefined, q: query || undefined, excludeTypes: [...MANAGED_ELSEWHERE] }
   const filterKey = JSON.stringify(filters)
-  const packages = useInfiniteList(`packages:${filterKey}`, (page, signal) => listPackages({ ...filters, page, size: PAGE_SIZE }, signal))
+  const packages = useCursorList(`packages:${filterKey}`, (cursor, signal) => searchPackages({ ...filters, size: PAGE_SIZE }, cursor, signal))
   const rows = packages.items
   const creating = search.has('create')
   // The package being edited sits in the address (?package=…), so a refresh or a shared link reopens the same drawer.
@@ -53,16 +47,12 @@ export function PackagesPage() {
       </AdminDrawer> : null}
       <p>Đề luyện tập nằm ở <Link to="/content-author/practice-tests">Thư viện luyện đề</Link>; đề đầu vào nằm ở <Link to="/content-author/placement-tests">Đề đầu vào</Link>; đề thi thử nằm ở <Link to="/content-author/mock-tests">Đề thi thử</Link>; gói ôn Writing xem theo KP ở <Link to="/content-author/writing-review-sets">Đề ôn Writing theo KP</Link>.</p>
       <section aria-label="Bộ lọc gói" className="adm-package-form-grid">
-        <label className="adm-field"><span>Tìm mã hoặc tiêu đề</span><input className="adm-input" type="search" value={text} onChange={(event) => setText(event.target.value)} /></label>
         <label className="adm-field"><span>Loại gói</span><select className="adm-select" value={type} onChange={(event) => setType(event.target.value)}><option value="">Tất cả loại</option>{CREATABLE_TYPES.map((item) => <option key={item} value={item}>{PACKAGE_TYPE_LABEL[item]}</option>)}</select></label>
         <label className="adm-field"><span>Trạng thái gói</span><select className="adm-select" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(PACKAGE_STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="adm-field"><span>Lọc khóa học</span><select className="adm-select" value={courseId} disabled={courses.status !== 'success'} onChange={(event) => { setCourseId(event.target.value); setTopicId(''); setLessonId('') }}><option value="">Tất cả khóa học</option>{courses.data?.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}</select></label>
-        <label className="adm-field"><span>Lọc chủ đề</span><select className="adm-select" value={topicId} disabled={topics.status !== 'success'} onChange={(event) => { setTopicId(event.target.value); setLessonId('') }}><option value="">Tất cả chủ đề</option>{topics.data?.filter((topic) => !courseId || topic.courseId === courseId).map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}</select></label>
-        <label className="adm-field"><span>Lọc bài học</span><select className="adm-select" value={lessonId} disabled={!topicId || lessons.status !== 'success'} onChange={(event) => setLessonId(event.target.value)}><option value="">Tất cả bài học</option>{lessons.data?.map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
+        <ContentSelect resource="courses" label="Lọc khóa học" value={courseId} onChange={(id) => { setCourseId(id); setTopicId(''); setLessonId('') }} filters={{}} disabled={false} />
+        <ContentSelect resource="topics" label="Lọc chủ đề" value={topicId} onChange={(id) => { setTopicId(id); setLessonId('') }} filters={{ courseId }} disabled={false} />
+        <ContentSelect resource={'topics/' + topicId + '/lessons'} label="Lọc bài học" value={lessonId} onChange={(id) => { setLessonId(id) }} filters={{}} disabled={!topicId} />
       </section>
-      {courses.status === 'error' ? <AdminError message={courses.error!} onRetry={courses.reload} /> : null}
-      {topics.status === 'error' ? <AdminError message={topics.error!} onRetry={topics.reload} /> : null}
-      {lessons.status === 'error' ? <AdminError message={lessons.error!} onRetry={lessons.reload} /> : null}
       {packages.status === 'loading' && rows.length === 0 ? <AdminLoading label="Đang tải gói đề…" /> : null}
       {packages.status === 'error' ? <AdminError message={packages.error!} onRetry={packages.reload} /> : null}
       {packages.status === 'success' && !rows.length ? <AdminEmpty title="Chưa có gói phù hợp">Đổi bộ lọc hoặc tạo gói mới.</AdminEmpty> : null}

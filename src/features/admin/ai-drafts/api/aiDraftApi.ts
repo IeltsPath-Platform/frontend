@@ -10,8 +10,10 @@ import {
   questionGenerationRequestSchema,
   questionDraftItemPatchSchema,
   practiceSetDraftSchema,
+  lessonQuestionDraftSchema,
   practiceSetGenerationRequestSchema,
   type AiDraft,
+  type LessonQuestionDraft,
   type AiDraftQuery,
   type PracticeSetDraft,
   type PracticeSetGenerationRequest,
@@ -27,6 +29,7 @@ const ADMIN = '/api/content/admin/ai-drafts'
 export async function fetchAiDrafts(query: AiDraftQuery = {}, signal?: AbortSignal): Promise<AiDraft[]> {
   const parsed = aiDraftQuerySchema.parse(query)
   const params = new URLSearchParams()
+  if (parsed.q) params.set('q', parsed.q)
   if (parsed.kind !== undefined) (Array.isArray(parsed.kind) ? parsed.kind : [parsed.kind]).forEach((kind) => params.append('kind', kind))
   if (parsed.status !== undefined) params.set('status', parsed.status)
   if (parsed.page !== undefined) params.set('page', String(parsed.page))
@@ -70,6 +73,12 @@ export async function requestPracticeSetDraft(body: PracticeSetGenerationRequest
 export async function getPracticeSetDraft(id: string, signal?: AbortSignal): Promise<PracticeSetDraft> {
   const draftId = z.guid().parse(id)
   return practiceSetDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/${draftId}`, { auth: true, signal }))
+}
+
+/** A question draft of a lesson, with the state of its lesson and of the source it was written from. */
+export async function getLessonQuestionDraft(id: string, signal?: AbortSignal): Promise<LessonQuestionDraft> {
+  const draftId = z.guid().parse(id)
+  return lessonQuestionDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/questions/${draftId}`, { auth: true, signal }))
 }
 
 export async function approveQuestionDraft(id: string, body: ApproveQuestionDraftRequest): Promise<QuestionDraft> {

@@ -1,28 +1,32 @@
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminModal } from '../../components/AdminLayer'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
-import { useInfiniteList } from '../../lib/useInfiniteList'
-import { listLoginHistory } from '../api/loginHistoryApi'
+import { useCursorList } from '../../lib/useCursorList'
+import { useState } from 'react'
+import { searchLoginHistory } from '../api/loginHistoryApi'
 import { deviceLabel, loginResultLabel } from '../lib/loginHistoryLabels'
 import type { User } from '../types'
 import '../users.css'
 import '../user-security.css'
 
-const PAGE_SIZE = 20
 
 function LoginHistoryTable({ userId }: { userId: string }) {
-  const history = useInfiniteList(`login-history:${userId}`, async (page, signal) => {
-    const result = await listLoginHistory(userId, page, PAGE_SIZE, signal)
-    return { content: result.items, page, totalElements: result.total, totalPages: Math.ceil(result.total / PAGE_SIZE) }
-  })
+  const [q, setQ] = useState('')
+  const [success, setSuccess] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const key = `login-history:${userId}:${q}:${success}:${from}:${to}`
+  const history = useCursorList(key, (cursor, signal) => searchLoginHistory(userId, { q, success: success === '' ? undefined : success === 'true', from: from ? new Date(from).toISOString() : undefined, to: to ? new Date(to).toISOString() : undefined }, cursor, signal))
 
-  if (history.status === 'loading' && history.items.length === 0) return <AdminLoading label="Đang tải lịch sử đăng nhập…" />
-  if (history.status === 'error') return <AdminError message={history.error ?? 'Không tải được lịch sử đăng nhập.'} onRetry={history.reload} />
   const items = history.items
 
   return (
     <div className="um-history">
+      <div className="adm-filters"><input className="adm-input" aria-label="Tìm trong lịch sử đăng nhập" placeholder="Tìm IP hoặc thiết bị" value={q} onChange={(event) => setQ(event.target.value)} /><select className="adm-select" aria-label="Kết quả đăng nhập" value={success} onChange={(event) => setSuccess(event.target.value)}><option value="">Tất cả kết quả</option><option value="true">Thành công</option><option value="false">Thất bại</option></select></div>
       <InfiniteCount items={items.length} noun="lượt" total={history.total} />
+      <div className="adm-filters"><label className="adm-field">Từ thời điểm<input type="datetime-local" className="adm-input" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label className="adm-field">Trước thời điểm<input type="datetime-local" className="adm-input" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>
+      {history.status === 'loading' ? <AdminLoading label="Đang tải lịch sử đăng nhập…" /> : null}
+      {history.status === 'error' ? <AdminError message={history.error ?? 'Không tải được lịch sử đăng nhập.'} onRetry={history.reload} /> : null}
       <div className="adm-table-wrap">
         <table className="adm-table adm-table--sticky">
           <caption className="adm-sr-only">Lịch sử đăng nhập</caption>
@@ -40,7 +44,7 @@ function LoginHistoryTable({ userId }: { userId: string }) {
               <td className="um-history-ip">{attempt.ipAddress || '—'}</td>
               <td title={attempt.userAgent ?? undefined}>{deviceLabel(attempt.userAgent)}</td>
             </tr>
-          ))}<tr><td colSpan={5}><InfiniteSentinel as="div" hasMore={history.hasMore} itemCount={items.length} loadingMore={history.loadingMore} moreError={history.moreError} noun="lượt" onReachEnd={history.loadMore} onRetry={history.retryMore} resetKey={userId} /></td></tr></tbody>
+          ))}<tr><td colSpan={5}><InfiniteSentinel as="div" hasMore={history.hasMore} itemCount={items.length} loadingMore={history.loadingMore} moreError={history.moreError} noun="lượt" onReachEnd={history.loadMore} onRetry={history.retryMore} resetKey={key} /></td></tr></tbody>
         </table>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { z } from 'zod'
 export const WRITING_TASKS = ['TASK_1', 'TASK_2', 'SPEAKING'] as const
 export const RUBRIC_CRITERIA = ['TA', 'TR', 'CC', 'LR', 'GRA', 'FC', 'PR'] as const
 export const rubricVersionSchema = z.object({
+  criterionCount: z.number().optional(), exampleCount: z.number().optional(),
   code: z.string(), task: z.enum(WRITING_TASKS), version: z.number().int().positive(), status: z.enum(['DRAFT', 'ACTIVE', 'RETIRED']),
 })
 export const bandDescriptorSchema = z.object({ band: z.number().min(0).max(9).multipleOf(0.5), descriptor: z.string() })

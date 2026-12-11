@@ -1,23 +1,28 @@
 import { AdminError, AdminLoading } from '../../components/AdminState'
-import { AdminPager } from '../../components/AdminPager'
-import { useAdminResource } from '../../lib/useAdminResource'
-import { usePage } from '../../../point-management/shared/paging'
-import { listAuthEvents } from '../api/userAdminApi'
-import { auditDetailText, auditEventLabel } from '../lib/auditLabels'
+import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
+import { useCursorList } from '../../lib/useCursorList'
+import { useState } from 'react'
+import { searchAuthEvents } from '../api/userAdminApi'
+import { auditDetailText, auditEventLabel, EVENT_LABEL } from '../lib/auditLabels'
 import '../user-security.css'
 
-const PAGE_SIZE = 6
 
 /** The security log of one account: what changed, when, and which administrator did it. Kept for 365 days. */
 export function AccountAuditLog({ userId, actorName }: { userId: string; actorName: (actorId: string) => string }) {
-  const [page, setPage] = usePage(userId)
-  const log = useAdminResource(`auth-events:${userId}:${page}`, (signal) => listAuthEvents(userId, page - 1, PAGE_SIZE, signal))
-  const items = log.data?.items ?? []
-  const total = log.data?.total ?? 0
+  const [q, setQ] = useState('')
+  const [eventType, setEventType] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const key = `auth-events:${userId}:${q}:${eventType}:${from}:${to}`
+  const log = useCursorList(key, (cursor, signal) => searchAuthEvents(userId, { q, eventType: eventType || undefined, from: from ? new Date(from).toISOString() : undefined, to: to ? new Date(to).toISOString() : undefined }, cursor, signal))
+  const items = log.items
 
   return (
     <section aria-label="Nhật ký tài khoản" className="um-history">
       <h3>Nhật ký tài khoản</h3>
+      <input className="adm-input" aria-label="Tìm trong nhật ký tài khoản" placeholder="Tìm sự kiện, mã đối chiếu hoặc IP được hiển thị" value={q} onChange={(event) => setQ(event.target.value)} />
+      <div className="adm-filters"><select className="adm-select" aria-label="Loại sự kiện" value={eventType} onChange={(event) => setEventType(event.target.value)}><option value="">Mọi sự kiện</option>{Object.entries(EVENT_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><label className="adm-field">Từ thời điểm<input type="datetime-local" className="adm-input" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label className="adm-field">Trước thời điểm<input type="datetime-local" className="adm-input" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>
+      <InfiniteCount items={items.length} total={log.total} noun="sự kiện" />
       {log.status === 'loading' ? <AdminLoading label="Đang tải nhật ký…" /> : null}
       {log.status === 'error' ? <AdminError message={log.error ?? 'Không tải được nhật ký.'} onRetry={log.reload} /> : null}
       {log.status === 'success' ? (
@@ -38,7 +43,7 @@ export function AccountAuditLog({ userId, actorName }: { userId: string; actorNa
               </tbody>
             </table>
           </div>
-          {total > 0 ? <AdminPager noun="sự kiện" onPage={setPage} page={page} pageCount={Math.ceil(total / PAGE_SIZE)} total={total} /> : null}
+          <InfiniteSentinel hasMore={log.hasMore} loadingMore={log.loadingMore} moreError={log.moreError} itemCount={items.length} onReachEnd={log.loadMore} onRetry={log.retryMore} resetKey={key} noun="sự kiện" />
         </>
       ) : null}
     </section>

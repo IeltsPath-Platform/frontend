@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
+import { cursorPage } from '@/test/cursor-fixtures'
 import { WorkQueuePage } from './WorkQueuePage'
 
 const REPORT = '40000000-0000-4000-8000-000000000001'
@@ -38,7 +39,7 @@ function backend(items: unknown[], options: { report?: () => Response; resolve?:
     calls.push({ path: url.pathname, query: url.searchParams, method, body: typeof init.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : null })
     if (url.pathname.endsWith('/resolution')) return (options.resolve ?? (() => json(detail({ status: 'ACCEPTED' }))))()
     if (url.pathname.startsWith('/api/learning/admin/ai-result-reports/')) return (options.report ?? (() => json(detail())))()
-    return json({ content: items, page: 0, size: 25, totalElements: items.length, totalPages: 1 })
+    return json(cursorPage(items, { size: 25 }))
   })
 }
 
@@ -279,7 +280,7 @@ describe('WorkQueuePage for the examiner queue', () => {
     expect(sent.path).toBe(`/api/learning/admin/ai-result-reports/${REPORT}/resolution`)
     expect(sent.body).toEqual({ decision: 'ACCEPT', fault: 'SCORE', note: 'Đã kiểm tra, điểm Task 2 chấm thấp.' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await waitFor(() => expect(calls.filter((call) => call.path === '/api/learning/admin/work-items').length).toBeGreaterThan(1))
+    await waitFor(() => expect(calls.filter((call) => call.path === '/api/learning/admin/work-items/search').length).toBeGreaterThan(1))
   })
 
   it('accepts a wrong feedback with the score kept', async () => {

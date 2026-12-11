@@ -2,15 +2,16 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
+import { cursorPage } from '@/test/cursor-fixtures'
 import type { QuestionDetail } from '../types'
 import { QuestionDetailPage } from './QuestionDetailPage'
 
-const { api, graph } = vi.hoisted(() => ({
+const { api, content } = vi.hoisted(() => ({
   api: { getQuestion: vi.fn(), addQuestionVersion: vi.fn(), publishQuestionVersion: vi.fn(), archiveQuestionVersion: vi.fn() },
-  graph: { fetchKnowledgeTree: vi.fn() },
+  content: { searchContent: vi.fn() },
 }))
 vi.mock('../api/questionApi', () => api)
-vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 
 function detail(overrides: Partial<QuestionDetail> = {}): QuestionDetail {
   return {
@@ -37,10 +38,9 @@ describe('QuestionDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     api.getQuestion.mockResolvedValue(detail())
-    graph.fetchKnowledgeTree.mockResolvedValue({
-      nodes: [{ id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' }],
-      edges: [],
-    })
+    content.searchContent.mockResolvedValue(cursorPage([
+      { id: 'kp1', code: 'R55_SCAN', name: 'Scanning', kind: 'STRATEGY', status: 'ACTIVE' },
+    ]))
   })
 
   it('shows the question and its versions, newest first, marking the one in use', async () => {

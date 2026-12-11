@@ -64,3 +64,29 @@
 /* The rejection form at the foot of the review. */
 .dr-reject { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
 .dr-reject__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* The review of AI questions written from a source: the source on one side, the questions on the other. */
+.adm-section-ai-review-modal { display: grid; gap: 14px; }
+.adm-section-ai-review { display: grid; gap: 14px; min-height: 0; }
+.adm-section-ai-review__summary { border: 1px solid var(--adm-border); border-radius: var(--adm-radius); background: var(--adm-surface-2); padding: 12px; }
+.adm-section-ai-review__summary ul { margin: 8px 0 0; padding-left: 22px; }
+.adm-section-ai-review__warning { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--adm-warn); border-radius: var(--adm-radius); padding: 10px; color: var(--adm-text); }
+.adm-section-ai-review__columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
+.adm-section-ai-review__columns > section { min-width: 0; max-height: min(58vh, 620px); overflow: auto; border: 1px solid var(--adm-border); border-radius: var(--adm-radius); padding: 12px; background: var(--adm-surface); }
+.adm-section-ai-review__columns h3 { margin: 0 0 10px; }
+.adm-section-ai-review__columns--single { grid-template-columns: minmax(0, 1fr); }
+.adm-section-ai-review__source pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
+.adm-section-ai-review__item { border: 1px solid var(--adm-border); border-radius: var(--adm-radius); padding: 12px; margin-bottom: 10px; }
+.adm-section-ai-review__pick { display: flex; gap: 8px; align-items: center; font-weight: 700; margin-bottom: 8px; }
+.adm-section-ai-review__item > p { margin: 6px 0; }
+.adm-section-ai-review__stem { display: block; width: 100%; margin: 0; padding: 0 0 0 8px; border: 0; border-left: 3px solid transparent; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; white-space: pre-wrap; cursor: pointer; }
+.adm-section-ai-review__stem[aria-pressed='true'] { border-left-color: var(--adm-accent); }
+.adm-section-ai-review__stem:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
+.adm-section-ai-review__mark { background: var(--adm-accent-soft); color: inherit; border-radius: 2px; box-decoration-break: clone; }
+.adm-ai-allowance { color: var(--adm-muted); margin: 0; }
+.adm-section-ai-review__point { display: grid; gap: 4px; margin: 8px 0 0; font-weight: 600; }
+.adm-section-ai-review__evidence { margin: 6px 0; color: var(--adm-muted); font-style: italic; }
+@media (max-width: 760px) {
+  .adm-section-ai-review__columns { grid-template-columns: minmax(0, 1fr); }
+  .adm-section-ai-review__columns > section { max-height: 36vh; }
+}

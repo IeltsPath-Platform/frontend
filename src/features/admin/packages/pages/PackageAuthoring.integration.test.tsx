@@ -1,9 +1,10 @@
-﻿import { fireEvent, render, screen, waitFor, within } from '@/test/render'
+import { cursorPage } from '@/test/cursor-fixtures'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { answerConfirm } from '@/test/confirm'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
-import { courseId, draftId, makeCatalogPackage, makeCatalogPage, makePackage, packageId, sectionId, sectionRequest, topicId } from '../testFixtures'
+import { courseId, draftId, makeCatalogPackage, makePackage, packageId, sectionId, sectionRequest, topicId } from '../testFixtures'
 import { PackageEditorPage } from './PackageEditorPage'
 import { PackagesPage } from './PackagesPage'
 
@@ -24,6 +25,11 @@ function backend(respond: (request: Request) => Response | Promise<Response>) {
 /** The sections sit in skill groups that start folded; the tests open them all first. */
 async function openGroups() {
   for (const toggle of await screen.findAllByRole('button', { name: /^Mở nhóm / })) fireEvent.click(toggle)
+}
+async function chooseContent(form: HTMLElement, label: string, option: string) {
+  fireEvent.click(within(form).getByRole('button', { name: label }))
+  const row = await within(form).findByRole('button', { name: option })
+  await act(async () => { fireEvent.click(row) })
 }
 function Location() { const { pathname, search } = useLocation(); return <output data-testid="location">{pathname}{search}</output> }
 function show(path = `/content-author/packages/${packageId}`) {
@@ -68,10 +74,11 @@ describe('package authoring through HTTP', () => {
     pkg.status = 'DRAFT'
     pkg.currentPublishedVersionId = null
     backend(({ path, method, body }) => {
-      if (path === '/api/content/admin/packages' && method === 'GET') return json(makeCatalogPage([makeCatalogPackage()]))
-      if (path === '/api/content/courses') return json([{ id: courseId, code: 'FOUNDATION', name: 'Foundation course', bandLevel: 5.5, coverImageUrl: null, description: null, status: 'ACTIVE', createdAt: '', updatedAt: '' }])
-      if (path === '/api/content/topics') return json([{ id: topicId, code: 'READING', name: 'Reading topic', courseId, children: [] }])
-      if (path === '/api/content/practice-tests/sources' || path === `/api/content/admin/topics/${topicId}/lessons`) return json([])
+      if (path === '/api/content/admin/packages/search' && method === 'GET') return json(cursorPage([makeCatalogPackage()], { size: 25 }))
+      if (path === '/api/content/admin/courses/search') return json(cursorPage([{ id: courseId, code: 'FOUNDATION', name: 'Foundation course', bandLevel: 5.5, coverImageUrl: null, description: null, status: 'ACTIVE', createdAt: '', updatedAt: '' }]))
+      if (path === '/api/content/admin/topics/search') return json(cursorPage([{ id: topicId, code: 'READING', name: 'Reading topic', courseId, parentTopicId: null, description: null, bandMin: null, bandMax: null, skill: 'READING', status: 'ACTIVE', sortOrder: 1, createdAt: '', updatedAt: '' }]))
+      if (path === '/api/content/practice-tests/sources' || path === '/api/content/admin/code-settings') return json([])
+      if (path === `/api/content/admin/topics/${topicId}/lessons/search`) return json(cursorPage([]))
       if (path === '/api/content/admin/packages' && method === 'POST') { Object.assign(pkg, body); return json(pkg, 201) }
       if (path === `${base}/versions` && method === 'POST') {
         const version = { ...structuredClone(makePackage().versions[1]!), versionNumber: 1, sections: [] }
@@ -85,17 +92,19 @@ describe('package authoring through HTTP', () => {
     show('/content-author/packages')
     expect(await screen.findByRole('link', { name: /Reading practice/ })).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: /Loại gói/ }), { target: { value: packageType } })
-    await waitFor(() => expect(requests.filter((request) => request.path === '/api/content/admin/packages').at(-1)?.query.get('type')).toBe(packageType))
+    await waitFor(() => expect(requests.filter((request) => request.path === '/api/content/admin/packages/search').at(-1)?.query.get('type')).toBe(packageType))
     fireEvent.click(screen.getByRole('button', { name: /Tạo gói mới|Gói mới/ }))
     const form = screen.getByRole('form', { name: 'Tạo gói câu hỏi' })
     fireEvent.change(within(form).getByLabelText('Mã gói'), { target: { value: 'FINAL_HTTP' } })
     fireEvent.change(within(form).getByLabelText('Tiêu đề gói'), { target: { value: pkg.title } })
     fireEvent.change(within(form).getByLabelText('Loại gói'), { target: { value: packageType } })
     await waitFor(() => expect(within(form).getByLabelText('Khóa học')).toBeEnabled())
-    fireEvent.change(within(form).getByLabelText('Khóa học'), { target: { value: courseId } })
+    await chooseContent(form, 'Khóa học', 'FOUNDATION · Foundation course')
+    await waitFor(() => expect(requests.some((request) => request.path === '/api/content/admin/courses/search' && request.query.get('ids') === courseId)).toBe(true))
     if (packageType === 'TOPIC_TEST') {
       await waitFor(() => expect(within(form).getByLabelText('Chủ đề')).toBeEnabled())
-      fireEvent.change(within(form).getByLabelText('Chủ đề'), { target: { value: topicId } })
+      await chooseContent(form, 'Chủ đề', 'READING · Reading topic')
+      await waitFor(() => expect(requests.some((request) => request.path === '/api/content/admin/topics/search' && request.query.get('ids') === topicId)).toBe(true))
     }
     fireEvent.submit(form)
     expect(await screen.findByRole('heading', { name: pkg.title })).toBeInTheDocument()
@@ -126,10 +135,10 @@ describe('package authoring through HTTP', () => {
         current.audio = { assetId: sectionId, mediaUrl: 'https://media.example/test.mp3', ...(body as { mediaReference: string; durationSeconds: number; transcript: string | null }) }
         return json(current.audio)
       }
-      if (path === '/api/content/admin/questions' && method === 'GET') {
+      if (path === '/api/content/admin/questions/search' && method === 'GET') {
         expect(query.get('purpose')).toBe('EXAM')
         expect(query.get('status')).toBe('PUBLISHED')
-        return json({ content: [{ id: questionId, code: 'Q-SECTION-1', questionType: 'MULTIPLE_CHOICE', skill: 'READING', status: 'PUBLISHED', purpose: 'EXAM', currentPublishedVersionId: questionVersionId }], page: 0, size: 25, totalElements: 1, totalPages: 1 })
+        return json(cursorPage([{ id: questionId, code: 'Q-SECTION-1', questionType: 'MULTIPLE_CHOICE', skill: 'READING', status: 'PUBLISHED', purpose: 'EXAM', currentPublishedVersionId: questionVersionId }], { size: 25 }))
       }
       if (path === `${sectionBase}/questions` && method === 'POST') {
         const linked = { id: linkId, questionVersionId, questionId, stem: 'A second question from the bank', purpose: 'EXAM', status: 'PUBLISHED', sortOrder: 2, maxScore: (body as { maxScore: number }).maxScore }

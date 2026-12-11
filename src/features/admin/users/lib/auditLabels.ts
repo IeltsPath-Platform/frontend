@@ -1,7 +1,7 @@
 import { LOCK_REASONS, USER_ROLES, type AuthEvent, type LockReason, type UserRole } from '../types'
 import { LOCK_REASON_LABEL, USER_ROLE_LABEL } from './userLabels'
 
-const EVENT_LABEL: Record<string, string> = {
+export const EVENT_LABEL: Record<string, string> = {
   ADMIN_USER_CREATED: 'Quản trị viên tạo tài khoản',
   ROLE_CHANGED: 'Đổi vai trò',
   ACCOUNT_STATUS_CHANGED: 'Đổi trạng thái',

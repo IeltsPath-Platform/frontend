@@ -1,26 +1,35 @@
 import { KnowledgeSelectField } from '../../components/KnowledgeSelectField'
-import { fetchKnowledgeTree } from '../../knowledge-graph/api/knowledgeGraphApi'
+import { z } from 'zod'
+import { AdminError, AdminLoading } from '../../components/AdminState'
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
+import { useContentList } from '../../course-drafts/lib/useContentList'
+import { treeNodeSchema } from '../../knowledge-graph/types'
 import { CEFR_LEVELS, type CefrLevel } from '../../knowledge-graph/types'
-import { useAdminResource } from '../../lib/useAdminResource'
 import { missingPrerequisites, prerequisiteSelection } from '../lib/knowledge-prerequisites'
 
 const rank = (level: CefrLevel | null | undefined) => (level ? CEFR_LEVELS.indexOf(level) : -1)
+const contextSchema = z.object({ id: z.string(), from: z.string(), to: z.string(), fromNode: treeNodeSchema, toNode: treeNodeSchema })
 
 /**
  * The knowledge points a lesson, or one of its blocks, teaches. Every active point is on offer, highest level first,
  * and a point without a level is listed apart so it can still be chosen.
  */
-export function LessonKnowledgeField({ title, value, onChange, skill, disabled, warnMissingPrerequisites = false }: {
+export function LessonKnowledgeField({ title, value, onChange, skill, disabled, limit = 50, warnMissingPrerequisites = false }: {
   title: string
   value: readonly string[]
   onChange: (next: string[]) => void
   /** The skill of the topic the lesson is in: the picker opens on its points. */
   skill?: string | null
   disabled?: boolean
+  limit?: number
   /** Shows direct prerequisite points missing from lesson-level selection. */
   warnMissingPrerequisites?: boolean
 }) {
-  const knowledge = useAdminResource('lesson-knowledge-points', (signal) => fetchKnowledgeTree({}, signal))
+  const selected = useContentList('knowledge-points', treeNodeSchema, { ids: value, includeInactive: true }, { enabled: value.length > 0, size: 50 })
+  const context = useContentList('knowledge-points/context', contextSchema, { knowledgePointIds: value, includeInactive: true }, { enabled: warnMissingPrerequisites && value.length > 0, size: 50 })
+  const nodes = [...new Map([...selected.items, ...context.items.flatMap((edge) => [edge.fromNode, edge.toNode])].map((point) => [point.id, point])).values()]
+  const knowledge = { ...selected, data: selected.data ? { nodes, edges: context.items } : null }
+
   const offered = [...(knowledge.data?.nodes ?? [])].sort((left, right) => rank(right.cefrLevel) - rank(left.cefrLevel) || left.code.localeCompare(right.code))
   const groups = warnMissingPrerequisites && knowledge.status === 'success'
     ? missingPrerequisites(value, knowledge.data?.edges ?? [], offered)
@@ -31,7 +40,16 @@ export function LessonKnowledgeField({ title, value, onChange, skill, disabled, 
     .size - shownPrerequisiteIds.size
 
   return <>
-    <KnowledgeSelectField disabled={disabled} knowledge={knowledge} offered={offered} onChange={onChange} skill={skill} scope={`${offered.length} điểm kiến thức đang hoạt động`} title={title} value={value} />
+    <KnowledgeSelectField disabled={disabled} knowledge={knowledge} offered={offered} onChange={onChange} skill={skill} scope="Tìm trong các điểm kiến thức đang hoạt động" title={title} value={value} limit={limit} />
+    {warnMissingPrerequisites && value.length > 0 ? <>
+      {context.status === 'loading' ? <AdminLoading label="Đang kiểm tra tiên quyết…" /> : null}
+      {context.status === 'error' ? <AdminError message={context.error!} onRetry={context.reload} /> : null}
+      {context.hasMore ? <p className="adm-muted">Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.</p> : null}
+      <details><summary>Xem các quan hệ tiên quyết đã tải ({context.items.length})</summary>
+        <ul>{context.items.map((edge) => <li key={edge.id}>{edge.fromNode.code} → {edge.toNode.code}</li>)}</ul>
+        <ContentListFooter list={context} noun="quan hệ" />
+      </details>
+    </> : null}
     {groups.length > 0 ? <div className="adm-alert ls-kp-prerequisites" role="note">
       <p>Thiếu điểm kiến thức tiên quyết:</p>
       <ul>{shownGroups.map(({ point, missing }) => <li key={point.id}>

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
-import { useAdminResource } from '@/features/admin/lib/useAdminResource'
-import { managerApi } from '../api/pointApi'
+import { usePointCursor } from '../shared/usePointCursor'
+import { CursorFooter } from '../shared/CursorFooter'
+import { managerApi, pointSearch } from '../api/pointApi'
 import { splitEvenly } from '../data/selectors'
 import type { BatchDto, SaleDto } from '../data/types'
 import { formatNumber } from '../shared/format'
@@ -21,14 +22,15 @@ function AllocateBody({ batch, onClose, onDone }: {
   onClose: () => void
   onDone: (message: string) => void
 }) {
-  const sales = useAdminResource('point-sales', (signal) => managerApi.sales(signal))
+  const [q, setQ] = useState('')
+  const sales = usePointCursor(`allocate-sales:${q}`, (cursor, signal) => pointSearch.sales({ q, active: true }, cursor, signal))
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
-  const active = (sales.data ?? []).filter((sale) => sale.active)
+  const active = sales.items
   const pool = batch.pool
   const added = active.map((sale) => digitsOf(amounts[sale.id] ?? ''))
-  const total = added.reduce((sum, value) => sum + value, 0)
+  const total = Object.values(amounts).reduce((sum, value) => sum + digitsOf(value), 0)
   const over = total > pool
 
   function splitAll() {
@@ -39,8 +41,8 @@ function AllocateBody({ batch, onClose, onDone }: {
   async function save() {
     setSaving(true)
     try {
-      await managerApi.allocate(batch.code, active
-        .map((sale, index) => ({ saleId: sale.id, quantity: added[index] }))
+      await managerApi.allocate(batch.code, Object.entries(amounts)
+        .map(([saleId, amount]) => ({ saleId, quantity: digitsOf(amount) }))
         .filter((line) => line.quantity > 0))
       onDone(`Đã phân bổ ${formatNumber(total)} key cho sale.`)
       onClose()
@@ -59,9 +61,11 @@ function AllocateBody({ batch, onClose, onDone }: {
           Đợt {batch.code} · còn <strong>{formatNumber(pool)} key</strong> chưa phân bổ
         </DialogDescription>
       </DialogHeader>
+      <input aria-label="Tìm nhân viên nhận phân bổ" className="adm-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Tên hoặc email nhân viên" />
       {sales.status === 'loading' ? <p role="status">Đang tải danh sách sale…</p> : null}
-      {sales.status === 'error' ? <p className="adm-field__error" role="alert">{sales.error}</p> : null}
+      {sales.status === 'error' ? <p className="adm-field__error" role="alert">{sales.error} <button type="button" className="adm-btn" onClick={sales.reload}>Thử lại</button></p> : null}
       {sales.status === 'success' ? (
+        <div style={{ maxHeight: 320, overflowY: 'auto' }}>
         <div className="adm-table-wrap">
           <table className="adm-table pm-table">
             <thead>
@@ -87,13 +91,15 @@ function AllocateBody({ batch, onClose, onDone }: {
             </tbody>
           </table>
         </div>
+        <CursorFooter list={sales} resetKey={q} noun="nhân viên" />
+        </div>
       ) : null}
       <p className={`pm-total${over ? ' is-over' : ''}`} role="status">
         Đã chọn {formatNumber(total)} / {formatNumber(pool)} key chưa phân bổ ·{' '}
         {over ? `Vượt ${formatNumber(total - pool)} key` : `Còn lại ${formatNumber(pool - total)}`}
       </p>
       <div className="pm-dialog__actions pm-dialog__actions--split">
-        <button className="adm-btn" disabled={pool === 0 || active.length === 0} onClick={splitAll} type="button">Chia đều</button>
+        <button className="adm-btn" disabled={pool === 0 || active.length === 0} onClick={splitAll} type="button">Chia đều các sale đang hiển thị</button>
         <span className="pm-inline">
           <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
           <button className="adm-btn adm-btn--primary" disabled={total === 0 || over || saving} onClick={() => void save()} type="button">
@@ -192,10 +198,11 @@ function ReassignBody({ count, onConfirm, onClose }: {
   onConfirm: (saleId: string) => Promise<void>
   onClose: () => void
 }) {
-  const sales = useAdminResource('point-sales', (signal) => managerApi.sales(signal))
-  const active = (sales.data ?? []).filter((sale) => sale.active)
-  const [saleId, setSaleId] = useState('')
-  const chosen = saleId || active[0]?.id || ''
+  const [q, setQ] = useState('')
+  const sales = usePointCursor(`reassign-sales:${q}`, (cursor, signal) => pointSearch.sales({ q, active: true }, cursor, signal))
+  const active = sales.items
+  const [selectedSale, setSelectedSale] = useState<SaleDto | null>(null)
+  const chosen = selectedSale?.id ?? ''
   const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
 
@@ -216,12 +223,14 @@ function ReassignBody({ count, onConfirm, onClose }: {
         <DialogTitle>Cân lại sale</DialogTitle>
         <DialogDescription>Chuyển {formatNumber(count)} key Sẵn sàng đã chọn sang một sale khác.</DialogDescription>
       </DialogHeader>
-      <label className="adm-field">
-        <span>Chuyển cho</span>
-        <select className="adm-select" onChange={(event) => setSaleId(event.target.value)} value={chosen}>
-          {active.map((sale) => <option key={sale.id} value={sale.id}>{sale.displayName}</option>)}
-        </select>
-      </label>
+      <input aria-label="Tìm nhân viên nhận key" className="adm-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Tên hoặc email nhân viên" />
+      {sales.status === 'loading' ? <p role="status">Đang tải nhân viên…</p> : null}
+      {sales.status === 'error' ? <p role="alert">{sales.error} <button className="adm-btn" onClick={sales.reload} type="button">Thử lại</button></p> : null}
+      <p>Chuyển cho: <strong>{selectedSale?.displayName || 'Chưa chọn nhân viên'}</strong></p>
+      <div style={{ maxHeight: 240, overflowY: 'auto' }} role="group" aria-label="Chọn nhân viên nhận key">
+        {active.map((sale) => <button className="adm-btn" key={sale.id} type="button" style={{ display: 'block', minHeight: 40, width: '100%' }} aria-pressed={chosen === sale.id} onClick={() => setSelectedSale(sale)}>{sale.displayName}</button>)}
+        <CursorFooter list={sales} resetKey={q} noun="nhân viên" />
+      </div>
       <div className="pm-dialog__actions">
         <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
         <button className="adm-btn adm-btn--primary" disabled={count === 0 || !chosen || saving} onClick={() => void confirm()} type="button">

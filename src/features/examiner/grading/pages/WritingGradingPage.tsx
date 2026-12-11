@@ -12,7 +12,7 @@ import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
 import { useAdminError } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { AdminPage } from '@/features/admin/pages/AdminPage'
-import { claimGradingJob, completeGrading, fetchActiveErrorTypes, getGradingDraft, getGradingEssay, saveGradingDraft } from '../api/examinerGradingApi'
+import { claimGradingJob, completeGrading, lookupActiveErrorTypes, getGradingDraft, getGradingEssay, saveGradingDraft } from '../api/examinerGradingApi'
 import { BandStepper } from '../components/BandStepper'
 import { CommentBox } from '../components/CommentBox'
 import { ChecklistJudging } from '../components/ChecklistJudging'
@@ -22,24 +22,23 @@ import { ShortGradingForm } from '../components/ShortGradingForm'
 import { SplitPane } from '../components/SplitPane'
 import { CRITERION_HINTS, CRITERION_PHRASES, OVERALL_PHRASES } from '../lib/commentPhrases'
 import { usedCodes } from '../lib/annotations'
-import { isSpeakingErrorCode } from '../lib/speakingCriteria'
 import { BLIND_NOTE, UNSUPPORTED_NOTE, checklist, emptyComments, emptyScores, overallWorking, type Comments, type Scores } from '../lib/gradingLabels'
 import { NO_CHECKLIST_NOTE, SHORT_BLIND_NOTE, restoreJudgments, type Judgments } from '../lib/shortChecklist'
 import { completionSchema, draftPayloadSchema, type Annotation, type Draft, type GradingEssay } from '../types'
 import '../examiner-grading.css'
 
 const QUEUE = '/examiner/grading/writing'
-/** The error kinds that apply to an essay; reading and listening strategies do not. */
-const WRITING_CATEGORIES: readonly string[] = ['GRAMMAR', 'VOCABULARY', 'COHERENCE', 'TASK', 'SPELLING_NUMBER']
 
 interface Workspace { essay: GradingEssay; draft: Draft | null; errorTypes: ErrorType[]; systemSent: boolean }
 
 /** Taking the job comes first: the essay is only readable by the examiner who took it. */
 async function loadWorkspace(jobId: string, signal: AbortSignal): Promise<Workspace> {
   const entry = await claimGradingJob(jobId)
-  const [essay, draft, errorTypes] = await Promise.all([getGradingEssay(jobId, signal), getGradingDraft(jobId, signal), fetchActiveErrorTypes(signal)])
-  // The catalogue shares its categories with Speaking: a Speaking code is heard in a recording, never marked in an essay.
-  return { essay, draft, systemSent: entry.systemSent === true, errorTypes: errorTypes.filter((type) => type.status === 'ACTIVE' && WRITING_CATEGORIES.includes(type.category) && !isSpeakingErrorCode(type.code)) }
+  const [essay, draft] = await Promise.all([getGradingEssay(jobId, signal), getGradingDraft(jobId, signal)])
+  const parsed = draftPayloadSchema.safeParse(draft?.payload)
+  const codes = parsed.success ? usedCodes(parsed.data.annotations ?? []) : []
+  const errorTypes = await lookupActiveErrorTypes('WRITING', codes, signal)
+  return { essay, draft, systemSent: entry.systemSent === true, errorTypes }
 }
 
 /** What the examiner had filled in when the draft was saved. Anything that does not fit the essay any more is dropped. */

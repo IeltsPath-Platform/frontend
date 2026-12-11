@@ -1,5 +1,6 @@
-import { ERROR_CATEGORY_LABEL } from '@/features/admin/error-types/lib/errorTypeLabels'
-import { ERROR_CATEGORIES, type ErrorType } from '@/features/admin/error-types/types'
+import { useState } from 'react'
+import type { ErrorType } from '@/features/admin/error-types/types'
+import { ErrorCatalogPicker } from './ErrorCatalogPicker'
 
 /**
  * The Speaking error codes an examiner heard in the answers, chosen from the catalogue and grouped by kind of error. Each code
@@ -11,7 +12,8 @@ export function SpeakingErrorPicker({ errorTypes, selected, onChange }: {
   selected: readonly string[]
   onChange: (codes: string[]) => void
 }) {
-  const categories = ERROR_CATEGORIES.filter((category) => errorTypes.some((type) => type.category === category))
+  const [pickedTypes, setPickedTypes] = useState<ErrorType[]>([])
+  const nameOf = (code: string) => pickedTypes.find((type) => type.code === code)?.name ?? errorTypes.find((type) => type.code === code)?.name ?? code
   const toggle = (code: string) => onChange(selected.includes(code) ? selected.filter((item) => item !== code) : [...selected, code])
 
   return (
@@ -20,18 +22,13 @@ export function SpeakingErrorPicker({ errorTypes, selected, onChange }: {
       <p className="adm-muted">
         Không bắt buộc. Mỗi lỗi bạn chọn được ghi vào hồ sơ học tập của học viên để gợi ý ôn đúng điểm yếu, nên chỉ chọn lỗi bạn thật sự nghe thấy.
       </p>
-      {categories.length === 0 ? <p className="adm-muted">Chưa có mã lỗi Speaking nào đang dùng.</p> : null}
-      {categories.map((category) => (
-        <fieldset className="eg-errors__group" key={category}>
-          <legend>{ERROR_CATEGORY_LABEL[category]}</legend>
-          {errorTypes.filter((type) => type.category === category).map((type) => (
-            <label className="eg-errors__item" key={type.code} title={type.fixHint}>
-              <input checked={selected.includes(type.code)} onChange={() => toggle(type.code)} type="checkbox" />
-              <span>{type.name}</span>
-            </label>
-          ))}
-        </fieldset>
-      ))}
+      <ErrorCatalogPicker skill="SPEAKING" multiple selected={selected} onChoose={(type) => {
+        setPickedTypes((current) => [...current.filter((item) => item.code !== type.code), type]); toggle(type.code)
+      }} />
+      {selected.length > 0 ? <ul aria-label="Các lỗi đã chọn">
+        {selected.map((code) => <li key={code}>{nameOf(code)} <button type="button" className="adm-btn adm-btn--small"
+          aria-label={`Bỏ chọn ${nameOf(code)}`} onClick={() => toggle(code)}>Bỏ chọn</button></li>)}
+      </ul> : null}
       <p className="adm-muted" role="status">{selected.length === 0 ? 'Chưa chọn lỗi nào.' : `Đã chọn ${selected.length} lỗi.`}</p>
     </section>
   )
