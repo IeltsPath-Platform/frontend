@@ -97,7 +97,7 @@ export function MockExaminerPanel({ attemptId, onResultChanged }: { attemptId: s
             : undefined}
           credits={choosing.credits}
           error={error}
-          note={`Gửi giáo viên chấm dùng ${choosing.credits} lượt của gói Premium, không trừ point.`}
+          note={`Gửi giáo viên chấm dùng ${choosing.credits} lượt chấm trong ngày của gói Premium, không trừ point.`}
           onBack={close}
           onClose={close}
           onSend={(examinerId) => void send(choosing, examinerId)}

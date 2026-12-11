@@ -13,7 +13,7 @@ import { newRequestId } from '../lib/requestId'
 /** What to tell the learner when the essay could not be sent to the examiner; nothing is spent on any of these. */
 function examinerMessage(cause: unknown): string {
   const error = toApiError(cause)
-  if (error.status === 402) return 'Gói Premium của bạn đã hết lượt giáo viên chấm, hoặc đã hết hạn.'
+  if (error.status === 402) return 'Hôm nay bạn đã dùng hết lượt giáo viên chấm, hoặc gói Premium đã hết hạn. Lượt mới có lại vào ngày mai.'
   switch (error.code) {
     case 'EXAMINER_UNAVAILABLE':
       return 'Giáo viên này vừa đủ bài hôm nay, đang tắt nhận bài hoặc tạm chưa nhận bài mới. Hãy chọn giáo viên khác.'

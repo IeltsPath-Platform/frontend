@@ -22,7 +22,7 @@ export interface AiOption {
 export interface GradeOptions { teacher: TeacherOption; ai: AiOption }
 
 export const NO_PREMIUM = 'Cần gói Premium để gửi giáo viên chấm.'
-export const NO_CREDITS = 'Gói Premium của bạn đã hết lượt giáo viên chấm.'
+export const NO_CREDITS = 'Hôm nay bạn đã dùng hết lượt giáo viên chấm. Lượt mới có lại vào ngày mai.'
 export const TEACHER_PENDING = 'Bài này đã gửi giáo viên và đang chờ chấm. Bạn gửi lại được sau khi giáo viên chấm xong.'
 
 /** Premium as the server judges it: a subscription that is active and not past its end. */

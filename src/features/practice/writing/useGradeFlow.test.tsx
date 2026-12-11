@@ -93,7 +93,7 @@ describe('finishing a Writing essay', () => {
     const dialog = await finish()
 
     expect(calls.map((call) => call.path)).toEqual(expect.arrayContaining(['/api/access/me/points', '/api/access/me/subscription']))
-    expect(cardOf(dialog, 'Giáo viên chấm').getByText('Còn 4 lượt giáo viên chấm (gói Premium).')).toBeInTheDocument()
+    expect(cardOf(dialog, 'Giáo viên chấm').getByText('Hôm nay còn 4 lượt giáo viên chấm (gói Premium).')).toBeInTheDocument()
     expect(cardOf(dialog, 'Giáo viên chấm').getByRole('button', { name: 'Chọn giáo viên' })).toBeEnabled()
     expect(cardOf(dialog, 'AI chấm').getByText(/số dư 0 point · còn thiếu 3 point/)).toBeInTheDocument()
     expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Nạp point để AI chấm' })).toBeInTheDocument()
@@ -191,7 +191,7 @@ describe('finishing a Writing essay', () => {
     show()
     const dialog = await finish()
 
-    expect(cardOf(dialog, 'Giáo viên chấm').getByText('Gói Premium của bạn đã hết lượt giáo viên chấm.')).toBeInTheDocument()
+    expect(cardOf(dialog, 'Giáo viên chấm').getByText('Hôm nay bạn đã dùng hết lượt giáo viên chấm. Lượt mới có lại vào ngày mai.')).toBeInTheDocument()
     expect(cardOf(dialog, 'Giáo viên chấm').getByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
     expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Chấm bằng AI · 3 point' })).toBeInTheDocument()
   })
@@ -234,7 +234,7 @@ describe('finishing a Writing essay', () => {
     fireEvent.click(await within(pick).findByRole('radio', { name: /Ms Lan Phương/ }))
     fireEvent.click(within(pick).getByRole('button', { name: 'Gửi cho Ms Lan Phương · 1 lượt' }))
 
-    expect(await within(pick).findByText(/đã hết lượt giáo viên chấm, hoặc đã hết hạn/)).toBeInTheDocument()
+    expect(await within(pick).findByText(/đã dùng hết lượt giáo viên chấm, hoặc gói Premium đã hết hạn/)).toBeInTheDocument()
   })
 
   describe('coming back to a prompt already sent to a teacher', () => {

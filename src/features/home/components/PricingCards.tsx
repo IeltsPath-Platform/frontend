@@ -57,7 +57,7 @@ export function PricingCards({
               <strong>{subscription.planName}</strong>
               <p>
                 {getPremiumPeriodText(subscription.endsAt)}
-                {' · '}{subscription.remainingCredits.toLocaleString('vi-VN')} lượt chấm giáo viên còn lại
+                {' · '}{subscription.remainingCredits.toLocaleString('vi-VN')} lượt chấm giáo viên còn lại hôm nay
               </p>
             </div>
           )}
@@ -108,13 +108,13 @@ export function PricingCards({
                   </div>
                   {product.featured && <span className="home-recommended-badge">Phổ biến nhất</span>}
                 </div>
-                <p><strong>{product.premiumDays} ngày Premium</strong><span>{product.humanGradingCredits} lượt chấm giáo viên</span></p>
+                <p><strong>{product.premiumDays} ngày Premium</strong><span>{product.humanGradingCredits} lượt chấm giáo viên mỗi ngày</span></p>
               </label>
             ))}
           </div>
           <p className="home-price-figure" aria-live="polite">
             <strong>{selectedPremiumProduct.premiumDays}</strong>
-            <span>ngày học Premium<br />kèm {selectedPremiumProduct.humanGradingCredits} lượt giáo viên chấm</span>
+            <span>ngày học Premium<br />kèm {selectedPremiumProduct.humanGradingCredits} lượt giáo viên chấm mỗi ngày</span>
           </p>
           <Button
             type="button"
@@ -179,7 +179,7 @@ export function PricingCards({
       </div>
 
       <p className="home-pricing-note">
-        Lượt chấm giáo viên thuộc chu kỳ Premium đang hoạt động. Khi gói chuyển sang EXPIRED, mọi lượt chưa dùng của chu kỳ đó sẽ bị hủy. AI Points trong Ví Point không hết hạn theo thời gian.
+        Lượt chấm giáo viên được cấp mới mỗi ngày trong thời gian Premium đang hoạt động; lượt chưa dùng của ngày hôm trước không cộng dồn. Khi gói chuyển sang EXPIRED, không còn lượt chấm giáo viên. AI Points trong Ví Point không hết hạn theo thời gian.
       </p>
     </>
   )
