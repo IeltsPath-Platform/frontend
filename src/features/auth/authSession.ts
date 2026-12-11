@@ -61,6 +61,20 @@ async function refreshPoints() {
   }
 }
 
+/** Premium while the subscription is active and not past its end; a learner without one, or a failed read, stays FREE. */
+async function refreshTier() {
+  if (!hasAnyRole(session.roles, ['CUSTOMER'])) return
+  try {
+    const subscription = await accessApi.getMySubscription()
+    const active = subscription?.status === 'ACTIVE'
+      && (!subscription.endsAt || new Date(subscription.endsAt).getTime() > Date.now())
+    session = { ...session, tier: active ? 'PREMIUM' : 'FREE' }
+    emitChange()
+  } catch {
+    // The tier stays as it was; the server still checks the subscription on every Premium action.
+  }
+}
+
 async function refreshAvatar() {
   try {
     const profile = await profileApi.getProfile()
@@ -115,7 +129,7 @@ export async function hydrateAuthSession(onUnavailable?: () => void): Promise<bo
     }
     const user = await authApi.me()
     applyUser(user)
-    await Promise.all([refreshPoints(), refreshAvatar()])
+    await Promise.all([refreshPoints(), refreshTier(), refreshAvatar()])
     return true
   } catch (error) {
     if (onUnavailable && isTemporaryFailure(error)) {
@@ -133,7 +147,7 @@ export async function loginWithAccessToken(accessToken: string) {
   setAccessToken(accessToken)
   const user = await authApi.me()
   applyUser(user)
-  await Promise.all([refreshPoints(), refreshAvatar()])
+  await Promise.all([refreshPoints(), refreshTier(), refreshAvatar()])
   return user
 }
 
@@ -168,5 +182,5 @@ export async function logoutSession() {
 
 export async function reloadSessionPoints() {
   if (!session.isLoggedIn) return
-  await refreshPoints()
+  await Promise.all([refreshPoints(), refreshTier()])
 }

@@ -120,20 +120,21 @@ export function AllocateDialog({ batch, open, onClose, onDone }: {
   )
 }
 
-/** Asks before keys are taken back; a key already activated is never touched. */
-export function ConfirmRevokeDialog({ count, open, onConfirm, onClose }: {
+const REVOKE_NOTE_MAX = 500
+
+function RevokeBody({ count, onConfirm, onClose }: {
   count: number
-  open: boolean
-  onConfirm: () => Promise<void>
+  onConfirm: (note: string) => Promise<void>
   onClose: () => void
 }) {
   const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
+  const [note, setNote] = useState('')
 
   async function confirm() {
     setSaving(true)
     try {
-      await onConfirm()
+      await onConfirm(note.trim())
     } catch (cause) {
       notifyError(messageOf(cause, 'Chưa thu hồi được key. Vui lòng thử lại.'))
     } finally {
@@ -142,22 +143,45 @@ export function ConfirmRevokeDialog({ count, open, onConfirm, onClose }: {
   }
 
   return (
+    <div className="adm-theme pm-dialog">
+      <DialogHeader>
+        <DialogTitle>Thu hồi {formatNumber(count)} key?</DialogTitle>
+        <DialogDescription>
+          Key đã kích hoạt không bị ảnh hưởng. Key đã thu hồi không dùng lại được và việc này ghi vào nhật ký.
+        </DialogDescription>
+      </DialogHeader>
+      <label className="adm-field">
+        <span>Ghi chú (không bắt buộc)</span>
+        <textarea
+          className="adm-input"
+          maxLength={REVOKE_NOTE_MAX}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Lý do thu hồi, ví dụ: đợt phát hành bị hủy"
+          rows={3}
+          value={note}
+        />
+      </label>
+      <div className="pm-dialog__actions">
+        <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
+        <button className="adm-btn adm-btn--primary" disabled={count === 0 || saving} onClick={() => void confirm()} type="button">
+          Thu hồi {formatNumber(count)} key
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Asks before keys are taken back, with an optional note for the audit log; a key already activated is never touched. */
+export function ConfirmRevokeDialog({ count, open, onConfirm, onClose }: {
+  count: number
+  open: boolean
+  onConfirm: (note: string) => Promise<void>
+  onClose: () => void
+}) {
+  return (
     <Dialog onOpenChange={(next) => { if (!next) onClose() }} open={open}>
       <DialogContent>
-        <div className="adm-theme pm-dialog">
-          <DialogHeader>
-            <DialogTitle>Thu hồi {formatNumber(count)} key?</DialogTitle>
-            <DialogDescription>
-              Key đã kích hoạt không bị ảnh hưởng. Key đã thu hồi không dùng lại được và việc này ghi vào nhật ký.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="pm-dialog__actions">
-            <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
-            <button className="adm-btn adm-btn--primary" disabled={count === 0 || saving} onClick={() => void confirm()} type="button">
-              Thu hồi {formatNumber(count)} key
-            </button>
-          </div>
-        </div>
+        {open ? <RevokeBody count={count} onConfirm={onConfirm} onClose={onClose} /> : null}
       </DialogContent>
     </Dialog>
   )
