@@ -17,9 +17,9 @@ describe('adminMenu', () => {
     ])
   })
 
-  it('shows an examiner their dashboard, the grading screens and the knowledge graph', () => {
+  it('shows an examiner their dashboard and the grading screens, and no knowledge graph', () => {
     expect(menuFor(['EXAMINER']).map((item) => item.path)).toEqual([
-      '/examiner', '/examiner/grading/writing', '/examiner/grading/speaking', '/examiner/work-items', '/examiner/knowledge-graph',
+      '/examiner', '/examiner/grading/writing', '/examiner/grading/speaking', '/examiner/work-items',
     ])
   })
 
@@ -63,9 +63,9 @@ describe('adminMenu', () => {
     expect(rolesFor('/admin/users')).toEqual(['ADMIN'])
     for (const path of ['/admin/vocabulary', '/content-author/vocabulary']) expect(rolesFor(path)).toEqual(['CONTENT_AUTHOR'])
     expect(rolesFor('/admin/unknown')).toEqual([])
-    expect(rolesFor('/examiner/knowledge-graph')).toEqual(['EXAMINER'])
+    expect(rolesFor('/examiner/knowledge-graph')).toEqual([])
     expect(rolesFor('/content-author/knowledge-graph')).toEqual(['CONTENT_AUTHOR'])
-    expect(rolesFor('/admin/knowledge-graph')).toEqual(['CONTENT_AUTHOR', 'EXAMINER'])
+    expect(rolesFor('/admin/knowledge-graph')).toEqual(['CONTENT_AUTHOR'])
     expect(rolesFor('/admin/examiner/profile')).toEqual(['EXAMINER'])
     expect(rolesFor('/admin/grading/writing')).toEqual(['EXAMINER'])
   })
