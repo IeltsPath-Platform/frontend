@@ -2,12 +2,14 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminSearchContext } from '../../adminSearch'
-import type { QuestionDetail, QuestionPage } from '../types'
+import { cursorPage } from '@/test/cursor-fixtures'
+import type { CursorPage } from '@/features/admin/lib/cursorPage'
+import type { Question, QuestionDetail } from '../types'
 import { QuestionBankPage } from './QuestionBankPage'
 
 const { api, graph } = vi.hoisted(() => ({
   api: {
-    listQuestions: vi.fn(), createQuestion: vi.fn(), getQuestion: vi.fn(), archiveQuestion: vi.fn(), listVersionPassages: vi.fn(), listQuestionUsages: vi.fn(),
+    searchQuestions: vi.fn(), createQuestion: vi.fn(), getQuestion: vi.fn(), archiveQuestion: vi.fn(), listVersionPassages: vi.fn(), listQuestionUsages: vi.fn(),
     addQuestionVersion: vi.fn(), publishQuestionVersion: vi.fn(), archiveQuestionVersion: vi.fn(),
   },
   graph: { fetchKnowledgeTree: vi.fn() },
@@ -15,20 +17,20 @@ const { api, graph } = vi.hoisted(() => ({
 vi.mock('../api/questionApi', () => api)
 vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
 
-function page(overrides: Partial<QuestionPage> = {}): QuestionPage {
-  return {
-    content: [
-      { id: 'aaaaaaaa-1111', code: 'Q-000001', questionType: 'MULTIPLE_CHOICE', skill: 'READING', status: 'PUBLISHED', purpose: 'LEARNING', updatedAt: '2026-10-20T00:00:00Z' },
-      { id: 'bbbbbbbb-2222', code: 'Q-000002', questionType: 'ESSAY', skill: 'WRITING', status: 'DRAFT', purpose: 'EXAM', updatedAt: '2026-10-21T00:00:00Z' },
-    ],
-    page: 0, size: 25, totalElements: 2, totalPages: 1,
-    ...overrides,
-  }
+const QUESTIONS: Question[] = [
+  { id: 'aaaaaaaa-1111', code: 'Q-000001', questionType: 'MULTIPLE_CHOICE', skill: 'READING', status: 'PUBLISHED', purpose: 'LEARNING', updatedAt: '2026-10-20T00:00:00Z' },
+  { id: 'bbbbbbbb-2222', code: 'Q-000002', questionType: 'ESSAY', skill: 'WRITING', status: 'DRAFT', purpose: 'EXAM', updatedAt: '2026-10-21T00:00:00Z' },
+]
+
+function page(content: Question[] = QUESTIONS, overrides: Partial<Omit<CursorPage<Question>, 'content'>> = {}) {
+  return cursorPage(content, { size: 25, ...overrides })
 }
+
+const FIRST_PAGE = { skill: '', purpose: '', status: '', code: '', size: 25 }
 
 function detail(): QuestionDetail {
   return {
-    ...page().content[0],
+    ...QUESTIONS[0],
     currentPublishedVersionId: 'v1',
     versions: [
       { id: 'v1', versionNumber: 1, stem: 'What is the main idea?', status: 'PUBLISHED', difficulty: 'EASY', answerSpecJson: '{"type":"CHOICE","correct":"B"}',
@@ -58,7 +60,7 @@ function pickAction(rowNumber: number, action: string) {
 describe('QuestionBankPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.listQuestions.mockResolvedValue(page())
+    api.searchQuestions.mockResolvedValue(page())
     api.getQuestion.mockResolvedValue(detail())
     api.listVersionPassages.mockResolvedValue([])
     api.listQuestionUsages.mockResolvedValue([])
@@ -68,13 +70,13 @@ describe('QuestionBankPage', () => {
   it('opens with the status chosen in the link from the overview', async () => {
     renderPage('', '/content-author/questions?status=DRAFT')
 
-    await waitFor(() => expect(api.listQuestions).toHaveBeenCalledWith(expect.objectContaining({ status: 'DRAFT' }), expect.any(AbortSignal)))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenCalledWith(expect.objectContaining({ status: 'DRAFT' }), null, expect.any(AbortSignal)))
   })
 
   it('ignores a status in the link that does not exist', async () => {
     renderPage('', '/content-author/questions?status=BOGUS')
 
-    await waitFor(() => expect(api.listQuestions).toHaveBeenCalledWith(expect.objectContaining({ status: '' }), expect.any(AbortSignal)))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenCalledWith(expect.objectContaining({ status: '' }), null, expect.any(AbortSignal)))
   })
 
   it('lists the questions with their type, skill, purpose and status', async () => {    renderPage()
@@ -84,8 +86,7 @@ describe('QuestionBankPage', () => {
     expect(within(table).getByText('Bài luận')).toBeInTheDocument()
     expect(within(table).getByText('Đã xuất bản')).toBeInTheDocument()
     expect(within(table).getByText('Nháp')).toBeInTheDocument()
-    expect(api.listQuestions).toHaveBeenCalledWith(
-      { skill: '', purpose: '', status: '', code: '', page: 0, size: 25 }, expect.any(AbortSignal))
+    expect(api.searchQuestions).toHaveBeenCalledWith(FIRST_PAGE, null, expect.any(AbortSignal))
     expect(screen.getByText('Q-000001')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(within(table).getByRole('columnheader', { name: 'Hành động' })).toBeInTheDocument()
@@ -159,7 +160,7 @@ describe('QuestionBankPage', () => {
       'aaaaaaaa-1111', expect.objectContaining({ versionNumber: 2, stem: 'What is the topic?' })))
     // The drawer stays open on the new draft, so it can be published from there.
     await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Tạo bản nháp' })).toBeInTheDocument())
-    await waitFor(() => expect(api.listQuestions).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenCalledTimes(2))
   })
 
   it('opens the update drawer straight away when the address names a question to edit', async () => {
@@ -181,7 +182,7 @@ describe('QuestionBankPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa câu hỏi' }))
 
     await waitFor(() => expect(api.archiveQuestion).toHaveBeenCalledWith('aaaaaaaa-1111'))
-    await waitFor(() => expect(api.listQuestions).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenCalledTimes(2))
   })
 
   it('keeps the question when the delete is cancelled', async () => {
@@ -196,9 +197,9 @@ describe('QuestionBankPage', () => {
   })
 
   it('does not offer update or delete for an archived question', async () => {
-    api.listQuestions.mockResolvedValue(page({
-      content: [{ id: 'cccccccc-3333', code: 'Q-000003', questionType: 'ESSAY', skill: 'WRITING', status: 'ARCHIVED', purpose: 'EXAM' }],
-    }))
+    api.searchQuestions.mockResolvedValue(page([
+      { id: 'cccccccc-3333', code: 'Q-000003', questionType: 'ESSAY', skill: 'WRITING', status: 'ARCHIVED', purpose: 'EXAM' },
+    ]))
     renderPage()
     await screen.findByRole('table')
 
@@ -209,32 +210,22 @@ describe('QuestionBankPage', () => {
     expect(screen.getByRole('menuitem', { name: 'Xóa' })).toBeDisabled()
   })
 
-  it('loads the next server page and resets the list when a filter changes', async () => {
-    api.listQuestions.mockResolvedValue(page({ totalPages: 3, totalElements: 60 }))
+  it('loads the next server page with its cursor and resets the list when a filter changes', async () => {
+    api.searchQuestions.mockResolvedValue(page(QUESTIONS, { hasMore: true, nextCursor: 'cursor-2', totalElements: 60 }))
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Tải thêm' }))
-    await waitFor(() => expect(api.listQuestions).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }), expect.any(AbortSignal)))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenLastCalledWith(FIRST_PAGE, 'cursor-2', expect.any(AbortSignal)))
 
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'DRAFT' } })
 
-    await waitFor(() => expect(api.listQuestions).toHaveBeenLastCalledWith(
-      { skill: '', purpose: '', status: 'DRAFT', code: '', page: 0, size: 25 }, expect.any(AbortSignal)))
-  })
-
-  it('searches the question catalog by code through the API', async () => {
-    renderPage()
-    await screen.findByRole('table')
-
-    fireEvent.change(screen.getByLabelText('Mã câu hỏi'), { target: { value: 'Q-000034' } })
-
-    await waitFor(() => expect(api.listQuestions).toHaveBeenLastCalledWith(
-      { skill: '', purpose: '', status: '', code: 'Q-000034', page: 0, size: 25 }, expect.any(AbortSignal)))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenLastCalledWith(
+      { ...FIRST_PAGE, status: 'DRAFT' }, null, expect.any(AbortSignal)))
   })
 
   it('sends the topbar search to the server as a code filter without filtering rows in the browser', async () => {
     renderPage('Q-000003')
-    await waitFor(() => expect(api.listQuestions).toHaveBeenLastCalledWith(
-      { skill: '', purpose: '', status: '', code: 'Q-000003', page: 0, size: 25 }, expect.any(AbortSignal)))
+    await waitFor(() => expect(api.searchQuestions).toHaveBeenLastCalledWith(
+      { ...FIRST_PAGE, code: 'Q-000003' }, null, expect.any(AbortSignal)))
     await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Bài luận'))
     const table = screen.getByRole('table')
     expect(within(table).getByText('Bài luận')).toBeInTheDocument()
@@ -258,14 +249,14 @@ describe('QuestionBankPage', () => {
   })
 
   it('says so when there are no questions', async () => {
-    api.listQuestions.mockResolvedValue(page({ content: [], totalElements: 0, totalPages: 0 }))
+    api.searchQuestions.mockResolvedValue(page([]))
     renderPage()
 
     expect(await screen.findByText('Chưa có câu hỏi nào')).toBeInTheDocument()
   })
 
   it('shows a retryable error', async () => {
-    api.listQuestions.mockRejectedValueOnce(new Error('down'))
+    api.searchQuestions.mockRejectedValueOnce(new Error('down'))
     renderPage()
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()

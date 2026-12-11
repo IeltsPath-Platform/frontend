@@ -157,14 +157,15 @@ describe('LessonEditorDrawer', () => {
     expect(content.searchContent).toHaveBeenCalledWith('knowledge-points/context', expect.anything(), { knowledgePointIds: ['kp1'], includeInactive: true }, 'context-next', expect.any(AbortSignal), 50)
     expect(screen.queryByText('Còn quan hệ chưa tải; cảnh báo dưới đây chỉ gồm các tiên quyết đã tải.')).not.toBeInTheDocument()
     fireEvent.click(within(warning).getByRole('button', { name: 'Thêm tiên quyết' }))
-    expect(await within(screen.getByRole('table', { name: 'Knowledge point của bài' })).findByText('R54_FIND')).toBeInTheDocument()
+    // The chosen points are looked up again for the new selection, so the table comes back once that answers.
+    expect(await within(await screen.findByRole('table', { name: 'Knowledge point của bài' })).findByText('R54_FIND')).toBeInTheDocument()
   })
 
   it('removes a knowledge point from the table with its cross', async () => {
     renderPage()
     const section = await screen.findByRole('region', { name: 'Knowledge point của bài' })
     fireEvent.click(await within(section).findByRole('button', { name: 'Bỏ R55_SCAN' }))
-    expect(within(section).getByText('Chưa gắn điểm kiến thức nào.')).toBeInTheDocument()
+    expect(await within(section).findByText('Chưa gắn điểm kiến thức nào.')).toBeInTheDocument()
     expect(within(section).getByText('0/50')).toBeInTheDocument()
   })
 

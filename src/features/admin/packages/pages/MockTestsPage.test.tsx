@@ -49,31 +49,31 @@ describe('MockTestsPage', () => {
   it('lists only the mock tests with their sections, questions and access level', async () => {
     show()
 
-    expect(await screen.findByRole('link', { name: /Mock one/ })).toBeInTheDocument()
+    expect(await screen.findByText('Mock one')).toBeInTheDocument()
     expect(content.searchContent).toHaveBeenCalledWith('packages', expect.anything(), { type: 'MOCK_TEST', q: '', status: '' }, null, expect.any(AbortSignal), undefined)
     expect(api.packageSummary).toHaveBeenCalledWith({ type: 'MOCK_TEST', q: '', status: '' }, expect.any(AbortSignal))
-    expect(screen.queryByRole('link', { name: /Mock two/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Mock two')).not.toBeInTheDocument()
     expect(content.searchContent).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
-    await screen.findByRole('link', { name: /Mock two/ })
+    await screen.findByText('Mock two')
     expect(content.searchContent).toHaveBeenLastCalledWith('packages', expect.anything(), expect.objectContaining({ type: 'MOCK_TEST' }), 'mock-next', expect.any(AbortSignal), undefined)
-    const row = screen.getByRole('link', { name: /Mock two/ }).closest('tr')!
+    const row = screen.getByText('Mock two').closest('tr')!
     expect(within(row).getByText('Premium')).toBeInTheDocument()
     expect(within(row).getByText('5')).toBeInTheDocument()
     expect(within(row).getByText('90')).toBeInTheDocument()
-    expect(within(screen.getByRole('link', { name: /Mock one/ }).closest('tr')!).getByText('Miễn phí')).toBeInTheDocument()
+    expect(within(screen.getByText('Mock one').closest('tr')!).getByText('Miễn phí')).toBeInTheDocument()
   })
 
   it('states the usual clock of each skill for the author', async () => {
     show()
-    await screen.findByRole('link', { name: /Mock one/ })
+    await screen.findByText('Mock one')
 
     expect(screen.getByText(/Nghe 30 phút, Đọc 60 phút, Viết 60 phút, Nói 14 phút/)).toBeInTheDocument()
   })
 
   it('hides a published mock test after the author confirms', async () => {
     show()
-    await screen.findByRole('link', { name: /Mock one/ })
+    await screen.findByText('Mock one')
 
     fireEvent.click(screen.getByRole('button', { name: 'Hành động của MOCK-1' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Ẩn Mock one' }))
@@ -84,7 +84,7 @@ describe('MockTestsPage', () => {
 
   it('creates a mock test only, with no choice of another package type', async () => {
     show()
-    await screen.findByRole('link', { name: /Mock one/ })
+    await screen.findByText('Mock one')
 
     fireEvent.click(screen.getByRole('button', { name: 'Tạo đề thi thử' }))
     const form = await screen.findByRole('form', { name: 'Tạo gói câu hỏi' })

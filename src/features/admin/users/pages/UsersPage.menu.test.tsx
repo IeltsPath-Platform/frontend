@@ -4,11 +4,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { render, screen, waitFor, within } from '@/test/render'
 import { HttpError } from '@/lib/httpClient'
 import type { User } from '../types'
+import { cursorPage } from '@/test/cursor-fixtures'
 import { UsersPage } from './UsersPage'
 
 const { api, history, auth, search } = vi.hoisted(() => ({
-  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), listAuthEvents: vi.fn(), resetUserPassword: vi.fn() },
-  history: { listLoginHistory: vi.fn() },
+  api: { searchUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), searchAuthEvents: vi.fn(), resetUserPassword: vi.fn() },
+  history: { searchLoginHistory: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
 }))
@@ -16,7 +17,7 @@ vi.mock('../api/userAdminApi', () => api)
 const actor = { root: true }
 vi.mock('../api/loginHistoryApi', () => history)
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: auth }))
-vi.mock('../../adminSearch', () => ({ useAdminSearch: () => search }))
+vi.mock('../../adminSearch', () => ({ useAdminSearch: () => search, useDebouncedAdminSearch: () => search.query }))
 
 function fixture(id: string, email: string, status: User['status'] = 'ACTIVE'): User {
   return {
@@ -38,8 +39,8 @@ async function openMenu(email: string) {
 }
 
 function renderUsers(users: User[]) {
-  api.listUsers.mockImplementation(({ page, size }: { page: number; size: number }) => Promise.resolve({ content: users.slice(page * size, (page + 1) * size), page, size, totalElements: users.length, totalPages: Math.ceil(users.length / size) }))
-  auth.mockReturnValue({ userId: 'self-id', email: 'admin@example.com' })
+  api.searchUsers.mockResolvedValue(cursorPage(users))
+  auth.mockReturnValue({ userId: 'self-id', email: 'admin@example.com', roles: ['ADMIN'] })
   // The signed-in administrator is the root unless a test says otherwise: only the root changes roles.
   api.getMyAccount.mockResolvedValue({ ...fixture('self-id', 'admin@example.com'), rootAdmin: actor.root })
   return render(<MemoryRouter><UsersPage /></MemoryRouter>)
@@ -78,7 +79,7 @@ describe('user row menu', () => {
     actor.root = true
     search.query = ''
     api.updateUserStatus.mockResolvedValue(fixture('user-id', 'user@example.com', 'LOCKED'))
-    history.listLoginHistory.mockResolvedValue({ items: [], page: 0, size: 20, total: 0 })
+    history.searchLoginHistory.mockResolvedValue(cursorPage([]))
   })
 
   it('lists the actions in order, without a delete', async () => {
@@ -181,7 +182,7 @@ describe('user row menu', () => {
     await userEvent.selectOptions(within(dialog).getByLabelText('Lý do khóa'), 'SECURITY')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }))
     await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('user-id', 'LOCKED', 'SECURITY'))
-    await waitFor(() => expect(api.listUsers).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.searchUsers).toHaveBeenCalledTimes(2))
 
     await userEvent.click(within(await openMenu('locked@example.com')).getByRole('menuitem', { name: 'Mở khóa' }))
     await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalledWith('locked-id', 'ACTIVE', undefined))
@@ -203,7 +204,7 @@ describe('user row menu', () => {
     await userEvent.click(within(await openMenu('locked@example.com')).getByRole('menuitem', { name: 'Mở khóa' }))
 
     await waitFor(() => expect(api.updateUserStatus).toHaveBeenCalled())
-    expect(api.listUsers).toHaveBeenCalledTimes(1)
+    expect(api.searchUsers).toHaveBeenCalledTimes(1)
   })
 
   it('brings an inactive account back', async () => {
@@ -231,7 +232,7 @@ describe('user row menu', () => {
     await userEvent.click(within(await openMenu('user@example.com')).getByRole('menuitem', { name: 'Lịch sử đăng nhập' }))
 
     expect(await screen.findByRole('dialog', { name: 'Lịch sử đăng nhập' })).toBeInTheDocument()
-    await waitFor(() => expect(history.listLoginHistory).toHaveBeenCalledWith('user-id', 0, 20, expect.any(AbortSignal)))
+    await waitFor(() => expect(history.searchLoginHistory).toHaveBeenCalledWith('user-id', expect.objectContaining({ q: '' }), null, expect.any(AbortSignal)))
   })
 
   it('gives an ordinary administrator no Phân quyền and keeps other administrators out of reach', async () => {

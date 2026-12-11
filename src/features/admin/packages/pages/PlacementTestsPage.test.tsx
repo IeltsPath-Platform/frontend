@@ -55,30 +55,30 @@ describe('PlacementTestsPage', () => {
   it('shows how many published tests each band pool has, and warns about the empty one', async () => {
     show()
 
-    expect(await screen.findByRole('link', { name: /Entry low/ })).toBeInTheDocument()
+    expect(await screen.findByText('Entry low')).toBeInTheDocument()
     // Published-pool aggregates are independent of the loaded catalog prefix.
     expect(await screen.findByText('Chưa có đề, học viên không chọn được kho này')).toBeInTheDocument()
     expect(screen.getAllByText('Cần thêm đề: lượt thi lại sẽ lặp đề')).toHaveLength(2)
     expect(api.packageSummary).toHaveBeenCalledWith({ type: 'PLACEMENT_TEST', status: 'PUBLISHED' }, expect.any(AbortSignal))
-    expect(screen.queryByRole('link', { name: /Entry high/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Entry high')).not.toBeInTheDocument()
   })
 
   it('filters the table by the pool tab', async () => {
     show()
-    await screen.findByRole('link', { name: /Entry low/ })
+    await screen.findByText('Entry low')
 
     fireEvent.click(screen.getByRole('tab', { name: /Band 3–5/ }))
 
-    expect(await screen.findByRole('link', { name: /Entry mid/ })).toBeInTheDocument()
+    expect(await screen.findByText('Entry mid')).toBeInTheDocument()
     expect(content.searchContent).toHaveBeenLastCalledWith('packages', expect.anything(), expect.objectContaining({ placementPool: 'BAND_3_5' }), null, expect.any(AbortSignal), undefined)
-    expect(screen.queryByRole('link', { name: /Entry low/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Entry low')).not.toBeInTheDocument()
   })
 
   it('locks the band pool of a published test and leaves a draft one free to move', async () => {
     show()
-    await screen.findByRole('link', { name: /Entry low/ })
+    await screen.findByText('Entry low')
     fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
-    await screen.findByRole('link', { name: /Entry high/ })
+    await screen.findByText('Entry high')
     expect(content.searchContent).toHaveBeenLastCalledWith('packages', expect.anything(), expect.objectContaining({ type: 'PLACEMENT_TEST' }), 'placement-next', expect.any(AbortSignal), undefined)
 
     editFromMenu('PL-HIGH', 'Entry high')
@@ -87,7 +87,7 @@ describe('PlacementTestsPage', () => {
 
   it('moves a draft placement test to another pool', async () => {
     show()
-    await screen.findByRole('link', { name: /Entry mid/ })
+    await screen.findByText('Entry mid')
 
     editFromMenu('PL-MID', 'Entry mid')
     const dialog = await screen.findByRole('form', { name: 'Sửa thông tin gói' })

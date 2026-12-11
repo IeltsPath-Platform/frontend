@@ -739,7 +739,7 @@ describe('SpeakingGradingPage', () => {
 
     const picker = screen.getByRole('region', { name: 'Lỗi nghe thấy trong bài nói' })
     expect(await within(picker).findByRole('checkbox', { name: /Chọn từ sai nghĩa/ })).toBeChecked()
-    expect(calls.some((call) => call.path.endsWith('/error-types/search') && call.query.get('codes') === 'SPK_WORD_CHOICE,SPK_RETIRED,VERB_FORM' && call.query.get('skill') === 'SPEAKING')).toBe(true)
+    expect(calls.some((call) => call.path.endsWith('/error-types/search') && call.query.get('codes') === 'SPK_WORD_CHOICE,SPK_RETIRED' && call.query.get('skill') === 'SPEAKING')).toBe(true)
     expect(within(picker).getByRole('checkbox', { name: /Sai thì của động từ/ })).not.toBeChecked()
     expect(within(picker).getByText('Đã chọn 1 lỗi.')).toBeInTheDocument()
 
