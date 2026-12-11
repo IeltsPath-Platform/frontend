@@ -1,5 +1,6 @@
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
+import { useDebouncedAdminSearch } from '../../adminSearch'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { AdminDrawer } from '../../components/AdminLayer'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminPage } from '../../pages/AdminPage'
@@ -9,6 +10,7 @@ import { PackageTestTable } from '../components/PackageTestTable'
 import { PlacementPoolSummary } from '../components/PlacementPoolSummary'
 import { PACKAGE_STATUS_LABEL } from '../lib/packageLabels'
 import { useTestCatalog } from '../lib/useTestCatalog'
+import { PackageEditorDrawer } from './PackageEditorPage'
 import { PLACEMENT_POOLS } from '@/features/learning-path/placement/placementPools'
 import type { PackageListItem } from '../types'
 import type { PlacementPool } from '~types/learningPath'
@@ -19,24 +21,25 @@ type PoolTab = 'ALL' | PlacementPool
 
 /** The placement tests by band pool. A learner picks a pool; each pool needs at least one published test. */
 export function PlacementTestsPage() {
-  const navigate = useNavigate()
-  const catalog = useTestCatalog('PLACEMENT_TEST', {
-    title: 'Gỡ đề khỏi đề đầu vào?',
-    confirmLabel: 'Gỡ',
-    message: (pkg) => `Học viên sẽ không còn được xếp lớp bằng “${pkg.title}”. Lượt đã làm vẫn được giữ.`,
-  })
+  const query = useDebouncedAdminSearch()
+
   const [tab, setTab] = useState<PoolTab>('ALL')
   const [status, setStatus] = useState('')
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<PackageListItem | null>(null)
+  const catalog = useTestCatalog('PLACEMENT_TEST', {
+    title: 'Gỡ đề khỏi đề đầu vào?',
+    confirmLabel: 'Gỡ',
+    message: (pkg) => `Học viên sẽ không còn được xếp lớp bằng “${pkg.title}”. Lượt đã làm vẫn được giữ.`,
+  }, { q: query, placementPool: tab === 'ALL' ? undefined : tab, status })
 
-  const inTab = (row: PackageListItem, pool: PoolTab) => pool === 'ALL' || row.placementPool === pool
-  const countOf = (pool: PoolTab) => catalog.rows.filter((row) => inTab(row, pool)).length
-  const visible = catalog.rows.filter((row) => inTab(row, tab) && (!status || row.status === status))
+  const countOf = (pool: PoolTab) => catalog.summary.data?.placementPool?.[pool] ?? 0
+  const visible = catalog.rows
 
   return <AdminPage title="Đề đầu vào" subtitle="Đề xếp lớp theo kho band. Học viên chọn một kho để làm đề." actions={<button className="adm-btn adm-btn--primary" type="button" onClick={() => setCreating(true)}>Tạo đề đầu vào</button>}>
     <div className="adm-package-workspace">
       {catalog.confirmDialog}
+      {catalog.summary.status === 'error' ? <AdminError message={catalog.summary.error!} onRetry={catalog.summary.reload} /> : null}
       {catalog.tests.status === 'loading' && catalog.tests.data == null ? <AdminLoading label="Đang tải đề đầu vào…" /> : null}
       {catalog.tests.status === 'error' ? <AdminError message={catalog.tests.error ?? 'Không tải được đề đầu vào.'} onRetry={catalog.tests.reload} /> : null}
       {catalog.tests.data != null ? <PlacementPoolSummary key={catalog.rows.map((row) => `${row.id}:${row.status}`).join('|')} /> : null}
@@ -57,14 +60,16 @@ export function PlacementTestsPage() {
       {catalog.tests.status === 'success' && catalog.rows.length === 0 ? <AdminEmpty title="Chưa có đề đầu vào nào">Bấm “Tạo đề đầu vào” để bắt đầu.</AdminEmpty> : null}
       {catalog.rows.length > 0 ? (
         <PackageTestTable kind="placement" rows={visible} sourceNames={new Map()} busy={catalog.busy} actions={{
-          onOpen: (pkg) => navigate(`/content-author/packages/${pkg.id}`),
+          onOpen: (pkg) => catalog.openEditor(pkg.id),
           onEdit: setEditing,
           onToggleVisibility: (pkg) => void catalog.toggleVisibility(pkg),
         }} />
       ) : null}
+      <ContentListFooter list={catalog.tests} noun="đề" />
       {creating ? <AdminDrawer title="Tạo đề đầu vào" onClose={() => setCreating(false)}>
-        {(close) => <PackageCreateForm fixedType="PLACEMENT_TEST" initialPool={tab === 'ALL' ? undefined : tab} onCancel={close} onCreated={(packageId) => navigate(`/content-author/packages/${packageId}`)} />}
+        {(close) => <PackageCreateForm fixedType="PLACEMENT_TEST" initialPool={tab === 'ALL' ? undefined : tab} onCancel={close} onCreated={(packageId) => { setCreating(false); catalog.openEditor(packageId) }} />}
       </AdminDrawer> : null}
+      {catalog.editingId ? <PackageEditorDrawer packageId={catalog.editingId} onClose={catalog.closeEditor} /> : null}
       {editing ? <AdminDrawer title="Sửa thông tin đề" description={editing.code} onClose={() => setEditing(null)}>
         {(close) => <PackageInfoDrawer pkg={editing} sources={[]} onSaved={catalog.tests.reload} onClose={close} />}
       </AdminDrawer> : null}

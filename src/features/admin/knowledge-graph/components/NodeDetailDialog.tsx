@@ -1,3 +1,8 @@
+import { useState } from 'react'
+import { useContentList, useContentSearchText } from '../../course-drafts/lib/useContentList'
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
+import { AdminError } from '../../components/AdminState'
+import { treeNodeSchema } from '../types'
 import { AdminModal } from '../../components/AdminLayer'
 import type { TreeNode } from '../types'
 import { SKILL_LABEL, skillOf } from '../lib/skills'
@@ -15,11 +20,16 @@ export interface NodeDetailDialogProps {
   onClose: () => void
 }
 
-function RelatedList({ title, items, onSelect }: { title: string; items: readonly TreeNode[]; onSelect: (id: string) => void }) {
+function RelatedList({ title, nodeId, direction, onSelect }: { title: string; nodeId: string; direction: string; onSelect: (id: string) => void }) {
+  const [text, setText] = useState('')
+  const q = useContentSearchText(text)
+  const list = useContentList('knowledge-points/' + nodeId + '/relations', treeNodeSchema, { q, direction, includeInactive: true })
+  const items = list.items
   return (
     <section className="kg-panel__section">
       <h3>{title}</h3>
-      {items.length === 0 ? (
+      <input className="adm-input" type="search" aria-label={"Tìm " + title.toLocaleLowerCase("vi")} value={text} onChange={(event) => setText(event.target.value)} />
+      {list.status === 'loading' ? <p className="adm-muted">Đang tải quan hệ…</p> : list.status === 'success' && items.length === 0 ? (
         <p className="adm-muted">Không có.</p>
       ) : (
         <ul className="kg-related">
@@ -34,14 +44,16 @@ function RelatedList({ title, items, onSelect }: { title: string; items: readonl
           ))}
         </ul>
       )}
+      {list.status === 'error' ? <AdminError message={list.error!} onRetry={list.reload} /> : null}
+      <ContentListFooter list={list} noun="quan hệ" />
     </section>
   )
 }
 
 /** The details of one knowledge point in a dialog: what it is, where it sits, and what comes before and after it. */
 export function NodeDetailDialog(props: NodeDetailDialogProps) {
-  const { node, prerequisites, dependents, courseLabel, isolated, missingMetadata, stacked, onSelect, onClose } = props
-  const lessonCount = node.lessonIds?.length ?? 0
+  const { node, courseLabel, isolated, missingMetadata, stacked, onSelect, onClose } = props
+  const lessonCount = node.lessonCount ?? node.lessonIds?.length ?? 0
   return (
     <AdminModal description={node.name} onClose={onClose} stacked={stacked} title={`Chi tiết ${node.code}`}>
       <div className="kg-panel__badges">
@@ -52,6 +64,7 @@ export function NodeDetailDialog(props: NodeDetailDialogProps) {
         <span className="adm-badge">{SKILL_LABEL[skillOf(node.skill)]}</span>
         <span className="adm-badge">{node.kind}</span>
         {isolated ? <span className="adm-badge adm-badge--warn">Chưa nối vào đồ thị</span> : null}
+        {node.levelViolation ? <span className="adm-badge adm-badge--danger">Tiên quyết vượt cấp</span> : null}
         {missingMetadata ? <span className="adm-badge adm-badge--danger">Thiếu CEFR hoặc can-do</span> : null}
       </div>
 
@@ -68,8 +81,8 @@ export function NodeDetailDialog(props: NodeDetailDialogProps) {
         <dd>{lessonCount > 0 ? `${lessonCount} bài học liên kết` : <span className="adm-muted">Chưa gắn bài học.</span>}</dd>
       </dl>
 
-      <RelatedList items={prerequisites} onSelect={onSelect} title="Cần học trước" />
-      <RelatedList items={dependents} onSelect={onSelect} title="Mở ra" />
+      <RelatedList nodeId={node.id} direction="PREREQUISITES" onSelect={onSelect} title="Cần học trước" />
+      <RelatedList nodeId={node.id} direction="DEPENDENTS" onSelect={onSelect} title="Mở ra" />
     </AdminModal>
   )
 }

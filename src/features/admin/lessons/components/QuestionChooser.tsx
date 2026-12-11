@@ -3,8 +3,8 @@ import { AdminSwitch } from '../../components/AdminSwitch'
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { adminErrorMessage } from '../../lib/adminErrors'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
-import { useInfiniteList } from '../../lib/useInfiniteList'
-import { getQuestion, listQuestions } from '../../questions/api/questionApi'
+import { useCursorList } from '../../lib/useCursorList'
+import { getQuestion, searchQuestions } from '../../questions/api/questionApi'
 import { SKILL_LABEL, TYPE_LABEL } from '../../questions/lib/labels'
 import { SKILLS } from '../../questions/types'
 import type { LessonBlock } from '../types'
@@ -58,13 +58,13 @@ export function QuestionChooser({ value, onChange, known, purpose = 'LEARNING', 
   const exceptBlockId = includeOwnershipPreview ? blockId : undefined
   const filteredPointIds = onlyLessonPoints ? lessonKnowledgePointIds ?? [] : []
   const filterKey = `exercise-questions|${purpose}|${skill}|${requestCode}|${include ?? ''}|${exceptBlockId ?? ''}|${onlyFree}|${filteredPointIds.join(',')}`
-  const list = useInfiniteList(filterKey, async (page, signal) => {
-    const result = await listQuestions({
-      status: 'PUBLISHED', purpose, skill, code: requestCode, page, size: PAGE_SIZE,
+  const list = useCursorList(filterKey, async (cursor, signal) => {
+    const result = await searchQuestions({
+      status: 'PUBLISHED', purpose, skill, code: requestCode, size: PAGE_SIZE,
       ...(include ? { include } : {}), ...(exceptBlockId ? { exceptBlockId } : {}),
       ...((freeOnly || (includeOwnershipPreview && onlyFree)) ? { onlyFree: true } : {}),
       ...(filteredPointIds.length ? { knowledgePointIds: filteredPointIds } : {}),
-    }, signal)
+    }, cursor, signal)
     if (!signal.aborted) {
       setLabels((existing) => {
         const next = { ...existing }
@@ -79,7 +79,7 @@ export function QuestionChooser({ value, onChange, known, purpose = 'LEARNING', 
         return next
       })
     }
-    return { content: result.content, page: result.page, totalElements: result.totalElements, totalPages: result.totalPages }
+    return result
   })
   const questions = list.items
 

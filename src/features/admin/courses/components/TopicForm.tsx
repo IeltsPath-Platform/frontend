@@ -1,3 +1,7 @@
+import { AdminError, AdminLoading } from '../../components/AdminState'
+import { ContentSelect } from '../../course-drafts/components/ContentSelect'
+import { useContentList } from '../../course-drafts/lib/useContentList'
+import { topicSchema as topicRowSchema } from '../types'
 import { useMemo, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import type { TopicOption } from '../../lessons/types'
@@ -36,7 +40,7 @@ function topicSchema(belongsToCourse: boolean, codeRequired: boolean) {
  * A new topic belongs to the course the page is showing (`courseId`, none on the unassigned tab); only an existing
  * topic offers a choice of course, to move it.
  */
-export function TopicForm({ topic, parentId, courseId, courses, topics, onSaved, onCancel }: {
+export function TopicForm({ topic, parentId, courseId, onSaved, onCancel }: {
   topic?: TopicOption; parentId: string | null; courseId: string | null; courses: Course[]; topics: TopicOption[]; onSaved: () => void; onCancel: () => void
 }) {
   const [name, setName] = useState(topic?.name ?? '')
@@ -45,8 +49,8 @@ export function TopicForm({ topic, parentId, courseId, courses, topics, onSaved,
   const [course, setCourse] = useState(topic?.courseId ?? courseId ?? '')
   const [skill, setSkill] = useState(topic?.skill ?? '')
   // The position is not asked for: a new topic goes last among its siblings in the course, and the tree moves it up or down.
-  const sortOrder = topic?.sortOrder
-    ?? Math.max(-1, ...topics.filter((item) => (item.parentTopicId ?? null) === parentId && (item.courseId ?? '') === course).map((item) => item.sortOrder)) + 1
+  const lastSibling = useContentList('topics', topicRowSchema, { parentId: parentId ?? 'root', sort: 'orderDesc' }, { enabled: !topic, size: 1 })
+  const sortOrder = topic?.sortOrder ?? (lastSibling.items[0]?.sortOrder ?? -1) + 1
   const [status, setStatus] = useState(topic?.status ?? 'ACTIVE')
   const [, setError] = useAdminError()
   const [saving, setSaving] = useState(false)
@@ -58,15 +62,10 @@ export function TopicForm({ topic, parentId, courseId, courses, topics, onSaved,
   const { code } = generated
   const schema = useMemo(() => topicSchema(course !== '', generated.required), [course, generated.required])
   const form = useFormErrors(schema, { code, name, description, skill })
-  const excluded = new Set(topic ? [topic.id] : [])
-  for (let changed = true; changed;) {
-    changed = false
-    for (const item of topics) if (item.parentTopicId && excluded.has(item.parentTopicId) && !excluded.has(item.id)) { excluded.add(item.id); changed = true }
-  }
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (saving) return
-    if (!form.validate()) return
+    if (!form.validate() || (!topic && lastSibling.status !== 'success')) return
     const body: Omit<TopicCreate, 'code'> = { name: name.trim(), description: description.trim() || null, parentTopicId: parent || null, courseId: course || null, skill: skill as TopicCreate['skill'] || null, bandMin: topic?.bandMin ?? null, bandMax: topic?.bandMax ?? null, sortOrder }
     setSaving(true)
     setError(null)
@@ -79,15 +78,17 @@ export function TopicForm({ topic, parentId, courseId, courses, topics, onSaved,
     } finally { setSaving(false) }
   }
   return <form aria-label={topic ? 'Sửa chủ đề' : 'Tạo chủ đề'} noValidate onSubmit={(event) => void submit(event)}>
+    {!topic && lastSibling.status === 'loading' ? <AdminLoading label="Đang xác định vị trí chủ đề…" /> : null}
+    {!topic && lastSibling.status === 'error' ? <AdminError message={lastSibling.error!} onRetry={lastSibling.reload} /> : null}
     <fieldset className="adm-author-fields" disabled={saving}>
       <AdminField label="Mã chủ đề" {...form.field('code')} required={generated.required}><input className="adm-input" maxLength={100} disabled={!!topic || generated.locked} value={code} onChange={(event) => generated.onType(event.target.value)} /></AdminField>
       <AdminField label="Tên chủ đề" {...form.field('name')}><input className="adm-input" maxLength={255} value={name} onChange={(event) => setName(event.target.value)} /></AdminField>
       <AdminField label="Mô tả chủ đề" {...form.field('description')}><textarea className="adm-textarea" maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} /></AdminField>
-      {topic ? <label className="adm-field"><span>Thuộc khóa học</span><select className="adm-select" value={course} onChange={(event) => setCourse(event.target.value)}>{!topic.courseId ? <option value="">Chưa gán khóa</option> : null}{courses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : null}
-      {topic?.parentTopicId ? <label className="adm-field"><span>Chủ đề cha</span><select className="adm-select" value={parent} onChange={(event) => setParent(event.target.value)}><option value="">Không có (cấp đầu)</option>{topics.filter((item) => !excluded.has(item.id)).map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label> : null}
+      {topic ? <ContentSelect resource="courses" label="Thuộc khóa học" value={course} onChange={setCourse} emptyLabel="Chưa gán khóa" /> : null}
+      {topic?.parentTopicId ? <ContentSelect resource="topics" label="Chủ đề cha" value={parent} onChange={setParent} filters={{ excludeTreeId: topic?.id }} emptyLabel="Không có (cấp đầu)" /> : null}
       <ChoiceChips clearable={course === '' && !topic?.skill} error={form.field('skill').error} label="Kỹ năng" onChange={setSkill} options={SKILL_CHOICES} required={course !== ''} value={skill} />
       {topic ? <label className="adm-field"><span>Trạng thái chủ đề</span><select className="adm-select" value={status} onChange={(event) => setStatus(event.target.value)}><option value="ACTIVE">Đang dùng</option><option value="INACTIVE">Ngừng dùng</option></select></label> : null}
-      <div className="adm-form-footer"><button className="adm-btn" type="button" onClick={onCancel}>Hủy</button><button className="adm-btn adm-btn--primary" type="submit">{saving ? 'Đang lưu…' : 'Lưu chủ đề'}</button></div>
+      <div className="adm-form-footer"><button className="adm-btn" type="button" onClick={onCancel}>Hủy</button><button className="adm-btn adm-btn--primary" disabled={!topic && lastSibling.status !== 'success'} type="submit">{saving ? 'Đang lưu…' : 'Lưu chủ đề'}</button></div>
     </fieldset>
   </form>
 }

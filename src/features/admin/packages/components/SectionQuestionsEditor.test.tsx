@@ -1,11 +1,12 @@
-﻿import { fireEvent, render, screen, waitFor } from '@/test/render'
+import { cursorPage } from '@/test/cursor-fixtures'
+import { fireEvent, render, screen, waitFor } from '@/test/render'
 import { answerConfirm } from '@/test/confirm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PackageSection, PackageType } from '../types'
 import { SectionQuestionsEditor } from './SectionQuestionsEditor'
 
 const api = vi.hoisted(() => ({ addSectionQuestion: vi.fn(), removeSectionQuestion: vi.fn(), reorderSectionQuestions: vi.fn(), moveToNewerQuestionVersion: vi.fn() }))
-const bank = vi.hoisted(() => ({ listQuestions: vi.fn(), getQuestion: vi.fn() }))
+const bank = vi.hoisted(() => ({ searchQuestions: vi.fn(), getQuestion: vi.fn() }))
 vi.mock('../api/packageApi', () => api)
 vi.mock('../../questions/api/questionApi', () => bank)
 const section: PackageSection = {
@@ -19,7 +20,7 @@ const section: PackageSection = {
 const mutate = async (action: () => Promise<unknown>) => { await action(); return true }
 
 describe('SectionQuestionsEditor', () => {
-  beforeEach(() => { vi.clearAllMocks(); bank.listQuestions.mockResolvedValue({ content: [{ id: 'q3', code: 'Q-SECTION-3', currentPublishedVersionId: 'v3', questionType: 'MULTIPLE_CHOICE', skill: 'READING' }] }) })
+  beforeEach(() => { vi.clearAllMocks(); bank.searchQuestions.mockResolvedValue(cursorPage([{ id: 'q3', code: 'Q-SECTION-3', currentPublishedVersionId: 'v3', questionType: 'MULTIPLE_CHOICE', skill: 'READING' }])) })
   function show(packageType: PackageType = 'PRACTICE_SET', disabled = false) {
     return render(<SectionQuestionsEditor packageId="package" versionId="version" section={section} packageType={packageType} disabled={disabled} onSaved={vi.fn()} onMutate={mutate} />)
   }
@@ -30,8 +31,8 @@ describe('SectionQuestionsEditor', () => {
     show(type)
     fireEvent.click(screen.getByRole('button', { name: 'Thêm câu hỏi' }))
     // Only the questions of the section's own skill are offered, so there is no skill filter.
-    await waitFor(() => expect(bank.listQuestions).toHaveBeenCalledWith(expect.objectContaining({ purpose, status: 'PUBLISHED', skill: 'READING', onlyFree: true }), expect.any(AbortSignal)))
-    expect(bank.listQuestions.mock.lastCall?.[0]).not.toHaveProperty('include')
+    await waitFor(() => expect(bank.searchQuestions).toHaveBeenCalledWith(expect.objectContaining({ purpose, status: 'PUBLISHED', skill: 'READING', onlyFree: true }), null, expect.any(AbortSignal)))
+    expect(bank.searchQuestions.mock.lastCall?.[0]).not.toHaveProperty('include')
     expect(screen.queryByRole('switch', { name: 'Chỉ hiện câu còn trống' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Lọc kỹ năng')).not.toBeInTheDocument()
   })

@@ -1,3 +1,6 @@
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
+import { topicSchema } from '../types'
+import { TopicReorderDialog } from './TopicReorderDialog'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Ban, BookOpen, BookOpenText, ChevronRight, CircleDashed, Headphones, Mic, Pencil, PenLine, RotateCcw } from 'lucide-react'
 import { AdminDrawer } from '../../components/AdminLayer'
@@ -13,18 +16,21 @@ import { groupTopicsBySkill, swappedGroup, topicError, topicUpdate, type SkillGr
 const SKILL_ICON = { LISTENING: Headphones, READING: BookOpenText, WRITING: PenLine, SPEAKING: Mic } as const
 const SKILL_NAME = { LISTENING: 'Listening', READING: 'Reading', WRITING: 'Writing', SPEAKING: 'Speaking' } as const
 
-export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onError, loading, creating, onCreateClosed, openLessonId, openTopicId, onDeepLinkClose }: {
+export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onError, loading, creating, onCreateClosed, openLessonId, openTopicId, onDeepLinkClose, searching = false, onOpenBranch }: {
   topics: TopicOption[]; allTopics: TopicOption[]; courses: Course[]; courseId: string | null; onSaved: () => void; onError: (message: string | null) => void; loading: boolean
   /** The page asks for a new topic from its header button; the form opens here, next to the other topic forms. */
   creating: boolean; onCreateClosed: () => void
   openLessonId?: string
   openTopicId?: string
   onDeepLinkClose?: () => void
+  searching?: boolean
+  onOpenBranch?: (topic: TopicOption) => void
 }) {
   const [editing, setEditing] = useState<{ topic?: TopicOption } | null>(null)
   const [lessonsOf, setLessonsOf] = useState<TopicOption | null>(null)
   const { confirm, confirmDialog } = useAdminConfirm()
   const [busy, setBusy] = useState(false)
+  const [reordering, setReordering] = useState<{ topic: TopicOption; sibling: TopicOption } | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   /** Skill groups the author folded away; every group starts open. */
   const [foldedGroups, setFoldedGroups] = useState<ReadonlySet<string>>(new Set())
@@ -40,7 +46,9 @@ export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onErr
     setBusy(true)
     onError(null)
     try {
-      await reorderTopics(topic.parentTopicId ?? null, swappedGroup(allTopics, topic, sibling))
+      const page = await searchContent('topics', topicSchema, { parentId: topic.parentTopicId ?? 'root' }, null, undefined, 50)
+      if (page.hasMore) { setReordering({ topic, sibling }); return }
+      await reorderTopics(topic.parentTopicId ?? null, swappedGroup(page.content, topic, sibling))
     } catch (reason) {
       onError(`Không đổi được thứ tự. ${topicError(reason)} Kiểm tra lại thứ tự trong danh sách trước khi thử lại.`)
     } finally { setBusy(false); onSaved() }
@@ -91,15 +99,15 @@ export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onErr
     return <ul className="adm-topic-tree">{siblings.map((topic) => {
       const peers = siblings.filter((item) => (item.parentTopicId ?? null) === (topic.parentTopicId ?? null))
       const index = peers.findIndex((item) => item.id === topic.id)
-      const childCount = topics.filter((item) => item.parentTopicId === topic.id && !ancestors.has(item.id) && item.id !== topic.id).length
-      const open = !collapsed.has(topic.id)
+      const childCount = topic.hasChildren ? 1 : topics.filter((item) => item.parentTopicId === topic.id && !ancestors.has(item.id) && item.id !== topic.id).length
+      const open = searching || !collapsed.has(topic.id)
       const skill = topic.skill ? SKILL_LABEL[topic.skill as keyof typeof SKILL_LABEL] ?? topic.skill : null
       const active = topic.status === 'ACTIVE'
       return <li key={topic.id}>
         <article aria-label={topic.name} className={`adm-topic-node adm-topic-node--${topic.skill?.toLowerCase() ?? 'none'}`} style={{ '--depth': depth } as CSSProperties}>
           <div className="adm-topic-name">
             {childCount > 0
-              ? <button aria-expanded={open} aria-label={`${open ? 'Thu gọn' : 'Mở rộng'} ${topic.name}`} className="adm-topic-toggle" onClick={() => toggle(topic.id)} type="button"><ChevronRight aria-hidden="true" size={18} /></button>
+              ? <button aria-expanded={open} aria-label={`${open ? 'Thu gọn' : 'Mở rộng'} ${topic.name}`} className="adm-topic-toggle" onClick={() => onOpenBranch ? onOpenBranch(topic) : toggle(topic.id)} type="button"><ChevronRight aria-hidden="true" size={18} /></button>
               : <span aria-hidden="true" className={`adm-topic-toggle adm-topic-toggle--leaf${depth > 0 ? ' has-elbow' : ''}`} />}
             <div className="adm-topic-title">
               <strong>{topic.name}</strong>
@@ -118,8 +126,8 @@ export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onErr
             <button className="adm-btn adm-topic-open" disabled={locked} onClick={() => setLessonsOf(topic)} type="button"><BookOpen aria-hidden="true" size={16} /> Mở bài học</button>
             <AdminRowMenu label={`Thao tác với ${topic.name}`} disabled={locked} items={[
               { key: 'edit', label: 'Sửa chủ đề', icon: <Pencil aria-hidden="true" size={16} />, onSelect: () => setEditing({ topic }) },
-              { key: 'up', label: 'Đưa lên', icon: <ArrowUp aria-hidden="true" size={16} />, separatorBefore: true, disabled: index === 0, onSelect: () => void move(topic, peers[index - 1]!) },
-              { key: 'down', label: 'Đưa xuống', icon: <ArrowDown aria-hidden="true" size={16} />, disabled: index === peers.length - 1, onSelect: () => void move(topic, peers[index + 1]!) },
+              { key: 'up', label: 'Đưa lên', icon: <ArrowUp aria-hidden="true" size={16} />, separatorBefore: true, disabled: searching || index === 0, onSelect: () => void move(topic, peers[index - 1]!) },
+              { key: 'down', label: 'Đưa xuống', icon: <ArrowDown aria-hidden="true" size={16} />, disabled: searching || index === peers.length - 1, onSelect: () => void move(topic, peers[index + 1]!) },
               active
                 ? { key: 'stop', label: 'Ngừng dùng', icon: <Ban aria-hidden="true" size={16} />, separatorBefore: true, tone: 'danger', onSelect: () => void setStatus(topic, 'INACTIVE') }
                 : { key: 'resume', label: 'Dùng lại', icon: <RotateCcw aria-hidden="true" size={16} />, separatorBefore: true, onSelect: () => void setStatus(topic, 'ACTIVE') },
@@ -142,6 +150,7 @@ export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onErr
 
   return <>
     {drawer()}
+    {reordering ? <TopicReorderDialog {...reordering} onClose={() => setReordering(null)} onSaved={onSaved} /> : null}
     {confirmDialog}
     {selectedTopic ? <TopicLessonsDrawer topic={selectedTopic} openLessonId={openLessonId} onClose={() => { setLessonsOf(null); onDeepLinkClose?.() }} /> : null}
     <section aria-label="Danh sách chủ đề" className="adm-topic-section">
@@ -159,7 +168,7 @@ export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onErr
             {groups.map((group) => <SkillGroupCard
               key={group.key}
               group={group}
-              open={!foldedGroups.has(group.key)}
+              open={searching || !foldedGroups.has(group.key)}
               panelId={`${groupsId}-${group.key}`}
               onToggle={() => toggleGroup(group.key)}
             >{list(null, new Set(), 0, group.skill, group.topics)}</SkillGroupCard>)}

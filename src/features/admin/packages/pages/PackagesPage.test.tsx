@@ -1,24 +1,39 @@
+import { useState } from 'react'
+import { cursorPage } from '@/test/cursor-fixtures'
+import { AdminSearchContext } from '../../adminSearch'
+import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
-import { courseId, makeCatalogPackage, makeCatalogPage, makePackage, packageId, topicId } from '../testFixtures'
+import { courseId, makeCatalogPackage, makePackage, packageId, topicId } from '../testFixtures'
 import { PackagesPage } from './PackagesPage'
 
-const api = vi.hoisted(() => ({ listPackages: vi.fn(), getPackage: vi.fn(), previewVersion: vi.fn(), listSchedules: vi.fn() }))
-const pickers = vi.hoisted(() => ({ fetchCourses: vi.fn(), fetchTopics: vi.fn(), fetchLessons: vi.fn() }))
+const api = vi.hoisted(() => ({ searchPackages: vi.fn(), getPackage: vi.fn(), previewVersion: vi.fn(), listSchedules: vi.fn() }))
+const content = vi.hoisted(() => ({ searchContent: vi.fn() }))
 vi.mock('../api/packageApi', () => api)
-vi.mock('../../courses/api/courseApi', () => ({ fetchCourses: pickers.fetchCourses }))
-vi.mock('../../lessons/api/lessonApi', () => ({ fetchTopics: pickers.fetchTopics, fetchLessons: pickers.fetchLessons }))
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname + location.search}</output> }
-function show(path = '/content-author/packages') { render(<MemoryRouter initialEntries={[path]}><PackagesPage /><Location /></MemoryRouter>) }
+function SearchHarness() {
+  const [query, setQuery] = useState('')
+  return <AdminSearchContext.Provider value={{ query, setQuery }}><input aria-label="Tìm mã hoặc tiêu đề" value={query} onChange={(event) => setQuery(event.target.value)} /><PackagesPage /><Location /></AdminSearchContext.Provider>
+}
+function show(path = '/content-author/packages') { render(<MemoryRouter initialEntries={[path]}><SearchHarness /></MemoryRouter>) }
+async function choose(label: string, name: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  fireEvent.click(await within(screen.getByRole('group', { name: label })).findByRole('button', { name }))
+}
+
 describe('PackagesPage', () => {
   beforeEach(() => {
-    api.listPackages.mockReset().mockResolvedValue(makeCatalogPage([makeCatalogPackage()]))
+    api.searchPackages.mockReset().mockResolvedValue(cursorPage([makeCatalogPackage()]))
     api.listSchedules.mockReset().mockResolvedValue([])
-    pickers.fetchCourses.mockReset().mockResolvedValue([{ id: courseId, name: 'Foundation' }])
-    pickers.fetchTopics.mockReset().mockResolvedValue([{ id: topicId, name: 'Reading topic', courseId }])
-    pickers.fetchLessons.mockReset().mockResolvedValue([{ id: 'lesson-one', title: 'Reading lesson' }])
+    content.searchContent.mockReset().mockImplementation(async (resource: string, _schema: unknown, filters: ContentFilters) => {
+      const rows = resource === 'courses' ? [{ id: courseId, code: 'COURSE', name: 'Foundation' }]
+        : resource === 'topics' ? [{ id: topicId, code: 'TOPIC', name: 'Reading topic', courseId }]
+        : resource === `topics/${topicId}/lessons` ? [{ id: 'lesson-one', code: 'LESSON', title: 'Reading lesson' }] : []
+      return cursorPage(filters.ids ? rows.filter((row) => row.id === filters.ids) : rows)
+    })
   })
   afterEach(() => vi.useRealTimers())
   it('opens the editor of a package in a side drawer from the actions menu, keeping the catalog behind it', async () => {
@@ -104,13 +119,14 @@ describe('PackagesPage', () => {
     expect(screen.getByText('Có bản nháp')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Loại gói'), { target: { value: 'TOPIC_TEST' } })
     fireEvent.change(screen.getByLabelText('Trạng thái gói'), { target: { value: 'DRAFT' } })
-    fireEvent.change(screen.getByLabelText('Lọc khóa học'), { target: { value: courseId } })
-    fireEvent.change(screen.getByLabelText('Lọc chủ đề'), { target: { value: topicId } })
+    await choose('Lọc khóa học', 'COURSE · Foundation')
+    await choose('Lọc chủ đề', 'TOPIC · Reading topic')
     await waitFor(() => expect(screen.getByLabelText('Lọc bài học')).toBeEnabled())
-    fireEvent.change(screen.getByLabelText('Lọc bài học'), { target: { value: 'lesson-one' } })
-    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId, topicId, lessonId: 'lesson-one', q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], page: 0, size: 25 }, expect.any(AbortSignal)))
-    fireEvent.change(screen.getByLabelText('Lọc khóa học'), { target: { value: '' } })
-    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId: undefined, topicId: undefined, lessonId: undefined, q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], page: 0, size: 25 }, expect.any(AbortSignal)))
+    await choose('Lọc bài học', 'LESSON · Reading lesson')
+    await waitFor(() => expect(api.searchPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId, topicId, lessonId: 'lesson-one', q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], size: 25 }, null, expect.any(AbortSignal)))
+    expect(content.searchContent).toHaveBeenCalledWith('courses', expect.anything(), { ids: courseId }, null, expect.any(AbortSignal), 1)
+    await choose('Lọc khóa học', 'Tất cả')
+    await waitFor(() => expect(api.searchPackages).toHaveBeenLastCalledWith({ type: 'TOPIC_TEST', status: 'DRAFT', courseId: undefined, topicId: undefined, lessonId: undefined, q: undefined, excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], size: 25 }, null, expect.any(AbortSignal)))
   })
   it('debounces search for 300 milliseconds and keeps literal percent and underscore text', async () => {
     vi.useFakeTimers()
@@ -118,17 +134,17 @@ describe('PackagesPage', () => {
     await act(async () => { await Promise.resolve() })
     fireEvent.change(screen.getByLabelText('Tìm mã hoặc tiêu đề'), { target: { value: '  X%_Final  ' } })
     await act(async () => { await vi.advanceTimersByTimeAsync(299) })
-    expect(api.listPackages).toHaveBeenCalledTimes(1)
+    expect(api.searchPackages).toHaveBeenCalledTimes(1)
     await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-    expect(api.listPackages).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'X%_Final' }), expect.any(AbortSignal))
+    expect(api.searchPackages).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'X%_Final' }), null, expect.any(AbortSignal))
   })
   it('offers retry for catalog failures and then shows the empty state', async () => {
-    api.listPackages.mockRejectedValueOnce(new HttpError(503, 'Chưa tải được gói')).mockResolvedValue(makeCatalogPage([]))
+    api.searchPackages.mockRejectedValueOnce(new HttpError(503, 'Chưa tải được gói')).mockResolvedValue(cursorPage([]))
     show()
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa tải được gói')
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(await screen.findByText('Chưa có gói phù hợp')).toBeInTheDocument()
-    expect(api.listPackages).toHaveBeenCalledTimes(2)
+    expect(api.searchPackages).toHaveBeenCalledTimes(2)
   })
   it('leaves practice and placement tests to their own screens by asking the server to exclude them', async () => {
     show()
@@ -138,21 +154,26 @@ describe('PackagesPage', () => {
     expect(offered).not.toContain('Đề luyện tập')
     expect(offered).not.toContain('Kiểm tra đầu vào')
     expect(screen.queryByLabelText('Lọc kho')).not.toBeInTheDocument()
-    expect(api.listPackages).toHaveBeenCalledWith(expect.objectContaining({ excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], page: 0, size: 25 }), expect.any(AbortSignal))
+    expect(api.searchPackages).toHaveBeenCalledWith(expect.objectContaining({ excludeTypes: ['PRACTICE_TEST', 'PLACEMENT_TEST', 'MOCK_TEST'], size: 25 }), null, expect.any(AbortSignal))
   })
   it('loads more catalog rows and starts again from the first page when a filter changes', async () => {
-    api.listPackages.mockImplementation((filters) => Promise.resolve(makeCatalogPage(
-      [makeCatalogPackage({ id: `00000000-0000-4000-8000-00000000010${filters.page ?? 0}`, code: `PAGE-${filters.page ?? 0}`, title: 'Row' })],
-      { page: filters.page ?? 0, totalElements: 60 })))
+    api.searchPackages.mockImplementation(async (_filters, cursor: string | null) => {
+      const page = cursor === 'catalog-third' ? 2 : cursor === 'catalog-second' ? 1 : 0
+      return cursorPage([makeCatalogPackage({ id: `00000000-0000-4000-8000-00000000010${page}`, code: `PAGE-${page}`, title: 'Row' })],
+        { size: 25, totalElements: cursor ? null : 3, hasMore: page < 2, nextCursor: page === 0 ? 'catalog-second' : page === 1 ? 'catalog-third' : null })
+    })
     show()
     expect(await screen.findByRole('table')).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Tải thêm' }))
-    expect(api.listPackages).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, size: 25 }), expect.any(AbortSignal))
+    expect(api.searchPackages).toHaveBeenLastCalledWith(expect.objectContaining({ size: 25 }), 'catalog-second', expect.any(AbortSignal))
     expect(await screen.findByRole('cell', { name: '2' })).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Tải thêm' }))
-    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, size: 25 }), expect.any(AbortSignal)))
+    await waitFor(() => expect(api.searchPackages).toHaveBeenLastCalledWith(expect.objectContaining({ size: 25 }), 'catalog-third', expect.any(AbortSignal)))
+    await screen.findByRole('link', { name: 'PAGE-2 · Row' })
     fireEvent.change(screen.getByLabelText('Trạng thái gói'), { target: { value: 'DRAFT' } })
-    await waitFor(() => expect(api.listPackages).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'DRAFT', page: 0 }), expect.any(AbortSignal)))
-    expect(await screen.findByRole('table')).toBeInTheDocument()
+    await waitFor(() => expect(api.searchPackages).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'DRAFT' }), null, expect.any(AbortSignal)))
+    expect(await screen.findByRole('link', { name: 'PAGE-0 · Row' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'PAGE-1 · Row' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'PAGE-2 · Row' })).not.toBeInTheDocument()
   })
 })

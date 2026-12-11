@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Plus, Search, X } from 'lucide-react'
 import { getLessonVocabularySenses } from '@/features/learning-path/api/lessonVocabularyApi'
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { useAdminResource } from '../../lib/useAdminResource'
-import { adminErrorMessage } from '../../lib/adminErrors'
-import { suggestVocabulary, type VocabularyHit } from '../api/lessonApi'
+import { apiRequest } from '@/lib/httpClient'
+import type { VocabularyCatalogItem } from '@/features/vocabulary/api/notebookApi'
+import { useCursorList } from '../../lib/useCursorList'
+import { cursorSearchParams, type CursorPage } from '../../lib/cursorPage'
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
 import { CreateVocabularyDrawer } from './CreateVocabularyDrawer'
 
 const SEARCH_DELAY_MS = 300
@@ -16,36 +19,16 @@ function VocabularySearchResults({ query, value, onAdd, onCreate }: {
   /** Set for authors: offers to create the searched word when the library has no match. */
   onCreate?: () => void
 }) {
-  const first = useAdminResource(`vocabulary-suggestions|${query}`, (signal) => suggestVocabulary(query, 0, signal))
-  const [more, setMore] = useState({ content: [] as VocabularyHit[], page: 0, hasMore: null as boolean | null, busy: false, error: null as string | null })
-  const controller = useRef<AbortController | null>(null)
-  useEffect(() => () => controller.current?.abort(), [])
-  const hasMore = more.hasMore ?? first.data?.hasMore ?? false
-  const matches = [...(first.data?.content ?? []), ...more.content].flatMap((hit) => (hit.senses ?? [])
-    .filter((sense) => sense.status !== 'INACTIVE')
-    .map((sense) => ({ lemma: hit.lemma, sense })))
-
-  async function loadMore() {
-    if (controller.current || !hasMore) return
-    const request = new AbortController()
-    controller.current = request
-    setMore((current) => ({ ...current, busy: true, error: null }))
-    try {
-      const next = await suggestVocabulary(query, more.page + 1, request.signal)
-      if (request.signal.aborted) return
-      setMore((current) => ({ content: [...current.content, ...next.content], page: next.page, hasMore: next.hasMore, busy: false, error: null }))
-    } catch (reason) {
-      if (!request.signal.aborted) setMore((current) => ({ ...current, busy: false, error: adminErrorMessage(reason) }))
-    } finally {
-      if (controller.current === request) controller.current = null
-    }
-  }
+  const list = useCursorList('lesson-vocabulary|' + query, (cursor, signal) =>
+    apiRequest<CursorPage<VocabularyCatalogItem>>('/api/content/admin/vocabulary/items/search?' +
+      cursorSearchParams({ q: query, lang: 'all', status: 'ACTIVE', senseStatus: 'ACTIVE' }, cursor), { auth: true, signal }))
+  const matches = list.items.flatMap((hit) => hit.senses.map((sense) => ({ lemma: hit.lemma, sense })))
 
   return (
-    <div aria-busy={first.status === 'loading' || more.busy}>
-      {first.status === 'loading' ? <AdminLoading label="Đang tìm từ vựng…" /> : null}
-      {first.status === 'error' ? <AdminError message={first.error ?? 'Không tìm được từ vựng.'} onRetry={first.reload} /> : null}
-      {first.status === 'success' && matches.length === 0 ? (
+    <div aria-busy={list.status === 'loading' || list.loadingMore}>
+      {list.status === 'loading' ? <AdminLoading label="Đang tìm từ vựng…" /> : null}
+      {list.status === 'error' ? <AdminError message={list.error ?? 'Không tìm được từ vựng.'} onRetry={list.reload} /> : null}
+      {list.status === 'success' && matches.length === 0 ? (
         <p className="adm-muted" role="status">
           Không tìm thấy từ nào.{onCreate ? <> <button className="adm-btn adm-btn--small" onClick={onCreate} type="button"><Plus aria-hidden="true" size={14} /> Tạo “{query}” mới</button></> : null}
         </p>
@@ -60,12 +43,7 @@ function VocabularySearchResults({ query, value, onAdd, onCreate }: {
           </li>
         ))}
       </ul>
-      {more.error ? <AdminError message={more.error} onRetry={() => void loadMore()} /> : null}
-      {hasMore && !more.error ? (
-        <button className="adm-btn adm-btn--small ls-vocab__more" disabled={more.busy} onClick={() => void loadMore()} type="button">
-          {more.busy ? 'Đang tải…' : 'Tải thêm'}
-        </button>
-      ) : null}
+      <ContentListFooter list={list} noun="từ vựng" />
     </div>
   )
 }
@@ -91,7 +69,7 @@ export function VocabularySensePicker({ value, onChange, canCreate = false }: {
   const currentQuery = Boolean(text.trim()) && text.trim() === query
 
   useEffect(() => {
-    if (text.trim().length < 2) return
+    if (text.trim().length < 1) return
     const timer = window.setTimeout(() => setQuery(text.trim()), SEARCH_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [text])
@@ -123,7 +101,7 @@ export function VocabularySensePicker({ value, onChange, canCreate = false }: {
           <input aria-controls={resultsId} aria-label="Tìm từ vựng" className="adm-input" maxLength={100} onChange={(event) => {
             const next = event.target.value
             setText(next)
-            if (next.trim().length < 2) setQuery('')
+            if (next.trim().length < 1) setQuery('')
           }} placeholder="Tìm từ (ví dụ: climate)" value={text} />
           <button className="adm-btn" disabled={!text.trim()} type="submit"><Search aria-hidden="true" size={14} /> Tìm</button>
         </form>

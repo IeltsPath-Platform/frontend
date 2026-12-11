@@ -1,14 +1,18 @@
+import { cursorPage } from '@/test/cursor-fixtures'
+import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeCatalogPackage, makeCatalogPage } from '../testFixtures'
+import { makeCatalogPackage } from '../testFixtures'
 import { PlacementTestsPage } from './PlacementTestsPage'
 
 const api = vi.hoisted(() => ({
-  listAllPackages: vi.fn(), listPackages: vi.fn(), listPracticeSources: vi.fn(), updatePackageInfo: vi.fn(), archivePackage: vi.fn(), restorePackage: vi.fn(),
+  packageSummary: vi.fn(), listPracticeSources: vi.fn(), updatePackageInfo: vi.fn(), archivePackage: vi.fn(), restorePackage: vi.fn(),
   createPackage: vi.fn(), createDraftVersion: vi.fn(),
 }))
 const stats = vi.hoisted(() => ({ listPackageStats: vi.fn() }))
+const content = vi.hoisted(() => ({ searchContent: vi.fn() }))
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 vi.mock('../api/packageApi', () => api)
 vi.mock('../api/packageStatsApi', () => stats)
 
@@ -35,12 +39,14 @@ function editFromMenu(code: string, title: string) {
 
 describe('PlacementTestsPage', () => {
   beforeEach(() => {
-    const tests = [low, mid, high]
-    api.listAllPackages.mockReset().mockResolvedValue(tests)
-    // The summary asks the server for the published count of each pool, one request per pool.
-    api.listPackages.mockReset().mockImplementation((filters) => Promise.resolve(makeCatalogPage([], {
-      size: 1, totalElements: tests.filter((test) => test.status === 'PUBLISHED' && test.placementPool === filters.placementPool).length,
-    })))
+    content.searchContent.mockReset().mockImplementation(async (resource: string, _schema: unknown, filters: ContentFilters, cursor: string | null) => {
+      expect(resource).toBe('packages')
+      if (filters.placementPool === 'BAND_3_5') return cursorPage([mid])
+      return cursor === 'placement-next' ? cursorPage([high], { totalElements: null }) : cursorPage([low, mid], { totalElements: 3, hasMore: true, nextCursor: 'placement-next' })
+    })
+    api.packageSummary.mockReset().mockImplementation(async (filters: ContentFilters) => ({
+      placementPool: filters.status === 'PUBLISHED' ? { ALL: 2, BAND_0_3: 1, BAND_3_5: 0, BAND_5_9: 1 } : { ALL: 3, BAND_0_3: 1, BAND_3_5: 1, BAND_5_9: 1 },
+    }))
     api.listPracticeSources.mockReset().mockResolvedValue([])
     api.updatePackageInfo.mockReset().mockResolvedValue(mid)
     stats.listPackageStats.mockReset().mockResolvedValue([])
@@ -50,9 +56,11 @@ describe('PlacementTestsPage', () => {
     show()
 
     expect(await screen.findByRole('link', { name: /Entry low/ })).toBeInTheDocument()
-    // The counts come from one request per pool, so they arrive after the table.
+    // Published-pool aggregates are independent of the loaded catalog prefix.
     expect(await screen.findByText('Chưa có đề, học viên không chọn được kho này')).toBeInTheDocument()
     expect(screen.getAllByText('Cần thêm đề: lượt thi lại sẽ lặp đề')).toHaveLength(2)
+    expect(api.packageSummary).toHaveBeenCalledWith({ type: 'PLACEMENT_TEST', status: 'PUBLISHED' }, expect.any(AbortSignal))
+    expect(screen.queryByRole('link', { name: /Entry high/ })).not.toBeInTheDocument()
   })
 
   it('filters the table by the pool tab', async () => {
@@ -61,13 +69,17 @@ describe('PlacementTestsPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Band 3–5/ }))
 
-    expect(screen.getByRole('link', { name: /Entry mid/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Entry mid/ })).toBeInTheDocument()
+    expect(content.searchContent).toHaveBeenLastCalledWith('packages', expect.anything(), expect.objectContaining({ placementPool: 'BAND_3_5' }), null, expect.any(AbortSignal), undefined)
     expect(screen.queryByRole('link', { name: /Entry low/ })).not.toBeInTheDocument()
   })
 
   it('locks the band pool of a published test and leaves a draft one free to move', async () => {
     show()
+    await screen.findByRole('link', { name: /Entry low/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
     await screen.findByRole('link', { name: /Entry high/ })
+    expect(content.searchContent).toHaveBeenLastCalledWith('packages', expect.anything(), expect.objectContaining({ type: 'PLACEMENT_TEST' }), 'placement-next', expect.any(AbortSignal), undefined)
 
     editFromMenu('PL-HIGH', 'Entry high')
     expect(await screen.findByRole('combobox', { name: /Kho band/ })).toBeDisabled()

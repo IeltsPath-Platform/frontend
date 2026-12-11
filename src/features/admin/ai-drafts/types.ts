@@ -29,6 +29,7 @@ export const aiDraftSchema = z.object({
 export const aiDraftListEntrySchema = aiDraftSchema
 export const aiDraftListSchema = z.array(aiDraftListEntrySchema)
 export const aiDraftQuerySchema = z.object({
+  q: z.string().optional(),
   kind: z.union([aiDraftKindSchema, z.array(aiDraftKindSchema)]).optional(),
   status: aiDraftStatusSchema.optional(),
   page: z.number().int().nonnegative().optional(),

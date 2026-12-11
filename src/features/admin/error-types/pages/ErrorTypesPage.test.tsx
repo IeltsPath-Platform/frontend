@@ -62,7 +62,8 @@ describe('ErrorTypesPage', () => {
   })
   it('keeps the code locked and omits it from update requests', async () => {
     render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa SPELLING' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sửa SPELLING' }))
     const form = screen.getByRole('form', { name: 'Sửa mã lỗi' })
     expect(within(form).getByLabelText('Mã lỗi')).toBeDisabled()
     fireEvent.change(within(form).getByLabelText('Tên mã lỗi'), { target: { value: 'Lỗi viết từ' } })
@@ -71,12 +72,14 @@ describe('ErrorTypesPage', () => {
   })
   it('approves with all current editable fields', async () => {
     render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Duyệt SPELLING' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duyệt SPELLING' }))
     await waitFor(() => expect(api.updateErrorType).toHaveBeenCalledWith('e1', { name: spelling.name, category: spelling.category, severity: 1, knowledgePointId: 'kp1', fixHint: spelling.fixHint, status: 'ACTIVE', reviewStatus: 'APPROVED' }))
   })
   it('deactivates without changing review status or the knowledge point', async () => {
     render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Ngừng dùng SPELLING' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ngừng dùng SPELLING' }))
     await waitFor(() => expect(api.updateErrorType).toHaveBeenCalledWith('e1', expect.objectContaining({ status: 'INACTIVE', reviewStatus: 'DRAFT', knowledgePointId: 'kp1' })))
   })
   it('translates the actual duplicate-code response', async () => {
@@ -145,19 +148,21 @@ describe('ErrorTypesPage', () => {
       expect(api.createErrorType).not.toHaveBeenCalled()
     })
   })
-  it('opens create and edit in a side drawer and closes it with Hủy', async () => {
+  it('opens create and edit in a side drawer and closes it from the form', async () => {
     render(<ErrorTypesPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo mã lỗi' }))
     const drawer = screen.getByRole('dialog', { name: 'Tạo mã lỗi' })
     expect(drawer).toHaveClass('adm-drawer')
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Hủy' }))
+    fireEvent.click(within(screen.getByRole('form', { name: 'Tạo mã lỗi' })).getByRole('button', { name: 'Đóng' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa SPELLING' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sửa SPELLING' }))
     expect(screen.getByRole('dialog', { name: 'Sửa mã lỗi' })).toHaveClass('adm-drawer')
   })
   it('shows a row in a centred modal and moves to the edit drawer from it', async () => {
     render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Chi tiết SPELLING' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chi tiết SPELLING' }))
     const modal = screen.getByRole('dialog', { name: 'Sai chính tả' })
     expect(modal).toHaveClass('adm-modal')
     expect(modal).toHaveTextContent('Đọc lại từng từ.')
