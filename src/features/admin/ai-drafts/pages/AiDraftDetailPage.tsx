@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { LessonAiReview } from '../../lessons/components/LessonAiReview'
 import { useToast } from '@/components/toast/toastContext'
 import { Link, useParams } from 'react-router-dom'
 import { z } from 'zod'
@@ -191,8 +192,20 @@ function DraftKindRoute({ draftId }: { draftId: string }) {
   return resource.data.kind === 'SECTION_QUESTIONS'
     ? <SectionQuestionDraftDetail draftId={draftId} />
     : resource.data.kind === 'QUESTIONS'
-      ? <DraftDetail draftId={draftId} initialDraft={resource.data} />
+      ? typeof resource.data.request.source === 'object' && resource.data.request.source !== null
+        ? <LessonSourceDraftDetail draftId={draftId} lessonId={typeof resource.data.request.lessonId === 'string' ? resource.data.request.lessonId : null} />
+        : <DraftDetail draftId={draftId} initialDraft={resource.data} />
       : <AdminPage title="Duyệt câu hỏi AI"><AdminError message="Loại bản nháp này chưa được hỗ trợ." /></AdminPage>
+}
+
+/** A draft written from a passage or transcript of a lesson, reviewed as it is in the lesson. */
+function LessonSourceDraftDetail({ draftId, lessonId }: { draftId: string; lessonId: string | null }) {
+  return <AdminPage plain title="Duyệt câu hỏi AI" actions={<>
+    {lessonId ? <Link className="adm-btn" to={`/content-author/courses?lesson=${lessonId}`}>Mở bài học</Link> : null}
+    <Link className="adm-btn" to="/content-author/ai-drafts">Danh sách bản nháp</Link>
+  </>}>
+    <div className="adm-draft-workspace"><LessonAiReview draftId={draftId} /></div>
+  </AdminPage>
 }
 
 function SectionQuestionDraftDetail({ draftId }: { draftId: string }) {
@@ -222,7 +235,7 @@ function SectionQuestionDraftDetail({ draftId }: { draftId: string }) {
       {draft.status === 'QUEUED' || draft.status === 'GENERATING' ? <p role="status">Đang sinh câu hỏi…</p> : null}
       {draft.status === 'FAILED' ? <div role="alert" className="adm-alert adm-alert--error">{aiDraftFailure(draft.errorCode)} {draft.origin?.lessonId ? <Link to={`/content-author/courses?lesson=${draft.origin.lessonId}`}>Mở bài học để sinh lại</Link> : null}</div> : null}
       {draft.status === 'EXPIRED' ? <p className="adm-alert">Lượt này đã hết hạn.</p> : null}
-      {draft.status === 'READY' ? <DraftReview key={`${draft.id}:${draft.result?.revision ?? -1}`} draft={draft} busy={busy} onEdit={(itemId, body) => run(() => editSectionQuestionDraftItem(draftId, itemId, { ...body, revision: draft.result?.revision ?? 0 }), 'Đã lưu câu hỏi nháp.')} onRemove={async (itemId) => {
+      {draft.status === 'READY' ? <DraftReview key={draft.id} draft={draft} busy={busy} onEdit={(itemId, body) => run(() => editSectionQuestionDraftItem(draftId, itemId, { ...body, revision: draft.result?.revision ?? 0 }), 'Đã lưu câu hỏi nháp.')} onRemove={async (itemId) => {
         if (!(await confirm({ title: 'Bỏ câu hỏi này khỏi bản nháp?', message: 'Câu hỏi sẽ không được đưa vào phần.', confirmLabel: 'Bỏ câu', tone: 'danger' }))) return false
         return run(() => removeSectionQuestionDraftItem(draftId, itemId, draft.result?.revision ?? 0), 'Đã bỏ câu hỏi khỏi bản nháp.')
       }} onApprove={async (itemIds, acceptSourceChange) => { await run(() => approveSectionQuestionDraft(draftId, itemIds, draft.result?.revision ?? 0, acceptSourceChange), `Đã thêm ${itemIds.length} câu vào phần.`) }} onReject={async () => {

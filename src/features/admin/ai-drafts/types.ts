@@ -55,6 +55,7 @@ export const QUESTION_DRAFT_REJECTION_REASONS = [
 export const SECTION_QUESTION_REJECTION_REASONS = [
   'BAD_TFNG_OPTIONS', 'DUPLICATE_OPTIONS', 'ANSWER_TOO_LONG', 'ANSWER_NOT_IN_SOURCE', 'ANSWER_IN_STEM',
   'BAD_BLANK', 'COPIED_FROM_SOURCE', 'DUPLICATE_IN_SECTION', 'DUPLICATE_IN_DRAFT', 'DUPLICATE_ANSWER',
+  'EVIDENCE_NOT_IN_SOURCE', 'BAD_OPTION_COUNT',
 ] as const
 
 export const questionGenerationRequestSchema = z.object({
@@ -64,6 +65,9 @@ export const questionGenerationRequestSchema = z.object({
   instructions: z.string().max(500).nullable().optional(),
   lessonId: z.guid().optional(),
   blockId: z.guid().optional(),
+  /** The passage or transcript of the lesson the questions are written from; the server keeps its text in `source`. */
+  sourceAssetId: z.guid().optional(),
+  source: z.object({ type: z.string(), text: z.string().optional() }).nullish(),
 })
 
 const nonblankText = z.string().refine((value) => value.trim().length > 0)
@@ -79,6 +83,10 @@ export const questionDraftItemSchema = z.object({
   answerSpec: questionDraftAnswerSpecSchema,
   explanation: nonblankText,
   difficulty: z.enum(QUESTION_DIFFICULTIES),
+  /** The words of the source that prove the answer; a draft made before the quote existed has none. */
+  evidence: z.string().nullable().optional(),
+  /** The knowledge point the question is linked to once approved; the AI suggests it and the author may change or clear it. */
+  knowledgePointId: z.guid().nullish(),
 })
 
 export const questionDraftSchema = aiDraftSchema.extend({
@@ -131,6 +139,45 @@ export const approveQuestionDraftRequestSchema = z.object({
   createNewBlock: z.boolean().optional(),
 })
 
+/** Where the review of a draft stands: the place its questions are going to, and the source they were written from. */
+export const REVIEW_STATES = ['OK', 'MISSING', 'VERSION_NOT_DRAFT', 'SKILL_CHANGED'] as const
+
+/** A question draft of a lesson with the state of its lesson and source; a changed source makes it MISSING. */
+export const lessonQuestionDraftSchema = questionDraftSchema.extend({
+  result: z.object({
+    requested: z.number().int().nonnegative().optional(),
+    revision: z.number().int().nonnegative(),
+    items: z.array(questionDraftItemSchema),
+    rejected: z.array(z.object({ index: z.number().int().nonnegative(), reason: z.string() })),
+  }).nullable(),
+  sourceChanged: z.boolean(),
+  sectionState: z.enum(REVIEW_STATES),
+})
+export type LessonQuestionDraft = z.infer<typeof lessonQuestionDraftSchema>
+
+/** What the review of questions written from a source needs of a draft, whether it is for a test section or a lesson. */
+export interface ReviewDraft {
+  request: Record<string, unknown>
+  result: {
+    requested?: number
+    revision: number
+    items: QuestionDraftItem[]
+    rejected: { index: number; reason: string }[]
+  } | null
+  sourceChanged: boolean
+  sectionState: (typeof REVIEW_STATES)[number]
+  knowledgePointOptions?: { id: string; code: string; name: string }[]
+}
+
+export const lessonQuestionSourcesSchema = z.object({
+  sources: z.array(z.object({
+    assetId: z.guid(), blockId: z.guid(), sortOrder: z.number().int(), type: z.enum(['PASSAGE', 'TRANSCRIPT']),
+    words: z.number().int().nonnegative(), excerpt: z.string(),
+  })),
+  points: z.array(z.object({ knowledgePointId: z.guid(), sourceType: z.enum(['PASSAGE', 'TRANSCRIPT']).nullable() })),
+})
+export type LessonQuestionSources = z.infer<typeof lessonQuestionSourcesSchema>
+
 export type QuestionGenerationRequest = z.infer<typeof questionGenerationRequestSchema>
 export type QuestionDraftItem = z.infer<typeof questionDraftItemSchema>
 export type QuestionDraft = z.infer<typeof questionDraftSchema>
@@ -160,8 +207,11 @@ export const sectionQuestionDraftSchema = aiDraftSchema.extend({
     approved: z.array(z.object({ itemId: z.guid(), questionId: z.guid(), questionVersionId: z.guid(), sectionQuestionId: z.guid() })).optional(),
   }).nullable(),
 }).passthrough()
+export const knowledgePointOptionSchema = z.object({ id: z.guid(), code: z.string(), name: z.string() })
 export const sectionQuestionDetailSchema = sectionQuestionDraftSchema.extend({
-  sourceChanged: z.boolean(), sectionState: z.enum(['OK', 'MISSING', 'VERSION_NOT_DRAFT', 'SKILL_CHANGED']),
+  sourceChanged: z.boolean(), sectionState: z.enum(REVIEW_STATES),
+  /** The knowledge points a question of this section may be linked to. */
+  knowledgePointOptions: z.array(knowledgePointOptionSchema).default([]),
 })
 export const aiAllowanceSchema = z.object({ limit: z.number().int(), used: z.number().int(), remaining: z.number().int() })
 export const sectionQuestionApproveSchema = z.object({ itemIds: z.array(z.guid()).min(1), revision: z.number().int(), acceptSourceChange: z.boolean() })

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, BookA, ChevronDown, Eye, FileText, Image as ImageIcon, ListChecks, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { AdminField } from '../../components/AdminField'
@@ -27,6 +27,9 @@ import '../lessons.css'
 import { useAdminError, useAdminErrorToast } from '../../lib/useAdminError'
 import { useToast } from '@/components/toast/toastContext'
 import { LessonQuestionRequestModal } from './LessonQuestionRequestModal'
+import { LessonAiReviewModal } from './LessonAiReviewModal'
+import { LessonPassageModal } from './LessonPassageModal'
+import { fetchOpenLessonQuestionDraft } from '../../ai-drafts/api/aiDraftApi'
 
 const EXERCISE_LOCK_NOTE =
   'Bài đã xuất bản: không đổi được bộ câu hỏi của block bài tập vì học viên đã có tiến độ theo block. Các block khác vẫn sửa được.'
@@ -130,6 +133,20 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
   const [infoSaving, setInfoSaving] = useState(false)
   const [editing, setEditing] = useState<Editing>(null)
   const [aiRequestBlockId, setAiRequestBlockId] = useState<string | null | undefined>(undefined)
+  const [reviewDraftId, setReviewDraftId] = useState<string | null>(null)
+  const [passageOpen, setPassageOpen] = useState(false)
+  // The draft the author has not finished with: asking again would only return it, so the button reviews it instead.
+  const [openDraft, setOpenDraft] = useState<{ id: string; status: string; count: number } | null>(null)
+  const [draftRefresh, setDraftRefresh] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchOpenLessonQuestionDraft(lesson.id, controller.signal)
+      .then((draft) => setOpenDraft({ id: draft.id, status: draft.status, count: draft.result?.items.length ?? 0 }))
+      .catch(() => setOpenDraft(null))
+    return () => controller.abort()
+  }, [lesson.id, draftRefresh])
+  const aiLabel = openDraft?.status === 'READY' ? `Duyệt câu AI (${openDraft.count})` : openDraft ? 'Đang sinh…' : 'Sinh câu hỏi bằng AI'
+  const askAi = (blockId: string | null) => { if (openDraft) setReviewDraftId(openDraft.id); else setAiRequestBlockId(blockId) }
   const [viewingQuestion, setViewingQuestion] = useState<{ questionId: string; questionVersionId: string } | null>(null)
   // Blocks folded to their header, by id; every block starts open.
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
@@ -199,9 +216,10 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
         <div className="adm-sec__head">
           <h3 className="adm-sec__title">Các block<span className="adm-count">{lesson.blocks.length}</span></h3>
           <div className="adm-sec__tools">
-            <button className="adm-btn adm-btn--small" title={aiRequestDisabledReason} type="button" disabled={busy || exerciseLocked || editing !== null || lesson.knowledgePointIds.length === 0} onClick={() => setAiRequestBlockId(null)}><Sparkles aria-hidden="true" size={14} /> Sinh câu hỏi bằng AI</button>
+            <button className="adm-btn adm-btn--small" title={aiRequestDisabledReason} type="button" disabled={busy || exerciseLocked || editing !== null || lesson.knowledgePointIds.length === 0} onClick={() => askAi(null)}><Sparkles aria-hidden="true" size={14} /> {aiLabel}</button>
             {draftQuestionCount > 0 ? <button className="adm-btn adm-btn--small adm-btn--primary" type="button" disabled={busy || exerciseLocked} onClick={() => void run(async () => { const count = await publishLessonDraftQuestions(lesson.id); toast({ title: 'Thành công', description: `Đã xuất bản ${count} câu nháp.`, tone: 'success' }) })}>Xuất bản {draftQuestionCount} câu nháp</button> : null}
             {/* Asset blocks are no longer created here: they pointed at a pasted asset id. Existing ones still show and can be removed. */}
+            <button className="adm-btn adm-btn--small" disabled={busy} onClick={() => setPassageOpen(true)} type="button"><Plus aria-hidden="true" size={14} /> Bài đọc</button>
             {BLOCK_TYPES.filter((type) => type !== 'VOCABULARY' && type !== 'ASSET').map((type) => (
               <button
                 className="adm-btn adm-btn--small"
@@ -230,7 +248,7 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
                   </button>
                 </h4>
                 <div className="adm-tcard__actions">
-                  {block.blockType === 'EXERCISE' ? <button aria-label={`Sinh câu hỏi bằng AI cho block ${index + 1}`} title={aiRequestDisabledReason} className="adm-icon-btn" type="button" disabled={busy || exerciseLocked || editing !== null || lesson.knowledgePointIds.length === 0} onClick={() => setAiRequestBlockId(block.id)}><Sparkles aria-hidden="true" size={16} /></button> : null}
+                  {block.blockType === 'EXERCISE' ? <button aria-label={`Sinh câu hỏi bằng AI cho block ${index + 1}`} title={aiRequestDisabledReason} className="adm-icon-btn" type="button" disabled={busy || exerciseLocked || editing !== null || lesson.knowledgePointIds.length === 0} onClick={() => askAi(block.id)}><Sparkles aria-hidden="true" size={16} /></button> : null}
                   <button aria-label={`Đưa block ${index + 1} lên`} className="adm-icon-btn" disabled={busy || index === 0} onClick={() => void moveBlock(block.id, -1)} type="button">
                     <ArrowUp aria-hidden="true" size={16} />
                   </button>
@@ -319,7 +337,11 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
         </AdminModal>
       ) : null}
 
-      {aiRequestBlockId !== undefined ? <LessonQuestionRequestModal blockId={aiRequestBlockId ?? undefined} lesson={lesson} onClose={() => setAiRequestBlockId(undefined)} /> : null}
+      {aiRequestBlockId !== undefined ? <LessonQuestionRequestModal blockId={aiRequestBlockId ?? undefined} lesson={lesson} onClose={() => setAiRequestBlockId(undefined)}
+        onCreated={(draftId) => { setAiRequestBlockId(undefined); setReviewDraftId(draftId); setDraftRefresh((value) => value + 1) }} /> : null}
+      {reviewDraftId ? <LessonAiReviewModal draftId={reviewDraftId} onClose={() => { setReviewDraftId(null); setDraftRefresh((value) => value + 1) }}
+        onComplete={() => { setReviewDraftId(null); setDraftRefresh((value) => value + 1); reload() }} /> : null}
+      {passageOpen ? <LessonPassageModal lessonId={lesson.id} onClose={() => setPassageOpen(false)} onSaved={() => { setPassageOpen(false); reload() }} /> : null}
 
       {/* The one Lưu of the editor: it stays at the foot of the panel while the long editor scrolls, and saves the lesson information above. */}
       <div className="adm-form-footer">

@@ -15,6 +15,7 @@ export const REJECTED_REASON_LABEL: Record<string, string> = {
   ANSWER_IN_STEM: 'Đáp án đã xuất hiện trong câu hỏi', BAD_BLANK: 'Câu điền từ cần đúng một chỗ trống',
   COPIED_FROM_SOURCE: 'Câu hỏi chép quá dài từ nguồn', DUPLICATE_IN_SECTION: 'Câu hỏi trùng với câu trong phần',
   DUPLICATE_IN_DRAFT: 'Câu hỏi trùng với câu khác trong lượt này', DUPLICATE_ANSWER: 'Đáp án bị lặp',
+  EVIDENCE_NOT_IN_SOURCE: 'Câu trích dẫn không có trong nguồn', BAD_OPTION_COUNT: 'Số lựa chọn không đúng quy định',
 }
 const FAILURE_LABEL: Record<string, string> = {
   NOT_CONFIGURED: 'Chưa cấu hình mô hình AI', INVALID_REPLY: 'AI trả kết quả không hợp lệ', FAILED: 'Gọi AI thất bại',
