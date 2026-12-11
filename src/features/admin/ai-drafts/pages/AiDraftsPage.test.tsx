@@ -54,10 +54,16 @@ describe('AiDraftsPage', () => {
     expect(screen.queryByRole('button', { name: 'Sinh câu hỏi' })).not.toBeInTheDocument()
   })
 
-  it('shows backend list failures', async () => {
-    api.searchContent.mockRejectedValue(new HttpError(429, 'Bạn đã dùng hết lượt sinh hôm nay'))
+  it('translates a quota failure of the list into Vietnamese', async () => {
+    api.searchContent.mockRejectedValue(new HttpError(429, 'Too Many Requests'))
     show()
     expect(await screen.findByRole('alert')).toHaveTextContent('Bạn đã dùng hết lượt sinh hôm nay')
+  })
+
+  it('translates a bad request of the list into Vietnamese', async () => {
+    api.searchContent.mockRejectedValue(new HttpError(400, 'Bad Request'))
+    show()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yêu cầu không hợp lệ. Kiểm tra dữ liệu và trạng thái bản nháp rồi thử lại.')
   })
 
   it('polls while a generation is active and stops when it is ready', async () => {

@@ -67,7 +67,7 @@ export function ServicesPage() {
       </div>
       <InfiniteCount items={list.items.length} total={list.total} noun="dịch vụ" />
       {list.status === 'success' && list.items.length === 0 ? <AdminEmpty title={current && Object.keys(current.errors).length > 0 ? 'Chưa đủ dữ liệu để xác định dịch vụ phù hợp' : 'Không có dịch vụ phù hợp'} /> : null}
-      {list.status === 'success' ? (
+      {list.status === 'success' || list.items.length > 0 ? (
         <div className="adm-table-wrap">
           <table className="adm-table">
             <caption className="adm-sr-only">Trạng thái dịch vụ và các instance</caption>
