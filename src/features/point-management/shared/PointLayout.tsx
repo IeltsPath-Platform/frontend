@@ -5,7 +5,7 @@ import brandLogo from '@/assets/brand-logo-white.webp'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { AdminSearchProvider } from '@/features/admin/AdminSearchProvider'
 import { AdminSidebar } from '@/features/admin/AdminSidebar'
-import { useAdminSearch } from '@/features/admin/adminSearch'
+import { AdminNavigationSearch } from '@/features/admin/components/AdminNavigationSearch'
 import { logoutSession, useAuthSession } from '@/features/auth/authSession'
 import { MANAGER_BASE, MANAGER_MENU, SALE_BASE, SALE_MENU } from './point-menu'
 import '@/features/admin/admin.css'
@@ -75,7 +75,6 @@ function AccountMenu({ area }: { area: PointArea }) {
 }
 
 function PointTopbar({ area }: { area: PointArea }) {
-  const { query, setQuery } = useAdminSearch()
   return (
     <header className="adm-topbar">
       <Link aria-label="Trang chủ" className="adm-brand" to={area === 'manager' ? `${MANAGER_BASE}/overview` : `${SALE_BASE}/issue`}>
@@ -83,10 +82,7 @@ function PointTopbar({ area }: { area: PointArea }) {
         <span aria-hidden="true" className="adm-brand__divider" />
         <span className="adm-brand__label">{area === 'manager' ? 'SALES MANAGER' : 'SALE'}</span>
       </Link>
-      <label className="adm-search">
-        <span className="adm-sr-only">Tìm trong trang này</span>
-        <input onChange={(event) => setQuery(event.target.value)} placeholder="Tìm trong trang này" type="search" value={query} />
-      </label>
+      <AdminNavigationSearch />
       <div className="adm-topbar__tools">
         <AccountMenu area={area} />
       </div>

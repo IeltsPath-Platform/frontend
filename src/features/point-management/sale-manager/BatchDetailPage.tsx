@@ -4,13 +4,13 @@ import { useToast } from '@/components/toast/toastContext'
 import { useAdminSearch } from '@/features/admin/adminSearch'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
-import { managerApi, loadProducts } from '../api/pointApi'
+import { managerApi, pointSearch } from '../api/pointApi'
 import { managerStatusOf, unusedCount } from '../data/selectors'
 import type { KeyDto, KeyState } from '../data/types'
 import { formatDate, formatDateTime, formatNumber, formatShortDateTime } from '../shared/format'
 import { KeyDetailDialog } from '../shared/KeyDetailDialog'
-import { Pager } from '../shared/Pager'
-import { usePage } from '../shared/paging'
+import { usePointCursor } from '../shared/usePointCursor'
+import { CursorFooter } from '../shared/CursorFooter'
 import { MANAGER_BASE } from '../shared/point-menu'
 import { ManagerStatusBadge } from '../shared/StatusBadge'
 import { AsyncBlock } from '../shared/AsyncBlock'
@@ -23,7 +23,6 @@ import { AllocateDialog, ConfirmRevokeDialog, ReassignDialog } from './BatchDial
 type Filter = 'ALL' | 'POOL' | 'HELD' | 'ISSUED' | 'ACTIVATED' | 'REVOKED' | 'EXPIRED'
 type DialogName = 'allocate' | 'revoke-selected' | 'revoke-unused' | 'reassign'
 
-const PAGE_SIZE = 10
 const FILTER_LABEL: Record<Filter, string> = {
   ALL: 'Tất cả',
   POOL: 'Còn trong kho',
@@ -58,8 +57,6 @@ export function BatchDetailPage() {
   const [searchParams] = useSearchParams()
   const { query } = useAdminSearch()
   const batch = useAdminResource(`point-batch:${code}`, (signal) => managerApi.batch(code, signal))
-  const sales = useAdminResource('point-sales', (signal) => managerApi.sales(signal))
-  const products = useAdminResource('point-products', (signal) => loadProducts(signal))
   const [filter, setFilter] = useState<Filter>('ALL')
   const [selected, setSelected] = useState<ReadonlyMap<string, KeyDto>>(new Map())
   const [dialog, setDialog] = useState<DialogName | null>(() => (searchParams.get('allocate') === '1' ? 'allocate' : null))
@@ -67,12 +64,17 @@ export function BatchDetailPage() {
   const { toast } = useToast()
   const notifyError = useAdminErrorToast()
   const scope = `${filter}|${query}`
-  const [pageNumber, setPageNumber] = usePage(scope)
-  const keys = useAdminResource(`point-keys:${code}:${scope}:${pageNumber}`, (signal) => managerApi.batchKeys(code, {
-    ...filterQuery(filter), q: query.trim() || undefined, page: pageNumber - 1, size: PAGE_SIZE,
-  }, signal))
+  const keys = usePointCursor(`point-keys:${code}:${scope}`, (cursor, signal) => pointSearch.keys(code, {
+    ...filterQuery(filter), q: query.trim() || undefined,
+  }, cursor, signal))
 
-  const saleName = (id: string | null) => (sales.data ?? []).find((sale) => sale.id === id)?.displayName ?? '—'
+  const saleIds = [...new Set(keys.items.map((key) => key.saleId).filter((id): id is string => id !== null))].sort()
+  const sales = useAdminResource(`batch-sales:${saleIds.join(',')}`, async (signal) => {
+    const rows: Pick<import('../data/types').SaleDto, 'id' | 'displayName' | 'active'>[] = []
+    for (let index = 0; index < saleIds.length; index += 50) rows.push(...await pointSearch.salesByIds(saleIds.slice(index, index + 50), signal))
+    return rows
+  })
+  const saleName = (id: string | null) => id ? sales.data?.find((sale) => sale.id === id)?.displayName || id.slice(0, 8) : '—'
   const selectedKeys = [...selected.values()]
   const movable = selectedKeys.filter((key) => key.state === 'READY').length
   const revocable = selectedKeys.filter((key) => key.state === 'READY' || key.state === 'ISSUED').length
@@ -140,8 +142,7 @@ export function BatchDetailPage() {
         }
         const visibleFilters = (Object.keys(FILTER_LABEL) as Filter[])
           .filter((value) => value === 'ALL' || value === filter || counts[value] > 0)
-        const productName = (products.data ?? []).find((product) => product.id === item.productId)?.name ?? item.productName
-        const pageCount = Math.max(1, Math.ceil((keys.data?.total ?? 0) / PAGE_SIZE))
+        const productName = item.productName
 
         return (
           <>
@@ -182,7 +183,7 @@ export function BatchDetailPage() {
                     onClick={() => changeFilter(value)}
                     type="button"
                   >
-                    {FILTER_LABEL[value]} ({formatNumber(counts[value])})
+                    {FILTER_LABEL[value]}{query.trim() ? '' : ` (${formatNumber(counts[value])})`}
                   </button>
                 ))}
               </div>
@@ -260,9 +261,7 @@ export function BatchDetailPage() {
                 </div>
               ) : null}
 
-              {keys.data ? (
-                <Pager onPage={setPageNumber} page={pageNumber} pageCount={pageCount} shown={keys.data.items.length} total={keys.data.total} />
-              ) : null}
+              <CursorFooter list={keys} resetKey={`${code}:${scope}`} noun="key" />
             </section>
 
             <div className="pm-rules">
