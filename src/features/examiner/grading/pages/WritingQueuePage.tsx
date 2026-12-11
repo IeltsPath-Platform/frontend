@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { useDebouncedAdminSearch } from '@/features/admin/adminSearch'
+import { useCursorList } from '@/features/admin/lib/useCursorList'
 import { AdminEmpty, AdminError, AdminLoading } from '@/features/admin/components/AdminState'
 import { InfiniteCount, InfiniteSentinel } from '@/features/admin/components/InfiniteSentinel'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
@@ -8,16 +9,25 @@ import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { sourceLabel, taskLabel } from '@/features/admin/examiner-review/lib/reviewLabels'
 import { getExaminerSummary } from '../../dashboard/api/examinerDashboardApi'
 import { useLiveReload } from '../../lib/useLiveReload'
-import { listMyCompletedReviews, listMyOpenGradingJobs } from '../api/examinerGradingApi'
+import { searchCompletedReviews, searchGradingJobs } from '../api/examinerGradingApi'
 import { GradeAction, ReviewAction } from '../components/JobActions'
 import { UNSUPPORTED_NOTE, canGradeHere, isDueSoon, statusBadge, timeOfDay } from '../lib/gradingLabels'
 import {
-  QUEUE_PAGE_SIZE, countByTab, deadlineText, jobCode, sourceKey, sourceOptions, viewCompleted, viewQueue,
+  deadlineText, jobCode,
   type QueueSort, type QueueTab,
 } from '../lib/queueView'
 import type { CompletedItem, GradingEntry } from '../types'
 import '../../dashboard/examiner-dashboard.css'
 import '../examiner-grading.css'
+
+function dateBoundary(day: string, end = false): string | undefined {
+  if (!day) return undefined
+  const date = new Date(`${day}T00:00:00`)
+  if (end) date.setDate(date.getDate() + 1)
+  return date.toISOString()
+}
+
+const completedId = (item: CompletedItem) => item.jobId
 
 type Skill = 'WRITING' | 'SPEAKING'
 
@@ -84,32 +94,35 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
   const [params] = useSearchParams()
   const [tab, setTab] = useState<Tab>(tabFromLink(params.get('tab')))
   const [source, setSource] = useState('')
+  const [fromDay, setFromDay] = useState('')
+  const [toDay, setToDay] = useState('')
   const [sort, setSort] = useState<QueueSort>('DUE_FIRST')
-  const [search, setSearch] = useState('')
-  // The list is loaded whole; rows are revealed a chunk at a time as the examiner scrolls to the end.
-  const [visible, setVisible] = useState(QUEUE_PAGE_SIZE)
-  const loadMore = useCallback(() => setVisible((count) => count + QUEUE_PAGE_SIZE), [])
-
+  const search = useDebouncedAdminSearch()
+  const filterKey = `${skill}|${tab}|${source}|${sort}|${search}`
+  const [badges, setBadges] = useState<{ key: string; counts: Record<string, number> } | null>(null)
   const summary = useAdminResource('grading-queue|summary', (signal) => getExaminerSummary(signal))
-  const jobs = useAdminResource('grading-queue|jobs', (signal) => listMyOpenGradingJobs(signal))
-  const done = useAdminResource('grading-queue|done', (signal) => listMyCompletedReviews(0, signal, 100))
+  const jobs = useCursorList(`grading-queue|jobs|${filterKey}`, async (cursor, signal) => {
+    const result = await searchGradingJobs({ q: search, skill, source, sort,
+      workState: tab === 'QUEUED' || tab === 'PROCESSING' ? tab : '',
+      deadline: tab === 'DUE_SOON' || tab === 'OVERDUE' ? tab : '',
+    }, cursor, signal)
+    if (cursor === null && !signal.aborted) setBadges({ key: filterKey, counts: result.counts })
+    return result
+  })
+  const doneKey = JSON.stringify(['grading-queue', 'done', skill, source, search, fromDay, toDay])
+  const done = useCursorList(doneKey, (cursor, signal) =>
+    searchCompletedReviews({ q: search, skill, source, from: dateBoundary(fromDay), to: dateBoundary(toDay, true) }, cursor, signal), { getId: completedId })
   useLiveReload(() => { summary.refresh(); jobs.refresh(); done.refresh() })
-
-  const writing = useMemo(() => (jobs.data?.entries ?? []).filter((entry) => entry.skill === skill), [jobs.data, skill])
-  const finished = useMemo(() => (done.data?.content ?? []).filter((item) => item.skill === skill), [done.data, skill])
-  const counts = countByTab(writing)
+  const counts = jobs.status === 'success' && badges?.key === filterKey ? badges.counts : {}
   const showingDone = tab === 'DONE'
-  const sources = sourceOptions(showingDone ? finished.map((item) => item.source ?? '') : writing.map(sourceKey))
-  const openRows = showingDone ? [] : viewQueue(writing, { tab, source, search, sort })
-  const doneRows = showingDone ? viewCompleted(finished, { source, search }) : []
-  const total = showingDone ? doneRows.length : openRows.length
-  const shownDone = doneRows.slice(0, visible)
-  const shownOpen = openRows.slice(0, visible)
+  const sources = ['LESSON', 'PRACTICE', 'TEST', 'MOCK', 'PLACEMENT', 'OFFICIAL_PRACTICE', 'TOPIC_GATE', 'COURSE_GATE']
+  const shownOpen = jobs.items
+  const shownDone = done.items
   const list = showingDone ? done : jobs
-  const hasAny = showingDone ? finished.length > 0 : writing.length > 0
+  const total = list.items.length
+  const hasAny = total > 0
   const limit = summary.data?.dailyLimit ?? null
-
-  const refilter = (apply: () => void) => { apply(); setVisible(QUEUE_PAGE_SIZE) }
+  const refilter = (apply: () => void) => apply()
 
   return (
     <AdminPage
@@ -132,11 +145,11 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
           <div aria-label="Chọn danh sách" className="adm-eg-actions" role="group">
             {TABS.map(({ key, label }) => (
               <button aria-pressed={tab === key} className="adm-btn" key={key} onClick={() => refilter(() => { setTab(key); setSource('') })} type="button">
-                {label} ({counts[key]})
+                {label} ({counts[key] ?? '—'})
               </button>
             ))}
             <button aria-pressed={showingDone} className="adm-btn" onClick={() => refilter(() => { setTab('DONE'); setSource('') })} type="button">
-              Đã chấm ({finished.length})
+              Đã chấm ({done.total ?? '—'})
             </button>
           </div>
           <div className="adm-eg-actions">
@@ -147,7 +160,12 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
                 {sources.map((key) => <option key={key} value={key}>{sourceLabel({ attemptType: key, source: key, skill })}</option>)}
               </select>
             </label>
-            {showingDone ? null : (
+            {showingDone ? <>
+              <label className="adm-eg-filter"><span className="adm-eg-filter__label">Từ ngày hoàn tất</span>
+                <input className="adm-input" type="date" value={fromDay} onChange={(event) => setFromDay(event.target.value)} /></label>
+              <label className="adm-eg-filter"><span className="adm-eg-filter__label">Đến ngày hoàn tất</span>
+                <input className="adm-input" type="date" value={toDay} min={fromDay || undefined} onChange={(event) => setToDay(event.target.value)} /></label>
+            </> : (
               <label className="adm-eg-filter">
                 <span className="adm-eg-filter__label">Hạn chấm</span>
                 <select className="adm-select" onChange={(event) => refilter(() => setSort(event.target.value as QueueSort))} value={sort}>
@@ -156,27 +174,23 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
                 </select>
               </label>
             )}
-            <label className="adm-eg-filter adm-eg-search">
-              <Search aria-hidden="true" size={16} />
-              <input aria-label="Tìm theo mã bài" className="adm-input" onChange={(event) => refilter(() => setSearch(event.target.value))} placeholder="Mã bài" value={search} />
-            </label>
           </div>
         </div>
 
         {list.status === 'loading' ? <AdminLoading /> : null}
         {list.status === 'error' ? <AdminError message={list.error!} onRetry={list.reload} /> : null}
-        {list.status === 'success' && total === 0
-          ? <AdminEmpty title={!hasAny
+        {list.status === 'success' && total === 0 && !list.hasMore
+          ? <AdminEmpty title={search ? 'Không có bài nào khớp từ khóa' : !hasAny
             ? (showingDone ? `Bạn chưa chấm bài ${name} nào` : `Chưa có bài ${name} nào chờ bạn chấm`)
             : 'Không có bài nào khớp bộ lọc'}>
-            {!hasAny
+            {!hasAny && !search
               ? (showingDone ? 'Bài bạn chấm xong sẽ nằm ở đây để xem lại.' : 'Khi học viên chọn bạn chấm bài, hoặc hệ thống gửi bài vì AI chấm lỗi, bài sẽ xuất hiện ở đây.')
               : 'Đổi tab, nguồn hoặc mã bài để xem các bài khác.'}
           </AdminEmpty>
           : null}
         {list.status === 'success' && total > 0 ? (
           <>
-            <InfiniteCount items={Math.min(visible, total)} noun="bài" total={total} />
+            <InfiniteCount items={total} noun="bài" total={list.total} />
             <div className="adm-table-wrap">
               <table className="adm-table">
                 {showingDone
@@ -189,21 +203,18 @@ export function GradingQueuePage({ skill }: { skill: Skill }) {
                 </tbody>
               </table>
             </div>
-            <InfiniteSentinel
-              hasMore={visible < total}
-              itemCount={Math.min(visible, total)}
-              loadingMore={false}
-              moreError={null}
-              noun="bài"
-              onReachEnd={loadMore}
-              onRetry={loadMore}
-              resetKey={`${tab}|${source}|${sort}|${search}`} />
             {!showingDone && shownOpen.some((entry) => !canGradeHere(entry)) ? <p className="adm-muted">{UNSUPPORTED_NOTE}</p> : null}
           </>
         ) : null}
-        {!showingDone && jobs.status === 'success' && jobs.data?.truncated
-          ? <p className="adm-muted">Chỉ hiện 100 bài đầu của mỗi danh sách (chờ chấm, đang chấm).</p>
-          : null}
+        <InfiniteSentinel
+              hasMore={list.hasMore}
+              itemCount={total}
+              loadingMore={list.loadingMore}
+              moreError={list.moreError}
+              noun="bài"
+              onReachEnd={list.loadMore}
+              onRetry={list.retryMore}
+              resetKey={showingDone ? doneKey : filterKey} />
 
         <p className="adm-muted adm-eg-note">
           Bài vào hàng đợi khi học viên chọn bạn, hoặc khi hệ thống gửi vì AI chấm lỗi (bài này ai cũng nhận được, ai mở chấm trước thì giữ bài). Hạn chấm là 48 giờ kể từ lúc được chọn; quá hạn, học viên được báo và có thể chuyển bài cho

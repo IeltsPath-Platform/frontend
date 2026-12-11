@@ -18,7 +18,8 @@ export function EssayMarkingPane({ essay, errorTypes, annotations, onChange }: {
   onChange: (annotations: Annotation[]) => void
 }) {
   const [selection, setSelection] = useState<Range | null>(null)
-  const typeOf = (code: string) => errorTypes.find((type) => type.code === code)
+  const [pickedTypes, setPickedTypes] = useState<ErrorType[]>([])
+  const typeOf = (code: string) => pickedTypes.find((type) => type.code === code) ?? errorTypes.find((type) => type.code === code)
 
   return (
     <>
@@ -35,7 +36,10 @@ export function EssayMarkingPane({ essay, errorTypes, annotations, onChange }: {
           errorTypes={errorTypes}
           essay={essay.essay}
           key={selection ? `${selection.start}-${selection.end}` : 'manual'}
-          onAdd={(annotation) => { onChange([...annotations, annotation]); setSelection(null); window.getSelection()?.removeAllRanges() }}
+          onAdd={(annotation, type) => {
+            setPickedTypes((current) => [...current.filter((item) => item.code !== type.code), type])
+            onChange([...annotations, annotation]); setSelection(null); window.getSelection()?.removeAllRanges()
+          }}
           selection={selection} />
         {annotations.length === 0 ? <p className="adm-muted">Chưa ghi nhận lỗi nào.</p> : (
           <ol className="adm-eg-errors">
