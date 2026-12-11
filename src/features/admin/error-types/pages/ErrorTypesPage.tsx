@@ -55,7 +55,7 @@ export function ErrorTypesPage() {
     </div>
     {resource.status === 'loading' ? <AdminLoading label="Đang tải mã lỗi…" /> : null}
     {resource.status === 'error' ? <AdminError message={resource.error!} onRetry={resource.reload} /> : null}
-    {resource.status === 'success' && !rows.length ? <AdminEmpty title={resource.data?.length ? 'Không có mã lỗi khớp bộ lọc' : 'Chưa có mã lỗi'}>Tạo mã lỗi mới hoặc điều chỉnh bộ lọc.</AdminEmpty> : null}
+    {resource.status === 'success' && !rows.length ? <AdminEmpty title={query || category || review ? 'Không có mã lỗi khớp bộ lọc' : 'Chưa có mã lỗi'}>Tạo mã lỗi mới hoặc điều chỉnh bộ lọc.</AdminEmpty> : null}
     {rows.length ? <div className="adm-table-wrap"><table className="adm-table"><caption className="adm-sr-only">Danh mục mã lỗi</caption><thead><tr>{['STT', 'Mã', 'Tên', 'Nhóm', 'Mức', 'Kiến thức', 'Duyệt', 'Trạng thái'].map((label) => <th scope="col" key={label}>{label}</th>)}<th className="adm-col-actions" scope="col">Hành động</th></tr></thead><tbody>{rows.map((item, index) => <tr key={item.id}>
       <td className="adm-stt">{index + 1}</td><td><code>{item.code}</code></td><td>{item.name}</td><td>{ERROR_CATEGORY_LABEL[item.category]}</td><td>{SEVERITY_LABEL[item.severity]}</td><td>{item.knowledgePointId ? item.knowledgePointName ?? 'Không tìm thấy tên điểm kiến thức' : 'Chưa gắn'}</td>
       <td><span className={`adm-badge ${item.reviewStatus === 'APPROVED' ? 'adm-badge--ok' : 'adm-badge--warn'}`}>{item.reviewStatus === 'APPROVED' ? 'Đã duyệt' : 'Chưa duyệt'}</span></td><td>{item.status === 'ACTIVE' ? 'Đang dùng' : 'Ngừng dùng'}</td>

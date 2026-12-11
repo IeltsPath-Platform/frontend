@@ -3,11 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
-import { useContentList } from '../../course-drafts/lib/useContentList'
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
+import { useCursorList } from '../../lib/useCursorList'
 import { AdminPage } from '../../pages/AdminPage'
 import { DraftUnavailable } from '../components/DraftUnavailable'
 import { QUESTION_DRAFTS_ENABLED } from '../draftFlags'
-import { DRAFT_STATUS_LABEL, aiDraftFailure, draftBadgeClass, draftIsRunning } from '../lib/aiDraftLabels'
+import { DRAFT_STATUS_LABEL, aiDraftFailure, draftBadgeClass, draftIsRunning, draftLoadError } from '../lib/aiDraftLabels'
 import { useDraftPolling } from '../lib/useDraftPolling'
 import { aiDraftSchema, AI_DRAFT_STATUSES, type AiDraftStatus } from '../types'
 import '../drafts.css'
@@ -20,7 +21,7 @@ function DraftList() {
   const rawStatus = params.get('status')
   const status = rawStatus === 'ALL' ? undefined : AI_DRAFT_STATUSES.find((item) => item === rawStatus) ?? 'READY'
   const key = `question-drafts:${status ?? 'ALL'}:${query}`
-  const resource = useContentList('ai-drafts', aiDraftSchema, { q: query, kind: ['QUESTIONS', 'SECTION_QUESTIONS'], status }, { size: PAGE_SIZE })
+  const resource = useCursorList(key, (cursor, signal) => searchContent('ai-drafts', aiDraftSchema, { q: query, kind: ['QUESTIONS', 'SECTION_QUESTIONS'], status }, cursor, signal, PAGE_SIZE).catch(draftLoadError))
   const drafts = resource.items
   const running = resource.status === 'success' && drafts.some((draft) => draftIsRunning(draft.status))
   useDraftPolling(running, resource.refresh)

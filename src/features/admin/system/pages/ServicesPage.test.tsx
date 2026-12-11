@@ -65,8 +65,7 @@ describe('ServicesPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Gateway unavailable')
   })
 
-  // The table is only rendered while the list status is success, so a failed refresh drops the rows it still holds.
-  it.fails('keeps the last successful service table visible when refresh fails', async () => {
+  it('keeps the last successful service table visible when refresh fails', async () => {
     searchServices.mockResolvedValueOnce(page).mockRejectedValueOnce(new HttpError(503, 'Gateway unavailable'))
     renderPage()
     expect(await screen.findByText('Content')).toBeInTheDocument()

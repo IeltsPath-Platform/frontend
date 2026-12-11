@@ -66,8 +66,14 @@ describe('ErrorTypesPage', () => {
   it('says so when the server returns no error types', async () => {
     content.searchContent.mockResolvedValue(cursorPage([]))
     renderPage()
-    expect(await screen.findByText('Tạo mã lỗi mới hoặc điều chỉnh bộ lọc.')).toBeInTheDocument()
+    expect(await screen.findByText('Chưa có mã lỗi')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+  it('says no error type matches when a filter or the search text returns nothing', async () => {
+    content.searchContent.mockResolvedValue(cursorPage([]))
+    renderPage('không có gì')
+    expect(await screen.findByText('Không có mã lỗi khớp bộ lọc')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa có mã lỗi')).not.toBeInTheDocument()
   })
   it('creates an error type with one selected knowledge point', async () => {
     renderPage()
