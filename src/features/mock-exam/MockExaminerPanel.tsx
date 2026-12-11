@@ -11,7 +11,7 @@ const SKILL_LABEL: Record<MockExaminerSkill, string> = { WRITING: 'Writing', SPE
 
 const BLOCKED_TEXT = {
   NOT_GRADED: 'Chưa nhờ được: phần này không có bài làm được chấm tự động.',
-  EXPIRED: 'Đã hết thời hạn nhờ giám khảo cho lượt thi này.',
+  EXPIRED: 'Đã hết thời hạn nhờ giáo viên cho lượt thi này.',
   TOO_SHORT: 'Chưa nhờ được: bài viết quá ngắn.',
 } as const
 
@@ -45,7 +45,7 @@ export function MockExaminerPanel({ attemptId, onResultChanged }: { attemptId: s
   if (overview.status === 'error') {
     return (
       <section className="mock-examiner">
-        <p className="mock-card__note">Chưa tải được phần nhờ giám khảo chấm.</p>
+        <p className="mock-card__note">Chưa tải được phần nhờ giáo viên chấm.</p>
         <Button onClick={overview.reload} type="button" variant="outline">Thử lại</Button>
       </section>
     )
@@ -76,9 +76,9 @@ export function MockExaminerPanel({ attemptId, onResultChanged }: { attemptId: s
 
   return (
     <section aria-labelledby="mock-examiner-title" className="mock-examiner">
-      <h2 id="mock-examiner-title">Nhờ giám khảo chấm</h2>
+      <h2 id="mock-examiner-title">Nhờ giáo viên chấm</h2>
       <p className="mock-card__note">
-        Điểm giám khảo thay điểm chấm tự động, cao hơn hay thấp hơn, và band tổng được tính lại. Mỗi bài viết dùng 1 lượt
+        Điểm giáo viên thay điểm chấm tự động, cao hơn hay thấp hơn, và band tổng được tính lại. Mỗi bài viết dùng 1 lượt
         chấm của gói Premium, phần Speaking dùng 1 lượt.{until ? ` Nhờ được đến ngày ${until}.` : ''}
       </p>
       <ul className="mock-list">
@@ -116,8 +116,8 @@ function SkillState({ attemptId, option, premium, onAsk, onChanged }: {
 }) {
   if (option.status === 'NONE' && !option.systemSent) {
     if (option.blocked) return <p className="mock-card__note">{BLOCKED_TEXT[option.blocked]}</p>
-    if (!premium) return <p className="mock-card__note">Nhờ giám khảo chấm chỉ dành cho tài khoản Premium.</p>
-    return <Button aria-label={`Nhờ giám khảo chấm ${SKILL_LABEL[option.skill]}`} onClick={onAsk} type="button">Nhờ giám khảo chấm · {option.credits} lượt</Button>
+    if (!premium) return <p className="mock-card__note">Nhờ giáo viên chấm chỉ dành cho tài khoản Premium.</p>
+    return <Button aria-label={`Nhờ giáo viên chấm ${SKILL_LABEL[option.skill]}`} onClick={onAsk} type="button">Nhờ giáo viên chấm · {option.credits} lượt</Button>
   }
   if (option.status === 'CANCELLED') return <p className="mock-card__note">{option.refundPending
     ? 'Yêu cầu đã hủy. Lượt chấm đang được hoàn lại, bạn không cần gửi lại yêu cầu.'
@@ -125,7 +125,7 @@ function SkillState({ attemptId, option, premium, onAsk, onChanged }: {
   return (
     <div className="mock-examiner__reviews">
       {option.systemSent ? <p className="mock-card__note">Hệ thống đã gửi phần này cho giáo viên, bạn không mất lượt chấm.</p> : null}
-      <p className="mock-card__note" role="status">{option.status === 'DONE' ? 'Giám khảo đã chấm.' : 'Đang chờ giám khảo chấm.'}</p>
+      <p className="mock-card__note" role="status">{option.status === 'DONE' ? 'Giáo viên đã chấm.' : 'Đang chờ giáo viên chấm.'}</p>
       {option.refundPending ? <p className="mock-card__note">Lượt chấm của phần đã hủy đang được hoàn lại.</p> : null}
       {option.reviews.filter((review) => review.band !== null).map((review) => (
         <p key={review.jobId}><strong>{taskLabel(review.task)}: {review.band!.toFixed(1)}</strong>{review.feedback ? ` · ${review.feedback}` : ''}</p>

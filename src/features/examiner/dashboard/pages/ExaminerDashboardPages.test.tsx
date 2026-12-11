@@ -141,7 +141,7 @@ describe('ExaminerDashboardPage', () => {
     expect(cards).toHaveLength(3)
     // Late first, then late soon, then the one started and left. The two jobs that only wait are not here.
     expect(cards[0]).toHaveTextContent('Quá hạn')
-    expect(cards[0]).toHaveTextContent('học viên đổi giáo viên')
+    expect(cards[0]).toHaveTextContent('học viên đổi giám khảo')
     expect(within(cards[0]).getByRole('link', { name: 'Chấm bài' })).toHaveAttribute('href', `/examiner/grading/writing/${job(1).id}`)
     expect(cards[1]).toHaveTextContent('Sắp quá hạn')
     expect(cards[2]).toHaveTextContent('Đang chấm dở')

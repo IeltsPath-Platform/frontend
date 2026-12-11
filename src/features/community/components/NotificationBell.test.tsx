@@ -89,10 +89,10 @@ describe('NotificationBell pop-up', () => {
     const answer = {
       id: '60000000-0000-4000-8000-000000000010', eventType: 'AI_RESULT_REPORT_RESOLVED', actorId: '60000000-0000-4000-8000-000000000002',
       postId: null, commentId: null, gradingJobId: null, createdAt: '2026-12-02T03:00:00Z', readAt: null,
-      title: 'Giám khảo đã phản hồi báo cáo kết quả AI', body: 'AI chấm sai điểm, đã hoàn 3 point.',
+      title: 'Giáo viên đã phản hồi báo cáo kết quả AI', body: 'AI chấm sai điểm, đã hoàn 3 point.',
       data: { subjectType: 'WRITING_SUBMISSION', subjectId: '60000000-0000-4000-8000-000000000011' },
     }
-    const TEXT = 'Giám khảo đã phản hồi báo cáo kết quả AI. AI chấm sai điểm, đã hoàn 3 point.'
+    const TEXT = 'Giáo viên đã phản hồi báo cáo kết quả AI. AI chấm sai điểm, đã hoàn 3 point.'
     const RESULT = '/practice/writing/submissions/60000000-0000-4000-8000-000000000011/result'
 
     it('tells the learner at once, under the bell, with the notification own words, and opens the result', () => {

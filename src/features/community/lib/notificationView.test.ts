@@ -76,7 +76,7 @@ describe('describeNotification', () => {
 })
 
 describe('describeNotification for the answer to a report of an AI result', () => {
-  const TITLE = 'Giám khảo đã phản hồi báo cáo kết quả AI'
+  const TITLE = 'Giáo viên đã phản hồi báo cáo kết quả AI'
   const writing = 'a1000000-0000-4000-8000-000000000001'
   const speaking = 'a2000000-0000-4000-8000-000000000002'
   const item = 'a3000000-0000-4000-8000-000000000003'
@@ -95,8 +95,8 @@ describe('describeNotification for the answer to a report of an AI result', () =
   })
 
   it('says it in its own words when the notification carries no text', () => {
-    expect(describeNotification(answer({ title: null, body: undefined })).text).toBe('Giám khảo đã phản hồi báo cáo kết quả AI của bạn.')
-    expect(describeNotification(answer({ title: '  ', body: '  ' })).text).toBe('Giám khảo đã phản hồi báo cáo kết quả AI của bạn.')
+    expect(describeNotification(answer({ title: null, body: undefined })).text).toBe('Giáo viên đã phản hồi báo cáo kết quả AI của bạn.')
+    expect(describeNotification(answer({ title: '  ', body: '  ' })).text).toBe('Giáo viên đã phản hồi báo cáo kết quả AI của bạn.')
   })
 
   it('opens a Writing submission by its id', () => {
