@@ -146,7 +146,7 @@ describe('AdminRoutes', () => {
     expect(screen.getByText('BIÊN SOẠN')).toBeInTheDocument()
   })
 
-  it('redirects examiners to their dashboard and shows grading, their profile and the knowledge graph in the menu', () => {
+  it('redirects examiners to their dashboard and shows the grading screens in the menu, without the knowledge graph', () => {
     auth.mockReturnValue(session(['EXAMINER']))
     renderAt('/admin')
 
@@ -158,7 +158,7 @@ describe('AdminRoutes', () => {
     expect(menu).toHaveTextContent('Chấm Writing')
     expect(menu).toHaveTextContent('Chấm Speaking')
     expect(menu).not.toHaveTextContent('Hồ sơ của tôi')
-    expect(menu).toHaveTextContent('Cây tri thức')
+    expect(menu).not.toHaveTextContent('Cây tri thức')
     expect(menu).not.toHaveTextContent('Bài học')
     expect(menu).not.toHaveTextContent('Người dùng')
     expect(screen.getByRole('heading', { name: 'Tổng quan chấm bài' })).toBeInTheDocument()
