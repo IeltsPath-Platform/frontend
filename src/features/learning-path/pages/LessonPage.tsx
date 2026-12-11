@@ -98,8 +98,8 @@ function stateCopy(state: LessonState, review: ReviewRef | undefined, hasNext: b
     case 'writing':
       return {
         label: 'Cần viết bài',
-        hint: 'Viết và nộp bài (AI chấm hoặc giám khảo chấm) để hoàn thành bài và mở bài tiếp theo. '
-          + 'Nếu bài gửi giám khảo bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giám khảo.',
+        hint: 'Viết và nộp bài (AI chấm hoặc giáo viên chấm) để hoàn thành bài và mở bài tiếp theo. '
+          + 'Nếu bài gửi giáo viên bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giáo viên.',
         tone: 'warning',
         icon: PencilLine,
       }

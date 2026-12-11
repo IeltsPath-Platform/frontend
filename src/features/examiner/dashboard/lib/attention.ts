@@ -31,7 +31,7 @@ export function needsAttention(entries: readonly GradingEntry[]): Attention[] {
 
 /** One line saying why the job is shown and what it costs to leave it. */
 export function whyText({ entry, reason }: Attention): string {
-  if (reason === 'OVERDUE') return `${deadlineText(entry)}. Chấm sớm kẻo học viên đổi giáo viên.`
+  if (reason === 'OVERDUE') return `${deadlineText(entry)}. Chấm sớm kẻo học viên đổi giám khảo.`
   if (reason === 'DUE_SOON') return `${deadlineText(entry)} là đến hạn chấm.`
   return `${entry.hasDraft ? 'Bạn đang chấm dở và đã lưu nháp' : 'Bạn đã nhận bài này nhưng chưa chấm xong'} · ${deadlineText(entry).toLowerCase()}.`
 }

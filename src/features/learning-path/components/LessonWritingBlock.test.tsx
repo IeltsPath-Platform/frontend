@@ -376,7 +376,7 @@ describe('whole essay block: sending to an examiner', () => {
       requestId: expect.any(String), essayText: TEXT, examinerId: 'examiner-1',
     })
     expect(api.submit).not.toHaveBeenCalled()
-    expect(await screen.findByText('Chờ giám khảo')).toBeInTheDocument()
+    expect(await screen.findByText('Chờ giáo viên')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Xem bài đã gửi' })).toHaveAttribute('href', '/practice/writing/submissions/sub-9/result')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(onChanged).toHaveBeenCalledTimes(1)
@@ -390,13 +390,13 @@ describe('whole essay block: sending to an examiner', () => {
     await userEvent.click(screen.getByRole('button', { name: /Gửi cho Examiner 1/ }))
 
     expect(await screen.findByText(/Hãy chọn giáo viên khác/)).toBeInTheDocument()
-    expect(screen.queryByText('Chờ giám khảo')).not.toBeInTheDocument()
+    expect(screen.queryByText('Chờ giáo viên')).not.toBeInTheDocument()
   })
 
   it('shows an essay sent on an earlier visit as waiting for the examiner, without an editor', () => {
     renderBlock({ ...ESSAY, latest: { id: 'sub-7', status: 'AWAITING_EXAMINER', overallBand: null, passed: null } })
 
-    expect(screen.getByText('Chờ giám khảo')).toBeInTheDocument()
+    expect(screen.getByText('Chờ giáo viên')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Xem bài đã gửi' })).toHaveAttribute('href', '/practice/writing/submissions/sub-7/result')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(api.read).not.toHaveBeenCalled()
@@ -422,7 +422,7 @@ describe('short writing block: sending to an examiner', () => {
 
     expect(api.examiner).toHaveBeenCalledWith('lesson-1', 'block-short', { requestId: expect.any(String), essayText: ANSWER, examinerId: 'examiner-1' })
     expect(api.submit).not.toHaveBeenCalled()
-    expect(await screen.findByText('Chờ giám khảo')).toBeInTheDocument()
+    expect(await screen.findByText('Chờ giáo viên')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(onChanged).toHaveBeenCalledTimes(1)
   })

@@ -131,11 +131,11 @@ function ReportStatus({ report, justSent }: { report: AiResultReport; justSent: 
         <Flag aria-hidden="true" size={14} />
         <span>Báo cáo kết quả AI · {outcome.headline}</span>
       </p>
-      {justSent ? <p>Đã gửi báo cáo. Giám khảo sẽ xem xét.</p> : null}
+      {justSent ? <p>Đã gửi báo cáo. Giáo viên sẽ xem xét.</p> : null}
       {outcome.due ? <p>{outcome.due}</p> : null}
       {refunded > 0 ? <p>Đã hoàn {refunded} point</p> : null}
       {outcome.effect ? <p>{outcome.effect}</p> : null}
-      {resolutionNote ? <p className="whitespace-pre-line">Giám khảo: {resolutionNote}</p> : null}
+      {resolutionNote ? <p className="whitespace-pre-line">Giáo viên: {resolutionNote}</p> : null}
     </div>
   )
 }

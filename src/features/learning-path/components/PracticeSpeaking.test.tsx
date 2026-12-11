@@ -188,7 +188,7 @@ describe('the recorded answer of a lesson practice set', () => {
 
     expect(await screen.findByText(/Hệ thống chấm đang lỗi, vui lòng thử lại sau/)).toBeInTheDocument()
     expect(screen.getByText(/không bị trừ point/)).toBeInTheDocument()
-    expect(screen.queryByText(/giám khảo|examiner/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/giám khảo|giáo viên|examiner/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
 
     expect(screen.getByRole('button', { name: 'Gửi chấm bài nói' })).toBeDisabled()

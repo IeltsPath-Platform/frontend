@@ -30,7 +30,7 @@ export function aiResultReportRow(report: MyAiResultReport): HistoryRow {
       ...(outcome.due ? [outcome.due] : []),
       ...(refunded > 0 ? [`Đã hoàn ${refunded} point`] : []),
       ...(outcome.effect ? [outcome.effect] : []),
-      ...(resolutionNote ? [`Giám khảo: ${resolutionNote}`] : []),
+      ...(resolutionNote ? [`Giáo viên: ${resolutionNote}`] : []),
       ...(report.resolvedAt ? [`Xử lý ${dateText(report.resolvedAt)}`] : []),
     ],
     status: outcome.headline,

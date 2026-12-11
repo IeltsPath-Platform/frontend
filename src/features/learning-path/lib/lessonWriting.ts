@@ -26,7 +26,7 @@ export const WRITING_STATE_LABEL: Record<WritingBlockState, string> = {
   NOT_WRITTEN: 'Chưa viết',
   GRADING: 'Đang chấm',
   GRADED: 'Đã chấm',
-  AWAITING_EXAMINER: 'Chờ giám khảo',
+  AWAITING_EXAMINER: 'Chờ giáo viên',
 }
 
 /** A failed grading leaves the block as it was: the learner writes again. */

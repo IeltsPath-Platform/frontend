@@ -381,7 +381,7 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
       {awaiting ? (
         <div className="lp-short__awaiting">
           <p className="lp-essay__count lp-essay__count--done">
-            <Hourglass aria-hidden="true" size={16} /> Đã gửi giáo viên chấm. Bài của bạn đang chờ giám khảo.
+            <Hourglass aria-hidden="true" size={16} /> Đã gửi giáo viên chấm. Bài của bạn đang chờ kết quả.
           </p>
           {awaitingId !== null ? (
             <Button asChild className="lp-btn">

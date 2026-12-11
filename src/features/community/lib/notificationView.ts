@@ -20,7 +20,7 @@ export function isAiResultReportResolved(eventType: string): boolean {
   return eventType.replace(/[^A-Za-z]/g, '').toUpperCase().includes('AIRESULTREPORTRESOLVED')
 }
 
-const AI_RESULT_REPORT_RESOLVED_TEXT = 'Giám khảo đã phản hồi báo cáo kết quả AI của bạn.'
+const AI_RESULT_REPORT_RESOLVED_TEXT = 'Giáo viên đã phản hồi báo cáo kết quả AI của bạn.'
 
 type ReportNotificationData = Partial<Pick<Notification, 'title' | 'body' | 'data' | 'subjectType' | 'subjectId' | 'attemptId'>>
 

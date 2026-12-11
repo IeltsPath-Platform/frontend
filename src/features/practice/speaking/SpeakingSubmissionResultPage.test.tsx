@@ -147,7 +147,7 @@ describe('SpeakingSubmissionResultPage', () => {
     expect(await screen.findByText('Hệ thống chấm đang lỗi')).toBeInTheDocument()
     expect(screen.getByText(/vui lòng thử lại sau/)).toBeInTheDocument()
     expect(screen.getByText(/không bị trừ point/)).toBeInTheDocument()
-    expect(screen.queryByText(/giám khảo/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/giám khảo|giáo viên/i)).not.toBeInTheDocument()
   })
 
   it('shows a calm waiting message while the submission is being graded', async () => {

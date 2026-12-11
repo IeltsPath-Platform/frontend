@@ -41,7 +41,7 @@ describe('the jobs that need attention now', () => {
   it('explains each reason in a line that tells the examiner what to do', () => {
     const late = whyText({ entry: entry(1, { overdue: true, waitSeconds: 56 * HOUR }), reason: 'OVERDUE' })
     expect(late).toContain('Quá hạn')
-    expect(late).toContain('học viên đổi giáo viên')
+    expect(late).toContain('học viên đổi giám khảo')
     expect(whyText({ entry: entry(2, { waitSeconds: 40 * HOUR }), reason: 'DUE_SOON' })).toContain('Còn')
     expect(whyText({ entry: entry(3, { hasDraft: true }), reason: 'IN_PROGRESS' })).toContain('lưu nháp')
     expect(whyText({ entry: entry(4, { status: 'PROCESSING' }), reason: 'IN_PROGRESS' })).toContain('chưa chấm xong')

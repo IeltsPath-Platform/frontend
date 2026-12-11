@@ -49,7 +49,7 @@ describe('MockExaminerPanel', () => {
       ] })]))
     render(<MockExaminerPanel attemptId="a1" onResultChanged={onResultChanged} />)
 
-    expect(await screen.findByText('Đang chờ giám khảo chấm.')).toBeInTheDocument()
+    expect(await screen.findByText('Đang chờ giáo viên chấm.')).toBeInTheDocument()
     expect(onResultChanged).not.toHaveBeenCalled()
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
 
@@ -66,11 +66,11 @@ describe('MockExaminerPanel', () => {
     api.askMockExaminer.mockResolvedValue(overview([]))
     render(<MockExaminerPanel attemptId="a1" />)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Nhờ giám khảo chấm Writing' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Nhờ giáo viên chấm Writing' }))
     await userEvent.click(screen.getByRole('button', { name: 'Gửi · 2 lượt' }))
 
     expect(api.askMockExaminer).toHaveBeenCalledWith('a1', 'WRITING', 'examiner-1')
-    expect(await screen.findByText('Đang chờ giám khảo chấm.')).toBeInTheDocument()
+    expect(await screen.findByText('Đang chờ giáo viên chấm.')).toBeInTheDocument()
   })
 
   it('says why a skill cannot be asked for and keeps the button from a Free learner', async () => {
@@ -80,8 +80,8 @@ describe('MockExaminerPanel', () => {
     render(<MockExaminerPanel attemptId="a1" />)
 
     expect(await screen.findByText('Chưa nhờ được: bài viết quá ngắn.')).toBeInTheDocument()
-    expect(screen.getByText('Nhờ giám khảo chấm chỉ dành cho tài khoản Premium.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Nhờ giám khảo chấm/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Nhờ giáo viên chấm chỉ dành cho tài khoản Premium.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nhờ giáo viên chấm/ })).not.toBeInTheDocument()
   })
 
   it('shows what the examiner gave each essay', async () => {
@@ -101,7 +101,7 @@ describe('MockExaminerPanel', () => {
     api.getMockExaminer.mockResolvedValue(overview([option({ skill: 'SPEAKING', credits: 1 })]))
     render(<MockExaminerPanel attemptId="a1" />)
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Nhờ giám khảo chấm Speaking' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Nhờ giáo viên chấm Speaking' }))
 
     expect(screen.getByText('Tôi đồng ý để giáo viên nghe các bản ghi âm của tôi.')).toBeInTheDocument()
   })
@@ -113,7 +113,7 @@ describe('MockExaminerPanel', () => {
     })], false))
     render(<MockExaminerPanel attemptId="a1" />)
     expect(await screen.findByText('Hệ thống đã gửi phần này cho giáo viên, bạn không mất lượt chấm.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Nhờ giám khảo|Hủy|Đổi giáo viên/ })).not.toBeInTheDocument()
-    expect(screen.queryByText(/Giám khảo đang trễ/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nhờ giáo viên|Hủy|Đổi giáo viên/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Giáo viên đang trễ/)).not.toBeInTheDocument()
   })
 })
