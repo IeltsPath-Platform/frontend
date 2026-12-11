@@ -232,7 +232,7 @@ describe('manager batch detail', () => {
   it('revokes the unused keys with the note typed in the confirmation', async () => {
     signedIn(['STAFF_MANAGER'])
     api.manager.batch.mockResolvedValue(batch())
-    api.manager.batchKeys.mockResolvedValue({ items: [key()], total: 1, page: 0, size: 10 })
+    api.search.keys.mockResolvedValue(cursorPage([key()]))
     api.manager.revokeUnused.mockResolvedValue({ changed: 8, skipped: 2 })
     renderAt('/point-management/sale-manager/batches/B-2611-001')
 
