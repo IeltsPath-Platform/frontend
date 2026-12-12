@@ -7,7 +7,7 @@ import { positiveIntegerText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { useAdminConfirm } from '../../lib/useAdminConfirm'
 import { MarkdownField } from '../../components/MarkdownField'
-import { STATUS_LABEL } from '../../questions/lib/labels'
+import { STATUS_LABEL, TYPE_LABEL, statusBadgeClass } from '../../questions/lib/labels'
 import {
   addBlock, deleteBlock, reorderBlocks, setLessonKnowledgePoints, updateBlock, updateLesson,
   publishLessonDraftQuestions,
@@ -302,24 +302,40 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
                     ? <p className="ls-block__locked">Bài đã xuất bản nên không sửa hay xóa được block bài tập (học viên đã có tiến độ theo block).</p>
                     : null}
                   {block.blockType === 'EXERCISE' && block.questions.length > 0 ? (
-                    <ul className="ls-block__questions">
-                      {block.questions.map((question) => (
-                        <li key={question.questionVersionId}>
-                          {question.stem ?? `Phiên bản ${question.questionVersionId.slice(0, 8)}`}{' '}
-                          {question.status && question.status !== 'PUBLISHED' ? <span className="adm-badge adm-badge--warn">{STATUS_LABEL[question.status] ?? question.status}</span> : null}
-                          {question.questionId ? (
-                            <button
-                              aria-label={`Xem chi tiết câu hỏi: ${question.stem ?? question.questionVersionId.slice(0, 8)}`}
-                              className="adm-icon-btn"
-                              onClick={() => setViewingQuestion({ questionId: question.questionId as string, questionVersionId: question.questionVersionId })}
-                              type="button"
-                            >
-                              <Eye aria-hidden="true" size={16} />
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="adm-table-wrap">
+                      <table aria-label={`Câu hỏi của block ${index + 1}`} className="adm-table ls-qtable">
+                        <thead>
+                          <tr><th className="adm-stt">STT</th><th>Đề bài</th><th>Loại</th><th>Trạng thái</th><th>Hành động</th></tr>
+                        </thead>
+                        <tbody>
+                          {block.questions.map((question, position) => {
+                            const stem = question.stem ?? `Phiên bản ${question.questionVersionId.slice(0, 8)}`
+                            return (
+                              <tr key={question.questionVersionId}>
+                                <td className="adm-stt">{position + 1}</td>
+                                <td className="ls-qtable__stem"><div title={stem}>{stem}</div></td>
+                                <td>{question.questionType ? TYPE_LABEL[question.questionType as keyof typeof TYPE_LABEL] ?? question.questionType : '—'}</td>
+                                <td>{question.status ? <span className={statusBadgeClass(question.status)}>{STATUS_LABEL[question.status as keyof typeof STATUS_LABEL] ?? question.status}</span> : '—'}</td>
+                                <td className="ls-qtable__actions">
+                                  {question.questionId ? (
+                                    <button
+                                      aria-label={`Xem chi tiết câu hỏi: ${question.stem ?? question.questionVersionId.slice(0, 8)}`}
+                                      className="adm-icon-btn"
+                                      onClick={() => setViewingQuestion({ questionId: question.questionId as string, questionVersionId: question.questionVersionId })}
+                                      title="Xem chi tiết"
+                                      type="button"
+                                    >
+                                      <Eye aria-hidden="true" size={16} />
+                                    </button>
+                                  ) : null}
+                                  {question.questionId ? <a aria-label={`Sửa câu hỏi: ${stem}`} className="adm-icon-btn" href={`/content-author/questions?edit=${question.questionId}`} rel="noreferrer" target="_blank" title="Sửa câu hỏi"><Pencil aria-hidden="true" size={16} /></a> : null}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : null}
                 </>
               ) : null}

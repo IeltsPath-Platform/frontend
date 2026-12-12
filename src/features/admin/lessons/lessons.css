@@ -15,7 +15,12 @@
 .ls-statusbar__actions { margin-left: auto; display: inline-flex; gap: 8px; }
 .adm-bcard__head h4 { flex: 1; min-width: 0; margin: 0; font-size: .95rem; font-weight: 700; }
 .ls-block__summary { margin: 0; overflow-wrap: anywhere; }
-.ls-block__questions { margin: 0 0 0 18px; padding: 0; color: var(--adm-muted); font-size: .9rem; }
+.ls-qtable th:last-child, .ls-qtable__actions { width: 1%; white-space: nowrap; text-align: right; }
+.ls-qtable th, .ls-qtable td { white-space: nowrap; }
+.ls-qtable td { vertical-align: middle; }
+.ls-qtable .ls-qtable__stem { width: 100%; max-width: 0; }
+.ls-qtable__stem div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ls-qtable__actions .adm-icon-btn + .adm-icon-btn { margin-left: 6px; }
 .ls-vocab__list, .ls-vocab__hits, .ls-questions__list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .ls-vocab__list li, .ls-vocab__hits li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-bg); }
 .ls-vocab__search { display: flex; gap: 8px; margin: 10px 0; }
@@ -53,25 +58,36 @@
 /* Wraps the fields of the create-word drawer; a plain fieldset has no border, padding or margin. */
 .ls-create-vocab { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ls-questions { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 8px; }
-.ls-questions__selection { display: flex; flex-direction: column; flex: none; height: min(132px, 20dvh); min-height: 0; overflow: hidden; }
-.ls-questions__selection h4 { flex: none; margin: 0 0 6px; }
-.ls-questions__selection > p { margin: 0; }
-.ls-questions ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; overflow-y: auto; }
-.ls-questions ol li { display: flex; align-items: flex-start; gap: 8px; }
-.ls-questions ol li > :first-child { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.ls-questions ol .adm-btn { flex: none; }
-.ls-questions > .adm-field { flex: none; margin: 0; }
+/* The picked list grows with its rows and then scrolls, so it never squeezes the bank below it. */
+.ls-questions__selection { flex: none; display: grid; gap: 8px; }
+.ls-picked { max-height: min(232px, 28dvh); overflow-y: auto; }
+.ls-picked thead th { position: sticky; top: 0; z-index: 1; }
+.ls-questions__bank { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--adm-border); }
+.ls-questions__filters { flex: none; display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.ls-questions__filters .adm-field { margin: 0; flex: 1 1 260px; }
+.ls-questions__filters .adm-field:has(select) { flex: 0 1 220px; }
+.ls-questions__switches { flex: none; display: flex; flex-wrap: wrap; gap: 0 24px; }
+.ls-questions__empty { margin: 0; padding: 18px; text-align: center; border: 1px dashed var(--adm-border); border-radius: var(--adm-radius); }
 .ls-questions > .adm-state { flex: none; }
 .ls-questions__list { flex: 1; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .adm-modal .ls-questions__list { max-height: min(440px, 50dvh); }
 .ls-questions__list:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
-.ls-questions__list li { padding: 6px 8px; border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-bg); }
-.ls-questions__list li.is-owned { opacity: .55; }
-.ls-questions__owned { display: block; color: var(--adm-muted); font-size: .85rem; }
-.ls-questions__excerpt { display: -webkit-box; overflow: hidden; margin: 5px 0; color: var(--adm-muted); font-size: .9rem; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.ls-questions__knowledge-points { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
+.ls-questions__list li.ls-qrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 10px 8px 12px; border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-surface); transition: border-color .12s, background-color .12s; }
+.ls-questions__list li.ls-qrow:hover { border-color: var(--adm-accent); }
+.ls-questions__list li.ls-qrow.is-picked { border-color: var(--adm-accent); background: var(--adm-accent-soft); }
+.ls-questions__list li.ls-qrow.is-owned { opacity: .55; }
+.ls-qrow__pick { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; cursor: pointer; }
+.ls-qrow__pick input { flex: none; width: 18px; height: 18px; accent-color: var(--adm-accent-strong); }
+.ls-qrow__pick input:disabled { cursor: not-allowed; }
+.ls-qrow__text { display: grid; gap: 2px; min-width: 0; }
+.ls-qrow__meta { color: var(--adm-muted); font-size: .85rem; overflow-wrap: anywhere; }
+.ls-qrow__view { grid-column: 3; }
+.ls-questions__owned { display: block; font-size: .85rem; }
+.ls-questions__excerpt { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ls-questions__knowledge-points { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+@media (max-width: 640px) { .ls-questions__list li.ls-qrow { grid-template-columns: minmax(0, 1fr) auto; } .ls-questions__knowledge-points { grid-row: 2; grid-column: 1; justify-content: flex-start; } .ls-qrow__view { grid-column: 2; grid-row: 1; } }
+@media (prefers-reduced-motion: reduce) { .ls-questions__list li.ls-qrow { transition: none; } }
 .ls-questions__knowledge-points .adm-badge { font-size: .75rem; }
-.ls-questions__stem { margin: 6px 0 0; white-space: pre-wrap; color: var(--adm-muted); font-size: .9rem; }
 .adm-resource-fields { min-width: 0; border: 0; padding: 0; margin: 0; }
 .adm-resource-fields legend { margin-bottom: 12px; font-weight: 600; }
 .adm-resource-fields .adm-input { font-size: 1rem; }

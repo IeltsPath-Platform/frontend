@@ -175,7 +175,7 @@ describe('AI draft API', () => {
   })
 
   it.each([
-    { patch: { knowledgePointId: 'invalid' } }, { patch: { questionType: 'ESSAY' } },
+    { patch: { knowledgePointId: 'invalid' } }, { patch: { minWords: 0 } }, { patch: { format: 'ESSAY' } },
     { patch: { questionType: 'SPEAKING' } }, { patch: { count: 0 } }, { patch: { count: 21 } },
     { patch: { count: 1.5 } }, { patch: { lessonId: 'invalid' } }, { patch: { instructions: 'a'.repeat(501) } },
   ])('validates generation input before sending a request: $patch', async ({ patch }) => {

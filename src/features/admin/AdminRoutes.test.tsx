@@ -305,6 +305,13 @@ describe('AdminRoutes', () => {
     expect(screen.getByRole('button', { name: 'Gói mới' })).toBeInTheDocument()
   })
 
+  it('opens the address of one package as the drawer over the catalog, keeping the chosen version', () => {
+    auth.mockReturnValue(session(['CONTENT_AUTHOR']))
+    renderAt('/content-author/packages/10000000-0000-4000-8000-000000000001?version=20000000-0000-4000-8000-000000000002')
+    expect(screen.getByRole('dialog', { name: 'Chỉnh sửa gói' })).toBeInTheDocument()
+    expect(screen.getByTestId('location').textContent).toBe('/content-author/packages?version=20000000-0000-4000-8000-000000000002&package=10000000-0000-4000-8000-000000000001')
+  })
+
   it.each(['ADMIN', 'CUSTOMER', 'EXAMINER'])('denies %s access to the package workspace', (role) => {
     auth.mockReturnValue(session([role]))
     renderAt('/content-author/packages')

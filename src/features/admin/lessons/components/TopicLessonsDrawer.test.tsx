@@ -190,6 +190,18 @@ describe('TopicLessonsDrawer', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('opens the linked lesson once, so closing its editor stays on the list', async () => {
+    render(<TopicLessonsDrawer openLessonId="l1" topic={topic} onClose={vi.fn()} />)
+    const popup = await screen.findByRole('dialog', { name: 'Lesson one' })
+
+    fireEvent.click(within(popup.querySelector('.adm-drawer__header') as HTMLElement).getByRole('button', { name: 'Đóng' }))
+    // The list loads again behind the closed editor; the link must not open the lesson a second time.
+    expect(await screen.findByText('Lesson two')).toBeInTheDocument()
+    await waitFor(() => expect(content.searchContent.mock.calls.filter(([resource]) => resource === 'topics/t1/lessons').length).toBeGreaterThanOrEqual(3))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.queryByRole('dialog', { name: 'Lesson one' })).not.toBeInTheDocument()
+  })
+
   it('saves a change made in the lesson editor from the drawer', async () => {
     api.updateLesson.mockResolvedValue(undefined)
     show()

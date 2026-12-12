@@ -1,6 +1,7 @@
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import { AdminRowMenu, type RowMenuItem } from '../../components/AdminRowMenu'
 import type { QuestionDraftItem } from '../types'
+import { optionBadge, shortWritingSummary } from '../lib/aiDraftLabels'
 
 export interface QuestionDraftItemActions {
   onView: (index: number) => void
@@ -14,6 +15,7 @@ function answerOf(item: QuestionDraftItem): { key: string | null; text: string; 
     const correct = item.answerSpec.correct
     return { key: correct, text: item.options.find((option) => option.optionKey === correct)?.content ?? '', more: 0 }
   }
+  if (item.answerSpec.type === 'ESSAY') return { key: null, text: shortWritingSummary(item.answerSpec), more: 0 }
   const [first = '', ...rest] = item.answerSpec.accepted
   return { key: null, text: first, more: rest.length }
 }
@@ -76,8 +78,8 @@ export function QuestionDraftItems({ items, selected, disabled, actions, onChang
             <td><span className="dr-stem">{item.stem}</span></td>
             <td>
               <span className="dr-answer">
-                {answer.key ? <span aria-hidden="true" className="dr-key dr-key--correct">{answer.key}</span> : null}
-                <span className="adm-sr-only">Đáp án đúng: </span>
+                {answer.key ? <span aria-hidden="true" className="dr-key dr-key--correct">{optionBadge(answer.key)}</span> : null}
+                <span className="adm-sr-only">{item.answerSpec.type === 'ESSAY' ? 'Yêu cầu: ' : 'Đáp án đúng: '}</span>
                 <span className="dr-answer__text">{answer.text || '—'}{answer.more ? <small className="adm-muted"> +{answer.more}</small> : null}</span>
               </span>
             </td>

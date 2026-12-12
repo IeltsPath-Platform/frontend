@@ -6,8 +6,6 @@ import { optionalText, positiveIntegerText, requiredText } from '@/lib/validatio
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import {
   MAX_CHART_FACTS_CHARS,
-  MAX_CHECKLIST_CRITERION_CHARS,
-  MAX_CHECKLIST_KNOWLEDGE_POINTS,
   MAX_HINT_CHARS,
   PASS_BANDS,
   SHORT_FORMATS,
@@ -19,6 +17,7 @@ import {
   initialFormState,
   type VersionFormState,
 } from '../lib/versionForm'
+import { checklistFields, checklistValues, refineChecklist } from '../lib/checklistSchema'
 import { SHORT_FORMAT_LABEL, questionErrorText } from '../lib/labels'
 import type { VersionRequest } from '../types'
 import { searchContent } from '../../course-drafts/api/contentSearchApi'
@@ -28,6 +27,8 @@ import { KnowledgePointPicker } from './KnowledgePointPicker'
 import { ShortChecklistEditor } from './ShortChecklistEditor'
 import { useAdminError } from '../../lib/useAdminError'
 import { useAdminResource } from '../../lib/useAdminResource'
+import { ErrorCodeSelect } from '../../ai-drafts/components/ErrorCodeSelect'
+import { useApprovedErrorTypes } from '../../error-types/lib/useApprovedErrorTypes'
 
 const EMPTY_TREE: KnowledgeTree = { nodes: [], edges: [] }
 
@@ -38,7 +39,6 @@ const EMPTY_TREE: KnowledgeTree = { nodes: [], edges: [] }
  */
 function versionSchema(shape: AnswerShape, optionCount: number, essayTask: EssayTask, checklistCount: number, knowledgePointCodes: readonly string[] | null) {
   const fields: Record<string, z.ZodType> = {
-    checklist: z.unknown().optional(),
     versionNumber: positiveIntegerText('Số phiên bản'),
     stem: requiredText('Nội dung câu hỏi', 50000),
     hint: z.string().max(MAX_HINT_CHARS, `Gợi ý tối đa ${MAX_HINT_CHARS} ký tự.`),
@@ -60,11 +60,7 @@ function versionSchema(shape: AnswerShape, optionCount: number, essayTask: Essay
     if (essayTask === 'SHORT') {
       fields.maxWords = positiveIntegerText('Số từ tối đa')
       fields.chartFacts = optionalText('Số liệu biểu đồ', MAX_CHART_FACTS_CHARS)
-      for (let i = 0; i < checklistCount; i += 1) {
-        fields[`c${i}_criterion`] = requiredText(`Tiêu chí mục ${i + 1}`, MAX_CHECKLIST_CRITERION_CHARS)
-        fields[`c${i}_kp`] = z.string().min(1, `Chọn KP cho mục ${i + 1}.`)
-        fields[`c${i}_required`] = z.unknown()
-      }
+      Object.assign(fields, checklistFields(checklistCount))
     } else {
       fields.passBand = z.string().refine((value) => { const band = Number(value); return value.trim() !== '' && band >= 4 && band <= 9 && Number.isInteger(band * 2) }, 'Band đạt phải từ 4,0 đến 9,0, mỗi bước 0,5.')
       if (essayTask === 'TASK_1') fields.chartFacts = requiredText('Số liệu biểu đồ', MAX_CHART_FACTS_CHARS)
@@ -77,18 +73,7 @@ function versionSchema(shape: AnswerShape, optionCount: number, essayTask: Essay
       if (/^\d+$/.test(String(values.minWords).trim()) && /^\d+$/.test(String(values.maxWords).trim()) && min > max) {
         ctx.addIssue({ code: 'custom', path: ['maxWords'], message: 'Số từ tối đa phải lớn hơn hoặc bằng số từ tối thiểu.' })
       }
-      if (checklistCount === 0) ctx.addIssue({ code: 'custom', path: ['checklist'], message: 'Checklist cần ít nhất một mục.' })
-      const kps = new Set<string>()
-      const withRequiredItem = new Set<string>()
-      for (let i = 0; i < checklistCount; i += 1) {
-        const kp = String(values[`c${i}_kp`] ?? '').trim()
-        if (kp === '') continue
-        kps.add(kp)
-        if (values[`c${i}_required`] !== false) withRequiredItem.add(kp)
-        if (knowledgePointCodes && !knowledgePointCodes.includes(kp)) ctx.addIssue({ code: 'custom', path: [`c${i}_kp`], message: `KP của mục ${i + 1} không thuộc câu hỏi.` })
-      }
-      if (kps.size > MAX_CHECKLIST_KNOWLEDGE_POINTS) ctx.addIssue({ code: 'custom', path: ['checklist'], message: `Checklist chỉ gắn tối đa ${MAX_CHECKLIST_KNOWLEDGE_POINTS} KP khác nhau.` })
-      if ([...kps].some((kp) => !withRequiredItem.has(kp))) ctx.addIssue({ code: 'custom', path: ['checklist'], message: 'Mỗi KP trong checklist cần ít nhất một mục bắt buộc.' })
+      refineChecklist(values, checklistCount, knowledgePointCodes, ctx)
     }
     if (shape !== 'CHOICE') return
     const used: Array<{ index: number; key: string }> = []
@@ -126,6 +111,7 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
   const [saving, setSaving] = useState(false)
   const shape = answerShapeOf(questionType)
   const fixedOptions = questionType === 'TRUE_FALSE_NOT_GIVEN'
+  const errorTypes = useApprovedErrorTypes()
   const isShort = shape === 'ESSAY' && form.essayTask === 'SHORT'
   // The knowledge points of the question are looked up by code only while a short writing checklist is being edited.
   const linkedIds = form.knowledgePoints.map((link) => link.knowledgePointId)
@@ -148,7 +134,7 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
     accepted: form.accepted, maxWords: form.maxWords, minWords: form.minWords, passBand: form.passBand, chartFacts: form.chartFacts,
     options: form.options,
     ...Object.fromEntries(form.options.flatMap((option, index) => [[`o${index}_key`, option.key], [`o${index}_content`, option.content]])),
-    ...Object.fromEntries(form.checklist.flatMap((item, index) => [[`c${index}_kp`, item.knowledgePointCode], [`c${index}_criterion`, item.criterion], [`c${index}_required`, item.required !== false]])),
+    ...checklistValues(form.checklist),
   })
   const optionsError = errors.field('options').error
   const correctError = errors.field('correctKey').error
@@ -193,7 +179,7 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
 
       {shape === 'CHOICE' ? (
         <fieldset className="qb-options">
-          <legend>Các lựa chọn (chọn nút tròn cho đáp án đúng)</legend>
+          <legend>Các lựa chọn (chọn nút tròn cho đáp án đúng) và mã lỗi của đáp án sai</legend>
           {form.options.map((option, index) => (
             <Fragment key={index}>
             <div className="qb-option">
@@ -202,7 +188,11 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
                 checked={option.key !== '' && form.correctKey === option.key}
                 disabled={option.key.trim() === ''}
                 name="correct"
-                onChange={() => patch({ correctKey: option.key })}
+                onChange={() => patch({
+                  correctKey: option.key,
+                  // The traps of a True/False/Not Given question follow its answer: cleared, the server works them out again.
+                  ...(fixedOptions ? { options: form.options.map(({ key, content }) => ({ key, content })) } : {}),
+                })}
                 type="radio"
               />
               <input
@@ -221,6 +211,11 @@ export function VersionForm({ questionType, nextVersionNumber, onSubmit, onCance
                 onChange={(event) => patchOption(index, { content: event.target.value })}
                 value={option.content}
               />
+              <div className="qb-option__error">
+                {option.key !== '' && form.correctKey === option.key
+                  ? <span className="adm-badge adm-badge--ok">Đáp án đúng</span>
+                  : <ErrorCodeSelect label={`Mã lỗi lựa chọn ${index + 1}`} onChange={(errorCode) => patchOption(index, { errorCode })} types={errorTypes} value={option.errorCode ?? ''} />}
+              </div>
               {!fixedOptions && form.options.length > 2 ? (
                 <button
                   aria-label={`Xóa lựa chọn ${index + 1}`}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { RequireRole } from '@/features/auth/AuthGuards'
 import { useAuthSession } from '@/features/auth/authSession'
 import { signInDestination, STAFF_ROLES, type StaffArea } from '@/features/auth/staffRoles'
@@ -19,7 +19,6 @@ import { CoursesPage } from './courses/pages/CoursesPage'
 import { RubricsPage } from './rubrics/pages/RubricsPage'
 import { ErrorTypesPage } from './error-types/pages/ErrorTypesPage'
 import { PackagesPage } from './packages/pages/PackagesPage'
-import { PackageEditorPage } from './packages/pages/PackageEditorPage'
 import { PracticeLibraryPage } from './packages/pages/PracticeLibraryPage'
 import { PlacementTestsPage } from './packages/pages/PlacementTestsPage'
 import { MockTestsPage } from './packages/pages/MockTestsPage'
@@ -49,6 +48,14 @@ function AdminHome() {
   const { roles } = useAuthSession()
   const destination = signInDestination(roles)
   return <Navigate replace to={destination === '/admin' ? '/admin/system' : destination} />
+}
+
+/** A package is edited in the drawer over the catalog, so its own address opens that drawer. */
+function PackageDrawerRedirect() {
+  const { packageId = '' } = useParams()
+  const query = new URLSearchParams(useLocation().search)
+  query.set('package', packageId)
+  return <Navigate replace to={`/content-author/packages?${query}`} />
 }
 
 function LegacyContentRedirect() {
@@ -94,7 +101,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           </Route>
           <Route element={<Outlet />} path="packages">
             <Route element={<PackagesPage />} index />
-            <Route element={<PackageEditorPage />} path=":packageId" />
+            <Route element={<PackageDrawerRedirect />} path=":packageId" />
           </Route>
           <Route element={<PracticeLibraryPage />} path="practice-tests" />
           <Route element={<WritingReviewSetsPage />} path="writing-review-sets" />

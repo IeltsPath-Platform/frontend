@@ -26,6 +26,6 @@ export function SectionAiButton({ packageId, versionId, section, packageType, di
       <Sparkles size={14} aria-hidden="true" /> {label}
     </button>
     {requestOpen ? <SectionAiRequestModal packageId={packageId} versionId={versionId} section={section} onClose={() => setRequestOpen(false)} onCreated={(id) => { setRequestOpen(false); setReviewId(id); onSaved() }} /> : null}
-    {reviewId ? <SectionAiReviewModal draftId={reviewId} onClose={() => setReviewId(null)} onMutate={onMutate} onComplete={() => { setReviewId(null); onSaved() }} /> : null}
+    {reviewId ? <SectionAiReviewModal draftId={reviewId} onClose={() => { setReviewId(null); onSaved() }} onMutate={onMutate} onComplete={() => { setReviewId(null); onSaved() }} /> : null}
   </>
 }

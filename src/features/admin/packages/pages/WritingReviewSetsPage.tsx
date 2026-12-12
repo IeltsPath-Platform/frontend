@@ -45,7 +45,7 @@ export function WritingReviewSetsPage() {
       {counts.status === 'error' ? <AdminError message={counts.error!} onRetry={counts.reload} /> : null}
       {list.status === 'loading' ? <AdminLoading label="Đang tải đề ôn Writing…" /> : null}
       {list.status === 'error' ? <AdminError message={list.error!} onRetry={list.reload} /> : null}
-      <div className="adm-table-wrap"><table className="adm-table adm-table--sticky" aria-label="Đề ôn Writing theo KP"><thead><tr><th className="adm-stt">STT</th><th>Knowledge point</th><th>Số đề</th><th>Gói</th><th>Cảnh báo</th><th>Hành động</th></tr></thead><tbody>
+      <div className="adm-table-wrap"><table className="adm-table" aria-label="Đề ôn Writing theo KP"><thead><tr><th className="adm-stt">STT</th><th>Knowledge point</th><th>Số đề</th><th>Gói</th><th>Cảnh báo</th><th>Hành động</th></tr></thead><tbody>
         {list.items.map((row, index) => <tr key={row.code}><td>{index + 1}</td><td>{row.code}{row.name ? ` · ${row.name}` : ''}</td><td>{row.promptCount}</td><td>{row.packageCount}</td><td>{row.short ? <span className="adm-badge adm-badge--warn">Dưới 3 đề</span> : '—'}</td><td><button className="adm-btn" disabled={!row.packageCount} onClick={() => setSelected(row.code)}>Xem gói</button></td></tr>)}
         {!list.items.length ? <tr><td colSpan={6}>Chưa có knowledge point nào.</td></tr> : null}
       </tbody></table></div>

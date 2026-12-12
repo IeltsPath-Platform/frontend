@@ -1,4 +1,5 @@
 import { adminErrorCode, adminErrorMessage } from '../../lib/adminErrors'
+import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
 import type { ContentPackage } from '../types'
 
 export const PACKAGE_TYPE_LABEL: Record<ContentPackage['packageType'], string> = {
@@ -26,6 +27,8 @@ const ERROR_LABEL: Record<string, string> = {
 export function publicationError(code: string) { return ERROR_LABEL[code] ?? 'Xuất bản theo lịch chưa thành công. Kiểm tra nội dung và lịch xuất bản.' }
 export function packageError(reason: unknown) {
   const code = adminErrorCode(reason)
+  // Review actions of AI questions go through the page, so their refusals are explained here too.
+  if (code === 'INVALID_DRAFT_ITEM' || code === 'DRAFT_ITEMS_DUPLICATED') return aiDraftError(reason)
   if (code === 'VERSION_NOT_DRAFT') return 'Phiên bản này không còn là bản nháp. Tải lại gói để xem trạng thái mới.'
   if (code === 'DRAFT_EXISTS') return 'Gói đã có bản nháp. Tải lại gói để mở bản nháp hiện có.'
   if (code && ERROR_LABEL[code]) return code === 'INVALID_CONTENT_STATE' ? `${ERROR_LABEL[code]}. ${adminErrorMessage(reason)}` : ERROR_LABEL[code]!

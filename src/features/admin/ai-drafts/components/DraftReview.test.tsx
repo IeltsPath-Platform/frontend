@@ -44,6 +44,20 @@ describe('DraftReview', () => {
     expect(screen.getByRole('article', { name: 'Câu 1' })).toHaveClass('is-active')
   })
 
+  it('edits a question on a screen of its own and comes back with the choices kept', () => {
+    review()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn câu 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa câu 2' }))
+    expect(screen.getByRole('form', { name: 'Sửa câu 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Thêm 1 câu vào bài học' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quay lại danh sách' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại danh sách' }))
+    expect(screen.queryByRole('form', { name: 'Sửa câu 2' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Chọn câu 1' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Sửa câu 2' })).toHaveFocus()
+  })
+
   it('chooses every question at once and adds them', () => {
     const onApprove = review()
     expect(screen.getByRole('button', { name: 'Thêm vào bài học' })).toBeDisabled()

@@ -206,7 +206,7 @@ export function QuestionBankPage() {
         <>
           <InfiniteCount items={rows.length} noun="câu hỏi" total={list.total} />
           <div className="adm-table-wrap">
-            <table className="adm-table adm-table--sticky">
+            <table className="adm-table">
               <caption className="adm-sr-only">Danh sách câu hỏi</caption>
               <thead>
                 <tr>

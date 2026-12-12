@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
 import { draftId, makeDraft } from '../testFixtures'
 import type { AiDraft, QuestionDraft } from '../types'
-import { AiDraftDetailPage } from './AiDraftDetailPage'
+import { AiDraftDetailPage, AiDraftDrawer } from './AiDraftDetailPage'
 
 const api = vi.hoisted(() => ({ fetchAiDraft: vi.fn(), approveQuestionDraft: vi.fn(), rejectAiDraft: vi.fn(), patchQuestionDraftItem: vi.fn(), deleteQuestionDraftItem: vi.fn() }))
 const sectionApi = vi.hoisted(() => ({ getSectionQuestionDraft: vi.fn(), approveSectionQuestionDraft: vi.fn(), editSectionQuestionDraftItem: vi.fn(), rejectSectionQuestionDraft: vi.fn(), removeSectionQuestionDraftItem: vi.fn() }))
@@ -37,6 +37,15 @@ describe('AiDraftDetailPage', () => {
     api.rejectAiDraft.mockResolvedValue(makeDraft({ status: 'REJECTED' }))
   })
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  it('shows the same review in a drawer, with a question opened in a popup above it', async () => {
+    render(<MemoryRouter><AiDraftDrawer draftId={draftId} onClose={vi.fn()} /></MemoryRouter>)
+    const drawer = await screen.findByRole('dialog', { name: 'Duyệt câu hỏi AI' })
+    expect(await within(drawer).findByRole('table', { name: 'Câu hỏi sinh được' })).toBeInTheDocument()
+    expect(within(drawer).queryByRole('link', { name: 'Danh sách bản nháp' })).not.toBeInTheDocument()
+    choose(1, 'Xem')
+    expect(screen.getByRole('dialog', { name: 'Câu 1' })).toHaveClass('adm-modal--wide', 'adm-modal--stacked')
+  })
 
   it('shows usable questions separately from rejected outputs and approves stable item ids', async () => {
     api.fetchAiDraft.mockResolvedValueOnce(makeDraft()).mockResolvedValue(makeDraft({ status: 'APPROVED' }))

@@ -1,5 +1,4 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Save, X } from 'lucide-react'
 import { z } from 'zod'
 import { AdminField } from '../../components/AdminField'
 import { requiredText } from '@/lib/validation/fields'
@@ -8,6 +7,8 @@ import { questionDraftItemPatchSchema, type QuestionDraftItem, type QuestionDraf
 import { useAdminError } from '../../lib/useAdminError'
 import { useApprovedErrorTypes } from '../../error-types/lib/useApprovedErrorTypes'
 import { ErrorCodeSelect } from './ErrorCodeSelect'
+import { ShortWritingItemEditor } from './ShortWritingItemEditor'
+import type { ChecklistKnowledgePoint } from '../../questions/components/ShortChecklistEditor'
 
 /**
  * The stem and the explanation always; a choice question also needs a key and a content for each option (the keys must
@@ -41,11 +42,22 @@ function itemSchema(choice: boolean, optionCount: number) {
   })
 }
 
-/** The form of one generated question, opened in a drawer. A save that succeeds closes the drawer through its owner. */
-export function QuestionDraftItemEditor({ item, index, disabled, onSave, onCancel }: {
+interface EditorProps {
   item: QuestionDraftItem; index: number; disabled: boolean
   onSave: (body: QuestionDraftItemPatch) => Promise<boolean>; onCancel: () => void
+}
+
+/** The form of one generated question, opened in a drawer. A save that succeeds closes the drawer through its owner. */
+export function QuestionDraftItemEditor({ points, ...props }: EditorProps & {
+  /** The knowledge points a writing checklist may prove; only a writing item needs them. */
+  points?: ChecklistKnowledgePoint[]
 }) {
+  return props.item.answerSpec.type === 'ESSAY'
+    ? <ShortWritingItemEditor {...props} points={points ?? []} />
+    : <ObjectiveItemEditor {...props} />
+}
+
+function ObjectiveItemEditor({ item, index, disabled, onSave, onCancel }: EditorProps) {
   const [stem, setStem] = useState(item.stem)
   const [explanation, setExplanation] = useState(item.explanation)
   const [options, setOptions] = useState(() => [...item.options].sort((a, b) => a.sortOrder - b.sortOrder).map((option) => ({
@@ -103,8 +115,8 @@ export function QuestionDraftItemEditor({ item, index, disabled, onSave, onCance
       <AdminField label="Giải thích" {...form.field('explanation')}><textarea className="adm-textarea" maxLength={4000} value={explanation} onChange={(event) => setExplanation(event.target.value)} /></AdminField>
     </fieldset>
     <div className="adm-form-footer">
-      <button className="adm-btn adm-btn--danger" disabled={disabled} onClick={onCancel} type="button"><X aria-hidden="true" size={16} /> Đóng</button>
-      <button className="adm-btn adm-btn--primary" disabled={disabled} type="submit"><Save aria-hidden="true" size={16} /> {disabled ? 'Đang lưu…' : 'Lưu'}</button>
+      <button className="adm-btn adm-btn--danger" disabled={disabled} onClick={onCancel} type="button">Đóng</button>
+      <button className="adm-btn adm-btn--primary" disabled={disabled} type="submit">{disabled ? 'Đang lưu…' : 'Lưu'}</button>
     </div>
   </form>
 }

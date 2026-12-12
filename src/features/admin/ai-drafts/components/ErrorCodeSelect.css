@@ -1,0 +1,22 @@
+/* The closed control reads as a field, not as one of the navy action buttons of a popup. */
+.adm-codepick { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; background: var(--adm-surface); color: var(--adm-text); border: 1px solid var(--adm-border); border-radius: 6px; font: inherit; text-align: left; cursor: pointer; }
+.adm-codepick span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adm-codepick svg { flex: none; color: var(--adm-muted); }
+.adm-codepick.is-empty { color: var(--adm-muted); border-style: dashed; }
+.adm-codepick:hover:not(:disabled) { border-color: var(--adm-accent); }
+.adm-codepick:focus-visible { outline: 2px solid var(--adm-focus); outline-offset: 1px; }
+.adm-codepick:disabled { background: var(--adm-surface-2); cursor: not-allowed; }
+
+.adm-codelist { display: grid; gap: 12px; }
+.adm-codelist__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-codelist__chips button { min-height: 32px; padding: 4px 12px; background: var(--adm-surface); color: var(--adm-text); border: 1px solid var(--adm-border); border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer; }
+.adm-codelist__chips button[aria-pressed="true"] { background: var(--adm-accent-strong); border-color: var(--adm-accent-strong); color: #fff; }
+.adm-codelist__scroll { height: min(440px, 50dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.adm-codelist__scroll h4 { position: sticky; top: 0; margin: 12px 0 6px; padding: 4px 0; background: var(--adm-surface); color: var(--adm-muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+.adm-codelist__scroll ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.adm-codelist__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; width: 100%; padding: 8px 12px; background: var(--adm-surface); color: var(--adm-text); border: 1px solid var(--adm-border); border-radius: 8px; font: inherit; text-align: left; cursor: pointer; }
+.adm-codelist__item code { grid-column: 1; color: var(--adm-muted); font-size: .75rem; overflow-wrap: anywhere; }
+.adm-codelist__item svg { grid-column: 2; grid-row: 1 / span 2; color: var(--adm-accent-strong); }
+.adm-codelist__item:hover { border-color: var(--adm-accent); }
+.adm-codelist__item[aria-pressed="true"] { border-color: var(--adm-accent); background: var(--adm-accent-soft); }
+.adm-codelist__item:focus-visible, .adm-codelist__chips button:focus-visible { outline: 2px solid var(--adm-focus); outline-offset: 1px; }
