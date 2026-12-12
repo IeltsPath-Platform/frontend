@@ -429,6 +429,7 @@ describe('Rocket multiplayer setup', () => {
     setupRocket()
     expect(await screen.findByText(/Không đủ từ/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tạo phòng chơi' })).toBeDisabled()
+    expect(gameApi.wordFilters).toHaveBeenLastCalledWith('ROCKET', expect.any(AbortSignal))
     fireEvent.change(screen.getByLabelText(/Số câu/), { target: { value: '8' } })
     expect(screen.queryByText(/Không đủ từ/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tạo phòng chơi' })).toBeEnabled()

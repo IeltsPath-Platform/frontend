@@ -124,6 +124,7 @@ export function GameSettingsForm({
           Không giới hạn số từ. Chơi đến khi hết mạng hoặc chủ động dừng.
         </p>
       )}
+      <p className="game-note">Mỗi từ dài 3–7 chữ cái.</p>
       {value.playerMode === 'SOLO' ? (
         <fieldset className="game-field">
           <legend>Thời gian mỗi từ</legend>

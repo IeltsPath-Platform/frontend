@@ -4,9 +4,15 @@ import type { GameType } from '../lib/gameRoutes'
 import { roomWordFilter, useWordFilters, wordFilterLabel } from '../lib/wordFilters'
 
 /** The topic list is only fetched when there is a topic to name. */
-function WordFilterSummary({ settings }: { settings: RoomSettings }) {
+function WordFilterSummary({
+  gameType,
+  settings,
+}: {
+  gameType: GameType
+  settings: RoomSettings
+}) {
   const choice = roomWordFilter(settings)
-  const { filters } = useWordFilters(Boolean(choice.topicId))
+  const { filters } = useWordFilters(gameType, Boolean(choice.topicId))
   return (
     <span>
       <BookOpen />
@@ -71,7 +77,7 @@ export function RoomSettingsSummary({
       ) : (
         <WordlySettingsSummary settings={settings} />
       )}
-      <WordFilterSummary settings={settings} />
+      <WordFilterSummary gameType={gameType} settings={settings} />
     </>
   )
 }

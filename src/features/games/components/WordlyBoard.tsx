@@ -1,11 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { CurrentWord } from '../types/game'
+import { letterStatusLabel } from '../lib/letterStatusLabel'
 
-const descriptions = {
-  CORRECT: 'đúng vị trí',
-  PRESENT: 'có trong từ, sai vị trí',
-  ABSENT: 'không có trong từ',
-}
 type WordlyBoardProps = {
   word: CurrentWord
   draft: string
@@ -45,7 +41,7 @@ export function WordlyBoard({ word, draft, revealing }: WordlyBoardProps) {
                       { '--flip-delay': `${col * 140}ms` } as CSSProperties
                     }
                     key={`${col}:${text[col] ?? ''}`}
-                    aria-label={`${text[col] ?? 'Trống'}${status ? `: ${descriptions[status]}` : ''}`}
+                    aria-label={`${text[col] ?? 'Trống'}${status ? `: ${letterStatusLabel[status]}` : ''}`}
                   >
                     {text[col] ?? ''}
                   </span>
