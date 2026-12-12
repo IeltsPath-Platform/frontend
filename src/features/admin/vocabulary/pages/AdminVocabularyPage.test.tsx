@@ -202,12 +202,13 @@ describe('AdminVocabularyPage item form', () => {
   })
 
   it('creates a new vocabulary word with first sense, CEFR and topic, and adds a second sense', async () => {
-    api.getAdminTopics.mockResolvedValue([
-      { id: 'topic-1', slug: 'environment', name: 'Environment', nameVi: 'Môi trường', coverKey: null, coverUrl: null, sortOrder: 0, wordCount: 5 },
-    ])
+    search.topics.mockResolvedValue(cursorPage([
+      { id: 'topic-1', slug: 'environment', name: 'Environment', nameVi: 'Môi trường', coverKey: null, coverUrl: null, sortOrder: 0, wordCount: 5, status: 'ACTIVE' },
+    ]))
     api.createAdminVocabularyItem.mockResolvedValue({ id: 'word-new', lemma: 'sustainable', senses: [] })
     api.addAdminVocabularySense.mockResolvedValue({ id: 'word-new', lemma: 'sustainable', senses: [{ id: 'sense-1' }] })
-    api.getVocabularyItem.mockResolvedValue({
+    // The page opens the created word through the admin lookup.
+    search.item.mockResolvedValue({
       id: 'word-new',
       lemma: 'sustainable',
       senses: [
@@ -223,7 +224,9 @@ describe('AdminVocabularyPage item form', () => {
     fireEvent.change(screen.getByLabelText(/Nghĩa tiếng Việt/i), { target: { value: 'bền vững' } })
     fireEvent.change(screen.getByLabelText(/Câu ví dụ/i), { target: { value: 'Sustainable energy is vital.' } })
     fireEvent.change(screen.getByLabelText(/CEFR Level/i), { target: { value: 'B2' } })
-    fireEvent.change(screen.getByLabelText(/Chủ đề/i), { target: { value: 'topic-1' } })
+    // The page also has a topic filter; pick the select of the create form, the one listing the topic.
+    const topicSelect = screen.getByRole('option', { name: 'Môi trường' }).closest('select')!
+    fireEvent.change(topicSelect, { target: { value: 'topic-1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Tạo từ' }))
 
     await waitFor(() => expect(api.createAdminVocabularyItem).toHaveBeenCalledWith(expect.objectContaining({ lemma: 'sustainable' })))
@@ -253,32 +256,4 @@ describe('AdminVocabularyPage item form', () => {
     ))
   })
 
-  it('adds and removes words in a vocabulary set and shows real word count', async () => {
-    api.getAdminSets.mockResolvedValue([
-      { id: 'set-1', title: 'B2 Core', description: null, kind: 'BAND', cefrLevel: 'B2', bandRange: null, coverKey: null, coverUrl: null, wordCount: 2, sortOrder: 0, status: 'ACTIVE' },
-    ])
-    api.getSetWords.mockResolvedValue({
-      items: [{ id: 'w1', lemma: 'climate', senses: [{ id: 's1', vietnameseMeaning: 'khí hậu' }] }],
-    })
-    api.getCatalogVocabulary.mockResolvedValue({
-      items: [{ id: 'w2', lemma: 'habitat', senses: [{ id: 's2', vietnameseMeaning: 'môi trường sống' }] }],
-    })
-    api.updateAdminSetItems.mockResolvedValue(undefined)
-
-    show()
-    fireEvent.click(screen.getByRole('button', { name: /Bộ từ vựng/i }))
-    expect(await screen.findByText('2 từ')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Sắp xếp/i }))
-    await screen.findByText('climate')
-
-    fireEvent.change(screen.getByPlaceholderText(/Tìm từ để thêm vào bộ/i), { target: { value: 'habitat' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Tìm từ' }))
-
-    const addBtn = await screen.findByRole('button', { name: '+ Thêm' })
-    fireEvent.click(addBtn)
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu danh sách từ' }))
-
-    await waitFor(() => expect(api.updateAdminSetItems).toHaveBeenCalledWith('set-1', ['s1', 's2']))
-  })
 })

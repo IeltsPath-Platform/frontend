@@ -45,13 +45,6 @@ import { createZodResolver } from '@/lib/zodResolver'
 
 type AdminVocabTab = 'ITEMS' | 'TOPICS' | 'SETS'
 
-interface SetMemberEntry {
-  senseId: string
-  itemId: string
-  lemma: string
-  meaning: string
-}
-
 const PART_OF_SPEECH_OPTIONS = [
   { value: 'NOUN', label: 'Danh từ (NOUN)' },
   { value: 'VERB', label: 'Động từ (VERB)' },
@@ -253,7 +246,7 @@ export function AdminVocabularyPage() {
       })
       toast({ title: 'Thành công', description: `Đã tạo từ "${created.lemma}".`, tone: 'success' })
       setIsCreateWordModalOpen(false)
-      handleSearchItems(itemSearchQuery)
+      catalog.refresh()
       handleSelectItem(created.id)
     } catch {
       toast({ title: 'Lỗi', description: 'Không thể tạo từ mới. Kiểm tra từ đã tồn tại hay chưa.', tone: 'error' })
@@ -295,7 +288,7 @@ export function AdminVocabularyPage() {
       toast({ title: 'Thành công', description: 'Đã thêm nét nghĩa mới.', tone: 'success' })
       setIsAddSenseModalOpen(false)
       handleSelectItem(selectedItemDetail.id)
-      handleSearchItems(itemSearchQuery)
+      catalog.refresh()
     } catch {
       toast({ title: 'Lỗi', description: 'Không thể thêm nét nghĩa.', tone: 'error' })
     } finally {
@@ -1234,14 +1227,14 @@ export function AdminVocabularyPage() {
           <div style={{ background: 'white', borderRadius: '1rem', width: '90%', maxWidth: '560px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', padding: '1.5rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
-                Quản lý & sắp xếp từ trong bộ ({reorderItems.length})
+                Quản lý từ trong bộ
               </h3>
               <button type="button" onClick={() => setReorderSetId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                 <X size={18} />
               </button>
             </div>
 
-            <VocabularySetWords setId={reorderSetId} />
+            <VocabularySetWords setId={reorderSetId} onMembershipChanged={loadSets} />
 
           </div>
         </div>

@@ -3,17 +3,17 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { notebookApi, type VocabularyMapResponse, type LearningReportResponse } from '../api/notebookApi'
-import { bandToCefr } from '../lib/understanding'
+import { currentCefrFromReport } from '../lib/understanding'
 import '../vocabulary.css'
 import '../vocabulary-notebook.css'
 
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
-function resolveNextTarget(currentBand: string | null | undefined, suggestedBand: string | null | undefined): {
+/** The next target is always the level above the current one; suggestedBand names a level to review, which may be lower. */
+function resolveNextTarget(currentBand: string | null | undefined): {
   band: string | null
   isHighest: boolean
 } {
-  if (suggestedBand) return { band: suggestedBand, isHighest: false }
   if (!currentBand) return { band: null, isHighest: false }
   const idx = CEFR_ORDER.indexOf(currentBand as (typeof CEFR_ORDER)[number])
   if (idx === -1) return { band: null, isHighest: false }
@@ -34,8 +34,7 @@ export function VocabularyMapPage() {
       .getLearningReport(controller.signal)
       .then((rep) => {
         setReport(rep)
-        const cefr = rep.estimatedBand != null && rep.estimatedBand > 0 ? bandToCefr(rep.estimatedBand) : undefined
-        return notebookApi.getVocabularyMap(cefr, controller.signal)
+        return notebookApi.getVocabularyMap(currentCefrFromReport(rep), controller.signal)
       })
       .catch(() => notebookApi.getVocabularyMap(undefined, controller.signal))
       .then((data) => {
@@ -56,8 +55,7 @@ export function VocabularyMapPage() {
 
   const bands = mapData?.bands || []
   const currentBand = mapData?.currentBand
-  const suggestedBand = mapData?.suggestedBand
-  const nextTarget = resolveNextTarget(currentBand, suggestedBand)
+  const nextTarget = resolveNextTarget(currentBand)
 
   return (
     <div className="dictionary-page">

@@ -5,6 +5,13 @@ const BASE = '/api/content/admin/vocabulary'
 export interface AdminTopic extends VocabularyTopic { status: 'ACTIVE' | 'INACTIVE' }
 export interface AdminSet extends VocabularySetSummary { topicId: string | null }
 export const adminVocabularyApi = {
+  /** Adds one meaning at the end of the set; other members are never rewritten. */
+  addSetItem(setId: string, senseId: string) {
+    return apiRequest<void>(`${BASE}/sets/${encodeURIComponent(setId)}/items/${encodeURIComponent(senseId)}`, { method: 'POST', auth: true })
+  },
+  removeSetItem(setId: string, senseId: string) {
+    return apiRequest<void>(`${BASE}/sets/${encodeURIComponent(setId)}/items/${encodeURIComponent(senseId)}`, { method: 'DELETE', auth: true })
+  },
   reorderVisible(setId: string, senseIds: string[]) {
     return apiRequest<void>(`${BASE}/sets/${encodeURIComponent(setId)}/items/order`, { method: 'PUT', auth: true, body: senseIds })
   },

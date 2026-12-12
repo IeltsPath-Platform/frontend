@@ -22,6 +22,7 @@ import { ExploreSetsTabs } from '../components/ExploreSetsTabs'
 import { DictionaryWordCard } from '../components/DictionaryWordCard'
 import { VocabularyShell } from '../components/VocabularyShell'
 import { senseMeaning, useDictionarySearch, type DictionaryLang } from '../lib/dictionary-search'
+import { currentCefrFromReport } from '../lib/understanding'
 import '../vocabulary-notebook.css'
 import '../dictionary.css'
 
@@ -86,6 +87,7 @@ export function VocabularyPage() {
 
   const [summary, setSummary] = useState<NotebookSummaryResponse | null>(null)
   const [learningReport, setLearningReport] = useState<LearningReportResponse | null>(null)
+  const [currentCefr, setCurrentCefr] = useState<string | null>(null)
   const [topicsProgress, setTopicsProgress] = useState<TopicsProgressResponse | null>(null)
   const [weeklyGoal, setWeeklyGoal] = useState<WeeklyGoalResponse | null>(null)
 
@@ -132,7 +134,14 @@ export function VocabularyPage() {
     const controller = new AbortController()
     const quiet = () => undefined
     notebookApi.getNotebookSummary('Asia/Ho_Chi_Minh', controller.signal).then(setSummary, quiet)
-    notebookApi.getLearningReport(controller.signal).then(setLearningReport, quiet)
+    // Same source as /vocabulary/map, so both screens show one current level.
+    notebookApi
+      .getLearningReport(controller.signal)
+      .then((report) => {
+        setLearningReport(report)
+        return notebookApi.getVocabularyMap(currentCefrFromReport(report), controller.signal)
+      }, () => notebookApi.getVocabularyMap(undefined, controller.signal))
+      .then((map) => setCurrentCefr(map.currentBand), quiet)
     notebookApi.getTopicsProgress(undefined, controller.signal).then(setTopicsProgress, quiet)
     notebookApi.getWeeklyGoal('Asia/Ho_Chi_Minh', controller.signal).then(setWeeklyGoal, quiet)
     return () => controller.abort()
@@ -376,7 +385,7 @@ export function VocabularyPage() {
         {session.isLoggedIn ? (
           <div className="dict-dashboard">
             <div className="dict-dashboard__row">
-              <CurrentLevelCard summary={summary} report={learningReport} />
+              <CurrentLevelCard summary={summary} report={learningReport} currentCefr={currentCefr} />
               <div className="dict-dashboard__side">
                 <CurrentTopicCard currentTopic={topicsProgress?.current ?? null} />
                 <WeeklyGoalCard initialGoal={weeklyGoal} onGoalUpdated={setWeeklyGoal} />

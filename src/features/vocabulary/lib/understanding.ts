@@ -98,6 +98,12 @@ export function formatRelativeDue(nextReviewAt: string | null | undefined, now: 
   return { text: `Ôn sau ${diffDays} ngày`, isDue: false, isToday: false }
 }
 
+/** CEFR sent to the vocabulary map: only a real estimated band counts, otherwise the map derives it from the notebook. */
+export function currentCefrFromReport(report: { estimatedBand?: number | null } | null | undefined): string | undefined {
+  const band = report?.estimatedBand
+  return band != null && !isNaN(band) && band > 0 ? bandToCefr(band) : undefined
+}
+
 export function bandToCefr(band: number | null | undefined): string {
   if (band == null || isNaN(band) || band <= 0) return 'B1'
   if (band < 3.0) return 'A1'

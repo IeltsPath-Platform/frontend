@@ -1,19 +1,20 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Award, BookOpen, Flame, RotateCcw, ArrowRight } from 'lucide-react'
-import { bandToCefr } from '../lib/understanding'
 import type { NotebookSummaryResponse, LearningReportResponse } from '../api/notebookApi'
 
 interface CurrentLevelCardProps {
   summary: NotebookSummaryResponse | null
   report: LearningReportResponse | null
   loading?: boolean
+  /** Current level from the vocabulary map, shared with /vocabulary/map. */
+  currentCefr?: string | null
 }
 
-export function CurrentLevelCard({ summary, report, loading }: CurrentLevelCardProps) {
+export function CurrentLevelCard({ summary, report, loading, currentCefr }: CurrentLevelCardProps) {
   const navigate = useNavigate()
 
   const band = report?.estimatedBand
-  const cefr = bandToCefr(band)
+  const cefr = currentCefr ?? '—'
   const isPlacementDone = report?.placementCompleted ?? false
 
   const handleRetest = () => {
@@ -96,7 +97,7 @@ export function CurrentLevelCard({ summary, report, loading }: CurrentLevelCardP
               </span>
             </div>
             <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
-              CEFR {cefr} • IELTS Pathway
+              {currentCefr ? `CEFR ${currentCefr}` : 'Chưa xác định'} • IELTS Pathway
             </h3>
           </div>
         </div>
