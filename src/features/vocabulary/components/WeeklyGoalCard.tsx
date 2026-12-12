@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Target, CheckCircle2, Circle, Edit2, Check, X } from 'lucide-react'
 import { notebookApi, type WeeklyGoalResponse } from '../api/notebookApi'
 import { useToast } from '@/components/toast/toastContext'
@@ -27,9 +27,12 @@ export function WeeklyGoalCard({ initialGoal, onGoalUpdated }: WeeklyGoalCardPro
   const [targetError, setTargetError] = useState('')
 
   // Sync if prop changes
-  if (initialGoal && !goal) {
-    setGoal(initialGoal)
-  }
+  useEffect(() => {
+    if (initialGoal) {
+      setGoal(initialGoal)
+      setTargetInput(String(initialGoal.target))
+    }
+  }, [initialGoal])
 
   const target = goal?.target ?? 120
   const progress = goal?.progress ?? 0

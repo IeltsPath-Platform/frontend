@@ -41,6 +41,7 @@ function WordDetailContent() {
 
   // Active tab state
   const [activeTab, setActiveTab] = useState<TabKey>('definitions')
+  const [selectedSenseIndex, setSelectedSenseIndex] = useState(0)
 
   // Saved state for logged in user
   const [isSaved, setIsSaved] = useState(false)
@@ -67,6 +68,7 @@ function WordDetailContent() {
       .then(async (data) => {
         if (ignore) return
         setItem(data)
+        setSelectedSenseIndex(0)
         setError(null)
 
         if (isLoggedIn && data.senses && data.senses.length > 0) {
@@ -248,14 +250,70 @@ function WordDetailContent() {
     )
   }
 
+  const firstSense = item.senses[selectedSenseIndex] ?? item.senses[0]
+
+  // Resolve sense-level data (API returns these inside senses[]; fallback to item-level for legacy payloads)
+  const resolvedCefrLevel = firstSense?.cefrLevel ?? item.cefrLevel ?? null
+  const resolvedTopic =
+    firstSense?.topic?.nameVi ||
+    firstSense?.topic?.name ||
+    firstSense?.topicName ||
+    item.topic ||
+    null
+
+  const resolvedCollocations =
+    firstSense?.collocations && firstSense.collocations.length > 0
+      ? firstSense.collocations.map((col) => ({
+          id: col.id,
+          phrase: col.phrase,
+          meaning: col.meaningVi ?? col.meaning ?? undefined,
+          example: col.example ?? undefined,
+          relatedItemId: col.relatedItemId ?? null,
+        }))
+      : item.collocations ?? []
+
+  const senseThesaurus = [
+    ...(firstSense?.synonyms ?? []).map((s) => ({
+      id: s.id,
+      word: s.relatedLemma,
+      relation: 'SYNONYM' as const,
+      relatedItemId: s.relatedItemId ?? null,
+    })),
+    ...(firstSense?.antonyms ?? []).map((a) => ({
+      id: a.id,
+      word: a.relatedLemma,
+      relation: 'ANTONYM' as const,
+      relatedItemId: a.relatedItemId ?? null,
+    })),
+  ]
+  const resolvedThesaurus = senseThesaurus.length > 0 ? senseThesaurus : item.thesaurus ?? []
+
+  const resolvedCommonMistakes =
+    firstSense?.commonMistakes && firstSense.commonMistakes.length > 0
+      ? firstSense.commonMistakes.map((m) => ({
+          id: m.id,
+          mistake: m.wrongUsage,
+          correction: m.correctUsage,
+          explanation: m.explanation ?? undefined,
+        }))
+      : item.commonMistakes ?? []
+
+  const resolvedExamples =
+    firstSense?.examples && firstSense.examples.length > 0
+      ? firstSense.examples.map((ex) => ({
+          id: ex.id,
+          sentence: ex.sentence,
+          translation: ex.translationVi ?? ex.translation ?? undefined,
+          audio: ex.audio ?? undefined,
+        }))
+      : item.examples ?? []
+
   // Resolve counts for tabs
   const definitionsCount = item.counts?.definitions ?? item.definitions?.length ?? item.senses.length
-  const collocationsCount = item.counts?.collocations ?? item.collocations?.length ?? 0
-  const thesaurusCount = item.counts?.thesaurus ?? item.thesaurus?.length ?? 0
-  const commonMistakesCount = item.counts?.commonMistakes ?? item.commonMistakes?.length ?? 0
-  const examplesCount = item.counts?.examples ?? item.examples?.length ?? 0
-
-  const firstSense = item.senses[0]
+  const collocationsCount = resolvedCollocations.length || item.counts?.collocations || 0
+  const thesaurusCount = resolvedThesaurus.length || item.counts?.thesaurus || 0
+  const commonMistakesCount = resolvedCommonMistakes.length || item.counts?.commonMistakes || 0
+  const examplesCount = resolvedExamples.length || item.counts?.examples || 0
 
   return (
     <div className="vocab-container">
@@ -294,7 +352,7 @@ function WordDetailContent() {
                       ({firstSense.partOfSpeech})
                     </span>
                   )}
-                  {item.cefrLevel && (
+                  {resolvedCefrLevel && (
                     <span
                       style={{
                         fontSize: '0.8rem',
@@ -306,7 +364,7 @@ function WordDetailContent() {
                         border: '1px solid #bfdbfe',
                       }}
                     >
-                      {item.cefrLevel}
+                      {resolvedCefrLevel}
                     </span>
                   )}
                 </div>
@@ -488,11 +546,13 @@ function WordDetailContent() {
                     {item.senses.map((sense, idx) => (
                       <div
                         key={sense.id || idx}
+                        onClick={() => setSelectedSenseIndex(idx)}
                         style={{
                           padding: '1.15rem 1.25rem',
-                          background: '#f8fafc',
+                          background: selectedSenseIndex === idx ? '#eff6ff' : '#f8fafc',
                           borderRadius: '0.85rem',
-                          border: '1px solid #edf2f7',
+                          border: selectedSenseIndex === idx ? '1px solid #93c5fd' : '1px solid #edf2f7',
+                          cursor: item.senses.length > 1 ? 'pointer' : 'default',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
@@ -543,9 +603,9 @@ function WordDetailContent() {
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 1.25rem' }}>
                   Collocations thường gặp
                 </h3>
-                {item.collocations && item.collocations.length > 0 ? (
+                {resolvedCollocations.length > 0 ? (
                   <div style={{ display: 'grid', gap: '1rem' }}>
-                    {item.collocations.map((col, idx) => (
+                    {resolvedCollocations.map((col, idx) => (
                       <div
                         key={col.id || idx}
                         style={{
@@ -595,9 +655,9 @@ function WordDetailContent() {
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 1.25rem' }}>
                   Từ đồng nghĩa & Trái nghĩa
                 </h3>
-                {item.thesaurus && item.thesaurus.length > 0 ? (
+                {resolvedThesaurus.length > 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0.75rem' }}>
-                    {item.thesaurus.map((th, idx) => {
+                    {resolvedThesaurus.map((th, idx) => {
                       const isSyn = th.relation === 'SYNONYM'
                       return (
                         <div
@@ -656,9 +716,9 @@ function WordDetailContent() {
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 1.25rem' }}>
                   Lỗi thường gặp & Cách tránh
                 </h3>
-                {item.commonMistakes && item.commonMistakes.length > 0 ? (
+                {resolvedCommonMistakes.length > 0 ? (
                   <div style={{ display: 'grid', gap: '1rem' }}>
-                    {item.commonMistakes.map((m, idx) => (
+                    {resolvedCommonMistakes.map((m, idx) => (
                       <div
                         key={m.id || idx}
                         style={{
@@ -694,9 +754,9 @@ function WordDetailContent() {
                 <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', margin: '0 0 1.25rem' }}>
                   Câu ví dụ & Ngữ cảnh
                 </h3>
-                {item.examples && item.examples.length > 0 ? (
+                {resolvedExamples.length > 0 ? (
                   <div style={{ display: 'grid', gap: '1rem' }}>
-                    {item.examples.map((ex, idx) => (
+                    {resolvedExamples.map((ex, idx) => (
                       <div
                         key={ex.id || idx}
                         style={{
@@ -777,10 +837,10 @@ function WordDetailContent() {
                   <span style={{ fontWeight: 700, color: '#0f172a' }}>#{item.frequencyRank}</span>
                 </div>
               )}
-              {item.cefrLevel != null && (
+              {resolvedCefrLevel != null && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
                   <span style={{ color: '#64748b' }}>CEFR Level</span>
-                  <span style={{ fontWeight: 700, color: '#1d4ed8' }}>{item.cefrLevel}</span>
+                  <span style={{ fontWeight: 700, color: '#1d4ed8' }}>{resolvedCefrLevel}</span>
                 </div>
               )}
               {item.academicWordList != null && (
@@ -789,10 +849,10 @@ function WordDetailContent() {
                   <span style={{ fontWeight: 700, color: '#0f172a' }}>{item.academicWordList ? 'Có' : 'Không'}</span>
                 </div>
               )}
-              {item.topic != null && (
+              {resolvedTopic != null && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
                   <span style={{ color: '#64748b' }}>Chủ đề</span>
-                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{item.topic}</span>
+                  <span style={{ fontWeight: 700, color: '#0f172a' }}>{resolvedTopic}</span>
                 </div>
               )}
             </div>

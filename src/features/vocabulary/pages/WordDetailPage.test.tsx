@@ -181,5 +181,59 @@ describe('WordDetailPage', () => {
     expect(playMock).toHaveBeenCalled()
     expect(audioInstances[0]?.src).toBe('https://media.example/us/resilience.mp3')
   })
+
+  it('reads collocations, synonyms/antonyms, mistakes, examples, CEFR and topic from senses[]', async () => {
+    vi.mocked(notebookApi.getVocabularyItem).mockResolvedValue({
+      id: 'word-climate',
+      lemma: 'climate',
+      academicWordList: true,
+      senses: [
+        {
+          id: 'sense-climate-1',
+          partOfSpeech: 'NOUN',
+          vietnameseMeaning: 'khí hậu',
+          englishDefinition: 'the general weather conditions usually found in a particular place',
+          exampleSentence: 'The climate is changing rapidly.',
+          cefrLevel: 'B1',
+          topic: { id: 'topic-env', name: 'Environment', nameVi: 'Môi trường' },
+          collocations: [
+            { id: 'c1', phrase: 'climate change', meaningVi: 'biến đổi khí hậu', example: 'Climate change threatens coastal cities.' },
+          ],
+          synonyms: [{ id: 's1', relatedLemma: 'weather', kind: 'SYNONYM' }],
+          antonyms: [],
+          commonMistakes: [
+            { id: 'm1', wrongUsage: 'a climate is hot today', correctUsage: 'the weather is hot today', explanation: 'Climate là khí hậu dài hạn.' },
+          ],
+          examples: [
+            { id: 'e1', sentence: 'Tropical climates have high humidity.', translationVi: 'Khí hậu nhiệt đới có độ ẩm cao.' },
+          ],
+        },
+      ],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/vocabulary/word-climate']}>
+        <Routes>
+          <Route path="/vocabulary/:id" element={<WordDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'climate' })).toBeInTheDocument()
+    expect(screen.getAllByText('B1').length).toBeGreaterThan(0)
+    expect(screen.getByText('Môi trường')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Collocations/i }))
+    expect(screen.getByText('climate change')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Từ đồng \/ Trái nghĩa/i }))
+    expect(screen.getByText('weather')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Lỗi thường gặp/i }))
+    expect(screen.getByText(/a climate is hot today/i)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Ví dụ/i }))
+    expect(screen.getByText(/Tropical climates have high humidity/i)).toBeInTheDocument()
+  })
 })
 

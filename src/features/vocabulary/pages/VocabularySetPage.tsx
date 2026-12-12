@@ -25,7 +25,9 @@ import {
   type AchievementItem,
   type VocabularyCatalogItem,
   type VocabularyCatalogSense,
+  type WeeklyGoalResponse,
 } from '../api/notebookApi'
+import { formatBandRange } from '../lib/band-range'
 import { WeeklyGoalCard } from '../components/WeeklyGoalCard'
 import { PronunciationButton } from '@/components/PronunciationButton'
 import '../vocabulary.css'
@@ -33,6 +35,66 @@ import '../vocabulary-notebook.css'
 import { Loading } from '@/components/loading/Loading'
 
 type SetTab = 'OVERVIEW' | 'TOPICS' | 'WORDS' | 'PROGRESS'
+
+const ACHIEVEMENT_LABELS: Record<string, string> = {
+  REVIEW_STREAK_7: 'Chuỗi 7 ngày ôn tập',
+  STREAK_7: 'Chuỗi 7 ngày ôn tập',
+  TOPIC_COMPLETED: 'Hoàn thành 1 chủ đề',
+  TOPIC_1: 'Hoàn thành 1 chủ đề',
+  MASTERED_300: 'Ghi nhớ 300 từ',
+  MASTER_300: 'Ghi nhớ 300 từ',
+}
+
+interface TopicGroup {
+  topicId: string
+  name: string
+  count: number
+  senseIds: string[]
+  sampleWords: Array<{ id: string; lemma: string }>
+}
+
+function buildTopicGroups(setDetail: VocabularySetDetail, words: VocabularyCatalogItem[]): TopicGroup[] {
+  const map = new Map<string, TopicGroup>()
+
+  for (const w of words) {
+    for (const s of w.senses) {
+      const tid = s.topic?.id ?? s.topicId
+      if (!tid) continue
+      const tName = s.topic?.nameVi || s.topic?.name || s.topicName || 'Chủ đề khác'
+      let group = map.get(tid)
+      if (!group) {
+        group = { topicId: tid, name: tName, count: 0, senseIds: [], sampleWords: [] }
+        map.set(tid, group)
+      }
+      if (!group.senseIds.includes(s.id)) {
+        group.senseIds.push(s.id)
+        group.count += 1
+      }
+      if (group.sampleWords.length < 4 && !group.sampleWords.some((sw) => sw.id === w.id)) {
+        group.sampleWords.push({ id: w.id, lemma: w.lemma })
+      }
+    }
+  }
+
+  for (const t of setDetail.topics ?? []) {
+    const existing = map.get(t.id)
+    if (existing) {
+      existing.name = t.nameVi || t.name || existing.name
+      if (t.wordCount > existing.count) existing.count = t.wordCount
+    } else {
+      map.set(t.id, { topicId: t.id, name: t.nameVi || t.name, count: t.wordCount, senseIds: [], sampleWords: [] })
+    }
+  }
+
+  for (const ts of setDetail.topicSummaries ?? []) {
+    const existing = map.get(ts.topicId)
+    if (!existing) {
+      map.set(ts.topicId, { topicId: ts.topicId, name: ts.name, count: ts.count, senseIds: [], sampleWords: [] })
+    }
+  }
+
+  return Array.from(map.values())
+}
 
 export function VocabularySetPage() {
   const { id = '' } = useParams<{ id: string }>()
@@ -45,12 +107,14 @@ export function VocabularySetPage() {
   const [progress, setProgress] = useState<SetProgressResponse | null>(null)
   const [recentResult, setRecentResult] = useState<RecentResultResponse | null>(null)
   const [achievements, setAchievements] = useState<AchievementItem[]>([])
+  const [weeklyGoal, setWeeklyGoal] = useState<WeeklyGoalResponse | null>(null)
   const [words, setWords] = useState<VocabularyCatalogItem[]>([])
   const [savedSenseIds, setSavedSenseIds] = useState<Set<string>>(new Set())
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingSet, setSavingSet] = useState(false)
+  const [savingTopicId, setSavingTopicId] = useState<string | null>(null)
   const [savingSenseId, setSavingSenseId] = useState<string | null>(null)
 
   // Fetch set detail, progress, recent result, and achievements
@@ -67,12 +131,13 @@ export function VocabularySetPage() {
       requests.push(
         notebookApi.getSetProgress(id, controller.signal).catch(() => null),
         notebookApi.getRecentResult(controller.signal).catch(() => null),
-        notebookApi.getAchievements('Asia/Ho_Chi_Minh', controller.signal).catch(() => ({ items: [] }))
+        notebookApi.getAchievements('Asia/Ho_Chi_Minh', controller.signal).catch(() => ({ items: [] })),
+        notebookApi.getWeeklyGoal('Asia/Ho_Chi_Minh', controller.signal).catch(() => null)
       )
     }
 
     Promise.all(requests)
-      .then(([detailRes, wordsRes, progRes, recentRes, achRes]) => {
+      .then(([detailRes, wordsRes, progRes, recentRes, achRes, goalRes]) => {
         setSetDetail(detailRes as VocabularySetDetail)
         const wordItems = (wordsRes as { items?: VocabularyCatalogItem[] })?.items || []
         setWords(wordItems)
@@ -83,6 +148,7 @@ export function VocabularySetPage() {
         if (achRes && (achRes as { items?: AchievementItem[] }).items) {
           setAchievements((achRes as { items: AchievementItem[] }).items)
         }
+        if (goalRes) setWeeklyGoal(goalRes as WeeklyGoalResponse)
 
         // Check saved senses for words in set
         if (session.isLoggedIn && wordItems.length > 0) {
@@ -152,6 +218,49 @@ export function VocabularySetPage() {
       })
     } finally {
       setSavingSet(false)
+    }
+  }
+
+  // Save all words of one topic in this set
+  const handleSaveTopicWords = async (group: TopicGroup) => {
+    if (!session.isLoggedIn) {
+      navigate(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`)
+      return
+    }
+    setSavingTopicId(group.topicId)
+    try {
+      let senseIds = group.senseIds
+      if (senseIds.length === 0) {
+        const res = await notebookApi.getSetWords(id, { topicId: group.topicId, size: 100 })
+        senseIds = (res.items || []).flatMap((w) => w.senses.map((s) => s.id))
+      }
+      const unsaved = senseIds.filter((sid) => !savedSenseIds.has(sid))
+      let savedCount = 0
+      for (const sid of unsaved) {
+        try {
+          await notebookApi.saveNotebookEntry(sid)
+          savedCount++
+        } catch {
+          // continue next
+        }
+      }
+      setSavedSenseIds((prev) => new Set([...prev, ...senseIds]))
+      toast({
+        title: `Đã lưu chủ đề "${group.name}"`,
+        description:
+          unsaved.length === 0
+            ? 'Tất cả từ trong chủ đề này đã có trong sổ tay.'
+            : `Đã thêm ${savedCount} từ mới vào Sổ tay của bạn.`,
+        tone: 'success',
+      })
+    } catch {
+      toast({
+        title: 'Lỗi',
+        description: 'Không thể lưu các từ của chủ đề này.',
+        tone: 'error',
+      })
+    } finally {
+      setSavingTopicId(null)
     }
   }
 
@@ -226,6 +335,8 @@ export function VocabularySetPage() {
   const due = progress?.needsReview ?? 0
   const total = progress?.total ?? setDetail.wordCount ?? words.length
   const percent = progress?.percent ?? (total > 0 ? Math.round((mastered / total) * 100) : 0)
+  const formattedBand = formatBandRange(setDetail.bandRange)
+  const topicGroups = buildTopicGroups(setDetail, words)
 
   return (
     <div className="dictionary-page">
@@ -257,7 +368,11 @@ export function VocabularySetPage() {
                     textTransform: 'uppercase',
                   }}
                 >
-                  {setDetail.kind === 'BAND' ? `Band ${setDetail.bandRange || setDetail.cefrLevel || 'All'}` : 'Chủ đề'}
+                  {setDetail.kind === 'BAND'
+                    ? formattedBand
+                      ? `Band ${formattedBand}`
+                      : setDetail.cefrLevel || 'Tất cả'
+                    : 'Chủ đề'}
                 </span>
                 <span style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>
                   {total} từ vựng
@@ -506,9 +621,9 @@ export function VocabularySetPage() {
                     Các chủ đề chính trong bộ từ
                   </h3>
 
-                  {setDetail.topicSummaries && setDetail.topicSummaries.length > 0 ? (
+                  {topicGroups.length > 0 ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.75rem' }}>
-                      {setDetail.topicSummaries.map((top) => (
+                      {topicGroups.map((top) => (
                         <div
                           key={top.topicId}
                           style={{
@@ -650,56 +765,93 @@ export function VocabularySetPage() {
                   Danh sách chủ đề trong bộ
                 </h3>
 
-                {setDetail.topicSummaries && setDetail.topicSummaries.length > 0 ? (
-                  setDetail.topicSummaries.map((top) => (
-                    <div
-                      key={top.topicId}
-                      style={{
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '0.85rem',
-                        padding: '1rem 1.25rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        background: '#f8fafc',
-                      }}
-                    >
-                      <div>
-                        <h4 style={{ margin: '0 0 0.25rem', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>
-                          {top.name}
-                        </h4>
-                        <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                          Số lượng: {top.count} từ vựng
-                        </span>
-                      </div>
+                {topicGroups.length > 0 ? (
+                  topicGroups.map((top) => {
+                    const allSaved = top.senseIds.length > 0 && top.senseIds.every((sid) => savedSenseIds.has(sid))
+                    const isSavingTopic = savingTopicId === top.topicId
+                    return (
+                      <div
+                        key={top.topicId}
+                        style={{
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '0.85rem',
+                          padding: '1rem 1.25rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '0.75rem',
+                          background: '#f8fafc',
+                        }}
+                      >
+                        <div>
+                          <h4 style={{ margin: '0 0 0.25rem', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>
+                            {top.name}
+                          </h4>
+                          <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                            Số lượng: {top.count} từ vựng
+                          </span>
+                          {top.sampleWords.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.45rem' }}>
+                              {top.sampleWords.map((sw) => (
+                                <Link
+                                  key={sw.id}
+                                  to={`/vocabulary/${sw.id}`}
+                                  style={{
+                                    fontSize: '0.75rem',
+                                    fontWeight: 600,
+                                    color: '#334155',
+                                    background: '#ffffff',
+                                    border: '1px solid #cbd5e1',
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: '999px',
+                                    textDecoration: 'none',
+                                  }}
+                                >
+                                  {sw.lemma}
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                        </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '999px',
-                            background: '#dcfce7',
-                            color: '#166534',
-                          }}
-                        >
-                          Sẵn sàng học
-                        </span>
-                        <Link
-                          to={`/vocabulary?topicId=${top.topicId}`}
-                          style={{
-                            fontSize: '0.825rem',
-                            fontWeight: 700,
-                            color: '#2563eb',
-                            textDecoration: 'none',
-                          }}
-                        >
-                          Xem từ →
-                        </Link>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveTopicWords(top)}
+                            disabled={isSavingTopic || allSaved}
+                            style={{
+                              background: allSaved ? '#dcfce7' : '#eff6ff',
+                              color: allSaved ? '#166534' : '#1e40af',
+                              border: `1px solid ${allSaved ? '#86efac' : '#bfdbfe'}`,
+                              padding: '0.35rem 0.7rem',
+                              borderRadius: '0.45rem',
+                              fontWeight: 700,
+                              fontSize: '0.78rem',
+                              cursor: isSavingTopic || allSaved ? 'default' : 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem',
+                            }}
+                          >
+                            {allSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                            {isSavingTopic ? 'Đang lưu…' : allSaved ? 'Đã lưu tất cả' : 'Lưu tất cả'}
+                          </button>
+                          <Link
+                            to={`/vocabulary?topicId=${top.topicId}`}
+                            style={{
+                              fontSize: '0.825rem',
+                              fontWeight: 700,
+                              color: '#2563eb',
+                              textDecoration: 'none',
+                            }}
+                          >
+                            Xem từ →
+                          </Link>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    )
+                  })
                 ) : (
                   <p style={{ margin: 0, color: '#64748b', fontSize: '0.85rem' }}>
                     Bộ từ này tập hợp trực tiếp các từ vựng mà không phân tách theo chủ đề nhỏ.
@@ -932,7 +1084,7 @@ export function VocabularySetPage() {
           {/* Right Sidebar */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             {/* Weekly Goal Widget */}
-            {session.isLoggedIn && <WeeklyGoalCard />}
+            {session.isLoggedIn && <WeeklyGoalCard initialGoal={weeklyGoal} onGoalUpdated={setWeeklyGoal} />}
 
             {/* Recent Result Widget */}
             {recentResult && (
@@ -1040,13 +1192,7 @@ export function VocabularySetPage() {
                       }}
                     >
                       <span style={{ fontSize: '0.8rem', fontWeight: 700, color: ach.achieved ? '#854d0e' : '#64748b' }}>
-                        {ach.code === 'STREAK_7'
-                          ? 'Chuỗi 7 ngày ôn tập'
-                          : ach.code === 'TOPIC_1'
-                          ? 'Hoàn thành 1 chủ đề'
-                          : ach.code === 'MASTER_300'
-                          ? 'Ghi nhớ 300 từ'
-                          : ach.code}
+                        {ACHIEVEMENT_LABELS[ach.code] ?? ach.code}
                       </span>
                       <span style={{ fontSize: '0.75rem', fontWeight: 800, color: ach.achieved ? '#16a34a' : '#94a3b8' }}>
                         {ach.achieved ? '✓ Đạt' : `${ach.progress}/${ach.target}`}

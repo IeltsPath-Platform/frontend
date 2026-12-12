@@ -106,9 +106,6 @@ function NotebookReviewContent() {
               createdAt: new Date().toISOString(),
               note: null,
             }))
-          } else {
-            const recentRes = await notebookApi.getNotebookEntries({ size: 30 }, controller.signal)
-            rawEntries = recentRes.items
           }
         }
 
@@ -235,7 +232,7 @@ function NotebookReviewContent() {
       <div className="vocab-quiz-layout" style={{ textAlign: 'center', padding: '5rem 1.5rem' }}>
         <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>🎉</div>
         <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem' }}>
-          Tuyệt vời! Bạn đã hoàn thành các từ đến hạn
+          Tuyệt! Bạn đã hoàn thành các từ đến hạn.
         </h2>
         <p style={{ color: '#64748b', marginBottom: '2rem', maxWidth: '440px', marginInline: 'auto' }}>
           Hiện tại không còn từ vựng nào cần ôn gấp. Bạn có thể tra thêm từ mới hoặc duyệt qua toàn bộ sổ tay.
@@ -252,7 +249,7 @@ function NotebookReviewContent() {
               textDecoration: 'none',
             }}
           >
-            Về Sổ tay từ vựng
+            Quay lại sổ tay
           </Link>
           <Link
             to="/vocabulary"
@@ -266,7 +263,7 @@ function NotebookReviewContent() {
               textDecoration: 'none',
             }}
           >
-            Khám phá Từ điển
+            Khám phá từ điển
           </Link>
         </div>
       </div>
