@@ -9,14 +9,10 @@ import {
   questionDraftSchema,
   questionGenerationRequestSchema,
   questionDraftItemPatchSchema,
-  practiceSetDraftSchema,
   lessonQuestionDraftSchema,
-  practiceSetGenerationRequestSchema,
   type AiDraft,
   type LessonQuestionDraft,
   type AiDraftQuery,
-  type PracticeSetDraft,
-  type PracticeSetGenerationRequest,
   type RejectAiDraftRequest,
   type ApproveQuestionDraftRequest,
   type QuestionDraft,
@@ -60,19 +56,6 @@ export async function requestQuestionDraft(body: QuestionGenerationRequest): Pro
   return questionDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/questions`, {
     method: 'POST', auth: true, body: request,
   }))
-}
-
-/** Queues a practice set for one lesson; the draft is read again with {@link getPracticeSetDraft} until it is READY or FAILED. */
-export async function requestPracticeSetDraft(body: PracticeSetGenerationRequest): Promise<PracticeSetDraft> {
-  const request = practiceSetGenerationRequestSchema.parse(body)
-  return practiceSetDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/practice-sets`, {
-    method: 'POST', auth: true, body: request,
-  }))
-}
-
-export async function getPracticeSetDraft(id: string, signal?: AbortSignal): Promise<PracticeSetDraft> {
-  const draftId = z.guid().parse(id)
-  return practiceSetDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/${draftId}`, { auth: true, signal }))
 }
 
 /** A question draft of a lesson, with the state of its lesson and of the source it was written from. */

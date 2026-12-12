@@ -7,7 +7,7 @@ import { positiveIntegerText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { useAdminConfirm } from '../../lib/useAdminConfirm'
 import { MarkdownField } from '../../components/MarkdownField'
-import { STATUS_LABEL } from '../../questions/lib/labels'
+import { STATUS_LABEL, TYPE_LABEL, statusBadgeClass } from '../../questions/lib/labels'
 import {
   addBlock, deleteBlock, reorderBlocks, setLessonKnowledgePoints, updateBlock, updateLesson,
   publishLessonDraftQuestions,
@@ -29,6 +29,9 @@ import { useToast } from '@/components/toast/toastContext'
 import { LessonQuestionRequestModal } from './LessonQuestionRequestModal'
 import { LessonAiReviewModal } from './LessonAiReviewModal'
 import { LessonPassageModal } from './LessonPassageModal'
+import { LessonAudioModal } from './LessonAudioModal'
+import { LessonSourcePointsModal } from './LessonSourcePointsModal'
+import { sourceKindsFor, type LessonSourceKind } from '../lib/lessonSources'
 import { fetchOpenLessonQuestionDraft } from '../../ai-drafts/api/aiDraftApi'
 
 const EXERCISE_LOCK_NOTE =
@@ -56,7 +59,7 @@ const infoSchema = z.object({
  * The lesson's own fields and its knowledge points, saved together with one button. The slides, documents and blocks
  * below are saved from their own popups, as each one is added or changed.
  */
-function InfoForm({ lesson, formId, saving, onSavingChange, onSaved, skill }: {
+function InfoForm({ lesson, formId, saving, onSavingChange, onSaved, onKnowledgeUnsavedChange, skill }: {
   lesson: LessonEditor
   /** The skill of the topic: the knowledge point picker opens on it. */
   skill?: string | null
@@ -65,6 +68,8 @@ function InfoForm({ lesson, formId, saving, onSavingChange, onSaved, skill }: {
   saving: boolean
   onSavingChange: (saving: boolean) => void
   onSaved: () => void
+  /** Tells the editor whether the chosen knowledge points differ from the saved ones: what asks the AI for questions reads the saved ones. */
+  onKnowledgeUnsavedChange: (unsaved: boolean) => void
 }) {
   const [title, setTitle] = useState(lesson.title)
   const [markdown, setMarkdown] = useState(lesson.summaryMarkdown)
@@ -73,6 +78,8 @@ function InfoForm({ lesson, formId, saving, onSavingChange, onSaved, skill }: {
   const [, setError] = useAdminError()
   const { toast } = useToast()
   const form = useFormErrors(infoSchema, { title, minutes })
+  const knowledgeUnsaved = !sameIds(knowledgePointIds, lesson.knowledgePointIds)
+  useEffect(() => { onKnowledgeUnsavedChange(knowledgeUnsaved) }, [knowledgeUnsaved, onKnowledgeUnsavedChange])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -131,10 +138,12 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
   const { confirm, confirmDialog } = useAdminConfirm()
   const infoFormId = useId()
   const [infoSaving, setInfoSaving] = useState(false)
+  const [knowledgeUnsaved, setKnowledgeUnsaved] = useState(false)
   const [editing, setEditing] = useState<Editing>(null)
   const [aiRequestBlockId, setAiRequestBlockId] = useState<string | null | undefined>(undefined)
   const [reviewDraftId, setReviewDraftId] = useState<string | null>(null)
-  const [passageOpen, setPassageOpen] = useState(false)
+  const [addingSource, setAddingSource] = useState<LessonSourceKind | null>(null)
+  const [tyingBlock, setTyingBlock] = useState<LessonBlock | null>(null)
   // The draft the author has not finished with: asking again would only return it, so the button reviews it instead.
   const [openDraft, setOpenDraft] = useState<{ id: string; status: string; count: number } | null>(null)
   const [draftRefresh, setDraftRefresh] = useState(0)
@@ -154,7 +163,10 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
   const [busy, setBusy] = useState(false)
   const isDraft = lesson.status === 'DRAFT'
   const exerciseLocked = !isDraft
-  const aiRequestDisabledReason = exerciseLocked ? 'Bài học đã xuất bản.' : lesson.knowledgePointIds.length === 0 ? 'Bài học chưa có điểm kiến thức.' : undefined
+  const aiRequestDisabledReason = exerciseLocked ? 'Bài học đã xuất bản.'
+    : knowledgeUnsaved ? 'Bấm Lưu để lưu điểm kiến thức vừa chọn trước khi sinh câu hỏi.'
+      : lesson.knowledgePointIds.length === 0 ? 'Bài học chưa có điểm kiến thức.' : undefined
+  const aiRequestDisabled = busy || editing !== null || aiRequestDisabledReason !== undefined
   const draftQuestionCount = lesson.blocks.filter((block) => block.blockType === 'EXERCISE')
     .flatMap((block) => block.questions).filter((question) => question.status === 'DRAFT').length
   const { toast } = useToast()
@@ -203,7 +215,7 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
       {confirmDialog}
       {exerciseLocked ? <div className="adm-alert" role="note">{EXERCISE_LOCK_NOTE}</div> : null}
 
-      <InfoForm formId={infoFormId} key={`info-${lesson.title}-${lesson.summary}-${lesson.estimatedMinutes}-${lesson.knowledgePointIds.join(',')}`} lesson={lesson} onSaved={reload} onSavingChange={setInfoSaving} saving={infoSaving} skill={skill} />
+      <InfoForm formId={infoFormId} key={`info-${lesson.title}-${lesson.summary}-${lesson.estimatedMinutes}-${lesson.knowledgePointIds.join(',')}`} lesson={lesson} onKnowledgeUnsavedChange={setKnowledgeUnsaved} onSaved={reload} onSavingChange={setInfoSaving} saving={infoSaving} skill={skill} />
       <LessonResourcesEditor key={lesson.id} lessonId={lesson.id} />
 
       {lesson.blocks.some((block) => block.blockType === 'VOCABULARY') ? lesson.blocks.map((block, index) => (
@@ -216,10 +228,14 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
         <div className="adm-sec__head">
           <h3 className="adm-sec__title">Các block<span className="adm-count">{lesson.blocks.length}</span></h3>
           <div className="adm-sec__tools">
-            <button className="adm-btn adm-btn--small" title={aiRequestDisabledReason} type="button" disabled={busy || exerciseLocked || editing !== null || lesson.knowledgePointIds.length === 0} onClick={() => askAi(null)}><Sparkles aria-hidden="true" size={14} /> {aiLabel}</button>
+            <button className="adm-btn adm-btn--small" title={aiRequestDisabledReason} type="button" disabled={aiRequestDisabled} onClick={() => askAi(null)}><Sparkles aria-hidden="true" size={14} /> {aiLabel}</button>
             {draftQuestionCount > 0 ? <button className="adm-btn adm-btn--small adm-btn--primary" type="button" disabled={busy || exerciseLocked} onClick={() => void run(async () => { const count = await publishLessonDraftQuestions(lesson.id); toast({ title: 'Thành công', description: `Đã xuất bản ${count} câu nháp.`, tone: 'success' }) })}>Xuất bản {draftQuestionCount} câu nháp</button> : null}
             {/* Asset blocks are no longer created here: they pointed at a pasted asset id. Existing ones still show and can be removed. */}
-            <button className="adm-btn adm-btn--small" disabled={busy} onClick={() => setPassageOpen(true)} type="button"><Plus aria-hidden="true" size={14} /> Bài đọc</button>
+            {sourceKindsFor(skill).map((kind) => (
+              <button className="adm-btn adm-btn--small" disabled={busy} key={kind} onClick={() => setAddingSource(kind)} type="button">
+                <Plus aria-hidden="true" size={14} /> {kind === 'PASSAGE' ? 'Bài đọc' : 'Đoạn nghe'}
+              </button>
+            ))}
             {BLOCK_TYPES.filter((type) => type !== 'VOCABULARY' && type !== 'ASSET').map((type) => (
               <button
                 className="adm-btn adm-btn--small"
@@ -248,7 +264,7 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
                   </button>
                 </h4>
                 <div className="adm-tcard__actions">
-                  {block.blockType === 'EXERCISE' ? <button aria-label={`Sinh câu hỏi bằng AI cho block ${index + 1}`} title={aiRequestDisabledReason} className="adm-icon-btn" type="button" disabled={busy || exerciseLocked || editing !== null || lesson.knowledgePointIds.length === 0} onClick={() => askAi(block.id)}><Sparkles aria-hidden="true" size={16} /></button> : null}
+                  {block.blockType === 'EXERCISE' ? <button aria-label={`Sinh câu hỏi bằng AI cho block ${index + 1}`} title={aiRequestDisabledReason} className="adm-icon-btn" type="button" disabled={aiRequestDisabled} onClick={() => askAi(block.id)}><Sparkles aria-hidden="true" size={16} /></button> : null}
                   <button aria-label={`Đưa block ${index + 1} lên`} className="adm-icon-btn" disabled={busy || index === 0} onClick={() => void moveBlock(block.id, -1)} type="button">
                     <ArrowUp aria-hidden="true" size={16} />
                   </button>
@@ -258,9 +274,9 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
                   <button
                     aria-label={`Sửa block ${index + 1}`}
                     className="adm-icon-btn"
-                    disabled={busy || !canTouch(block) || block.blockType === 'ASSET'}
-                    onClick={() => setEditing({ mode: 'edit', block })}
-                    title={block.blockType === 'ASSET' ? 'Tài nguyên không có gì để sửa: xem nội dung ngay trong block.' : canTouch(block) ? undefined : 'Bài đã xuất bản: không đổi được câu hỏi của block bài tập.'}
+                    disabled={busy || !canTouch(block) || (block.blockType === 'ASSET' && lesson.knowledgePointIds.length === 0)}
+                    onClick={() => { if (block.blockType === 'ASSET') setTyingBlock(block); else setEditing({ mode: 'edit', block }) }}
+                    title={block.blockType === 'ASSET' ? (lesson.knowledgePointIds.length === 0 ? 'Bài học chưa có điểm kiến thức để gắn.' : 'Gắn điểm kiến thức') : canTouch(block) ? undefined : 'Bài đã xuất bản: không đổi được câu hỏi của block bài tập.'}
                     type="button"
                   >
                     <Pencil aria-hidden="true" size={16} />
@@ -286,24 +302,40 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
                     ? <p className="ls-block__locked">Bài đã xuất bản nên không sửa hay xóa được block bài tập (học viên đã có tiến độ theo block).</p>
                     : null}
                   {block.blockType === 'EXERCISE' && block.questions.length > 0 ? (
-                    <ul className="ls-block__questions">
-                      {block.questions.map((question) => (
-                        <li key={question.questionVersionId}>
-                          {question.stem ?? `Phiên bản ${question.questionVersionId.slice(0, 8)}`}{' '}
-                          {question.status && question.status !== 'PUBLISHED' ? <span className="adm-badge adm-badge--warn">{STATUS_LABEL[question.status] ?? question.status}</span> : null}
-                          {question.questionId ? (
-                            <button
-                              aria-label={`Xem chi tiết câu hỏi: ${question.stem ?? question.questionVersionId.slice(0, 8)}`}
-                              className="adm-icon-btn"
-                              onClick={() => setViewingQuestion({ questionId: question.questionId as string, questionVersionId: question.questionVersionId })}
-                              type="button"
-                            >
-                              <Eye aria-hidden="true" size={16} />
-                            </button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="adm-table-wrap">
+                      <table aria-label={`Câu hỏi của block ${index + 1}`} className="adm-table ls-qtable">
+                        <thead>
+                          <tr><th className="adm-stt">STT</th><th>Đề bài</th><th>Loại</th><th>Trạng thái</th><th>Hành động</th></tr>
+                        </thead>
+                        <tbody>
+                          {block.questions.map((question, position) => {
+                            const stem = question.stem ?? `Phiên bản ${question.questionVersionId.slice(0, 8)}`
+                            return (
+                              <tr key={question.questionVersionId}>
+                                <td className="adm-stt">{position + 1}</td>
+                                <td className="ls-qtable__stem"><div title={stem}>{stem}</div></td>
+                                <td>{question.questionType ? TYPE_LABEL[question.questionType as keyof typeof TYPE_LABEL] ?? question.questionType : '—'}</td>
+                                <td>{question.status ? <span className={statusBadgeClass(question.status)}>{STATUS_LABEL[question.status as keyof typeof STATUS_LABEL] ?? question.status}</span> : '—'}</td>
+                                <td className="ls-qtable__actions">
+                                  {question.questionId ? (
+                                    <button
+                                      aria-label={`Xem chi tiết câu hỏi: ${question.stem ?? question.questionVersionId.slice(0, 8)}`}
+                                      className="adm-icon-btn"
+                                      onClick={() => setViewingQuestion({ questionId: question.questionId as string, questionVersionId: question.questionVersionId })}
+                                      title="Xem chi tiết"
+                                      type="button"
+                                    >
+                                      <Eye aria-hidden="true" size={16} />
+                                    </button>
+                                  ) : null}
+                                  {question.questionId ? <a aria-label={`Sửa câu hỏi: ${stem}`} className="adm-icon-btn" href={`/content-author/questions?edit=${question.questionId}`} rel="noreferrer" target="_blank" title="Sửa câu hỏi"><Pencil aria-hidden="true" size={16} /></a> : null}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   ) : null}
                 </>
               ) : null}
@@ -341,7 +373,9 @@ export function LessonEditorPanel({ lesson, reload, onClose, skill }: { lesson: 
         onCreated={(draftId) => { setAiRequestBlockId(undefined); setReviewDraftId(draftId); setDraftRefresh((value) => value + 1) }} /> : null}
       {reviewDraftId ? <LessonAiReviewModal draftId={reviewDraftId} onClose={() => { setReviewDraftId(null); setDraftRefresh((value) => value + 1) }}
         onComplete={() => { setReviewDraftId(null); setDraftRefresh((value) => value + 1); reload() }} /> : null}
-      {passageOpen ? <LessonPassageModal lessonId={lesson.id} onClose={() => setPassageOpen(false)} onSaved={() => { setPassageOpen(false); reload() }} /> : null}
+      {addingSource === 'PASSAGE' ? <LessonPassageModal lesson={lesson} onClose={() => setAddingSource(null)} onSaved={() => { setAddingSource(null); reload() }} /> : null}
+      {addingSource === 'AUDIO' ? <LessonAudioModal lesson={lesson} onClose={() => setAddingSource(null)} onSaved={() => { setAddingSource(null); reload() }} /> : null}
+      {tyingBlock ? <LessonSourcePointsModal block={tyingBlock} lesson={lesson} onClose={() => setTyingBlock(null)} onSaved={() => { setTyingBlock(null); reload() }} /> : null}
 
       {/* The one Lưu of the editor: it stays at the foot of the panel while the long editor scrolls, and saves the lesson information above. */}
       <div className="adm-form-footer">

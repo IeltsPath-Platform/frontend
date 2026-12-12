@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AdminField } from '../../components/AdminField'
 import { AdminModal } from '../../components/AdminLayer'
+import { adminErrorCode, adminErrorDetails } from '../../lib/adminErrors'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { getAiAllowance, requestSectionQuestions } from '../api/sectionDraftApi'
 import { sectionQuestionRequestSchema } from '../../ai-drafts/types'
 import type { PackageSection } from '../types'
-import { HttpError } from '@/lib/httpClient'
 import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
 import '../../ai-drafts/drafts.css'
 
@@ -38,13 +38,8 @@ export function SectionAiRequestModal({ packageId, versionId, section, onClose, 
       const draft = await requestSectionQuestions(parsed)
       onCreated(draft.id)
     } catch (reason) {
-      if (reason instanceof HttpError && reason.status === 409 && reason.code === 'SECTION_DRAFT_OPEN') {
-        const body = reason.body as { details?: { draftId?: unknown } } | null
-        if (typeof body?.details?.draftId === 'string') {
-          onCreated(body.details.draftId)
-          return
-        }
-      }
+      const { draftId } = adminErrorDetails(reason)
+      if (adminErrorCode(reason) === 'SECTION_DRAFT_OPEN' && typeof draftId === 'string') { onCreated(draftId); return }
       notifyError(aiDraftError(reason))
     } finally { setPending(false) }
   }

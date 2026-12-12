@@ -28,7 +28,7 @@ function LoginHistoryTable({ userId }: { userId: string }) {
       {history.status === 'loading' ? <AdminLoading label="Đang tải lịch sử đăng nhập…" /> : null}
       {history.status === 'error' ? <AdminError message={history.error ?? 'Không tải được lịch sử đăng nhập.'} onRetry={history.reload} /> : null}
       <div className="adm-table-wrap">
-        <table className="adm-table adm-table--sticky">
+        <table className="adm-table">
           <caption className="adm-sr-only">Lịch sử đăng nhập</caption>
           <thead><tr><th className="adm-stt" scope="col">STT</th><th scope="col">Thời gian</th><th scope="col">Kết quả</th><th scope="col">Địa chỉ IP</th><th scope="col">Thiết bị</th></tr></thead>
           <tbody>{items.length === 0 && history.status === 'success' ? <tr><td className="adm-muted adm-kp-table__empty" colSpan={5}>Chưa có lượt đăng nhập nào.</td></tr> : items.map((attempt, index) => (

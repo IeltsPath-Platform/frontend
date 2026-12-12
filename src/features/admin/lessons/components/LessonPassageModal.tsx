@@ -7,6 +7,8 @@ import { AdminModal } from '../../components/AdminLayer'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { addLessonPassage } from '../api/lessonApi'
 import { lessonErrorText } from '../lib/lessonErrors'
+import type { LessonEditor } from '../types'
+import { LessonPointChecks } from './LessonPointChecks'
 
 const MAX_PASSAGE_CHARS = 50_000
 const schema = z.object({
@@ -15,8 +17,9 @@ const schema = z.object({
 })
 
 /** Adds a passage to the end of the lesson from pasted text; the passage is then a source of questions. */
-export function LessonPassageModal({ lessonId, onClose, onSaved }: { lessonId: string; onClose: () => void; onSaved: () => void }) {
+export function LessonPassageModal({ lesson, onClose, onSaved }: { lesson: LessonEditor; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState('')
+  const [points, setPoints] = useState<string[]>(lesson.knowledgePointIds.length === 1 ? lesson.knowledgePointIds : [])
   const [busy, setBusy] = useState(false)
   const form = useFormErrors(schema, { text })
   const fail = useAdminErrorToast()
@@ -27,7 +30,7 @@ export function LessonPassageModal({ lessonId, onClose, onSaved }: { lessonId: s
     if (busy || !form.validate()) return
     setBusy(true)
     try {
-      await addLessonPassage(lessonId, text)
+      await addLessonPassage(lesson.id, { text, knowledgePointIds: points })
       toast({ title: 'Thành công', description: 'Đã thêm bài đọc vào bài học.', tone: 'success' })
       onSaved()
     } catch (reason) { fail(lessonErrorText(reason)) }
@@ -39,6 +42,7 @@ export function LessonPassageModal({ lessonId, onClose, onSaved }: { lessonId: s
       <AdminField label="Bài đọc" {...form.field('text')}>
         <textarea className="adm-textarea" rows={14} value={text} onChange={(event) => setText(event.target.value)} />
       </AdminField>
+      <LessonPointChecks disabled={busy} lesson={lesson} onChange={setPoints} value={points} />
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={busy} onClick={onClose} type="button">Đóng</button>
         <button className="adm-btn adm-btn--primary" disabled={busy} type="submit">{busy ? 'Đang lưu…' : 'Thêm bài đọc'}</button>

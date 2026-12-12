@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { LessonAiReview } from '../../lessons/components/LessonAiReview'
 import { useToast } from '@/components/toast/toastContext'
 import { Link, useParams } from 'react-router-dom'
@@ -13,15 +13,26 @@ import { AdminPage } from '../../pages/AdminPage'
 import { TYPE_LABEL } from '../../questions/lib/labels'
 import { approveQuestionDraft, deleteQuestionDraftItem, fetchAiDraft, patchQuestionDraftItem, rejectAiDraft } from '../api/aiDraftApi'
 import { approveSectionQuestionDraft, editSectionQuestionDraftItem, getSectionQuestionDraft, rejectSectionQuestionDraft, removeSectionQuestionDraftItem } from '../../packages/api/sectionDraftApi'
+import { DraftGenerating } from '../components/DraftGenerating'
 import { DraftReview, QuestionDraftReview } from '../components/DraftReview'
 import { DraftUnavailable } from '../components/DraftUnavailable'
 import { QuestionDraftItemEditor } from '../components/QuestionDraftItemEditor'
 import { QuestionDraftItemView } from '../components/QuestionDraftItemView'
 import { QUESTION_DRAFTS_ENABLED } from '../draftFlags'
-import { DRAFT_STATUS_LABEL, REJECTED_REASON_LABEL, aiDraftError, aiDraftFailure, draftBadgeClass, draftIsRunning, draftLoadError } from '../lib/aiDraftLabels'
+import { DRAFT_STATUS_LABEL, REJECTED_REASON_LABEL, aiDraftError, aiDraftFailure, draftBadgeClass, draftIsRunning, draftLoadError, numberRefusedItems } from '../lib/aiDraftLabels'
 import { useDraftPolling } from '../lib/useDraftPolling'
 import { questionDraftSchema, sectionQuestionDetailSchema, type AiDraft, type QuestionDraft, type QuestionDraftItemPatch } from '../types'
 import '../drafts.css'
+
+/** The review is a page of its own at its address, or the body of the drawer opened from the list of drafts. */
+const InDrawer = createContext(false)
+
+function Frame({ title = 'Duyệt câu hỏi AI', actions, plain = false, children }: { title?: string; actions?: ReactNode; plain?: boolean; children: ReactNode }) {
+  if (useContext(InDrawer)) {
+    return <div className="adm-draft-drawer">{actions ? <div className="adm-draft-drawer__actions">{actions}</div> : null}{children}</div>
+  }
+  return <AdminPage plain={plain} title={title} actions={<>{actions}<Link className="adm-btn" to="/content-author/ai-drafts">Danh sách bản nháp</Link></>}>{children}</AdminPage>
+}
 
 function DraftDetail({ draftId, initialDraft }: { draftId: string; initialDraft?: AiDraft }) {
   const initial = useRef(initialDraft)
@@ -98,12 +109,12 @@ function DraftDetail({ draftId, initialDraft }: { draftId: string; initialDraft?
   }
   function approve(createNewBlock = false) {
     if (!selected.length || selected.some((id) => !items.some((item) => item.itemId === id))) return
-    void review(() => approveQuestionDraft(draftId, { itemIds: selected, revision: draft!.result!.revision, ...(createNewBlock ? { createNewBlock: true } : {}) }), `Đã duyệt ${selected.length} câu hỏi. Các câu được tạo ở trạng thái Nháp và cần xuất bản riêng.`)
+    void review(() => approveQuestionDraft(draftId, { itemIds: selected, revision: draft!.result!.revision, ...(createNewBlock ? { createNewBlock: true } : {}) }).catch(numberRefusedItems(items.map((item) => item.itemId))), `Đã duyệt ${selected.length} câu hỏi. Các câu được tạo ở trạng thái Nháp và cần xuất bản riêng.`)
   }
   function reject() {
     void review(() => rejectAiDraft(draftId, { note }), 'Đã từ chối bản nháp.')
   }
-  return <AdminPage actions={<Link className="adm-btn" to="/content-author/ai-drafts">Danh sách bản nháp</Link>} plain title="Duyệt câu hỏi AI">
+  return <Frame plain>
     <div className="adm-draft-workspace">
       {confirmDialog}
       {resource.status === 'loading' && !draft ? <AdminLoading label="Đang tải bản nháp…" /> : null}
@@ -166,46 +177,43 @@ function DraftDetail({ draftId, initialDraft }: { draftId: string; initialDraft?
     </div>
 
     {viewing !== null && items[viewing] ? (
-      <AdminModal size="lg" title={`Câu ${viewing + 1}`} onClose={() => setViewing(null)}>
-        <QuestionDraftItemView item={items[viewing]} />
+      <AdminModal size="wide" stacked title={`Câu ${viewing + 1}`} onClose={() => setViewing(null)}>
+        <QuestionDraftItemView item={items[viewing]} points={draft?.request.shortWriting?.points} />
       </AdminModal>
     ) : null}
     {editing !== null && items[editing] ? (
-      <AdminDrawer onClose={() => setEditing(null)} size="xl" title={`Sửa câu ${editing + 1}`}>
-        {(close) => <QuestionDraftItemEditor disabled={locked} index={editing} item={items[editing]} key={editing} onCancel={close} onSave={(body) => saveItem(editing, body)} />}
+      <AdminDrawer onClose={() => setEditing(null)} size="xl" stacked title={`Sửa câu ${editing + 1}`}>
+        {(close) => <QuestionDraftItemEditor disabled={locked} index={editing} item={items[editing]} key={editing} points={draft?.request.shortWriting?.points} onCancel={close} onSave={(body) => saveItem(editing, body)} />}
       </AdminDrawer>
     ) : null}
-  </AdminPage>
+  </Frame>
 }
 
 function DraftDetailRoute() {
   const { draftId } = useParams<{ draftId: string }>()
   const parsed = z.guid().safeParse(draftId)
-  return parsed.success ? <DraftKindRoute key={parsed.data} draftId={parsed.data} /> : <AdminPage title="Bản nháp câu hỏi"><AdminError message="ID bản nháp không hợp lệ." /></AdminPage>
+  return parsed.success ? <DraftKindRoute key={parsed.data} draftId={parsed.data} /> : <Frame title="Bản nháp câu hỏi"><AdminError message="ID bản nháp không hợp lệ." /></Frame>
 }
 
 function DraftKindRoute({ draftId }: { draftId: string }) {
   const resource = useAdminResource(`draft-kind:${draftId}`, (signal) => fetchAiDraft(draftId, signal).catch(draftLoadError))
-  if (resource.status === 'loading') return <AdminPage title="Duyệt câu hỏi AI"><AdminLoading label="Đang tải bản nháp…" /></AdminPage>
-  if (resource.status === 'error') return <AdminPage title="Duyệt câu hỏi AI"><AdminError message={resource.error!} onRetry={resource.reload} /></AdminPage>
-  if (!resource.data) return <AdminPage title="Duyệt câu hỏi AI"><AdminLoading label="Đang tải bản nháp…" /></AdminPage>
+  if (resource.status === 'loading') return <Frame><AdminLoading label="Đang tải bản nháp…" /></Frame>
+  if (resource.status === 'error') return <Frame><AdminError message={resource.error!} onRetry={resource.reload} /></Frame>
+  if (!resource.data) return <Frame><AdminLoading label="Đang tải bản nháp…" /></Frame>
   return resource.data.kind === 'SECTION_QUESTIONS'
     ? <SectionQuestionDraftDetail draftId={draftId} />
     : resource.data.kind === 'QUESTIONS'
       ? typeof resource.data.request.source === 'object' && resource.data.request.source !== null
         ? <LessonSourceDraftDetail draftId={draftId} lessonId={typeof resource.data.request.lessonId === 'string' ? resource.data.request.lessonId : null} />
         : <DraftDetail draftId={draftId} initialDraft={resource.data} />
-      : <AdminPage title="Duyệt câu hỏi AI"><AdminError message="Loại bản nháp này chưa được hỗ trợ." /></AdminPage>
+      : <Frame><AdminError message="Loại bản nháp này chưa được hỗ trợ." /></Frame>
 }
 
 /** A draft written from a passage or transcript of a lesson, reviewed as it is in the lesson. */
 function LessonSourceDraftDetail({ draftId, lessonId }: { draftId: string; lessonId: string | null }) {
-  return <AdminPage plain title="Duyệt câu hỏi AI" actions={<>
-    {lessonId ? <Link className="adm-btn" to={`/content-author/courses?lesson=${lessonId}`}>Mở bài học</Link> : null}
-    <Link className="adm-btn" to="/content-author/ai-drafts">Danh sách bản nháp</Link>
-  </>}>
+  return <Frame plain actions={lessonId ? <Link className="adm-btn" to={`/content-author/courses?lesson=${lessonId}`}>Mở bài học</Link> : null}>
     <div className="adm-draft-workspace"><LessonAiReview draftId={draftId} /></div>
-  </AdminPage>
+  </Frame>
 }
 
 function SectionQuestionDraftDetail({ draftId }: { draftId: string }) {
@@ -224,7 +232,7 @@ function SectionQuestionDraftDetail({ draftId }: { draftId: string }) {
     finally { setBusy(false) }
   }
   const draft = resource.status === 'success' ? resource.data : null
-  return <AdminPage plain title="Duyệt câu hỏi AI" actions={<Link className="adm-btn" to="/content-author/ai-drafts">Danh sách bản nháp</Link>}>
+  return <Frame plain>
     {confirmDialog}
     {resource.status === 'loading' ? <AdminLoading label="Đang tải bản nháp…" /> : null}
     {resource.status === 'error' ? <AdminError message={resource.error!} onRetry={resource.reload} /> : null}
@@ -232,16 +240,24 @@ function SectionQuestionDraftDetail({ draftId }: { draftId: string }) {
       <section className="adm-block dr-head" aria-label="Thông tin bản nháp"><dl className="dr-facts"><div><dt>Trạng thái</dt><dd><span className={draftBadgeClass(draft.status)}>{DRAFT_STATUS_LABEL[draft.status]}</span></dd></div><div><dt>Nơi dùng</dt><dd>{draft.origin?.title ?? 'Phần của đề'}</dd></div></dl>
         <div className="dr-head__actions">{draft.origin?.exists === false ? null : draft.origin?.lessonId ? <Link className="adm-btn adm-btn--primary" to={`/content-author/courses?lesson=${draft.origin.lessonId}`}>Mở bài học</Link> : draft.origin?.packageId ? <Link className="adm-btn adm-btn--primary" to={`/content-author/packages?package=${draft.origin.packageId}`}>Mở đề</Link> : null}<button className="adm-btn" type="button" disabled={busy} onClick={resource.reload}>Tải lại</button></div>
       </section>
-      {draft.status === 'QUEUED' || draft.status === 'GENERATING' ? <p role="status">Đang sinh câu hỏi…</p> : null}
+      {draft.status === 'QUEUED' || draft.status === 'GENERATING' ? <DraftGenerating /> : null}
       {draft.status === 'FAILED' ? <div role="alert" className="adm-alert adm-alert--error">{aiDraftFailure(draft.errorCode)} {draft.origin?.lessonId ? <Link to={`/content-author/courses?lesson=${draft.origin.lessonId}`}>Mở bài học để sinh lại</Link> : null}</div> : null}
       {draft.status === 'EXPIRED' ? <p className="adm-alert">Lượt này đã hết hạn.</p> : null}
       {draft.status === 'READY' ? <DraftReview key={draft.id} draft={draft} busy={busy} onEdit={(itemId, body) => run(() => editSectionQuestionDraftItem(draftId, itemId, { ...body, revision: draft.result?.revision ?? 0 }), 'Đã lưu câu hỏi nháp.')} onRemove={async (itemId) => {
         if (!(await confirm({ title: 'Bỏ câu hỏi này khỏi bản nháp?', message: 'Câu hỏi sẽ không được đưa vào phần.', confirmLabel: 'Bỏ câu', tone: 'danger' }))) return false
         return run(() => removeSectionQuestionDraftItem(draftId, itemId, draft.result?.revision ?? 0), 'Đã bỏ câu hỏi khỏi bản nháp.')
-      }} onApprove={async (itemIds, acceptSourceChange) => { await run(() => approveSectionQuestionDraft(draftId, itemIds, draft.result?.revision ?? 0, acceptSourceChange), `Đã thêm ${itemIds.length} câu vào phần.`) }} onReject={async () => {
+      }} onApprove={async (itemIds, acceptSourceChange) => { await run(() => approveSectionQuestionDraft(draftId, itemIds, draft.result?.revision ?? 0, acceptSourceChange).catch(numberRefusedItems(draft.result?.items.map((item) => item.itemId) ?? [])), `Đã thêm ${itemIds.length} câu vào phần.`) }} onReject={async () => {
         if (await confirm({ title: 'Từ chối lượt này?', message: 'Các câu hỏi trong lượt này sẽ không được thêm vào phần.', confirmLabel: 'Từ chối', tone: 'danger' })) await run(() => rejectSectionQuestionDraft(draftId), 'Đã từ chối lượt tạo câu hỏi.')
       }} /> : null}
     </div> : null}
-  </AdminPage>
+  </Frame>
 }
+
+/** The same review in a drawer over the list of drafts, as the other admin lists open their records. */
+export function AiDraftDrawer({ draftId, onClose }: { draftId: string; onClose: () => void }) {
+  return <AdminDrawer onClose={onClose} size="xl" title="Duyệt câu hỏi AI">
+    <InDrawer.Provider value={true}><DraftKindRoute draftId={draftId} key={draftId} /></InDrawer.Provider>
+  </AdminDrawer>
+}
+
 export function AiDraftDetailPage() { return QUESTION_DRAFTS_ENABLED ? <DraftDetailRoute /> : <DraftUnavailable /> }

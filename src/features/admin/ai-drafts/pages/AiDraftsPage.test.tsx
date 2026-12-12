@@ -7,15 +7,19 @@ import { draftId, makeDraft } from '../testFixtures'
 import { AiDraftsPage } from './AiDraftsPage'
 
 const api = vi.hoisted(() => ({ searchContent: vi.fn() }))
+const draftApi = vi.hoisted(() => ({ fetchAiDraft: vi.fn() }))
+vi.mock('../api/aiDraftApi', () => draftApi)
 vi.mock('../../course-drafts/api/contentSearchApi', () => api)
 vi.mock('../draftFlags', () => ({ QUESTION_DRAFTS_ENABLED: true }))
+vi.mock('./AiDraftDetailPage', () => ({
+  AiDraftDrawer: ({ draftId, onClose }: { draftId: string; onClose: () => void }) => <div role="dialog" aria-label="Duyệt bản nháp">{draftId}<button onClick={onClose} type="button">Đóng ngăn</button></div>,
+}))
 
 const kinds = ['QUESTIONS', 'SECTION_QUESTIONS']
 
 function show(query = '') {
   return render(<MemoryRouter initialEntries={[`/content-author/ai-drafts${query}`]}><Routes>
     <Route path="/content-author/ai-drafts" element={<AiDraftsPage />} />
-    <Route path="/content-author/ai-drafts/:draftId" element={<h1>Draft detail destination</h1>} />
   </Routes></MemoryRouter>)
 }
 async function settle() { await act(async () => { await Promise.resolve() }) }
@@ -39,9 +43,41 @@ describe('AiDraftsPage', () => {
     expect(screen.queryByText(draftId)).not.toBeInTheDocument()
   })
 
+  it('opens a draft in a drawer over the list and reloads the list when it closes', async () => {
+    api.searchContent.mockResolvedValue(cursorPage([makeDraft()]))
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của bản nháp 1' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duyệt bản nháp 1' }))
+    expect(screen.getByRole('dialog', { name: 'Duyệt bản nháp' })).toHaveTextContent(draftId)
+    expect(screen.getByRole('table', { name: 'Bản nháp câu hỏi' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng ngăn' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(api.searchContent).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows the questions of a draft read only, and goes on to its review from there', async () => {
+    api.searchContent.mockResolvedValue(cursorPage([makeDraft()]))
+    draftApi.fetchAiDraft.mockResolvedValue(makeDraft())
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của bản nháp 1' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xem chi tiết bản nháp 1' }))
+    expect(await screen.findByRole('region', { name: 'Câu 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt' }))
+    expect(await screen.findByRole('dialog', { name: 'Duyệt bản nháp' })).toHaveTextContent(draftId)
+  })
+
+  it('offers only the read only view for a draft that no longer waits for review', async () => {
+    api.searchContent.mockResolvedValue(cursorPage([makeDraft({ status: 'APPROVED' })]))
+    show('?status=APPROVED')
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của bản nháp 1' }))
+    expect(screen.getByRole('menuitem', { name: 'Xem chi tiết bản nháp 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Duyệt bản nháp 1' })).not.toBeInTheDocument()
+  })
+
   it('applies the selected status to the combined question draft list', async () => {
     show('?status=FAILED&page=2')
-    await screen.findByText('Chưa có bản nháp phù hợp')
+    await screen.findByText('Chưa có bản nháp nào.')
     expect(api.searchContent).toHaveBeenCalledWith('ai-drafts', expect.anything(), { q: '', kind: kinds, status: 'FAILED' }, null, expect.any(AbortSignal), 20)
     fireEvent.change(screen.getByLabelText('Trạng thái bản nháp'), { target: { value: 'ALL' } })
     await waitFor(() => expect(api.searchContent).toHaveBeenLastCalledWith('ai-drafts', expect.anything(), { q: '', kind: kinds, status: undefined }, null, expect.any(AbortSignal), 20))
@@ -49,7 +85,7 @@ describe('AiDraftsPage', () => {
 
   it('keeps the list read only for legacy create query parameters', async () => {
     show('?new=questions&knowledgePointId=10000000-0000-4000-8000-000000000002')
-    await screen.findByText('Chưa có bản nháp phù hợp')
+    await screen.findByText('Chưa có bản nháp nào.')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sinh câu hỏi' })).not.toBeInTheDocument()
   })

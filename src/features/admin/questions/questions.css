@@ -6,7 +6,10 @@
 .qb-form__actions { display: flex; gap: 8px; margin-top: 8px; }
 .qb-options { border: 1px solid var(--adm-border); border-radius: 8px; padding: 12px; margin: 0 0 14px; }
 .qb-options legend { padding: 0 6px; font-size: .85rem; font-weight: 600; color: var(--adm-muted); }
-.qb-option { display: grid; grid-template-columns: 24px 90px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.qb-option { display: grid; grid-template-columns: 24px 90px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.qb-option__error { min-width: 0; }
+.qb-option__error .adm-field { margin: 0; }
+.qb-option__error .adm-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .qb-option__key { text-transform: uppercase; }
 .qb-checklist { border: 1px solid var(--adm-border); border-radius: 8px; padding: 12px; margin: 0 0 14px; display: grid; gap: 10px; }
 .qb-checklist legend { padding: 0 6px; font-size: .85rem; font-weight: 600; color: var(--adm-muted); }
@@ -34,7 +37,7 @@
 .qb-version__facts .qb-version__stem { margin: 0; }
 .qb-version__facts .qb-version__options { margin: 0 0 0 18px; }
 .qb-version details summary { cursor: pointer; color: var(--adm-accent); font-weight: 600; }
-@media (max-width: 560px) { .qb-option { grid-template-columns: 24px 70px 1fr; } .qb-option > button { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .qb-option { grid-template-columns: 24px 70px 1fr; } .qb-option__error { grid-column: 2 / -1; } .qb-option > button { grid-column: 1 / -1; } }
 .qb-context { display: grid; gap: 10px; margin-top: 18px; }
 .qb-context__item { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-bg); }
 .qb-context__source { margin: 0; color: var(--adm-muted); font-size: .85rem; }

@@ -4,8 +4,9 @@ import { adminErrorCode } from '../../lib/adminErrors'
 import { useAdminConfirm } from '../../lib/useAdminConfirm'
 import { useAdminErrorToast } from '../../lib/useAdminError'
 import { approveQuestionDraft, deleteQuestionDraftItem, getLessonQuestionDraft, patchQuestionDraftItem, rejectAiDraft } from '../../ai-drafts/api/aiDraftApi'
+import { DraftGenerating } from '../../ai-drafts/components/DraftGenerating'
 import { DraftReview } from '../../ai-drafts/components/DraftReview'
-import { aiDraftError, aiDraftFailure } from '../../ai-drafts/lib/aiDraftLabels'
+import { aiDraftError, aiDraftFailure, numberRefusedItems } from '../../ai-drafts/lib/aiDraftLabels'
 import type { LessonQuestionDraft, QuestionDraftItemPatch } from '../../ai-drafts/types'
 
 const DONE_TEXT: Record<string, string> = {
@@ -55,11 +56,12 @@ export function LessonAiReview({ draftId, onComplete }: { draftId: string; onCom
 
   const revision = draft?.result?.revision ?? 0
   const approve = (itemIds: string[], createNewBlock: boolean) => run(
-    () => approveQuestionDraft(draftId, { itemIds, revision, ...(createNewBlock ? { createNewBlock: true } : {}) }),
+    () => approveQuestionDraft(draftId, { itemIds, revision, ...(createNewBlock ? { createNewBlock: true } : {}) })
+      .catch(numberRefusedItems(draft?.result?.items.map((item) => item.itemId) ?? [])),
     `Đã thêm ${itemIds.length} câu vào bài học.`, true)
 
   if (!draft) return <p role="status">Đang tải bản nháp…</p>
-  if (draft.status === 'QUEUED' || draft.status === 'GENERATING') return <p role="status">Đang sinh câu hỏi…</p>
+  if (draft.status === 'QUEUED' || draft.status === 'GENERATING') return <DraftGenerating />
   if (draft.status === 'FAILED') return <p className="adm-alert adm-alert--error">{aiDraftFailure(draft.errorCode)}</p>
   if (draft.status !== 'READY') return <p className="adm-alert">{DONE_TEXT[draft.status] ?? 'Lượt này đã đóng.'}</p>
   return <div className="adm-section-ai-review-modal">
