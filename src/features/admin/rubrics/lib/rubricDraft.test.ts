@@ -22,4 +22,11 @@ describe('rubricDraft', () => {
   it('explains the criteria needed for activation', () => {
     expect(activationProblem(rubricDraft(active, []))).toContain('TR, CC, LR, GRA')
   })
+  it('asks for every band from 4.0 but allows Writing bands below it', () => {
+    const bands = (from: number) => Array.from({ length: (9 - from) * 2 + 1 }, (_, step) => ({ band: from + step * 0.5, descriptor: 'Mô tả' }))
+    const draft = (from: number) => ({ ...rubricDraft(active, []), criteria: (['TR', 'CC', 'LR', 'GRA'] as const).map((code, index) => ({ code, name: code, description: code, sortOrder: index + 1, bandDescriptors: bands(from) })) })
+    expect(activationProblem(draft(0))).toBeNull()
+    expect(activationProblem(draft(4))).toBeNull()
+    expect(activationProblem(draft(4.5))).toContain('4,0 đến 9,0')
+  })
 })

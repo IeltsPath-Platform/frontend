@@ -26,21 +26,21 @@ import '../rubrics.css'
 function ActiveRubric({ code, version, disabled, onView, onCreate }: {
   code: string; version: number; disabled: boolean; onView: (rubric: Rubric) => void; onCreate: (body: RubricRequest) => void
 }) {
-  const [expanded, setExpanded] = useState(false)
-  const detail = useAdminResource('active-rubric-detail|' + code + ':' + version + ':' + expanded,
-    (signal) => expanded ? fetchAuthorRubric(code, version, signal) : Promise.resolve(null))
+  // A task has one rubric in use, so its criteria are shown straight away.
+  const detail = useAdminResource('active-rubric-detail|' + code + ':' + version,
+    (signal) => fetchAuthorRubric(code, version, signal))
   const rubric = detail.data
   return <section className="adm-block" aria-label={'Rubric đang dùng ' + code}>
-    <header className="rb-head"><h2 className="rb-title">{code} · Phiên bản {version}</h2>
-      <button className="adm-btn" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Thu gọn' : 'Mở rubric'}</button>
+    <header className="rb-head">
+      <div className="rb-head__text"><h2 className="rb-title">{code} · Phiên bản {version}</h2><span className="adm-badge adm-badge--ok">Đang dùng</span></div>
+      {rubric ? <div className="rb-head__actions">
+        <button className="adm-btn" type="button" onClick={() => onView(rubric)}><Eye aria-hidden="true" size={16} />Xem chi tiết</button>
+        <RubricVersionDraftAction rubric={rubric} disabled={disabled} onCreate={onCreate} />
+      </div> : null}
     </header>
-    {expanded && detail.status === 'loading' ? <AdminLoading /> : null}
-    {expanded && detail.status === 'error' ? <AdminError message={detail.error!} onRetry={detail.reload} /> : null}
-    {expanded && rubric ? <>
-      <button className="adm-btn" type="button" onClick={() => onView(rubric)}><Eye aria-hidden="true" size={16} />Xem chi tiết</button>
-      <RubricVersionDraftAction rubric={rubric} disabled={disabled} onCreate={onCreate} />
-      <RubricCriteriaGrid rubric={rubric} />
-    </> : null}
+    {detail.status === 'loading' ? <AdminLoading /> : null}
+    {detail.status === 'error' ? <AdminError message={detail.error!} onRetry={detail.reload} /> : null}
+    {rubric ? <RubricCriteriaGrid rubric={rubric} /> : null}
   </section>
 }
 
@@ -69,7 +69,7 @@ function TaskRubrics({ task }: { task: WritingTask }) {
     {activeRubrics.map((rubric) => <ActiveRubric key={rubric.code + ':' + rubric.version}
       code={rubric.code} version={rubric.version} disabled={!!editing}
       onView={setViewing} onCreate={(body) => setEditing({ body, persisted: false })} />)}
-    <ContentListFooter list={active} noun="rubric đang dùng" />
+    {active.hasMore || active.moreError ? <ContentListFooter list={active} noun="rubric đang dùng" /> : null}
 
     <section aria-label="Bản nháp" className="adm-block">
       <h2 className="rb-title">Bản nháp<span className="rb-count">{drafts.total ?? 0}</span></h2>
@@ -105,7 +105,7 @@ function TaskRubrics({ task }: { task: WritingTask }) {
           </table>
         </div>
       ) : null}
-      <ContentListFooter list={drafts} noun="bản nháp" />
+      {drafts.hasMore || drafts.moreError ? <ContentListFooter list={drafts} noun="bản nháp" /> : null}
     </section>
 
     {viewing ? (

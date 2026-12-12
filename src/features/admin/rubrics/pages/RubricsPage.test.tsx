@@ -28,12 +28,10 @@ let draftRubrics: Rubric[]
 let detailed: Rubric[]
 
 function show() { return render(<MemoryRouter initialEntries={['/content-author/rubrics?task=TASK_2']}><RubricsPage /></MemoryRouter>) }
-/** Opens the collapsed active rubric and waits until the next version is known, so a draft can be started. */
+/** Waits for the active rubric and the next version number, so a draft can be started. */
 async function openActive() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Mở rubric' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' })).toBeEnabled())
-}
-// The editor has dozens of labelled fields and jsdom finds a field by its label slowly, so a test that edits it needs time.
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Tạo bản nháp/ })).toBeEnabled())
+}// The editor has dozens of labelled fields and jsdom finds a field by its label slowly, so a test that edits it needs time.
 vi.setConfig({ testTimeout: 30_000 })
 
 describe('RubricsPage', () => {
@@ -52,19 +50,16 @@ describe('RubricsPage', () => {
     api.updateRubric.mockResolvedValue(draft)
     api.activateRubric.mockResolvedValue({ ...draft, status: 'ACTIVE' })
   })
-  it('lists active rubrics collapsed, opens one on demand and reads the task from the URL', async () => {
+  it('shows the criteria of the active rubric and reads the task from the URL', async () => {
     show()
     expect(await screen.findByText('IELTS_WRITING_T2 · Phiên bản 1')).toBeInTheDocument()
-    expect(screen.queryByText('Tiêu chí TR')).not.toBeInTheDocument()
-    expect(api.fetchAuthorRubric).not.toHaveBeenCalled()
     expect(content.searchContent).toHaveBeenCalledWith('rubrics/versions', expect.anything(), { task: 'TASK_2', status: 'ACTIVE', q: '' }, null, expect.any(AbortSignal), undefined)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mở rubric' }))
     expect(await screen.findByText('Tiêu chí TR')).toBeInTheDocument()
     expect(api.fetchAuthorRubric).toHaveBeenCalledWith('IELTS_WRITING_T2', 1, expect.any(AbortSignal))
     fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }))
     expect(await screen.findByText('Bài mẫu học thuật')).toBeInTheDocument()
-    expect(screen.getByText('Đang dùng')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByText('Đang dùng')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
     fireEvent.click(screen.getByRole('button', { name: 'Writing Task 1' }))
     await waitFor(() => expect(content.searchContent).toHaveBeenCalledWith('rubrics', expect.anything(), { task: 'TASK_1', q: '' }, null, expect.any(AbortSignal), undefined))
@@ -80,7 +75,7 @@ describe('RubricsPage', () => {
   it('posts a new draft then puts subsequent edits under the same code and version', async () => {
     show()
     await openActive()
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
     const form = screen.getByRole('form', { name: 'Soạn rubric' })
     fireEvent.change(within(form).getByLabelText('Nguồn rubric'), { target: { value: 'Đã kiểm tra chuyên môn' } })
     fireEvent.submit(form)
@@ -100,9 +95,9 @@ describe('RubricsPage', () => {
     api.createRubric.mockResolvedValue({ ...draft, version: 9 })
     show()
     await openActive()
-    expect(screen.getByText('Bản tiếp theo: 9 (theo toàn bộ lịch sử phiên bản).')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tạo bản nháp 9' })).toBeEnabled()
     expect(api.latestRubricVersion).toHaveBeenCalledWith(active.code, expect.any(AbortSignal))
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
     fireEvent.submit(screen.getByRole('form', { name: 'Soạn rubric' }))
     await waitFor(() => expect(api.createRubric).toHaveBeenCalledWith(expect.objectContaining({ code: active.code, version: 9 })))
   })
@@ -111,22 +106,21 @@ describe('RubricsPage', () => {
     let rejectHistory!: (reason: Error) => void
     api.latestRubricVersion.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectHistory = reject }))
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Mở rubric' }))
     expect(await screen.findByText('Đang tải lịch sử phiên bản rubric…')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' })).toBeDisabled()
-    expect(screen.queryByText(/Bản tiếp theo:/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tạo bản nháp/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /^Tạo bản nháp \d/ })).not.toBeInTheDocument()
     await act(async () => rejectHistory(new Error('Mất kết nối')))
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tải được lịch sử phiên bản.')
-    expect(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Tạo bản nháp/ })).toBeDisabled()
     expect(api.createRubric).not.toHaveBeenCalled()
     let resolveHistory!: (value: number) => void
     api.latestRubricVersion.mockReturnValueOnce(new Promise((resolve) => { resolveHistory = resolve }))
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Tạo bản nháp/ })).toBeDisabled()
     await act(async () => resolveHistory(5))
-    expect(await screen.findByText('Bản tiếp theo: 6 (theo toàn bộ lịch sử phiên bản).')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Tạo bản nháp 6' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /^Tạo bản nháp/ })).toBeEnabled()
     expect(api.latestRubricVersion).toHaveBeenCalledTimes(2)
   })
 
@@ -134,18 +128,16 @@ describe('RubricsPage', () => {
     let resolveOldHistory!: (value: number) => void
     api.latestRubricVersion.mockReturnValueOnce(new Promise((resolve) => { resolveOldHistory = resolve }))
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Mở rubric' }))
     await waitFor(() => expect(api.latestRubricVersion).toHaveBeenCalledWith(active.code, expect.any(AbortSignal)))
     const oldSignal = api.latestRubricVersion.mock.calls[0]![1] as AbortSignal
     api.latestRubricVersion.mockResolvedValue(4)
     fireEvent.click(screen.getByRole('button', { name: 'Writing Task 1' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Mở rubric' }))
-    expect(await screen.findByText('Bản tiếp theo: 5 (theo toàn bộ lịch sử phiên bản).')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Tạo bản nháp 5' })).toBeEnabled()
     expect(api.latestRubricVersion).toHaveBeenLastCalledWith(taskOne.code, expect.any(AbortSignal))
     expect(oldSignal.aborted).toBe(true)
     await act(async () => resolveOldHistory(99))
-    expect(screen.queryByText(/Bản tiếp theo: 100/)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' }))
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp 100' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
     expect(screen.getByRole('heading', { name: 'IELTS_WRITING_T1 · Bản nháp 5' })).toBeInTheDocument()
   })
 
@@ -153,7 +145,7 @@ describe('RubricsPage', () => {
     api.createRubric.mockResolvedValue({ ...draft, sourceNote: 'Đã kiểm tra chuyên môn' })
     show()
     await openActive()
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
     const form = screen.getByRole('form', { name: 'Soạn rubric' })
     fireEvent.change(within(form).getByLabelText('Nguồn rubric'), { target: { value: 'Đã kiểm tra chuyên môn' } })
     const listCalls = content.searchContent.mock.calls.length
@@ -173,20 +165,80 @@ describe('RubricsPage', () => {
     detailed = [{ ...active, criteria: [{ ...active.criteria[0], bandDescriptors: [] }] }]
     show()
     await openActive()
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
     fireEvent.submit(screen.getByRole('form', { name: 'Soạn rubric' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Mỗi tiêu chí cần ít nhất một band.')
     expect(api.createRubric).not.toHaveBeenCalled()
   })
-  it('blocks duplicate bands inside a criterion', async () => {
+  it('blocks duplicate bands inside a criterion and lets one of them be removed', async () => {
+    const [first] = active.criteria
+    detailed = [{ ...active, criteria: [{ ...first!, bandDescriptors: [...first!.bandDescriptors, { band: 4, descriptor: 'Trùng' }] }] }]
     show()
     await openActive()
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp từ bản đang dùng' }))
-    const form = screen.getByRole('form', { name: 'Soạn rubric' })
-    fireEvent.change(within(form).getByLabelText('Band 2 của tiêu chí 1'), { target: { value: '4' } })
-    fireEvent.submit(form)
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
+    fireEvent.submit(screen.getByRole('form', { name: 'Soạn rubric' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Band trong một tiêu chí không được trùng.')
+    expect(screen.getByRole('tab', { name: /TR.*có lỗi/ })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa band 4.0' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+  it('edits one criterion and one band at a time, keeping the band across criteria', async () => {
+    show()
+    await openActive()
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
+    expect(screen.getByLabelText('Nguồn rubric')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'TR · Tiêu chí TR' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'TR' }))
+    expect(screen.getByRole('heading', { name: 'TR · Tiêu chí TR' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Mô tả band 4.0 của tiêu chí 1')).toHaveValue('Mô tả band 4')
+    fireEvent.click(screen.getByRole('button', { name: 'Band 5.5' }))
+    expect(screen.getByLabelText('Mô tả band 5.5 của tiêu chí 1')).toHaveValue('Mô tả band 5.5')
+    expect(screen.queryByLabelText('Mô tả band 4.0 của tiêu chí 1')).not.toBeInTheDocument()
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'TR' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'CC' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Mô tả band 5.5 của tiêu chí 2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Band 3.0, chưa có mô tả' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm mô tả band 3.0' }))
+    expect(screen.getByLabelText('Mô tả band 3.0 của tiêu chí 2')).toHaveValue('')
+  })
+  it('opens the tab and band of the first mistake when saving', async () => {
+    show()
+    await openActive()
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
+    fireEvent.click(screen.getByRole('tab', { name: 'CC' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Band 6.0' }))
+    fireEvent.change(screen.getByLabelText('Mô tả band 6.0 của tiêu chí 2'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Band 4.0' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Chung/ }))
+
+    fireEvent.submit(screen.getByRole('form', { name: 'Soạn rubric' }))
+
+    const field = await screen.findByLabelText('Mô tả band 6.0 của tiêu chí 2')
+    expect(field).toHaveAccessibleDescription(/không được để trống/)
+    await waitFor(() => expect(field).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'Band 6.0, chưa có mô tả, có lỗi' })).toHaveAttribute('aria-pressed', 'true')
     expect(api.createRubric).not.toHaveBeenCalled()
+  })
+  it('keeps the criteria of the task fixed', async () => {
+    show()
+    await openActive()
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
+    fireEvent.click(screen.getByRole('tab', { name: 'TR' }))
+    const form = screen.getByRole('form', { name: 'Soạn rubric' })
+    expect(within(form).queryByLabelText(/Mã tiêu chí|Tên tiêu chí/)).not.toBeInTheDocument()
+    expect(within(form).queryByRole('button', { name: /Thêm tiêu chí|Xóa tiêu chí/ })).not.toBeInTheDocument()
+  })
+  it('puts back a criterion that a saved draft lacks, under its standard name', async () => {
+    detailed = [{ ...active, criteria: active.criteria.slice(0, 3) }]
+    show()
+    await openActive()
+    fireEvent.click(screen.getByRole('button', { name: /^Tạo bản nháp/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm tiêu chí GRA' }))
+    expect(screen.getByRole('heading', { name: 'GRA · Grammatical Range and Accuracy' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Thêm tiêu chí/ })).not.toBeInTheDocument()
   })
   it('confirms the grading impact before activating a saved draft', async () => {
     draftRubrics = [draft]
