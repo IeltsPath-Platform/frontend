@@ -12,7 +12,7 @@ describe('describeNotification', () => {
 
   it('tells the learner the request was cancelled by itself and the credit is back, leading to the job', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.grading-cancelled.v1', gradingJobId: job }))
-      .toEqual({ text: 'Yêu cầu chấm bài đã tự hủy vì chưa có giáo viên chấm xong. Phí chấm bài (điểm hoặc lượt chấm) đã được hoàn lại cho bạn.', to: `/grading-jobs/${job}` })
+      .toEqual({ text: 'Yêu cầu chấm bài đã tự hủy vì chưa có giáo viên chấm xong. Phí chấm bằng point (nếu có) đã được hoàn lại cho bạn.', to: `/grading-jobs/${job}` })
   })
 
   it('reminds the examiner that a job will be late soon and leads to the queue, without naming the learner', () => {

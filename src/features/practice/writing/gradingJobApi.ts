@@ -77,7 +77,7 @@ export function cancelRequestMessage(cause: unknown) {
   if (!(cause instanceof HttpError)) return 'Chưa hủy được yêu cầu. Hãy thử lại.'
   if (cause.code === 'REVIEW_CANCEL_NOT_ALLOWED') return 'Chưa hủy được: bài chưa quá hạn hoặc bạn vẫn còn lần đổi giáo viên.'
   if (cause.status === 409) return 'Giáo viên vừa chấm xong bài này nên không hủy được. Hãy tải lại trang để xem kết quả.'
-  if (cause.status === 503) return 'Chưa hoàn được lượt chấm. Bài đã hủy, hãy bấm hủy lại để nhận lại lượt.'
+  if (cause.status === 503) return 'Bài đã hủy nhưng chưa xử lý xong phí chấm. Hãy bấm hủy lại.'
   return cause.message
 }
 
