@@ -6,7 +6,7 @@ const NOW = Date.parse('2026-10-26T00:00:00Z')
 const premium = (overrides: Partial<Subscription> = {}): Subscription => ({
   id: 's', userId: 'u', planId: 'p', planCode: 'PREMIUM', planName: 'Premium', status: 'ACTIVE',
   startsAt: '2026-10-01T00:00:00Z', endsAt: '2026-11-25T00:00:00Z', humanGradingCreditsTotal: 4, humanGradingCreditsUsed: 1,
-  remainingCredits: 3, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', ...overrides,
+  remainingCredits: 3, humanGradingBonusCredits: 0, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', ...overrides,
 })
 const options = (balance: number | null, subscription: Subscription | null | undefined) =>
   gradeOptions({ balance, cost: 3, subscription, now: NOW })

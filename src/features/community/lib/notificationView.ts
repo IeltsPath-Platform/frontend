@@ -85,7 +85,7 @@ export function describeNotification(
     return { text: 'Giáo viên chưa chấm bài của bạn. Bạn có thể chờ tiếp hoặc đổi giáo viên', to: `/grading-jobs/${item.gradingJobId}` }
   }
   if (item.eventType === GRADING_CANCELLED && item.gradingJobId) {
-    return { text: 'Yêu cầu chấm bài đã tự hủy vì chưa có giáo viên chấm xong. Phí chấm bằng point (nếu có) đã được hoàn lại cho bạn.', to: `/grading-jobs/${item.gradingJobId}` }
+    return { text: 'Yêu cầu chấm bài đã tự hủy vì chưa có giáo viên chấm xong. Point (nếu có) đã được hoàn lại; lượt giáo viên chấm (nếu đã dùng) được cộng lại thành lượt bù.', to: `/grading-jobs/${item.gradingJobId}` }
   }
   if (item.eventType === GRADING_COMPLETED) {
     return { text: 'Giáo viên đã chấm xong bài của bạn. Xem nhận xét và các lỗi cần sửa', to: EXAMINER_REVIEWS_PATH }

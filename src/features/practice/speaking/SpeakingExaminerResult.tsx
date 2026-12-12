@@ -224,7 +224,7 @@ export function SpeakingExaminerResult({ submission, onReview, onReload }: {
     return <section className="sres-notice sres-notice--stop" role="alert"><span className="sres-notice__icon" aria-hidden="true"><AlertTriangle size={20} /></span>
       <div><h2>Yêu cầu chấm đã bị hủy</h2><p>{review.systemSent
         ? 'Phí chấm (nếu có) đã được hoàn lại. Bạn có thể chấm lại bằng AI hoặc gửi giáo viên lần nữa.'
-        : 'Bạn có thể ghi âm và gửi lại như một bài mới bằng lượt của hôm nay.'}</p></div></section>
+        : 'Bạn được cộng lại một lượt bù, dùng đến hết gói Premium. Bạn có thể ghi âm và gửi lại như một bài mới.'}</p></div></section>
   }
 
   if (review.status === 'PENDING') {

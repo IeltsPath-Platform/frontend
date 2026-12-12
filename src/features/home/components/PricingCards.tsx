@@ -58,6 +58,7 @@ export function PricingCards({
               <p>
                 {getPremiumPeriodText(subscription.endsAt)}
                 {' · '}{subscription.remainingCredits.toLocaleString('vi-VN')} lượt chấm giáo viên còn lại hôm nay
+                {subscription.humanGradingBonusCredits > 0 && ` (gồm ${subscription.humanGradingBonusCredits.toLocaleString('vi-VN')} lượt bù)`}
               </p>
             </div>
           )}
