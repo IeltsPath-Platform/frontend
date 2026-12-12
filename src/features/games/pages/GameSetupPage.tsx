@@ -75,9 +75,21 @@ function SetupContent({ gameType }: { gameType: GameType }) {
   const [activeGame, setActiveGame] = useState<ActiveGame | null>(null)
   const [replacing, setReplacing] = useState(false)
   const [replaceError, setReplaceError] = useState('')
+  // True while the dialog was opened by the check on page load, so leaving does not also start a game.
+  const [remindedOnLoad, setRemindedOnLoad] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     lifetime.current = controller
+    gameApi
+      .activeGame(controller.signal)
+      .then((active) => {
+        if (!controller.signal.aborted && active) {
+          setRemindedOnLoad(true)
+          setReplaceError('')
+          setActiveGame(active)
+        }
+      })
+      .catch(() => {})
     return () => controller.abort()
   }, [])
 
@@ -95,6 +107,7 @@ function SetupContent({ gameType }: { gameType: GameType }) {
         const active = await gameApi.activeGame(signal)
         signal?.throwIfAborted()
         if (active) {
+          setRemindedOnLoad(false)
           setReplaceError('')
           setActiveGame(active)
           return
@@ -171,6 +184,7 @@ function SetupContent({ gameType }: { gameType: GameType }) {
         const active = await gameApi.activeGame(signal).catch(() => null)
         if (signal?.aborted) return
         if (active) {
+          setRemindedOnLoad(false)
           setReplaceError('')
           setActiveGame(active)
           return
@@ -199,7 +213,7 @@ function SetupContent({ gameType }: { gameType: GameType }) {
       await gameApi.leaveActiveGame()
       if (lifetime.current?.signal.aborted) return
       setActiveGame(null)
-      await submit(false)
+      if (!remindedOnLoad) await submit(false)
     } catch {
       if (!lifetime.current?.signal.aborted)
         setReplaceError(
@@ -267,9 +281,11 @@ function SetupContent({ gameType }: { gameType: GameType }) {
               game={activeGame}
               busy={replacing}
               error={replaceError}
-              replaceLabel="Tạo phòng mới"
+              replaceLabel={remindedOnLoad ? 'Rời phòng cũ' : 'Tạo phòng mới'}
               onRejoin={() => {
-                if (activeGame) navigate(activeGamePath(activeGame))
+                if (!activeGame) return
+                setActiveGame(null)
+                navigate(activeGamePath(activeGame))
               }}
               onReplace={() => void replaceActiveGame()}
               onClose={() => setActiveGame(null)}

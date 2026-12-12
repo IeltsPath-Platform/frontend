@@ -50,9 +50,12 @@ function GameRoomContent() {
   const generation = useRef(0)
   const alive = useRef(false)
   const lastKnownRoom = useRef<GameRoom | null>(null)
+  // The server's own reason (kicked, closed) wins over what a failed poll can only guess.
+  const removedByServer = useRef(false)
   const connected = useGameConnection(roomId ?? null, (event) => {
     if (event.type === 'PLAYER_KICKED' || event.type === 'ROOM_CLOSED') {
       generation.current += 1
+      removedByServer.current = true
       setRemoved(
         event.message ||
           (event.type === 'PLAYER_KICKED'
@@ -91,7 +94,7 @@ function GameRoomContent() {
     let userLoaded = false
     let terminal = false
     async function load(initial: boolean) {
-      if (!roomId || controller.signal.aborted) return
+      if (!roomId || controller.signal.aborted || removedByServer.current) return
       if (!actionLock.current) {
         const version = generation.current
         try {
@@ -114,7 +117,11 @@ function GameRoomContent() {
             setError('')
           }
         } catch (cause) {
-          if (!controller.signal.aborted && generation.current === version) {
+          if (
+            !controller.signal.aborted &&
+            generation.current === version &&
+            !removedByServer.current
+          ) {
             const known = lastKnownRoom.current
             if (
               cause instanceof HttpError &&
