@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { gameApi } from '../api/gameApi'
+import type { GameType } from './gameRoutes'
 import type { RoomSettings, WordFilter, WordFilters } from '../types/game'
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
@@ -60,7 +61,10 @@ export type WordFiltersState = {
   retry: () => void
 }
 
-export function useWordFilters(enabled = true): WordFiltersState {
+export function useWordFilters(
+  gameType: GameType,
+  enabled = true,
+): WordFiltersState {
   const [attempt, setAttempt] = useState(0)
   const [filters, setFilters] = useState<WordFilters | null>(null)
   const [failed, setFailed] = useState(false)
@@ -68,7 +72,7 @@ export function useWordFilters(enabled = true): WordFiltersState {
     if (!enabled) return
     const controller = new AbortController()
     gameApi
-      .wordFilters(controller.signal)
+      .wordFilters(gameType, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return
         setFilters(result)
@@ -78,7 +82,7 @@ export function useWordFilters(enabled = true): WordFiltersState {
         if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
-  }, [enabled, attempt])
+  }, [gameType, enabled, attempt])
   const retry = useCallback(() => {
     setFailed(false)
     setAttempt((value) => value + 1)

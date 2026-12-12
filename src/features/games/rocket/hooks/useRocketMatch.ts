@@ -358,7 +358,10 @@ export function useRocketMatch(matchId: string, stage: RocketStage | null, stage
       if (phase !== 'aiming' || !round || spectating) return
       const index = round.options.findIndex((option) => option.optionId === optionId)
       if (index < 0) return
+      // A click during a resync waits its turn instead of being dropped; it only counts if the same round is still open.
       void run(async () => {
+        const now = stateRef.current
+        if (now.phase !== 'aiming' || now.round?.roundId !== round.roundId || now.spectating) return
         update({ phase: 'launching', chosenOptionId: optionId, error: null })
         const previous = pendingRequest.current
         const requestId =
@@ -384,7 +387,7 @@ export function useRocketMatch(matchId: string, stage: RocketStage | null, stage
           if (code === 'MATCH_FINISHED') return finish()
           throw error
         }
-      })
+      }, true)
     },
     [finish, matchId, resync, run, settleFromServer, showResult, update],
   )

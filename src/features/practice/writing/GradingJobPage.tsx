@@ -25,7 +25,7 @@ const STATE_TEXT: Record<JobState, string> = {
   WAITING: 'Giáo viên đang chấm bài của bạn. Kết quả sẽ hiện khi giáo viên chấm xong.',
   OVERDUE: 'Giáo viên chưa chấm xong trong 48 giờ.',
   COMPLETED: 'Giáo viên đã chấm xong bài này.',
-  CANCELLED: 'Bạn đã hủy yêu cầu chấm bài này. Lượt giáo viên chấm đã được hoàn lại, bạn có thể gửi lại bài cho một giáo viên khác.',
+  CANCELLED: 'Bạn đã hủy yêu cầu chấm bài này. Bạn được cộng lại một lượt bù, dùng đến hết gói Premium, và có thể gửi lại bài cho một giáo viên khác.',
   CLOSED: 'Bài này không còn được chấm.',
 }
 
@@ -36,7 +36,7 @@ const TITLES: Partial<Record<JobState, string>> & { WAITING: string } = {
   CANCELLED: 'Đã hủy yêu cầu chấm bài',
 }
 
-const AUTO_CANCELLED_TEXT = 'Giáo viên chưa chấm và bạn không làm gì trong 48 giờ sau thông báo quá hạn nên yêu cầu đã tự hủy. Lượt giáo viên chấm đã được hoàn lại, bạn có thể gửi lại bài cho một giáo viên khác.'
+const AUTO_CANCELLED_TEXT = 'Giáo viên chưa chấm và bạn không làm gì trong 48 giờ sau thông báo quá hạn nên yêu cầu đã tự hủy. Bạn được cộng lại một lượt bù, dùng đến hết gói Premium, và có thể gửi lại bài cho một giáo viên khác.'
 const POOL_AUTO_CANCELLED_TEXT = 'Bài này quá 4 ngày chưa có giáo viên chấm nên đã tự đóng. Phí chấm (nếu có) đã được hoàn lại; bạn có thể chấm lại bằng AI hoặc gửi giáo viên lần nữa.'
 const POOL_CANCELLED_TEXT = 'Bạn đã hủy chờ giáo viên. Phí chấm (nếu có) đã được hoàn lại; bạn có thể chấm lại bằng AI hoặc gửi giáo viên lần nữa.'
 
@@ -94,7 +94,7 @@ export function GradingJobPage() {
                     : job.state === 'CANCELLED' && job.autoCancelled ? AUTO_CANCELLED_TEXT : STATE_TEXT[job.state]}</p>
                 {job.state === 'WAITING' && formatJobMoment(job.deadline) && <p>Hạn chấm: {formatJobMoment(job.deadline)}</p>}
                 {!pool && job.state === 'WAITING' && formatJobMoment(job.cancelAt) && (
-                  <p className="ww-muted">Nếu quá hạn mà bạn không đổi giáo viên hay hủy yêu cầu, yêu cầu sẽ tự hủy vào khoảng {formatJobMoment(job.cancelAt)} và lượt chấm được hoàn lại.</p>
+                  <p className="ww-muted">Nếu quá hạn mà bạn không đổi giáo viên hay hủy yêu cầu, yêu cầu sẽ tự hủy vào khoảng {formatJobMoment(job.cancelAt)} và bạn được cộng lại một lượt bù.</p>
                 )}
                 {/* Only a way forward is offered: the result when it is graded, the list when it was cancelled. While it waits, the page checks again by itself. */}
                 {finishedReviewId && (

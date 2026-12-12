@@ -270,7 +270,7 @@ function Cancelled({ pool }: { pool: boolean }) {
     <section className="we-status" aria-label="Đã hủy yêu cầu chấm bài">
       <p className="we-status__title"><Ban aria-hidden="true" size={16} />Đã hủy yêu cầu chấm bài</p>
       <p className="we-status__text">{pool ? 'Phí chấm (nếu có) đã được hoàn lại. Bạn có thể chấm lại bằng AI hoặc gửi giáo viên lần nữa.'
-        : 'Giáo viên sẽ không chấm bài này nữa. Lượt giáo viên chấm của bạn đã được hoàn lại, bạn có thể viết lại hoặc gửi bài này cho một giáo viên khác.'}</p>
+        : 'Giáo viên sẽ không chấm bài này nữa. Bạn được cộng lại một lượt bù và có thể viết lại hoặc gửi bài này cho một giáo viên khác.'}</p>
     </section>
   )
 }

@@ -90,7 +90,7 @@ function LateNotice({ job, examinerName, onChanged, onCancelRequest }: {
         : <p>Bạn có thể tiếp tục chờ {who}, hoặc đổi sang một giáo viên khác. Đổi giáo viên không mất thêm lượt chấm.</p>}
       {cancelAt && (
         <p className="ww-muted">
-          Nếu bạn không đổi giáo viên, không chọn tiếp tục chờ và cũng không hủy yêu cầu, đến {cancelAt} yêu cầu sẽ tự hủy khỏi hàng đợi của giáo viên và lượt chấm được hoàn lại cho bạn.
+          Nếu bạn không đổi giáo viên, không chọn tiếp tục chờ và cũng không hủy yêu cầu, đến {cancelAt} yêu cầu sẽ tự hủy khỏi hàng đợi của giáo viên và bạn được cộng lại một lượt bù, dùng đến hết gói Premium.
         </p>
       )}
       {/* Once the learner chose to keep waiting, neither "keep waiting" nor "change teacher" is offered again. */}
@@ -106,11 +106,11 @@ function LateNotice({ job, examinerName, onChanged, onCancelRequest }: {
             : (
               <p className="ww-muted">
                 Bạn đã dùng hết {2 - job.changesLeft} lần đổi giáo viên cho bài này.
-                {job.canCancel && reviewId ? ' Nếu không muốn chờ nữa, bạn có thể hủy yêu cầu và nhận lại lượt chấm.' : ' Hãy tiếp tục chờ.'}
+                {job.canCancel && reviewId ? ' Nếu không muốn chờ nữa, bạn có thể hủy yêu cầu để được cộng lại một lượt bù.' : ' Hãy tiếp tục chờ.'}
               </p>
             )}
           {job.canCancel && reviewId && (
-            <button type="button" className="wr-primary" onClick={() => { setError(''); setCancelling(true) }}>Hủy yêu cầu và nhận lại lượt</button>
+            <button type="button" className="wr-primary" onClick={() => { setError(''); setCancelling(true) }}>Hủy yêu cầu</button>
           )}
         </div>
       )}

@@ -47,7 +47,7 @@ export function GradeMethodDialog({ options, context, onTeacher, onAi, onClose, 
               <p className={`we-method-status${teacher.enabled ? '' : ' is-warn'}`}>
                 {teacher.enabled ? <TicketCheck aria-hidden="true" size={16} /> : <CircleAlert aria-hidden="true" size={16} />}
                 {teacher.enabled
-                  ? (teacher.credits === null ? 'Dùng 1 lượt giáo viên chấm của gói Premium.' : `Hôm nay còn ${teacher.credits} lượt giáo viên chấm (gói Premium).`)
+                  ? (teacher.credits === null ? 'Dùng 1 lượt giáo viên chấm của gói Premium.' : `Còn ${teacher.credits} lượt giáo viên chấm (gói Premium).`)
                   : teacher.reason}
               </p>
               <button type="button" className="ww-primary" disabled={!teacher.enabled} onClick={onTeacher}>Chọn giáo viên</button>

@@ -34,6 +34,13 @@ describe('TermsOfUsePage', () => {
     expect(screen.getByText(/00:00 mỗi ngày bạn có lại đủ lượt, lượt chưa dùng không cộng dồn/)).toBeInTheDocument()
   })
 
+  it('says a credit of an earlier day becomes a bonus credit and that the daily allowance is spent first', () => {
+    renderPage()
+
+    expect(screen.getByText(/lượt đã dùng từ ngày trước trở thành một lượt bù.*hết hạn cùng gói/)).toBeInTheDocument()
+    expect(screen.getByText(/hạn mức của ngày được dùng trước, lượt bù chỉ được dùng khi đã hết lượt trong ngày/)).toBeInTheDocument()
+  })
+
   it('explains the grading window and that scores are practice results', () => {
     renderPage()
 

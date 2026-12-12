@@ -93,7 +93,7 @@ describe('finishing a Writing essay', () => {
     const dialog = await finish()
 
     expect(calls.map((call) => call.path)).toEqual(expect.arrayContaining(['/api/access/me/points', '/api/access/me/subscription']))
-    expect(cardOf(dialog, 'Giáo viên chấm').getByText('Hôm nay còn 4 lượt giáo viên chấm (gói Premium).')).toBeInTheDocument()
+    expect(cardOf(dialog, 'Giáo viên chấm').getByText('Còn 4 lượt giáo viên chấm (gói Premium).')).toBeInTheDocument()
     expect(cardOf(dialog, 'Giáo viên chấm').getByRole('button', { name: 'Chọn giáo viên' })).toBeEnabled()
     expect(cardOf(dialog, 'AI chấm').getByText(/số dư 0 point · còn thiếu 3 point/)).toBeInTheDocument()
     expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Nạp point để AI chấm' })).toBeInTheDocument()

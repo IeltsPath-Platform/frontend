@@ -17,7 +17,7 @@ export function RocketSetupCard({ starting, error, onStart }: RocketSetupCardPro
   const [count, setCount] = useState(ROCKET_DEFAULT_WORD_COUNT)
   const [wordFilter, setWordFilter] = useState(ANY_WORDS)
   // The mock has a fixed word list with no levels or topics.
-  const wordFilters = useWordFilters(!isMockRocket)
+  const wordFilters = useWordFilters('ROCKET', !isMockRocket)
   const wordError = wordFilterError(wordFilters.filters, wordFilter, count)
 
   return (
