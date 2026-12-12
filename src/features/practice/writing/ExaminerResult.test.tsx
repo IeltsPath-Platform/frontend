@@ -93,7 +93,7 @@ describe('the result of an essay sent to a teacher', () => {
     show()
 
     const cancelled = await screen.findByRole('region', { name: 'Đã hủy yêu cầu chấm bài' })
-    expect(cancelled).toHaveTextContent('Lượt giáo viên chấm của bạn đã được hoàn lại')
+    expect(cancelled).toHaveTextContent('bằng lượt của hôm nay')
     expect(screen.getByRole('region', { name: 'Bài viết' })).toHaveTextContent(ESSAY)
     expect(screen.queryByRole('region', { name: 'Đang chờ giáo viên chấm' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Band Score')).not.toBeInTheDocument()
@@ -267,7 +267,7 @@ describe('the result of an essay sent to a teacher', () => {
 
       const notice = await screen.findByRole('region', { name: 'Giáo viên chưa chấm bài' })
       expect(notice).toHaveTextContent(`đến ${new Date('2026-10-30T01:00:00Z').toLocaleString('vi-VN')} yêu cầu sẽ tự hủy`)
-      expect(notice).toHaveTextContent('lượt chấm được hoàn lại')
+      expect(notice).toHaveTextContent('Lượt chấm đã dùng không được cộng lại')
     })
 
     it('shows nothing while the teacher still has time', async () => {

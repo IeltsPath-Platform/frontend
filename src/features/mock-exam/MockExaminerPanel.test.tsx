@@ -30,11 +30,11 @@ describe('MockExaminerPanel', () => {
       .mockResolvedValue(overview([option({ status: 'CANCELLED', refundPending: false })]))
     render(<MockExaminerPanel attemptId="a1" />)
 
-    expect(await screen.findByText(/Lượt chấm đang được hoàn lại/)).toBeInTheDocument()
-    expect(screen.queryByText(/lượt chấm được hoàn lại\./)).not.toBeInTheDocument()
+    expect(await screen.findByText(/Yêu cầu đã hủy và đang được xử lý/)).toBeInTheDocument()
+    expect(screen.queryByText(/Điểm chấm tự động được giữ\./)).not.toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
 
-    expect(await screen.findByText(/Yêu cầu đã hủy, lượt chấm được hoàn lại\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Yêu cầu đã hủy\. Điểm chấm tự động được giữ\./)).toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
     expect(api.getMockExaminer).toHaveBeenCalledTimes(2)
   })

@@ -278,7 +278,7 @@ function Result({ view, onOpenPlans }: { view: SpeakingResultView; onOpenPlans: 
     </>}
     {view.partNotes.length > 0 && <section className="sres-card" aria-label="Nhận xét theo part">
       <header><h2>Nhận xét theo part</h2></header>
-      {view.partNotes.map((entry) => <p key={entry.partNo} className="sres-part"><b>Part {entry.partNo}</b><span>{entry.note}</span></p>)}
+      {view.partNotes.map((entry, index) => <p key={index} className="sres-part"><b>Part {entry.partNo}</b><span>{entry.note}</span></p>)}
     </section>}
     {view.errors.length > 0 && <>
       <h2 className="sres-h2">Lỗi nên sửa</h2>
