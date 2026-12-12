@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/httpClient'
+import type { GameType } from '../lib/gameRoutes'
 import type {
   ActiveGame,
   CreateRoomInput,
@@ -26,8 +27,12 @@ const matchPath = (id: string) => `/api/games/matches/${encodeURIComponent(id)}`
 export const gameApi = {
   catalog: (signal?: AbortSignal) =>
     apiRequest<GameCatalog>('/api/games/catalog', { auth: true, signal }),
-  wordFilters: (signal?: AbortSignal) =>
-    apiRequest<WordFilters>('/api/games/word-filters', { auth: true, signal }),
+  /** Counts follow the game: Wordly only uses words short enough for its board. */
+  wordFilters: (gameType: GameType, signal?: AbortSignal) =>
+    apiRequest<WordFilters>(`/api/games/word-filters?gameType=${gameType}`, {
+      auth: true,
+      signal,
+    }),
   createRoom: (body: CreateRoomInput) =>
     apiRequest<GameRoom>('/api/games/wordly/rooms', {
       auth: true,

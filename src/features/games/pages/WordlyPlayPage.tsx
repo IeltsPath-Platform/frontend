@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Flame, Heart, Lightbulb, LogOut, Timer, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,9 +13,12 @@ import { useAuthSession } from '@/features/auth/authSession'
 import { useWordlyMatch } from '../hooks/useWordlyMatch'
 import { useWordClock } from '../hooks/useWordClock'
 import { WordlyBoard } from '../components/WordlyBoard'
-import { WordlyKeyboard } from '../components/WordlyKeyboard'
+import { WordlyInput } from '../components/WordlyInput'
+import { UsedLetters } from '../components/UsedLetters'
 import { GameRanking } from '../components/GameRanking'
 import { playerStatusLabel } from '../lib/playerStatusLabel'
+import { letterStatusLabel } from '../lib/letterStatusLabel'
+import { plainLetters, typeKey } from '../lib/wordlyInput'
 import { Loading } from '@/components/loading/Loading'
 
 export function WordlyPlayPage() {
@@ -30,9 +33,11 @@ type WordlyPlayContentProps = {
 function WordlyPlayContent({ matchId }: WordlyPlayContentProps) {
   const game = useWordlyMatch(matchId)
   const [draftState, setDraft] = useState({ wordId: '', value: '' })
-  const [pressed, setPressed] = useState<{ key: string; id: number } | null>(
-    null,
-  )
+  const [noticeState, setNotice] = useState<{
+    key: string
+    kind: 'short' | 'accented'
+  } | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [hintOpen, setHintOpen] = useState(false)
   const word = game.word
@@ -45,38 +50,69 @@ function WordlyPlayContent({ matchId }: WordlyPlayContentProps) {
     multiplayer &&
     game.ownPlayer &&
     !['ACTIVE', 'DISCONNECTED'].includes(game.ownPlayer.status)
-  function press(key: string) {
-    if (!word || blocked || leaveOpen || hintOpen) return
-    setPressed((previous) => ({
-      key: key.toUpperCase(),
-      id: (previous?.id ?? 0) + 1,
-    }))
-    if (key === 'Enter') {
-      if (draft.length === word.columns) void game.submit(draft)
-      return
-    }
-    if (key === 'Backspace')
-      setDraft({ wordId: draftKey, value: draft.slice(0, -1) })
-    else if (/^[A-Z]$/i.test(key) && draft.length < word.columns)
-      setDraft({ wordId: draftKey, value: draft + key.toUpperCase() })
+  const notice = noticeState?.key === draftKey ? noticeState.kind : null
+  const lastGuess = word?.guesses.reduce<(typeof word.guesses)[number] | null>(
+    (last, guess) =>
+      last && last.attemptNumber > guess.attemptNumber ? last : guess,
+    null,
+  )
+
+  function type(value: string, accented: boolean) {
+    setDraft({ wordId: draftKey, value })
+    if (accented) setNotice({ key: draftKey, kind: 'accented' })
+    else if (notice === 'short') setNotice(null)
+  }
+  function submitDraft() {
+    if (!word || blocked) return
+    if (draft.length === word.columns) void game.submit(draft)
+    else setNotice({ key: draftKey, kind: 'short' })
+  }
+  /** Moves focus off the buttons so Enter sends the next guess; a focused input keeps it, with the phone keyboard. */
+  function focusBoard() {
+    if (!stage.current?.contains(document.activeElement))
+      stage.current?.focus({ preventScroll: true })
+  }
+  function returnToBoard(event: Event) {
+    if (!stage.current) return
+    event.preventDefault()
+    focusBoard()
   }
   const keyDown = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target
     if (
-      target instanceof HTMLElement &&
-      (target.closest(
-        'input,textarea,select,[contenteditable=true],[role=dialog]',
-      ) ||
-        (target.closest('button,a') && ['Enter', ' '].includes(event.key)))
+      !word ||
+      leaveOpen ||
+      hintOpen ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.isComposing ||
+      (target instanceof HTMLElement &&
+        (target.closest(
+          'input,textarea,select,[contenteditable=true],[role=dialog]',
+        ) ||
+          (target.closest('button,a') && event.key === 'Enter')))
     )
       return
-    if (
-      /^[a-z]$/i.test(event.key) ||
-      ['Enter', 'Backspace'].includes(event.key)
-    ) {
+    if (event.key === 'Enter') {
       event.preventDefault()
-      press(event.key)
+      if (!event.repeat) submitDraft()
+      return
     }
+    const typed = typeKey('', event.key, word.columns)
+    if (!typed) return
+    event.preventDefault()
+    if (blocked) return
+    // A Vietnamese input method sends Backspace and the accented letter back to back, often before the page renders
+    // again, so each key starts from the draft the previous key left rather than from the one last drawn.
+    const key = draftKey
+    const columns = word.columns
+    setDraft((previous) => {
+      const current = previous.wordId === key ? previous.value : ''
+      return { wordId: key, value: typeKey(current, event.key, columns)?.draft ?? current }
+    })
+    if (typed.accented) setNotice({ key, kind: 'accented' })
+    else setNotice((shown) => (shown?.kind === 'short' ? null : shown))
   })
   useEffect(() => {
     const listener = (event: KeyboardEvent) => keyDown(event)
@@ -200,13 +236,56 @@ function WordlyPlayContent({ matchId }: WordlyPlayContentProps) {
                   {word.columns} chữ · {word.maxAttempts} lượt đoán. Hết hàng
                   hoặc hết giờ mới mất 1 mạng.
                 </p>
-                <div className="wordly-board-stage">
+                <div
+                  className="wordly-board-stage"
+                  ref={stage}
+                  tabIndex={-1}
+                >
                   <WordlyBoard
                     word={word}
                     draft={draft}
                     revealing={game.revealing}
                   />
+                  <WordlyInput
+                    draft={draft}
+                    draftKey={draftKey}
+                    columns={word.columns}
+                    describedBy={notice ? 'wordly-input-notice' : undefined}
+                    onType={(text) => {
+                      if (blocked) return
+                      const { letters, accented } = plainLetters(text)
+                      type(letters.slice(0, word.columns), accented)
+                    }}
+                    onSubmit={submitDraft}
+                  />
                 </div>
+                <p className="sr-only" aria-live="polite">
+                  {lastGuess &&
+                    `Lượt ${lastGuess.attemptNumber}: ${[...lastGuess.guess]
+                      .map(
+                        (letter, col) =>
+                          `${letter} ${letterStatusLabel[lastGuess.letters[col]]}`,
+                      )
+                      .join(', ')}.`}
+                </p>
+                {notice ? (
+                  <p
+                    id="wordly-input-notice"
+                    className="wordly-input-error"
+                    role="alert"
+                  >
+                    {notice === 'short'
+                      ? `Từ này có ${word.columns} chữ cái.`
+                      : 'Bộ gõ tiếng Việt đang bật nên có thể mất chữ. Hãy chuyển sang tiếng Anh.'}
+                  </p>
+                ) : (
+                  <p className="games-muted wordly-input-hint">
+                    <span className="is-touch">Chạm vào bảng để nhập.</span>
+                    <span className="is-keyboard">
+                      Gõ bằng bàn phím, nhấn Enter để gửi.
+                    </span>
+                  </p>
+                )}
                 <div className="wordly-legend">
                   <span className="CORRECT">Đúng vị trí</span>
                   <span className="PRESENT">Sai vị trí</span>
@@ -221,16 +300,16 @@ function WordlyPlayContent({ matchId }: WordlyPlayContentProps) {
                         : 'Chưa giải được'}
                     </p>
                   )}
-                <WordlyKeyboard
-                  pressed={pressed}
-                  keyboard={word.keyboard}
-                  disabled={blocked}
-                  press={press}
-                />
+                <UsedLetters statuses={word.keyboard} />
                 <div className="games-actions">
                   <Button
                     disabled={blocked || draft.length !== word.columns}
-                    onClick={() => void game.submit(draft)}
+                    // Keeps focus where it is, so the phone keyboard stays open.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      submitDraft()
+                      focusBoard()
+                    }}
                   >
                     Gửi từ đoán
                   </Button>
@@ -270,7 +349,7 @@ function WordlyPlayContent({ matchId }: WordlyPlayContentProps) {
         )}
       </div>
       <Dialog open={hintOpen} onOpenChange={setHintOpen}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={returnToBoard}>
           <DialogHeader>
             <DialogTitle>Gợi ý cho từ hiện tại</DialogTitle>
             <DialogDescription>
@@ -323,7 +402,10 @@ function WordlyPlayContent({ matchId }: WordlyPlayContentProps) {
         </DialogContent>
       </Dialog>
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
-        <DialogContent className="gap-6 p-6 sm:p-8">
+        <DialogContent
+          className="gap-6 p-6 sm:p-8"
+          onCloseAutoFocus={returnToBoard}
+        >
           <DialogHeader>
             <DialogTitle>Thoát trò chơi?</DialogTitle>
             <DialogDescription className="leading-relaxed">

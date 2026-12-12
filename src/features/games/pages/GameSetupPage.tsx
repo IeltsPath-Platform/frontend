@@ -54,7 +54,7 @@ function SetupContent({ gameType }: { gameType: GameType }) {
     timeEnabled: true,
   })
   const [wordFilter, setWordFilter] = useState(ANY_WORDS)
-  const wordFilters = useWordFilters()
+  const wordFilters = useWordFilters(gameType)
   const requiredWords = rocket
     ? (rocketValue.questionCount ?? 0)
     : wordlyRequiredWords(value.wordLimit)
