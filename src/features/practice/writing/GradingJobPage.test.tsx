@@ -84,12 +84,13 @@ describe('the page a late-examiner notice opens', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu' }))
       const dialog = await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })
       expect(posts).not.toContain(`/api/learning/examiner-reviews/${reviewId}/cancel`)
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận hủy' }))
+      expect(dialog).toHaveTextContent('Bạn được cộng lại một lượt bù, dùng đến hết gói Premium.')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy yêu cầu' }))
 
       await waitFor(() => expect(posts).toContain(`/api/learning/examiner-reviews/${reviewId}/cancel`))
       expect(await screen.findByRole('heading', { level: 1, name: 'Đã hủy yêu cầu chấm bài' })).toBeInTheDocument()
       const state = await screen.findByRole('region', { name: 'Trạng thái chấm bài' })
-      expect(state).toHaveTextContent('bằng lượt của hôm nay')
+      expect(state).toHaveTextContent('Bạn được cộng lại một lượt bù')
       expect(within(state).getByRole('link', { name: 'Về danh sách bài giáo viên chấm' })).toHaveAttribute('href', '/writing-reviews')
       expect(screen.queryByRole('button', { name: 'Hủy yêu cầu' })).not.toBeInTheDocument()
     })
@@ -111,7 +112,7 @@ describe('the page a late-examiner notice opens', () => {
       show()
 
       fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu' }))
-      fireEvent.click(within(await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })).getByRole('button', { name: 'Xác nhận hủy' }))
+      fireEvent.click(within(await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })).getByRole('button', { name: 'Hủy yêu cầu' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Hãy bấm hủy lại')
     })

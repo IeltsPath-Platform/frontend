@@ -13,7 +13,7 @@ export function TermsOfUsePage() {
     <LegalDocument
       id="terms-heading"
       title="Điều khoản sử dụng"
-      updated="11/12/2026"
+      updated="12/12/2026"
       icon={ScrollText}
       intro={
         <>
@@ -64,7 +64,7 @@ export function TermsOfUsePage() {
           items={[
             'Point dùng cho AI chấm bài và mở khóa nội dung có ghi giá. Giá được hiển thị trước khi bạn xác nhận.',
             'Point không hết hạn theo thời gian. Ví Point giữ tối đa 1.000 point.',
-            'Khi AI không chấm được bài vì lỗi của hệ thống, point của lần chấm đó được trả lại. Khi bạn hủy hoặc yêu cầu chấm bởi giáo viên tự hủy, phí chấm bài (point hoặc lượt chấm) được hoàn lại theo mục 5.',
+            'Khi AI không chấm được bài vì lỗi của hệ thống, point của lần chấm đó được trả lại. Khi bạn hủy chờ giáo viên hoặc bài tự đóng vì chưa có giáo viên nhận, point đã trả cho lần gửi đó được trả lại.',
             'Số dư point còn lại và gói Premium đang dùng bị hủy khi bạn xóa tài khoản.',
           ]}
         />
@@ -77,7 +77,8 @@ export function TermsOfUsePage() {
             'Gói Premium 30 ngày có 4 lượt giáo viên chấm mỗi ngày, gói Premium 90 ngày có 8 lượt mỗi ngày. Mã do đơn vị phân phối cấp có thể có số lượt khác, số lượt được ghi trong mô tả gói.',
             'Ngày được tính theo giờ Việt Nam. Đến 00:00 mỗi ngày bạn có lại đủ lượt, lượt chưa dùng không cộng dồn sang ngày sau. Số lượt dùng chung cho Writing, Speaking, bài viết trong bài kiểm tra và thi thử.',
             'Bài đã gửi cho giáo viên bị khóa, bạn không sửa được. Giáo viên có tối đa 48 giờ để chấm. Nếu quá hạn, bạn có thể chờ tiếp, đổi sang giáo viên khác hoặc hủy yêu cầu. Nếu bạn không chọn gì thêm 48 giờ sau thông báo quá hạn, yêu cầu tự hủy.',
-            'Lượt chấm được hoàn lại khi yêu cầu bị hủy, với điều kiện lượt đó đã được dùng trong cùng ngày. Lượt đã dùng ở ngày trước đã được thay bằng hạn mức của ngày mới nên không hoàn lại.',
+            'Lượt chấm được hoàn lại khi yêu cầu bị hủy. Lượt dùng trong ngày trở về hạn mức của ngày đó; lượt đã dùng từ ngày trước trở thành một lượt bù, dùng được đến hết gói Premium, hết hạn cùng gói và không chuyển sang gói mới.',
+            'Khi gửi bài, hạn mức của ngày được dùng trước, lượt bù chỉ được dùng khi đã hết lượt trong ngày.',
             'Khi AI không ra điểm vì lỗi kỹ thuật, bạn có thể gửi bài cho giáo viên. Việc này mất số point bằng một lần AI chấm bài đó (Premium không mất point) và có giới hạn số bài mỗi ngày.',
           ]}
         />

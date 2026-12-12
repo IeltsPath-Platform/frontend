@@ -97,7 +97,7 @@ export function MockExaminerPanel({ attemptId, onResultChanged }: { attemptId: s
             : undefined}
           credits={choosing.credits}
           error={error}
-          note={`Gửi giáo viên chấm dùng ${choosing.credits} lượt chấm trong ngày của gói Premium, không trừ point.`}
+          note={`Gửi giáo viên chấm dùng ${choosing.credits} lượt chấm của gói Premium, không trừ point.`}
           onBack={close}
           onClose={close}
           onSend={(examinerId) => void send(choosing, examinerId)}
@@ -120,13 +120,13 @@ function SkillState({ attemptId, option, premium, onAsk, onChanged }: {
     return <Button aria-label={`Nhờ giáo viên chấm ${SKILL_LABEL[option.skill]}`} onClick={onAsk} type="button">Nhờ giáo viên chấm · {option.credits} lượt</Button>
   }
   if (option.status === 'CANCELLED') return <p className="mock-card__note">{option.refundPending
-    ? 'Yêu cầu đã hủy và đang được xử lý, bạn không cần gửi lại yêu cầu.'
-    : 'Yêu cầu đã hủy. Điểm chấm tự động được giữ.'}</p>
+    ? 'Yêu cầu đã hủy. Lượt chấm đang được hoàn lại, bạn không cần gửi lại yêu cầu.'
+    : 'Yêu cầu đã hủy, lượt chấm được hoàn lại. Điểm chấm tự động được giữ.'}</p>
   return (
     <div className="mock-examiner__reviews">
       {option.systemSent ? <p className="mock-card__note">Hệ thống đã gửi phần này cho giáo viên, bạn không mất lượt chấm.</p> : null}
       <p className="mock-card__note" role="status">{option.status === 'DONE' ? 'Giáo viên đã chấm.' : 'Đang chờ giáo viên chấm.'}</p>
-      {option.refundPending ? <p className="mock-card__note">Phần đã hủy đang được xử lý.</p> : null}
+      {option.refundPending ? <p className="mock-card__note">Lượt chấm của phần đã hủy đang được hoàn lại.</p> : null}
       {option.reviews.filter((review) => review.band !== null).map((review) => (
         <p key={review.jobId}><strong>{taskLabel(review.task)}: {review.band!.toFixed(1)}</strong>{review.feedback ? ` · ${review.feedback}` : ''}</p>
       ))}

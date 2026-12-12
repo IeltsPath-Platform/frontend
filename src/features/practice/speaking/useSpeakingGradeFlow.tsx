@@ -28,7 +28,7 @@ import '../writing/writing-examiner.css'
 export const CONSENT_LABEL = 'Tôi đồng ý gửi bản ghi giọng nói của mình tới dịch vụ nhận dạng giọng nói và mô hình AI để chấm bài.'
 export const EXAMINER_CONSENT_LABEL = 'Tôi đồng ý để giáo viên tôi chọn nghe bản ghi giọng nói của mình để chấm bài.'
 const AI_UNAVAILABLE = 'Chấm Speaking bằng AI hiện chưa khả dụng.'
-const EXAMINER_NOTE = 'Gửi giáo viên chấm dùng 1 lượt chấm trong ngày của gói Premium, không trừ point. Giáo viên có tối đa 48 giờ để chấm; bài được khóa sau khi gửi.'
+const EXAMINER_NOTE = 'Gửi giáo viên chấm dùng 1 lượt chấm của gói Premium, không trừ point. Giáo viên có tối đa 48 giờ để chấm; bài được khóa sau khi gửi.'
 const BUSY_PROGRESS = 'Đang gửi bài…'
 const DISABLED = 'Chấm Speaking bằng AI hiện chưa được bật. Vui lòng thử lại sau.'
 
