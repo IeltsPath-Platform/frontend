@@ -305,7 +305,9 @@ describe('Existing room guard', () => {
   it.each(['SOLO', 'MULTIPLAYER'])(
     'asks a %s player to rejoin before creating another room',
     async (mode) => {
-      vi.mocked(gameApi.activeGame).mockResolvedValue(running)
+      vi.mocked(gameApi.activeGame)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(running)
       setup(mode)
       fireEvent.click(
         screen.getByRole('button', {
@@ -323,7 +325,7 @@ describe('Existing room guard', () => {
   )
 
   it('rejoins a waiting multiplayer lobby', async () => {
-    vi.mocked(gameApi.activeGame).mockResolvedValue({
+    vi.mocked(gameApi.activeGame).mockResolvedValueOnce(null).mockResolvedValue({
       ...running,
       roomStatus: 'WAITING',
       matchId: null,
@@ -338,7 +340,9 @@ describe('Existing room guard', () => {
   })
 
   it('leaves the previous room before creating a new one', async () => {
-    vi.mocked(gameApi.activeGame).mockResolvedValue(running)
+    vi.mocked(gameApi.activeGame)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(running)
     vi.mocked(gameApi.createRoom).mockResolvedValue({
       ...room,
       playerMode: 'MULTIPLAYER',
@@ -354,7 +358,9 @@ describe('Existing room guard', () => {
   })
 
   it('keeps the previous room when leaving it fails', async () => {
-    vi.mocked(gameApi.activeGame).mockResolvedValue(running)
+    vi.mocked(gameApi.activeGame)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(running)
     vi.mocked(gameApi.leaveActiveGame).mockRejectedValue(new Error('offline'))
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu chơi' }))
@@ -365,6 +371,7 @@ describe('Existing room guard', () => {
 
   it('shows the same choice when the server rejects a concurrent create', async () => {
     vi.mocked(gameApi.activeGame)
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(running)
     vi.mocked(gameApi.createRoom).mockRejectedValue(
@@ -378,6 +385,48 @@ describe('Existing room guard', () => {
     setup('MULTIPLAYER')
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phòng chơi' }))
     await screen.findByRole('heading', { name: 'Bạn đang ở trong phòng chơi' })
+  })
+})
+
+describe('Unfinished game reminder on load', () => {
+  const running: ActiveGame = {
+    roomId: 'old-room',
+    roomCode: 'OLD123',
+    playerMode: 'MULTIPLAYER',
+    roomStatus: 'IN_MATCH',
+    matchId: 'old-match',
+    playerStatus: 'ACTIVE',
+  }
+
+  it('asks right away whether to rejoin the unfinished game', async () => {
+    vi.mocked(gameApi.activeGame).mockResolvedValue(running)
+    setup('MULTIPLAYER')
+    await screen.findByRole('heading', { name: 'Bạn đang ở trong phòng chơi' })
+    expect(gameApi.createRoom).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Tham gia lại phòng' }))
+    await screen.findByRole('heading', { name: 'Đang chơi' })
+  })
+
+  it('only leaves the old room when asked to, without creating a new one', async () => {
+    vi.mocked(gameApi.activeGame).mockResolvedValueOnce(running).mockResolvedValue(null)
+    setup('MULTIPLAYER')
+    fireEvent.click(await screen.findByRole('button', { name: 'Rời phòng cũ' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Bạn đang ở trong phòng chơi' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(gameApi.leaveActiveGame).toHaveBeenCalledTimes(1)
+    expect(gameApi.createRoom).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Tạo phòng chơi' })).toBeInTheDocument()
+  })
+
+  it('shows nothing when there is no unfinished game', async () => {
+    setup('MULTIPLAYER')
+    await waitFor(() => expect(gameApi.activeGame).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('heading', { name: 'Bạn đang ở trong phòng chơi' }),
+    ).not.toBeInTheDocument()
   })
 })
 

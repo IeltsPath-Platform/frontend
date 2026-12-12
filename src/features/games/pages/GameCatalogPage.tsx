@@ -82,6 +82,11 @@ export function GameCatalogPage() {
       return
     }
     setActiveGame(null)
+    // Opened on page load: there is no new room to join, leaving was the whole request.
+    if (!pendingCode) {
+      setReplacing(false)
+      return
+    }
     setJoining(true)
     try {
       await joinRoom(pendingCode)
@@ -90,6 +95,21 @@ export function GameCatalogPage() {
       setJoining(false)
     }
   }
+  // Remind the learner of a room or game they have not finished as soon as the catalogue opens.
+  useEffect(() => {
+    const controller = new AbortController()
+    gameApi
+      .activeGame(controller.signal)
+      .then((active) => {
+        if (!controller.signal.aborted && active) {
+          setPendingCode('')
+          setReplaceError('')
+          setActiveGame(active)
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
   useEffect(() => {
     const controller = new AbortController()
     gameApi
@@ -274,7 +294,7 @@ export function GameCatalogPage() {
         game={activeGame}
         busy={replacing}
         error={replaceError}
-        replaceLabel="Vào phòng mới"
+        replaceLabel={pendingCode ? 'Vào phòng mới' : 'Rời phòng cũ'}
         onRejoin={() => {
           if (activeGame) navigate(activeGamePath(activeGame))
         }}
