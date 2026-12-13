@@ -146,6 +146,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
             <div className="wr-actions">
               <button type="button" className="wr-primary" onClick={showCorrected}>Xem bài đã sửa</button>
               {submissionId && <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>}
+              {submissionId && <Link className="wr-secondary" to={CATALOG_PATH}>Về danh mục Writing</Link>}
               {reporting && <ReportAiResult gradedAt={gradedAt} subjectType={reporting.subjectType} subjectId={reporting.subjectId} />}
               {context && <span className="wr-time">Thời gian: <b>{formatClock(context.seconds)}</b>{context.timeLimitSeconds ? ` / ${formatClock(context.timeLimitSeconds)}` : ''}</span>}
             </div>

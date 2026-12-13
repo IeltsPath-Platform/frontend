@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@/test/render'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TopicTestPage } from './TopicTestPage'
 
 const api = vi.hoisted(() => ({
   getAttemptStructure: vi.fn(), listAttemptResponses: vi.fn(), saveItemResponse: vi.fn(), submitAttempt: vi.fn(), getAttempt: vi.fn(),
+  submitLearnerSubmission: vi.fn(),
 }))
 vi.mock('../api', () => ({ learningApi: api, toApiError: (error: unknown) => error }))
 vi.mock('@/features/study-time/StudyActivityTracker', () => ({ StudyActivityTracker: () => null }))
@@ -21,10 +22,15 @@ function show() {
     <MemoryRouter initialEntries={['/learn/tests/attempt-1?topic=topic-1']}>
       <Routes>
         <Route path="/learn/tests/:attemptId" element={<TopicTestPage />} />
-        <Route path="/learn/tests/:attemptId/result" element={<p>Trang kết quả</p>} />
+        <Route path="/learn/tests/:attemptId/result" element={<ResultUrl />} />
       </Routes>
     </MemoryRouter>,
   )
+}
+
+function ResultUrl() {
+  const location = useLocation()
+  return <p>Kết quả {location.search}</p>
 }
 
 describe('TopicTestPage', () => {
@@ -40,7 +46,7 @@ describe('TopicTestPage', () => {
     api.getAttempt.mockResolvedValue({ status: 'SUBMITTED' })
     show()
 
-    expect(await screen.findByText('Trang kết quả')).toBeInTheDocument()
+    expect(await screen.findByText('Kết quả ?topic=topic-1')).toBeInTheDocument()
   })
 
   it('gives a Writing question an essay box and saves what is written there', async () => {
@@ -64,6 +70,42 @@ describe('TopicTestPage', () => {
 
     expect(await screen.findByRole('textbox', { name: /Describe your town/ })).toHaveValue('Kept answer')
     expect(screen.getByRole('button', { name: /1\/1 câu/ })).toBeInTheDocument()
+  })
+
+  it('hands the essay in as a Writing submission before submitting, so the AI grades it', async () => {
+    api.submitLearnerSubmission.mockResolvedValue({ id: 'submission-1' })
+    api.submitAttempt.mockResolvedValue(undefined)
+    show()
+    fireEvent.change(await screen.findByRole('textbox', { name: /Describe your town/ }), { target: { value: '  My town is small ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+
+    expect(await screen.findByText('Kết quả ?topic=topic-1&essay=1')).toBeInTheDocument()
+    expect(api.submitLearnerSubmission).toHaveBeenCalledWith(expect.objectContaining({
+      attemptItemId: 'item-1', skill: 'WRITING', textPayload: 'My town is small',
+      submissionKey: expect.stringMatching(/^topic-writing-attempt-1-item-1-[0-9a-f]+$/),
+    }))
+    expect(api.submitLearnerSubmission.mock.invocationCallOrder[0]).toBeLessThan(api.submitAttempt.mock.invocationCallOrder[0])
+  })
+
+  it('sends no Writing submission for a blank essay', async () => {
+    api.submitAttempt.mockResolvedValue(undefined)
+    show()
+    await screen.findByRole('textbox', { name: /Describe your town/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Vẫn nộp bài' }))
+
+    expect(await screen.findByText('Kết quả ?topic=topic-1')).toBeInTheDocument()
+    expect(api.submitLearnerSubmission).not.toHaveBeenCalled()
+  })
+
+  it('does not submit the test when the essay could not be handed in', async () => {
+    api.submitLearnerSubmission.mockRejectedValue({ message: 'Không gửi được bài viết.' })
+    show()
+    fireEvent.change(await screen.findByRole('textbox', { name: /Describe your town/ }), { target: { value: 'My town is small' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không gửi được bài viết. Hãy thử nộp lại.')
+    expect(api.submitAttempt).not.toHaveBeenCalled()
   })
 
   it('keeps the short answer box for an open question of another skill', async () => {

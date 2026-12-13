@@ -93,6 +93,31 @@ describe('TopicTestResultPage', () => {
     expect(screen.queryByText(/câu đã chấm đúng/)).not.toBeInTheDocument()
   })
 
+  it('waits for the AI to grade handed-in essays and shows the result once it arrives', async () => {
+    const interval = vi.spyOn(window, 'setInterval')
+    try {
+      api.getAttemptResult.mockRejectedValueOnce(new ApiError(404, 'NOT_FOUND', 'Không tìm thấy kết quả bài thi.'))
+      const view = show('/learn/tests/attempt-1/result?topic=topic-1&essay=1')
+      expect(await screen.findByRole('heading', { name: 'Bài đã nộp, AI đang chấm bài viết' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Về chặng học' })).toHaveAttribute('href', '/learn/topics/topic-1')
+      await waitFor(() => expect(interval.mock.calls.some((call) => call[1] === 5_000)).toBe(true))
+      const poll = interval.mock.calls.find((call) => call[1] === 5_000)?.[0]
+      await act(async () => { if (typeof poll === 'function') poll() })
+      expect((await screen.findAllByText(/50%/)).length).toBeGreaterThan(0)
+      expect(screen.queryByText('Bài đã nộp, AI đang chấm bài viết')).not.toBeInTheDocument()
+      view.unmount()
+    } finally {
+      interval.mockRestore()
+    }
+  })
+
+  it('still reports a missing result as an error when no essay was handed in', async () => {
+    api.getAttemptResult.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Không tìm thấy kết quả bài thi.'))
+    show('/learn/tests/attempt-1/result?topic=topic-1')
+    expect(await screen.findByRole('link', { name: 'Về lộ trình' })).toBeInTheDocument()
+    expect(screen.queryByText('Bài đã nộp, AI đang chấm bài viết')).not.toBeInTheDocument()
+  })
+
   it('shows a waiting page for a course result pending examiner grading', async () => {
     api.getAttemptResult.mockRejectedValue(new ApiError(404, 'RESULT_PENDING_EXAMINER', 'Bài đang chờ chấm.'))
     show('/learn/tests/attempt-1/result?course=course-1')
