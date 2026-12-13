@@ -84,7 +84,7 @@ export function ReadingResultPage({ review = false, skill = 'reading' }: { revie
       <ResultSummary view={view} reviewTo={`${attemptBase}/${attemptId}/review`} onRetry={() => void retry()} retrying={retrying} catalogTo={catalogPath} />
     </div>
     {retryError && <p role="alert" className="rr-error">{retryError}</p>}
-    <ResultDetailTable rated={rated} scopeLabel={scopeLabel} />
+    <ResultDetailTable rated={rated} scopeLabel={scopeLabel} practiceHref={(code) => `${catalogPath}&format=${code}`} />
     <ResultAnalysis view={view} rated={rated} partLabel={config.partLabel} catalogTo={catalogPath} practiceHref={(code) => `${catalogPath}&format=${code}`} />
   </main></div>
 }

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TopicTestPage } from './TopicTestPage'
 
 const api = vi.hoisted(() => ({
-  getAttemptStructure: vi.fn(), listAttemptResponses: vi.fn(), saveItemResponse: vi.fn(), submitAttempt: vi.fn(),
+  getAttemptStructure: vi.fn(), listAttemptResponses: vi.fn(), saveItemResponse: vi.fn(), submitAttempt: vi.fn(), getAttempt: vi.fn(),
   submitLearnerSubmission: vi.fn(),
 }))
 vi.mock('../api', () => ({ learningApi: api, toApiError: (error: unknown) => error }))
@@ -39,6 +39,14 @@ describe('TopicTestPage', () => {
     api.getAttemptStructure.mockResolvedValue(structure('WRITING'))
     api.listAttemptResponses.mockResolvedValue([])
     api.saveItemResponse.mockResolvedValue({ revision: 1 })
+    api.getAttempt.mockResolvedValue({ status: 'IN_PROGRESS' })
+  })
+
+  it('shows the result of a test that was already submitted elsewhere', async () => {
+    api.getAttempt.mockResolvedValue({ status: 'SUBMITTED' })
+    show()
+
+    expect(await screen.findByText('Kết quả ?topic=topic-1')).toBeInTheDocument()
   })
 
   it('gives a Writing question an essay box and saves what is written there', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
 import { POINT_PRODUCTS } from '@/features/home/pricingData'
@@ -50,10 +51,14 @@ const METHOD_COPY = {
 type Popup = 'terms' | 'method' | 'examiner' | 'confirm' | 'short' | 'sent' | null
 
 /** What to tell the learner when sending fails. */
-function failureMessage(cause: unknown): string {
+function failureMessage(cause: unknown): ReactNode {
   if (cause instanceof HttpError) {
     if (cause.code === 'SPEAKING_SUBMISSION_IN_PROGRESS') {
-      return 'Bạn đang có một bài Speaking chờ chấm. Hãy đợi bài đó xong trước khi gửi bài mới.'
+      const waiting = (cause.body as { submissionId?: string } | null)?.submissionId
+      const message = 'Bạn đang có một bài Speaking chờ chấm. Hãy đợi bài đó xong trước khi gửi bài mới.'
+      if (!waiting) return message
+      // The other answer may be waiting on the learner (unpaid, or to be sent again), so there is a way to it.
+      return <>{message} <Link to={`/practice/speaking/submissions/${encodeURIComponent(waiting)}/result`}>Mở bài đang chờ</Link></>
     }
     if (cause.isNetworkError) return 'Mất kết nối khi gửi bài. Bản ghi của bạn vẫn còn, hãy bấm gửi lại.'
     return cause.message
@@ -100,10 +105,10 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
   const [consent, setConsent] = useState(false)
   const [sending, setSending] = useState(false)
   const [progress, setProgress] = useState<SendProgress | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ReactNode>('')
   /** Who grades the answer being sent; the request id belongs to one of them, so it is not reused for the other. */
   const [way, setWay] = useState<SpeakingGradingMode>('AI')
-  const requestId = useRef<{ id: string; way: SpeakingGradingMode } | null>(null)
+  const requestId = useRef<{ id: string; way: SpeakingGradingMode; blobs: Blob[] } | null>(null)
   const termsRequest = useRef<AbortController | null>(null)
   const wallet = useWritingWallet()
   const premium = hasActivePremium(access.subscription)
@@ -149,12 +154,18 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
     const examiner = way === 'EXAMINER'
     if (sending || !terms || (!examiner && terms.enabled === false) || !consent || recordings.length === 0) return
     if (examiner && !examinerId) return
-    if (requestId.current?.way !== way) requestId.current = { id: crypto.randomUUID(), way }
+    // A request id stands for the recordings it first sent: what is already stored under it is not stored again, so an
+    // answer recorded anew needs a new one.
+    const blobs = recordings.map((item) => item.recording.blob)
+    const kept = requestId.current
+    if (!kept || kept.way !== way || kept.blobs.length !== blobs.length || kept.blobs.some((blob, index) => blob !== blobs[index])) {
+      requestId.current = { id: crypto.randomUUID(), way, blobs }
+    }
     setSending(true)
     setError('')
     setProgress(null)
     void sendSpeakingSubmission({
-      requestId: requestId.current.id,
+      requestId: requestId.current!.id,
       gradingMode: way,
       examinerId,
       packageVersionId,
@@ -247,7 +258,8 @@ export function useSpeakingGradeFlow({ context, packageVersionId, partSectionIds
       {popup === 'examiner' && terms && !sending && (
         <ExaminerPickDialog
           busy={false}
-          error={error}
+          // The teacher's way only ever sets words here; the link to a waiting answer belongs to the AI's popup.
+          error={typeof error === 'string' ? error : 'Bạn đang có một bài Speaking chờ chấm. Hãy đợi bài đó xong trước khi gửi bài mới.'}
           consent={{ label: EXAMINER_CONSENT_LABEL, checked: consent, onChange: setConsent }}
           note={EXAMINER_NOTE}
           onSend={(examinerId) => send(examinerId)}

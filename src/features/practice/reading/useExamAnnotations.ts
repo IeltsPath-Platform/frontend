@@ -34,6 +34,18 @@ const PANES: AnnotationPane[] = ['passage', 'questions']
 const HIGHLIGHT_NAME = 'rw-exam-highlight'
 const NOTE_NAME = 'rw-exam-note'
 
+/** Marks are kept in the browser per attempt part, so a reload does not lose them. */
+const STORAGE_PREFIX = 'rw-exam-annotations:'
+
+function loadAnnotations(sectionId: string): Annotation[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(STORAGE_PREFIX + sectionId) ?? '[]')
+    return Array.isArray(list) ? (list as Annotation[]) : []
+  } catch {
+    return []
+  }
+}
+
 function textOffset(container: Node, node: Node, offset: number) {
   const range = document.createRange()
   range.selectNodeContents(container)
@@ -98,7 +110,7 @@ export function useExamAnnotations({ enabled, sectionId, passageRef, questionsRe
   const pendingRef = useRef<PendingSelection | null>(null)
   const pointerRef = useRef({ x: 0, y: 0 })
   const containers = useMemo<Record<AnnotationPane, RefObject<HTMLElement | null>>>(() => ({ passage: passageRef, questions: questionsRef }), [passageRef, questionsRef])
-  const current = useMemo(() => (sectionId ? bySection[sectionId] ?? [] : []), [bySection, sectionId])
+  const current = useMemo(() => (sectionId ? bySection[sectionId] ?? loadAnnotations(sectionId) : []), [bySection, sectionId])
   const currentRef = useRef(current)
   // The listeners below are attached once per part, so they read the latest of these through refs.
   const autoActionRef = useRef(autoAction)
@@ -115,8 +127,19 @@ export function useExamAnnotations({ enabled, sectionId, passageRef, questionsRe
 
   const update = useCallback((change: (list: Annotation[]) => Annotation[]) => {
     if (!sectionId) return
-    setBySection((all) => ({ ...all, [sectionId]: change(all[sectionId] ?? []) }))
+    setBySection((all) => ({ ...all, [sectionId]: change(all[sectionId] ?? loadAnnotations(sectionId)) }))
   }, [sectionId])
+
+  useEffect(() => {
+    for (const [id, list] of Object.entries(bySection)) {
+      try {
+        if (list.length) localStorage.setItem(STORAGE_PREFIX + id, JSON.stringify(list))
+        else localStorage.removeItem(STORAGE_PREFIX + id)
+      } catch {
+        // Storage is full or blocked: the marks then last until the page is left.
+      }
+    }
+  }, [bySection])
 
   // Colour behind the annotated text; the ranges are rebuilt after every render because React may replace text nodes.
   useLayoutEffect(() => {

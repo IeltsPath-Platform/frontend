@@ -112,7 +112,7 @@ export function ResultSummary({ view, reviewTo, onRetry, retrying, catalogTo }: 
 }
 
 /** Area C: every question format of this test (the whole test or the one passage) with its rating. */
-export function ResultDetailTable({ rated, scopeLabel }: { rated: RatedFormat[]; scopeLabel: string }) {
+export function ResultDetailTable({ rated, scopeLabel, practiceHref }: { rated: RatedFormat[]; scopeLabel: string; practiceHref: (formatCode: string) => string }) {
   return (
     <section className="rr-card" aria-labelledby="rr-table-title">
       <h2 id="rr-table-title">Bảng dữ liệu chi tiết <small>{scopeLabel}</small></h2>
@@ -140,7 +140,7 @@ export function ResultDetailTable({ rated, scopeLabel }: { rated: RatedFormat[];
                 <td><span className={`rr-rating rr-rating-${row.rating}`}>{RATING_LABELS[row.rating]}</span></td>
                 <td>
                   {row.percent < WEAK_BELOW_PERCENT
-                    ? <Link className="rr-link" to={`/practice-tests?skill=reading&format=${row.formatCode}`}>Luyện dạng này ›</Link>
+                    ? <Link className="rr-link" to={practiceHref(row.formatCode)}>Luyện dạng này ›</Link>
                     : <span className="rr-keep">✓ Giữ phong độ</span>}
                 </td>
               </tr>

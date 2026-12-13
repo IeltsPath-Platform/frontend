@@ -7,7 +7,8 @@ import type { WorkspaceFontSize } from '../reading/ReadingWorkspaceParts'
 import { WritingDictionaryPanel } from './WritingDictionaryPanel'
 import { WritingTaskPanel, WritingTopBar } from './WritingParts'
 import type { WritingTask } from './writingApi'
-import { boldRuns, countWords, essaySections, formatClock, joinSections, loadDraft, saveDraft } from './writingText'
+import { boldRuns, countWords, draftKeyFor, essaySections, formatClock, joinSections, loadDraft, saveDraft } from './writingText'
+import { useAuthSession } from '@/features/auth/authSession'
 import { useGradeFlow } from './useGradeFlow'
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
 import { usePracticeSession } from '@/features/study-time/usePracticeSession'
@@ -38,7 +39,8 @@ function sampleParts(sample: string, count: number) {
  */
 export function WritingPracticePage({ task }: { task: WritingTask }) {
   const practiceSessionId = usePracticeSession('WRITING', true)
-  const draftKey = `${task.sectionId}:practice`
+  const { userId } = useAuthSession()
+  const draftKey = draftKeyFor(userId, `${task.sectionId}:practice`)
   const sections = essaySections(task.task)
   const [texts, setTexts] = useState(() => restoreParts(loadDraft(draftKey)?.texts, sections.length))
   const text = joinSections(texts)

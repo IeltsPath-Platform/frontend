@@ -53,6 +53,20 @@ export function useAttemptAnswers(
     return () => { mounted.current = false }
   }, [])
 
+  async function send(itemId: string, value: string) {
+    const expected = revisions.current[itemId] ?? 0
+    try {
+      return await saveResponse(attemptId, itemId, value, expected)
+    } catch (reason) {
+      if (toApiError(reason).status !== 409) throw reason
+      // Another tab or device may have saved this question in between: send once more on top of its revision.
+      const rows = await learningApi.listAttemptResponses(attemptId).catch(() => [])
+      const current = rows.find((row) => row.attemptItemId === itemId)
+      if (!current || current.revision === expected) throw reason
+      return saveResponse(attemptId, itemId, value, current.revision)
+    }
+  }
+
   function saveAnswer(itemId: string, rawValue: string): Promise<boolean> {
     const value = rawValue.trim()
     const run = async () => {
@@ -60,17 +74,7 @@ export function useAttemptAnswers(
       if ((savedValues.current[itemId] ?? '') === value) return true
       if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saving' }))
       try {
-        const send = () => saveResponse(attemptId, itemId, value, revisions.current[itemId] ?? 0)
-        let response: { revision: number }
-        try {
-          response = await send()
-        } catch (reason) {
-          if (toApiError(reason).status !== 409) throw reason
-          // Another tab or an earlier save moved the revision on: read the server's revision and send the value once more.
-          const latest = await learningApi.listAttemptResponses(attemptId)
-          revisions.current[itemId] = latest.find((candidate) => candidate.attemptItemId === itemId)?.revision ?? 0
-          response = await send()
-        }
+        const response = await send(itemId, value)
         revisions.current[itemId] = response.revision
         savedValues.current[itemId] = value
         if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saved' }))

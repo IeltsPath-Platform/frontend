@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { HttpError } from '@/lib/httpClient'
+import { learningApi } from '../api'
 import { useAttemptAnswers } from './useAttemptAnswers'
 
 const saved = [{ attemptItemId: 'item-1', payload: JSON.stringify({ answer: 'library' }), revision: 3 }]
@@ -30,5 +32,16 @@ describe('useAttemptAnswers', () => {
     await saveAnswer('item-1', 'library')
 
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it('sends the answer again on top of a revision saved elsewhere', async () => {
+    const list = vi.spyOn(learningApi, 'listAttemptResponses').mockResolvedValue([{ attemptItemId: 'item-1', revision: 5 }] as never)
+    const { save, saveAnswer } = setup()
+    save.mockRejectedValueOnce(new HttpError(409, 'conflict'))
+
+    await saveAnswer('item-1', 'museum')
+
+    expect(save.mock.calls.map((call) => call[3])).toEqual([3, 5])
+    list.mockRestore()
   })
 })

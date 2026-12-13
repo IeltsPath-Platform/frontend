@@ -77,7 +77,7 @@ export function QuestionField({ question, value, onChange, onBlur, disabled, res
           onChange={(event) => onChange(event.target.value)}
           placeholder="Nhập câu trả lời"
           spellCheck={false}
-            value={value || undefined}
+            value={value}
         />
       )}
       {review && result ? <Verdict known={value.trim() !== ''} result={result} /> : null}

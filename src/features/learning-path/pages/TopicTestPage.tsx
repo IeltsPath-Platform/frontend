@@ -108,6 +108,31 @@ function TestRunner({
       ? `?course=${courseId}${practice ? '&practice=1' : ''}`
       : ''
 
+  /** A test submitted from another tab or device takes no more answers: its result is shown instead. */
+  async function leaveIfSubmitted() {
+    try {
+      const attempt = await learningApi.getAttempt(attemptId)
+      if (attempt.status !== 'SUBMITTED' || !isMounted()) return false
+      navigate(`/learn/tests/${attemptId}/result${resultQuery}`, { replace: true })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const checkSubmitted = useEffectEvent(() => { if (document.visibilityState === 'visible') void leaveIfSubmitted() })
+
+  useEffect(() => {
+    checkSubmitted()
+    const onReturn = () => checkSubmitted()
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('focus', onReturn)
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('focus', onReturn)
+    }
+  }, [])
+
   function changeAnswer(item: TestItem, value: string) {
     setAnswer(item.id, value)
     setConfirming(false)
@@ -131,6 +156,7 @@ function TestRunner({
     }
     const saved = await Promise.all(answerable.map((item) => saveAnswer(item.id, answers[item.id] ?? '')))
     if (saved.includes(false)) {
+      if (await leaveIfSubmitted()) return
       fail('Chưa lưu được một số câu trả lời. Kiểm tra các câu có cảnh báo rồi nộp lại.')
       return
     }
@@ -154,6 +180,7 @@ function TestRunner({
       navigate(`/learn/tests/${attemptId}/result${resultQuery}${essayFlag}`, { replace: true })
     } catch (reason) {
       const apiError = toApiError(reason)
+      if (await leaveIfSubmitted()) return
       reportApiError(apiError)
       fail(`${apiError.message} Hãy thử nộp lại.`)
     }

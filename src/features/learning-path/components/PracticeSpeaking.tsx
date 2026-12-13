@@ -11,6 +11,7 @@ import { SpeakingWaitingPanel } from '@/features/practice/speaking/SpeakingWaiti
 import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmissionResultPage'
 import { averageBand, parseSpeakingResult } from '@/features/practice/speaking/speakingResultView'
 import type { SavedRecording } from '@/features/practice/speaking/speakingSession'
+import { useLeaveWarning } from '@/features/practice/speaking/useLeaveWarning'
 import { useSpeakingGradeFlow } from '@/features/practice/speaking/useSpeakingGradeFlow'
 import { useSpeakingSubmissionResult } from '@/features/practice/speaking/useSpeakingSubmissionResult'
 import type { PracticeRecorded } from '~types/learningPath'
@@ -62,6 +63,8 @@ export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finishe
     onSent: (id) => { setJustSent(true); setSubmissionId(id) },
   })
   const passBand = recorded[0]?.passBand ?? null
+  // Recordings live only in this page until they are sent.
+  useLeaveWarning(!submissionId && ready.length > 0)
 
   return (
     <section className="lp-rec" aria-label="Bài nói của bộ luyện tập">
