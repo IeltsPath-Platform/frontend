@@ -9,7 +9,7 @@ export interface TeacherOption {
   reason: string | null
 }
 
-/** Letting the AI grade: allowed when the points cover the cost. */
+/** Letting the AI grade: free with an active Premium plan, otherwise allowed when the points cover the cost. */
 export interface AiOption {
   enabled: boolean
   cost: number
@@ -47,7 +47,8 @@ export function gradeOptions({ balance, cost, subscription, now = Date.now(), te
   const teacher = teacherOption(subscription, now)
   return {
     teacher: teacherPending && teacher.enabled ? { ...teacher, enabled: false, reason: TEACHER_PENDING } : teacher,
-    ai: aiOption(balance, cost),
+    // The grading terms always quote the full price; the server charges nothing while Premium is active.
+    ai: aiOption(balance, hasActivePremium(subscription, now) ? 0 : cost),
   }
 }
 
@@ -59,6 +60,6 @@ function teacherOption(subscription: Subscription | null | undefined, now: numbe
 }
 
 function aiOption(balance: number | null, cost: number): AiOption {
-  if (balance === null) return { enabled: true, cost, balance, shortBy: 0 }
+  if (balance === null || cost === 0) return { enabled: true, cost, balance, shortBy: 0 }
   return { enabled: balance >= cost, cost, balance, shortBy: Math.max(0, cost - balance) }
 }

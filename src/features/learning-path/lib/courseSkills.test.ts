@@ -73,7 +73,8 @@ describe('unlock options', () => {
     expect(canUnlockSkill(priced, 'WRITING')).toBe(false)
     expect(canUnlockSkill({ ...priced, unlockedSkills: ['READING'] }, 'READING')).toBe(false)
     expect(canUnlockSkill({ ...priced, comboUnlocked: true }, 'READING')).toBe(false)
-    expect(canUnlockSkill({ ...priced, premium: true }, 'READING')).toBe(false)
+    // Premium does not open paid lessons, so it still has the skill to buy.
+    expect(canUnlockSkill({ ...priced, premium: true }, 'READING')).toBe(true)
     expect(canUnlockSkill(priced, 'OTHER')).toBe(false)
     expect(canUnlockSkill(null, 'READING')).toBe(false)
   })
@@ -81,7 +82,7 @@ describe('unlock options', () => {
   it('offers the combo only while it is payable and not owned', () => {
     expect(canUnlockCombo(priced)).toBe(true)
     expect(canUnlockCombo({ ...priced, comboUnlocked: true })).toBe(false)
-    expect(canUnlockCombo({ ...priced, premium: true })).toBe(false)
+    expect(canUnlockCombo({ ...priced, premium: true })).toBe(true)
     expect(canUnlockCombo(course())).toBe(false)
   })
 })

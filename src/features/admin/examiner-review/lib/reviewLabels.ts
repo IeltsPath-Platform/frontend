@@ -19,6 +19,7 @@ const SOURCE_LABEL: Record<string, string> = {
   COURSE_GATE: 'Thi cuối khóa',
   PLACEMENT: 'Thi xếp lớp',
   MOCK: 'Thi thử',
+  OFFICIAL_PRACTICE: 'Luyện thi chính thức',
   TEST: 'Bài thi',
   PRACTICE: 'Luyện tập',
   LESSON: 'Bài học',
