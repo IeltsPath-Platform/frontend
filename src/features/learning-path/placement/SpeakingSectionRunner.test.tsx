@@ -54,7 +54,8 @@ describe('SpeakingSectionRunner', () => {
   })
 
   beforeEach(() => {
-    mocks.upload.mockReset()
+    // Every take is uploaded as soon as it is recorded; a test that needs a failure overrides this.
+    mocks.upload.mockReset().mockResolvedValue({ mediaReference: 'speaking/user/take.webm', contentType: 'audio/webm', sizeBytes: 5 })
     mocks.submit.mockReset().mockResolvedValue({ id: 'submission-1' })
     mocks.start.mockReset().mockImplementation(async (_seconds: number, onStopped: typeof mocks.onStopped) => {
       mocks.recorderState = 'recording'
