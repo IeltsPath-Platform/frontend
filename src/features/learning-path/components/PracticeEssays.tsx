@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { VocabularyLookup } from '@/features/practice/writing/VocabularyLookup'
-import { boldRuns, countWords, essaySections, joinSections } from '@/features/practice/writing/writingText'
+import { boldRuns, clearDraft, countWords, essaySections, joinSections, loadDraft, saveDraft } from '@/features/practice/writing/writingText'
+import { useAuthSession } from '@/features/auth/authSession'
 import { learningApi, toApiError, userMessage, type ApiError } from '../api'
 import { mapEssayGrade } from '../api/learningAdapters'
 import { newRequestId } from '../lib/requestId'
@@ -206,8 +207,21 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
   total: number
 }) {
   const sections = essaySections(essay.task)
-  const [paragraphs, setParagraphs] = useState<string[]>(() => sections.map(() => ''))
+  // Text not sent yet is kept on this device, per learner, so a reload or leaving the set does not lose it.
+  const { userId } = useAuthSession()
+  const draftKey = `practice-essay-${userId ?? 'guest'}-${attemptId}-${essay.id}`
+  const [paragraphs, setParagraphs] = useState<string[]>(() => {
+    const texts = loadDraft(draftKey)?.texts
+    return texts && texts.length === sections.length ? texts : sections.map(() => '')
+  })
   const text = joinSections(paragraphs)
+
+  function writePart(partIndex: number, value: string) {
+    const next = paragraphs.map((paragraph, index) => (index === partIndex ? value : paragraph))
+    setParagraphs(next)
+    if (next.some((part) => part.trim())) saveDraft(draftKey, { texts: next, seconds: 0 })
+    else clearDraft(draftKey)
+  }
   const [submitting, setSubmitting] = useState(false)
   const [fallbackId, setFallbackId] = useState<string | null>(essay.latest?.examinerFallbackAvailable ? essay.latest.id : null)
   const [error, setError] = useState<string | null>(null)
@@ -261,7 +275,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
     words,
     context: `${title} · Luyện tập bài học`,
     onAi: () => void submit(),
-    onSent,
+    onSent: (submissionId) => { clearDraft(draftKey); onSent(submissionId) },
   })
 
   async function submit() {
@@ -278,6 +292,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
       })
       pending.current = null
       freshlyGraded.current = true
+      if (result.status === 'GRADED') clearDraft(draftKey)
       onGrade(result)
     } catch (reason) {
       const apiError = toApiError(reason)
@@ -325,8 +340,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
                     className={`lp-essay__text${showSample ? ' lp-essay__text--sample' : ''}`}
                     disabled={submitting}
                     id={`essay-${essay.id}-${partIndex}`}
-                    onChange={(event) => setParagraphs((previous) => previous.map((paragraph, paragraphIndex) =>
-                      paragraphIndex === partIndex ? event.target.value : paragraph))}
+                    onChange={(event) => writePart(partIndex, event.target.value)}
                     placeholder={`Viết phần ${section} của bạn ở đây…`}
                     readOnly={showSample || graded || locked || waiting}
                     spellCheck

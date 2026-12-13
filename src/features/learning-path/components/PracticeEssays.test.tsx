@@ -80,6 +80,7 @@ async function sendToAi() {
 describe('PracticeEssays', () => {
   beforeEach(() => {
     submitPracticeEssay.mockReset()
+    localStorage.clear()
     getWritingSubmission.mockReset()
   })
 

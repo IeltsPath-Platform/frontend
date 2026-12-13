@@ -506,7 +506,11 @@ export function LessonWritingBlock({ lessonId, block, onChanged }: LessonWriting
           canChooseTeacher={!revising}
           context={title}
           costLabel={costLabel}
-          onAi={() => void sendToAi()}
+          onAi={() => {
+            // Short of points, the AI cannot take the essay: the way to get more is opened instead of a refused send.
+            if (!grading.premium && !options.ai.enabled) { setDialog(null); setToppingUp(true); return }
+            void sendToAi()
+          }}
           onClose={() => setDialog(null)}
           onTeacher={() => setDialog('examiner')}
           options={options}

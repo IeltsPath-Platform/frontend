@@ -118,7 +118,7 @@ export function GradeConfirmDialog({ figures, busy, error, canGrade, onGrade, on
   /** The learner pays nothing (Premium): no cost or balance is shown, and the button names no price. */
   free?: boolean
   busy: boolean
-  error: string
+  error: ReactNode
   canGrade: boolean
   onGrade: () => void
   onClose: () => void

@@ -121,6 +121,10 @@ export function createAttempt(state: MockState, request: StartAttemptRequest, no
   return toAttemptDto(attempt)
 }
 
+export function getAttempt(state: MockState, attemptId: string): AssessmentAttempt {
+  return toAttemptDto(requireAttempt(state, attemptId))
+}
+
 export function getAttemptStructure(state: MockState, attemptId: string): AttemptStructure {
   const attempt = requireAttempt(state, attemptId)
   const pkg = requirePackage(attempt.packageCode)

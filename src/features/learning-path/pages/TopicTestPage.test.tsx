@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TopicTestPage } from './TopicTestPage'
 
 const api = vi.hoisted(() => ({
-  getAttemptStructure: vi.fn(), listAttemptResponses: vi.fn(), saveItemResponse: vi.fn(), submitAttempt: vi.fn(),
+  getAttemptStructure: vi.fn(), listAttemptResponses: vi.fn(), saveItemResponse: vi.fn(), submitAttempt: vi.fn(), getAttempt: vi.fn(),
 }))
 vi.mock('../api', () => ({ learningApi: api, toApiError: (error: unknown) => error }))
 vi.mock('@/features/study-time/StudyActivityTracker', () => ({ StudyActivityTracker: () => null }))
@@ -19,7 +19,10 @@ function structure(skill: string) {
 function show() {
   render(
     <MemoryRouter initialEntries={['/learn/tests/attempt-1?topic=topic-1']}>
-      <Routes><Route path="/learn/tests/:attemptId" element={<TopicTestPage />} /></Routes>
+      <Routes>
+        <Route path="/learn/tests/:attemptId" element={<TopicTestPage />} />
+        <Route path="/learn/tests/:attemptId/result" element={<p>Trang kết quả</p>} />
+      </Routes>
     </MemoryRouter>,
   )
 }
@@ -30,6 +33,14 @@ describe('TopicTestPage', () => {
     api.getAttemptStructure.mockResolvedValue(structure('WRITING'))
     api.listAttemptResponses.mockResolvedValue([])
     api.saveItemResponse.mockResolvedValue({ revision: 1 })
+    api.getAttempt.mockResolvedValue({ status: 'IN_PROGRESS' })
+  })
+
+  it('shows the result of a test that was already submitted elsewhere', async () => {
+    api.getAttempt.mockResolvedValue({ status: 'SUBMITTED' })
+    show()
+
+    expect(await screen.findByText('Trang kết quả')).toBeInTheDocument()
   })
 
   it('gives a Writing question an essay box and saves what is written there', async () => {

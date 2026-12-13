@@ -241,18 +241,22 @@ export function WritingResultPage() {
   const navigate = useNavigate()
   const { submissionId = '' } = useParams()
   const resource = useApiResource(`writing-result:${submissionId}`, () => getWritingSubmission(submissionId))
-  const { data, reload } = resource
+  const { data, status, reload } = resource
+  // What was read last stays on screen when a later read fails, so a short outage does not end the wait.
+  const [read, setRead] = useState<{ id: string; submission: WritingSubmission } | null>(null)
+  if (data && data !== read?.submission) setRead({ id: submissionId, submission: data })
+  const submission = data ?? (read?.id === submissionId ? read.submission : null)
   // The server grades in the background: an essay opened before its grade is ready is read again until it is.
   useEffect(() => {
-    if (!data || !stillGrading(data)) return
+    if (!submission || !stillGrading(submission)) return
     const timer = window.setTimeout(reload, WRITING_GRADE_POLL_MS)
     return () => window.clearTimeout(timer)
-  }, [data, reload])
+  }, [submission, status, reload])
 
-  if (resource.status === 'loading') return <PageSkeleton label="Đang tải kết quả chấm bài…" variant="article" />
-  if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
-  const submission = resource.data
-  if (!submission) return null
+  if (!submission) {
+    if (status === 'loading') return <PageSkeleton label="Đang tải kết quả chấm bài…" variant="article" />
+    return resource.error ? <ApiErrorState error={resource.error} onRetry={reload} /> : null
+  }
   if (submission.status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable) return <ExaminerResult submission={submission} submissionId={submissionId} onReload={reload} />
   if (stillGrading(submission)) {
     return (

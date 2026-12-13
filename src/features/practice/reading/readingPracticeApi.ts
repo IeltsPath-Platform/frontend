@@ -66,6 +66,8 @@ export interface AttemptSection {
 
 export interface AttemptStructure {
   sections: AttemptSection[]
+  /** The server clock when this was read; countdowns follow it, not the clock of the device. */
+  serverNow?: string | null
 }
 
 export interface AttemptResponse {
