@@ -1055,6 +1055,8 @@ export interface PlacementResult {
     gradedBy?: 'AI' | 'EXAMINER' | null
     summary: string | null
     criteria: { code: string; band: number | null; comment: string | null }[]
+    /** What the examiner marked beyond the bands: the Speaking notes and summary. Only on a skill an examiner graded. */
+    examiner?: PlacementExaminerMarks | null
   } | null
 }
 
@@ -1077,8 +1079,23 @@ export interface PlacementReportQuestion {
   explanation: string | null
 }
 
+/**
+ * What an examiner marked on a placement skill beyond the bands. The marks are read loosely: the report checks each part
+ * before it shows it, so one unreadable part does not hide the rest.
+ */
+export interface PlacementExaminerMarks {
+  essayText?: string | null
+  annotations?: unknown
+  errorCodes?: string[] | null
+  speakingDetail?: unknown
+  /** Speaking: the question of each recorded answer, in recording order. */
+  questions?: string[] | null
+}
+
 export interface PlacementReportEssay {
   gradedBy?: 'AI' | 'EXAMINER' | null
+  /** What the examiner marked on the essay: the text with the marked pieces and the error codes. */
+  examiner?: PlacementExaminerMarks | null
   task: 'TASK_1' | 'TASK_2' | string | null
   /** Null while still being graded. */
   band: number | null

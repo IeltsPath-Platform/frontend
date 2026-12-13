@@ -89,7 +89,7 @@ const tidy = (text: string) => text.trim().replace(/\n\s*\n+/g, '\n')
  * comment and the comment on each of the four criteria. A short answer has no band and no criteria: the strip is left out and
  * the comments give way to the verdict on each item of its checklist, in the same look as the AI's result.
  */
-function Done({ review, essay, types, items }: { review: HumanReview; essay: string; types: ErrorTypes; items: readonly EssayChecklistItem[] }) {
+export function ExaminerReviewDetail({ review, essay, types, items }: { review: HumanReview; essay: string; types: ErrorTypes; items: readonly EssayChecklistItem[] }) {
   const [active, setActive] = useState<number | null>(null)
   const criteria = review.criteria ?? []
   const band = review.band ?? 0
@@ -322,7 +322,7 @@ export function ExaminerResult({ submission, submissionId, onReload }: { submiss
         {done ? (
           <>
             {teacher}
-            <Done items={items} review={data} essay={essay} types={types} />
+            <ExaminerReviewDetail items={items} review={data} essay={essay} types={types} />
           </>
         ) : (
           <div className="we-pending-layout">

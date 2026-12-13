@@ -9,6 +9,7 @@ import { WritingResultDetail } from '@/features/practice/writing/WritingResultPa
 import type { PlacementResult, PlacementReportEssay, PlacementReportQuestion, PlacementSkill } from '~types/learningPath'
 import { CRITERION_NAMES, SPEAKING_REVIEW } from './placementReport'
 import { SKILL_META } from './placementSkills'
+import { PlacementExaminerSpeaking, PlacementExaminerWriting } from './PlacementExaminerDetail'
 
 /** A collapsible skill block: icon, name and band pill in the header. */
 function ReportPanel({ skill, title, band, children }: { skill: PlacementSkill; title: string; band: number | null; children: ReactNode }) {
@@ -98,7 +99,8 @@ export interface ReportTask {
 export function WritingReport({ band, tasks, partial = false, pendingExaminer = false }: { band: number | null; tasks: ReportTask[]; partial?: boolean; pendingExaminer?: boolean }) {
   // A detailed result is long and marks up its essay, so only one task is on screen at a time.
   const [open, setOpen] = useState(0)
-  const detailed = tasks.some((task) => task.detail)
+  // An essay the examiner marked up is as long as a detailed AI result.
+  const detailed = tasks.some((task) => task.detail || examinerMarks(task.essay))
   const shown = detailed && tasks.length > 1 ? tasks.slice(open, open + 1) : tasks
   return (
     <ReportPanel band={band} skill="WRITING" title="Writing">
@@ -115,7 +117,8 @@ export function WritingReport({ band, tasks, partial = false, pendingExaminer = 
       {shown.map(({ title, essay, detail, reportItemId, gradedAt }) => (
         <section key={title}>
           <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
-          {detail && essay.gradedBy !== 'EXAMINER' ? (
+          {examinerMarks(essay) ? <PlacementExaminerWriting essay={essay} marks={examinerMarks(essay)!} />
+            : detail && essay.gradedBy !== 'EXAMINER' ? (
             <div className="wr-page wr-embedded"><div className="wr-main">
               <WritingResultDetail
                 gradedAt={gradedAt}
@@ -128,6 +131,11 @@ export function WritingReport({ band, tasks, partial = false, pendingExaminer = 
       ))}
     </ReportPanel>
   )
+}
+
+/** The examiner's marks of an essay they graded, when the essay text came with them. */
+function examinerMarks(essay: PlacementReportEssay) {
+  return essay.gradedBy === 'EXAMINER' && essay.examiner?.essayText ? essay.examiner : null
 }
 
 /** `partial` is the result's flag: a submitted essay without a band then failed to grade, it is not still being graded. */
@@ -158,7 +166,7 @@ function EssayBody({ essay, partial, pendingExaminer }: { essay: PlacementReport
                 {feedback.criteria.map((criterion) => (
                   <tr key={criterion.code}>
                     <th scope="row">
-                      {CRITERION_NAMES[criterion.code] ?? criterion.code}
+                      {criterion.code === 'taskResponse' && essay.task === 'TASK_1' ? CRITERION_NAMES.TA : CRITERION_NAMES[criterion.code] ?? criterion.code}
                       {criterion.band !== null ? <span className="pl-report-band">{criterion.band.toFixed(1)}</span> : null}
                     </th>
                     <td className="pl-report-comment">{criterion.comment ?? 'Không có nhận xét cho tiêu chí này.'}</td>
@@ -176,7 +184,7 @@ function EssayBody({ essay, partial, pendingExaminer }: { essay: PlacementReport
 }
 
 /** Speaking: the same detail as a practice result when Learning kept it, else the comments or general guidance. */
-export function SpeakingReport({ band, feedback, detail, reportAttemptId, gradedAt, pendingExaminer = false }: { band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; pendingExaminer?: boolean; feedback?: PlacementResult['speakingFeedback'] }) {
+export function SpeakingReport({ attemptId, resultKind, band, feedback, detail, reportAttemptId, gradedAt, pendingExaminer = false }: { attemptId?: string; resultKind?: 'placement-result' | 'mock-result'; band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; pendingExaminer?: boolean; feedback?: PlacementResult['speakingFeedback'] }) {
   return (
     <ReportPanel band={band} skill="SPEAKING" title="Speaking">
       {pendingExaminer ? <NotGradedReport pendingExaminer skill="SPEAKING" /> : detail && feedback?.gradedBy !== 'EXAMINER' ? (
@@ -186,7 +194,8 @@ export function SpeakingReport({ band, feedback, detail, reportAttemptId, graded
         </>
       ) : feedback ? (
         <>
-          {feedback.summary ? <><h4 className="pl-report-label">Nhận xét từ bài nói</h4><p className="pl-report-summary">{feedback.summary}</p></> : null}
+          {feedback.gradedBy === 'EXAMINER' ? <PlacementExaminerSpeaking attemptId={attemptId} feedback={feedback} resultKind={resultKind} />
+            : feedback.summary ? <><h4 className="pl-report-label">Nhận xét từ bài nói</h4><p className="pl-report-summary">{feedback.summary}</p></> : null}
           <div className="pl-report-table-wrap">
             <table className="pl-report-table">
               <thead><tr><th scope="col">Tiêu chí</th><th scope="col">Band</th><th scope="col">Nhận xét</th></tr></thead>

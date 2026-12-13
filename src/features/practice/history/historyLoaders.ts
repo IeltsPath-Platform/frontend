@@ -3,12 +3,12 @@ import { listMyAiResultReports } from '@/features/ai-result-report/aiResultRepor
 import { learningApi } from '@/features/learning-path/api'
 import { getPracticeHistory, searchReadingTests } from '../reading/readingPracticeApi'
 import { historyTitleMap, historyTitleRequests } from '../lib/historyTitles'
-import { HISTORY_PAGE_SIZE, listPlacementHistory, listSubmissionHistory, type SubmissionHistoryItem } from './submissionHistoryApi'
+import { HISTORY_PAGE_SIZE, listMockHistory, listPlacementHistory, listSubmissionHistory, type SubmissionHistoryItem } from './submissionHistoryApi'
 import { listExaminerReviews, type ExaminerReviewItem } from '../writing/examinerReviewsApi'
 import { joinReviews } from '../writing/examinerReviewsView'
 import { getMyGradingJobs } from '../writing/gradingJobApi'
 import {
-  courseRow, freeRow, knowledgeRow, placementRow, practiceRow, type HistoryNames, type HistoryRow, type TeacherOutcome,
+  courseRow, freeRow, knowledgeRow, mockRow, placementRow, practiceRow, type HistoryNames, type HistoryRow, type TeacherOutcome,
 } from './submissionHistoryView'
 
 /** One page of lines and whether there is a next one. */
@@ -149,6 +149,11 @@ export async function loadAiResultReportHistory(page: number): Promise<HistoryPa
 export async function loadPlacementHistory(page: number): Promise<HistoryPage> {
   const result = await listPlacementHistory(page)
   return { rows: result.items.map(placementRow), hasNext: result.hasNext }
+}
+
+export async function loadMockHistory(page: number): Promise<HistoryPage> {
+  const result = await listMockHistory(page)
+  return { rows: result.items.map(mockRow), hasNext: result.hasNext }
 }
 
 /** Free practice Listening or Reading: the submitted attempts Assessment lists, with the titles of their tests. */

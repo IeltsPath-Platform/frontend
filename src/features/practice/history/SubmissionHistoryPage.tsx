@@ -6,13 +6,13 @@ import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
 import { HistoryPane } from './HistoryPane'
 import {
-  createCourseLoader, createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadKnowledgeHistory, loadPlacementHistory,
+  createCourseLoader, createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadKnowledgeHistory, loadMockHistory, loadPlacementHistory,
   type CourseGroup, type HistoryFilter,
 } from './historyLoaders'
 import './submission-history.css'
 
 
-export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement' | 'ai-reports'
+export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement' | 'mock' | 'ai-reports'
 export type PracticeSkillKey = 'listening' | 'reading' | 'writing' | 'speaking'
 
 const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
@@ -20,6 +20,7 @@ const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'practice', label: 'Luyện tập 4 kỹ năng' },
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
   { key: 'placement', label: 'Thi đầu vào' },
+  { key: 'mock', label: 'Thi thử' },
   { key: 'ai-reports', label: 'Báo cáo kết quả AI' },
 ]
 const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
@@ -230,6 +231,20 @@ export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'r
                 description: 'Các báo cáo bạn gửi từ màn hình kết quả chấm sẽ hiện ở đây.',
                 actionLabel: 'Đến danh mục luyện tập',
                 to: '/practice-tests?skill=writing',
+              }}
+            />
+          )}
+          {tab === 'mock' && (
+            <HistoryPane
+              key="mock"
+              paneKey="mock"
+              label="Các lần thi thử"
+              load={loadMockHistory}
+              empty={{
+                title: 'Bạn chưa làm bài thi thử nào',
+                description: 'Các lần thi thử IELTS bạn đã nộp sẽ hiện ở đây.',
+                actionLabel: 'Đến danh sách đề thi thử',
+                to: '/mock-exams',
               }}
             />
           )}

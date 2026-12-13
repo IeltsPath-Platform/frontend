@@ -18,7 +18,7 @@ function answerOf(payload: string): string | null {
 /**
  * Keeps the answers of one attempt and saves each item through the revisioned `PUT .../response`.
  * Saves of one item run in order, an unchanged value is not sent again, and a failed save is reported
- * per item so the caller can retry it when submitting.
+ * per item so the caller can retry it when submitting. A revision conflict (409) reloads the revision and retries once.
  *
  * `saved` are the responses the server already holds (GET .../responses); a resumed attempt starts from them and
  * sends their revisions, so its next save does not conflict.
@@ -60,7 +60,17 @@ export function useAttemptAnswers(
       if ((savedValues.current[itemId] ?? '') === value) return true
       if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saving' }))
       try {
-        const response = await saveResponse(attemptId, itemId, value, revisions.current[itemId] ?? 0)
+        const send = () => saveResponse(attemptId, itemId, value, revisions.current[itemId] ?? 0)
+        let response: { revision: number }
+        try {
+          response = await send()
+        } catch (reason) {
+          if (toApiError(reason).status !== 409) throw reason
+          // Another tab or an earlier save moved the revision on: read the server's revision and send the value once more.
+          const latest = await learningApi.listAttemptResponses(attemptId)
+          revisions.current[itemId] = latest.find((candidate) => candidate.attemptItemId === itemId)?.revision ?? 0
+          response = await send()
+        }
         revisions.current[itemId] = response.revision
         savedValues.current[itemId] = value
         if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saved' }))

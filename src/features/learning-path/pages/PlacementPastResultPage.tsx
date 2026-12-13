@@ -10,10 +10,11 @@ export function PlacementPastResultPage() {
   const { attemptId } = useParams()
   const navigate = useNavigate()
   if (!attemptId) return <NotFoundState />
+  // The placement page frame carries the report's colours (band pills, task bands), as on the live result.
   return (
-    <>
+    <div className="lp-page pl-page">
       <LearnTrail items={[{ label: HISTORY_LABEL, to: `${HISTORY_PATH}?tab=placement` }, { label: 'Kết quả thi đầu vào' }]} />
       <PlacementResultView attemptId={attemptId} key={attemptId} onRetake={() => navigate('/learn/placement')} past />
-    </>
+    </div>
   )
 }

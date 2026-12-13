@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
 import { AiWaitPanel } from '@/components/loading/AiWaitPanel'
 import { Button } from '@/components/ui/button'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import type { AssessmentAttempt, AttemptItemResponse, PlacementAssignment, PlacementPool } from '~types/learningPath'
 import { learningApi, toApiError } from '../api'
 import { LearnTrail } from '../components/LearnTrail'
@@ -58,6 +59,7 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
   const [surveyProgress, setSurveyProgress] = useState(0)
   const [testProgress, setTestProgress] = useState(0)
   const options = useApiResource('placement-options', () => learningApi.getPlacementOptions())
+  const { confirm, confirmDialog } = useConfirmDialog()
   const abandonedWithPlacement = (!attempt || attempt.status === 'CANCELLED' || attempt.status === 'EXPIRED') && options.data?.hasPlacement
   const view = viewState === 'survey' && abandonedWithPlacement ? 'pool' : viewState
   const waitingForPlacementOptions = viewState === 'survey'
@@ -66,6 +68,8 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
   const usableAttempt = viewFor(attempt) !== 'survey' ? attempt : null
 
   async function startTest() {
+    // The picker must show the open test as the server holds it now, not as it was when the page opened.
+    options.reload()
     setSelectedPool(null)
     setStartError(null)
     setView('pool')
@@ -77,18 +81,43 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
     setStarting(true)
     setStartError(null)
     let assignment: PlacementAssignment | null = null
-    const openAssignment = options.data.openAssignment
+    let latestOptions = options.data
     try {
+      // Decide on what the server holds now: the open test and attempt may have changed since the page loaded.
+      const [freshOptions, freshAttempt] = await Promise.all([learningApi.getPlacementOptions(), learningApi.getCurrentPlacementAttempt()])
+      latestOptions = freshOptions
+      const openAssignment = freshOptions.openAssignment
+      const inProgress = freshAttempt?.status === 'IN_PROGRESS' ? freshAttempt : null
       if (openAssignment?.pool === requestedPool) {
         assignment = openAssignment
       } else {
+        if (inProgress) {
+          const confirmed = await confirm({
+            title: 'Chuyển sang kho đề khác?',
+            message: 'Lượt thi đang làm sẽ bị hủy và các câu trả lời đã lưu sẽ không còn. Bạn có muốn tiếp tục không?',
+            confirmLabel: 'Hủy lượt thi và chuyển kho',
+            cancelLabel: 'Giữ lượt thi này',
+            tone: 'danger',
+          })
+          if (!confirmed) return
+          try {
+            await learningApi.cancelAttempt(inProgress.id)
+          } catch (reason) {
+            // The attempt could not be cancelled (e.g. it was already submitted), so its test is not released.
+            setStartError(toApiError(reason).message.replace(/[.!?]?$/, '.'))
+            setAttempt(freshAttempt)
+            options.reload()
+            return
+          }
+          setAttempt({ ...inProgress, status: 'CANCELLED' })
+        }
         if (openAssignment) await learningApi.releasePlacementAssignment(openAssignment.assignmentId)
-        if (options.data.retakesLeft <= 0) throw Object.assign(new Error('Bạn đã dùng hết lượt làm lại trong 24 giờ.'), { code: 'PLACEMENT_LIMIT_REACHED' })
+        if (freshOptions.retakesLeft <= 0) throw Object.assign(new Error('Bạn đã dùng hết lượt làm lại trong 24 giờ.'), { code: 'PLACEMENT_LIMIT_REACHED' })
         assignment = await learningApi.assignPlacementTest(requestedPool)
       }
       // Picking the open test again continues the attempt already on it, so the saved answers stay.
-      const unfinished = assignment === openAssignment && attempt?.status === 'IN_PROGRESS'
-        && attempt.packageVersionId === assignment.packageVersionId ? attempt : null
+      const unfinished = assignment === openAssignment && inProgress
+        && inProgress.packageVersionId === assignment.packageVersionId ? inProgress : null
       const created = unfinished ?? await learningApi.createAttempt({
         packageVersionId: assignment.packageVersionId, attemptType: 'PLACEMENT_TEST', mode: 'STANDARD', channel: 'WEB', expiresAt: null,
       })
@@ -97,13 +126,14 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
     } catch (reason) {
       if (assignment) await learningApi.releasePlacementAssignment(assignment.assignmentId).catch(() => {})
       const error = toApiError(reason)
-      const next = options.data.nextRetakeAt
+      const next = latestOptions.nextRetakeAt
       const when = next ? new Date(next).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : null
       setStartError(error.code === 'PLACEMENT_LIMIT_REACHED'
         ? `Bạn đã dùng hết lượt làm lại trong 24 giờ.${when ? ` Có thể làm lại từ ${when}.` : ''}`
         : error.code === 'NO_PLACEMENT_TEST'
           ? 'Kho này hiện chưa có đề được xuất bản. Hãy chọn kho khác.'
           : `${error.message.replace(/[.!?]?$/, '.')} Hãy thử lại.`)
+      options.reload()
     } finally {
       setStarting(false)
     }
@@ -137,6 +167,8 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
       <NoticeBanner />
       <LearnTrail items={[{ label: 'Khóa học', to: '/learn' }, { label: 'Test đầu vào' }]} />
       <PlacementStepper current={step} wide={view === 'result'} progress={view === 'survey' ? surveyProgress : view === 'test' ? testProgress : view === 'result' ? 1 : 0} />
+
+      {confirmDialog}
 
       {view === 'survey' && waitingForPlacementOptions ? <LoadingState label="Đang kiểm tra trạng thái bài kiểm tra đầu vào…" /> : null}
       {view === 'survey' && !waitingForPlacementOptions ? (
@@ -286,6 +318,7 @@ function PlacementHub({ attempt, data, onProgress, onSubmitted, onRedoSurvey }: 
     saveAnswer,
     onOpenPart: openSection,
     onExit: () => setActiveGroupId(null),
+    completedSectionIds: completedIds,
     onComplete: () => completeGroup(activeGroup.id),
   } : null
 

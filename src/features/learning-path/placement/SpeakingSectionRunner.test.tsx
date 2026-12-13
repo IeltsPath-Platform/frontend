@@ -75,7 +75,8 @@ describe('SpeakingSectionRunner', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it('keeps the take after upload failure and submits the returned storage reference on retry', async () => {
-    mocks.upload.mockRejectedValueOnce(new Error('network')).mockResolvedValue({
+    // The first failure is the upload right after recording, the second the retry at the first hand-in.
+    mocks.upload.mockRejectedValueOnce(new Error('network')).mockRejectedValueOnce(new Error('network')).mockResolvedValue({
       mediaReference: 'speaking/user/recording.webm', contentType: 'audio/webm', sizeBytes: 5,
     })
     render(<SpeakingSectionRunner {...props} />)
@@ -96,7 +97,7 @@ describe('SpeakingSectionRunner', () => {
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({
       audioReference: 'speaking/user/recording.webm', skill: 'SPEAKING',
     })))
-    expect(mocks.upload).toHaveBeenCalledTimes(2)
+    expect(mocks.upload).toHaveBeenCalledTimes(3)
     expect(props.onComplete).toHaveBeenCalledTimes(1)
     expect(readSpeakingTakes('attempt-1')).toEqual({ 'item-1': 'submission-1' })
   }, 10000)

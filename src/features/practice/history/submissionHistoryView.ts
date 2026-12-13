@@ -188,6 +188,16 @@ export function placementRow(item: PlacementHistoryItem): HistoryRow {
   }
 }
 
+/** A line of the mock exam tab. Its result page also shows the wait, so it opens before grading has finished. */
+export function mockRow(item: PlacementHistoryItem): HistoryRow {
+  return {
+    key: `MOCK:${item.attemptId}`, tone: item.graded ? 'done' : 'wait', mark: bandMark(item.overallBand),
+    meta: 'Thi thử IELTS', title: 'Bài thi thử IELTS', facts: [`Nộp ${dateText(item.submittedAt)}`],
+    status: !item.graded ? 'Đang chấm' : item.partial ? 'Chấm chưa đầy đủ' : 'Đã chấm',
+    href: `/mock-exams/attempts/${item.attemptId}/result`, openLabel: 'Xem kết quả',
+  }
+}
+
 /** The key `historyTitleMap` files a title under, so a practice bank title can be found for a line. */
 const titleKey = (item: ReadingHistoryItem) => `${item.scope}:${item.packageId}:${item.scope === 'PART' ? item.partNos[0] ?? '' : ''}`
 

@@ -129,7 +129,7 @@ function Teacher({ examiner, systemSent }: { examiner: Examiner | null; systemSe
 }
 
 /** What the teacher wants the learner to take away: what went well, what to fix first, and the way to the next band. */
-function Takeaways({ summary }: { summary: SpeakingSummary }) {
+export function SpeakingTakeaways({ summary }: { summary: SpeakingSummary }) {
   const fixes = (summary.fixFirst ?? []).map((text) => text.trim()).filter(Boolean)
   return (
     <section className="sx-takeaways" aria-label="Tổng kết của giáo viên">
@@ -297,7 +297,7 @@ export function SpeakingExaminerResult({ submission, onReview, onReload }: {
         </div>
       </section>
 
-      {hasSummary && summary ? <Takeaways summary={summary} /> : null}
+      {hasSummary && summary ? <SpeakingTakeaways summary={summary} /> : null}
 
       <MyRecordings detail={detail} submission={submission} />
 

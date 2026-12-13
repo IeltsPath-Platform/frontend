@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { ClipboardCheck } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { ApiErrorState, LoadingState } from '@/features/learning-path/components/PageState'
@@ -62,6 +62,16 @@ export function GradingJobPage() {
     : null))
   const resultPath = finished.data ? `/practice/writing/submissions/${finished.data.submissionId}/result` : REVIEWS_PATH
 
+  // Opened from the "graded" notice: go straight to what was graded. An exam opens the history list of its kind; a
+  // Practice or Lesson essay its result page, once the list of reviews has been read.
+  const [params] = useSearchParams()
+  const gradedTarget = params.get('from') !== 'notice' || job?.state !== 'COMPLETED' ? null
+    : job.source === 'MOCK' ? '/submission-history?tab=mock'
+      : job.source === 'TEST' ? '/submission-history?tab=course&group=test'
+        : job.skill === 'SPEAKING'
+          ? job.source === 'LESSON' ? '/submission-history?tab=course&group=lesson' : '/submission-history?tab=practice&skill=speaking'
+          : finishedReviewId && finished.status !== 'success' && finished.status !== 'error' ? null : resultPath
+
   // Nothing to press to check: while the job is not settled, the page asks again every minute.
   const settled = job !== null && SETTLED.has(job.state)
   const { reload } = found
@@ -70,6 +80,8 @@ export function GradingJobPage() {
     const id = window.setInterval(reload, POLL_MS)
     return () => window.clearInterval(id)
   }, [settled, reload])
+
+  if (gradedTarget) return <Navigate replace to={gradedTarget} />
 
   return (
     <div className="wr-page">
