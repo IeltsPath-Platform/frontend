@@ -18,7 +18,7 @@ function answerOf(payload: string): string | null {
 /**
  * Keeps the answers of one attempt and saves each item through the revisioned `PUT .../response`.
  * Saves of one item run in order, an unchanged value is not sent again, and a failed save is reported
- * per item so the caller can retry it when submitting.
+ * per item so the caller can retry it when submitting. A revision conflict (409) reloads the revision and retries once.
  *
  * `saved` are the responses the server already holds (GET .../responses); a resumed attempt starts from them and
  * sends their revisions, so its next save does not conflict.

@@ -178,7 +178,7 @@ function Report({ result }: { result: PlacementResult }) {
             }))
             return <WritingReport band={band} key={skill} partial={result.partial} pendingExaminer={pendingExaminer} tasks={tasks} />
           }
-          return <SpeakingReport band={band} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} />
+          return <SpeakingReport attemptId={result.attemptId} resultKind="mock-result" band={band} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} />
         })}
       </div>
 

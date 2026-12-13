@@ -99,12 +99,36 @@ function RocketRoute() {
   return USE_MOCK_ROCKET ? page : <RequireLearner>{page}</RequireLearner>
 }
 
+/**
+ * Screens where the learner is taking a test or studying. The floating owl covers the answer bar and
+ * navigation there, so it stays hidden; result and review pages keep it.
+ */
+const TEST_OR_STUDY_SCREENS = [
+  /^\/learn\/placement\/?$/,
+  /^\/learn\/practice\/[^/]+\/?$/,
+  /^\/learn\/lessons\/[^/]+(\/practice)?\/?$/,
+  /^\/learn\/reviews\/[^/]+(\/diagnostics\/.+)?\/?$/,
+  /^\/learn\/tests\/[^/]+\/?$/,
+  /^\/mock-exams\/attempts\/[^/]+\/?$/,
+  /^\/practice\/(reading|listening)\/attempts\/[^/]+\/?$/,
+  /^\/practice\/(writing|speaking)\/tasks\//,
+  /^\/vocabulary\/sets\/[^/]+\/study\/?$/,
+  /^\/vocabulary\/notebook\/review\/?$/,
+  /^\/flashcards\/decks\/[^/]+\/(learn|test)\/?$/,
+  /^\/flashcards\/study\/?$/,
+]
+
+function isTakingTestOrStudying(pathname: string) {
+  return TEST_OR_STUDY_SCREENS.some((pattern) => pattern.test(pathname))
+}
+
 function AppContent() {
   const navigate = useNavigate()
   const { isLoggedIn, roles } = useAuthSession()
   // The admin area has its own frame, so the learner footer stays out of it.
   const { pathname } = useLocation()
   const inAdminArea = ['/admin', '/content-author', '/examiner', '/point-management'].some((base) => pathname === base || pathname.startsWith(`${base}/`))
+  const showOwl = !inAdminArea && !isTakingTestOrStudying(pathname) && !(isLoggedIn && !hasAnyRole(roles, ['CUSTOMER']))
 
   return (
     <>
@@ -235,7 +259,7 @@ function AppContent() {
       </Routes>
       {inAdminArea ? null : <SiteFooter />}
       {/* The owl reads hearts, quests and badges, which only a learner has: a staff account is refused them. */}
-      {inAdminArea || (isLoggedIn && !hasAnyRole(roles, ['CUSTOMER'])) ? null : <OwlMascot />}
+      {showOwl ? <OwlMascot /> : null}
     </>
   )
 }

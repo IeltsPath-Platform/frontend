@@ -1,11 +1,10 @@
-import { useCallback } from 'react'
 import { Headphones, Lightbulb } from 'lucide-react'
 import { formatDuration } from '../lib/time'
 import { NoteTrack } from './NoteTrack'
 import { categoryLabel, formatAt } from './speakingNotes'
 import type { SpeakingDetail, SpeakingNote } from './speakingNotes'
 import { getModelAnswerUrl, getSpeakingRecordingUrl } from './speakingPracticeApi'
-import type { SpeakingSubmission, SpeakingSubmissionRecording } from './speakingPracticeApi'
+import type { SpeakingSubmission } from './speakingPracticeApi'
 import { useSignedAudio } from './useSignedAudio'
 import './note-track.css'
 import './speaking-examiner-result.css'
@@ -15,8 +14,7 @@ import './speaking-examiner-result.css'
  * the recording (a dot each on the line under the player, and a list; pressing one plays from there), the teacher's comment on this
  * question and the teacher's own recording of a better way to say it.
  */
-function ModelAnswer({ submissionId, index }: { submissionId: string; index: number }) {
-  const fetchUrl = useCallback(async () => (await getModelAnswerUrl(submissionId, index)).url, [submissionId, index])
+function ModelAnswer({ fetchUrl }: { fetchUrl: () => Promise<string> }) {
   const { bindAudio, url, loading, error, load, fail } = useSignedAudio(fetchUrl)
   return (
     <div className="sx-model">
@@ -33,25 +31,27 @@ function ModelAnswer({ submissionId, index }: { submissionId: string; index: num
   )
 }
 
-function Answer({ submissionId, index, recording, notes, comment, hasModelAnswer }: {
-  submissionId: string
-  /** The position of this recording in the review, which names the question the teacher recorded a model answer for. */
-  index: number
-  recording: SpeakingSubmissionRecording
+/**
+ * One recorded answer beside the teacher's notes on it. Where the audio comes from is the caller's: a practice submission or a
+ * test the learner took. `fetchModelAnswerUrl` is given only when the teacher recorded a model answer for this question.
+ */
+export function RecordingAnswer({ label, question, durationMs, notes, comment, fetchRecordingUrl, fetchModelAnswerUrl }: {
+  label: string
+  question: string | null | undefined
+  durationMs: number | null | undefined
   notes: readonly SpeakingNote[]
   comment: string | null | undefined
-  hasModelAnswer: boolean
+  fetchRecordingUrl: () => Promise<string>
+  fetchModelAnswerUrl?: () => Promise<string>
 }) {
-  const fetchUrl = useCallback(async () => (await getSpeakingRecordingUrl(submissionId, recording.questionVersionId)).url, [submissionId, recording.questionVersionId])
-  const { bindAudio, url, loading, error, load, seek, onReady, fail } = useSignedAudio(fetchUrl)
-  const label = `Part ${recording.partNo} · Câu ${recording.questionNo}`
+  const { bindAudio, url, loading, error, load, seek, onReady, fail } = useSignedAudio(fetchRecordingUrl)
   const sorted = [...notes].sort((a, b) => a.atMs - b.atMs)
 
   return (
     <li className="sx-answer">
       <div className="sx-answer__text">
         <span className="sx-answer__tag">{label}</span>
-        <p>{recording.question || 'Câu hỏi của bài nói'}</p>
+        <p>{question || 'Câu hỏi của bài nói'}</p>
       </div>
       <div className="sx-answer__play">
         {url ? (
@@ -59,7 +59,7 @@ function Answer({ submissionId, index, recording, notes, comment, hasModelAnswer
         ) : (
           <button className="sx-btn" disabled={loading} onClick={() => void load()} type="button">
             <Headphones aria-hidden="true" size={16} />{loading ? 'Đang tải…' : 'Nghe lại'}
-            {recording.durationMs ? <small>{formatDuration(recording.durationMs / 1000)}</small> : null}
+            {durationMs ? <small>{formatDuration(durationMs / 1000)}</small> : null}
           </button>
         )}
         {error ? <p className="sx-answer__error" role="alert">{error}</p> : null}
@@ -67,7 +67,7 @@ function Answer({ submissionId, index, recording, notes, comment, hasModelAnswer
 
       {sorted.length > 0 ? (
         <div className="sx-answer__notes">
-          <NoteTrack durationMs={recording.durationMs ?? 0} notes={sorted} onSeek={seek} />
+          <NoteTrack durationMs={durationMs ?? 0} notes={sorted} onSeek={seek} />
           <ul className="sx-notes">
             {sorted.map((note, index) => (
               <li key={`${note.atMs}-${index}`}>
@@ -81,7 +81,7 @@ function Answer({ submissionId, index, recording, notes, comment, hasModelAnswer
       ) : null}
 
       {comment ? <p className="sx-answer__comment"><b>Nhận xét:</b> {comment}</p> : null}
-      {hasModelAnswer ? <ModelAnswer index={index} submissionId={submissionId} /> : null}
+      {fetchModelAnswerUrl ? <ModelAnswer fetchUrl={fetchModelAnswerUrl} /> : null}
     </li>
   )
 }
@@ -102,14 +102,15 @@ export function MyRecordings({ submission, detail }: { submission: SpeakingSubmi
         {stored.map(({ recording, index }) => {
           const question = detail?.questions?.find((item) => item.recordingIndex === index)
           return (
-            <Answer
+            <RecordingAnswer
               comment={question?.comment}
+              durationMs={recording.durationMs}
+              fetchModelAnswerUrl={question?.modelAnswerAudio ? async () => (await getModelAnswerUrl(submission.id, index)).url : undefined}
+              fetchRecordingUrl={async () => (await getSpeakingRecordingUrl(submission.id, recording.questionVersionId)).url}
               key={recording.questionVersionId}
-              hasModelAnswer={Boolean(question?.modelAnswerAudio)}
-              index={index}
+              label={`Part ${recording.partNo} · Câu ${recording.questionNo}`}
               notes={(detail?.notes ?? []).filter((note) => note.recordingIndex === index)}
-              recording={recording}
-              submissionId={submission.id} />
+              question={recording.question} />
           )
         })}
       </ol>

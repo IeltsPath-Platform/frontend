@@ -26,7 +26,7 @@ interface Part {
  * with numbered questions, like the real test. Parts are switched from the bar or by walking through the questions.
  */
 export function ObjectiveSectionRunner(props: SectionRunnerProps) {
-  const { group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, timeUp } = props
+  const { group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, timeUp, completedSectionIds } = props
   const isListening = group.skill === 'LISTENING'
   const parts: Part[] = []
   group.sections.forEach((section, index) => {
@@ -35,6 +35,8 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
     parts.push({ section, label: partLabel(section, index), items, start: parts.reduce((total, part) => total + part.items.length, 0) })
   })
   const allItems = parts.flatMap((part) => part.items)
+  // A part the server already closed keeps its answers read-only and is never saved again.
+  const lockedItemIds = new Set(parts.filter((part) => completedSectionIds?.has(part.section.id)).flatMap((part) => part.items.map((item) => item.id)))
   const isAnswered = (item: TestItem) => Boolean((answers[item.id] ?? '').trim())
   const unanswered = allItems.filter((item) => !isAnswered(item)).length
 
@@ -80,6 +82,7 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
   }
 
   function change(item: TestItem, value: string) {
+    if (lockedItemIds.has(item.id)) return
     setAnswer(item.id, value)
     // Choices are saved at once; typed answers when the field loses focus.
     if (item.question?.options) void saveAnswer(item.id, value)
@@ -97,7 +100,7 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
   async function finish() {
     setFinishing(true)
     setError(null)
-    const saved = await Promise.all(allItems.map((item) => saveAnswer(item.id, answers[item.id] ?? '')))
+    const saved = await Promise.all(allItems.filter((item) => !lockedItemIds.has(item.id)).map((item) => saveAnswer(item.id, answers[item.id] ?? '')))
     if (saved.includes(false)) {
       setError('Chưa lưu được một số câu trả lời. Kiểm tra kết nối rồi nộp lại.')
       setFinishing(false)
@@ -132,10 +135,10 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
     <ExamQuestionList
       answers={answers}
       current={current - part.start}
-      disabled={finishing}
+      disabled={finishing || part.items.some((item) => lockedItemIds.has(item.id))}
       flagged={flagged}
       items={part.items}
-      onBlur={(item) => void saveAnswer(item.id, answers[item.id] ?? '')}
+      onBlur={(item) => { if (!lockedItemIds.has(item.id)) void saveAnswer(item.id, answers[item.id] ?? '') }}
       onChange={change}
       onFocusItem={(index) => setCurrent(part.start + index)}
       onToggleFlag={toggleFlag}

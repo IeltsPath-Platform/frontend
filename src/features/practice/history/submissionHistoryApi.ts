@@ -80,6 +80,14 @@ export async function listPlacementHistory(page: number, size: number = HISTORY_
   )
 }
 
+/** The learner's mock exams, in the shape of the placement list. */
+export async function listMockHistory(page: number, size: number = HISTORY_PAGE_SIZE, signal?: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  return placementHistoryPageSchema.parse(
+    await apiRequest<unknown>(`/api/assessments/attempts/mock/history?${query}`, { auth: true, signal }),
+  )
+}
+
 /** The free practice of one knowledge point since an essay: how many sets, and the latest of them. */
 export const practiceSinceSchema = z.object({
   knowledgePointId: z.guid(),

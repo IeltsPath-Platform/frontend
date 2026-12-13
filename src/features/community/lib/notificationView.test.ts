@@ -22,9 +22,12 @@ describe('describeNotification', () => {
     expect(view.text).toContain('sắp quá hạn')
   })
 
-  it('tells the learner the examiner finished and leads to the list of graded essays, where each opens to the comments', () => {
+  it('tells the learner the examiner finished and leads to the job page, which opens what was graded', () => {
+    const text = 'Giáo viên đã chấm xong bài của bạn. Xem nhận xét và các lỗi cần sửa'
     expect(describeNotification({ ...base, eventType: 'assessment.grading-completed.v1', gradingJobId: job }))
-      .toEqual({ text: 'Giáo viên đã chấm xong bài của bạn. Xem nhận xét và các lỗi cần sửa', to: '/writing-reviews' })
+      .toEqual({ text, to: `/grading-jobs/${job}?from=notice` })
+    expect(describeNotification({ ...base, eventType: 'assessment.grading-completed.v1', gradingJobId: null }))
+      .toEqual({ text, to: '/writing-reviews' })
   })
 
   it('tells the examiner a learner chose them and leads to the queue, without naming the learner', () => {
@@ -55,9 +58,16 @@ describe('describeNotification', () => {
       .toEqual({ text: 'Gói Premium của bạn sắp hết hạn hoặc đã hết hạn. Xem thông tin gói.', to: '/overview' })
   })
 
-  it('describes a ready placement or mock result and links to detailed results', () => {
+  it('links a ready placement or mock result to its own report', () => {
+    expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'PLACEMENT', attemptId: 'a1' } }).to)
+      .toBe('/learn/placement/results/a1')
+    expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'MOCK', attemptId: 'a2' } }))
+      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/mock-exams/attempts/a2/result' })
+  })
+
+  it('opens the mock list of the submission history for a result notice stored without its test', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1' }))
-      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/overview?tab=detailed-stats' })
+      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/submission-history?tab=mock' })
   })
 
   it('reminds the learner that saved words are due and leads straight to the review', () => {
@@ -147,6 +157,6 @@ describe('describeNotification for the answer to a report of an AI result', () =
 
   it('leaves every other notification as it was, even one that carries the same data', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'WRITING_SUBMISSION', subjectId: writing } }))
-      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/overview?tab=detailed-stats' })
+      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/submission-history?tab=mock' })
   })
 })
