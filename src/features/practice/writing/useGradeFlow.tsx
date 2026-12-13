@@ -62,7 +62,6 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
   const pendingId = examiner.pendingId ?? waiting
   const words = countWords(essay)
   const terms = grading.terms
-  const minWords = task.minWords ?? terms?.minWords ?? 0
   const canGrade = terms !== null && words >= terms.minWords
   const options = terms ? gradeOptions({ balance: access.balance, cost: terms.pointCost, subscription: access.subscription, teacherPending: pendingId !== null }) : null
   const context = `Writing ${task.task === 'TASK_2' ? 'Task 2' : 'Task 1'} · ${task.title} · ${label}`
@@ -122,7 +121,11 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
             balance: access.balance ?? wallet.balance,
             context,
             benefits,
-            checks: [...extraChecks, { text: `Số từ: ${words} (tối thiểu ${minWords})`, ok: words >= minWords }],
+            // The least the AI marks and the length the task asks for differ: only the first one blocks grading.
+            checks: [...extraChecks, {
+              text: `Số từ: ${words} (tối thiểu ${terms.minWords} để AI chấm${task.minWords && task.minWords > terms.minWords ? `, đề yêu cầu ${task.minWords}` : ''})`,
+              ok: canGrade,
+            }],
           }}
         />
       )}

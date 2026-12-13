@@ -48,13 +48,22 @@ describe('the page a late-examiner notice opens', () => {
   })
 
   it('shows the deadline of a job that still has time, with no notice', async () => {
-    server([job({ state: 'WAITING', canChoose: false })])
+    server([job({ state: 'WAITING', canChoose: false, claimedAt: '2026-10-21T02:00:00Z' })])
     show()
 
     const state = await screen.findByRole('region', { name: 'Trạng thái chấm bài' })
     expect(state).toHaveTextContent('Giáo viên đang chấm bài của bạn')
     expect(state).toHaveTextContent('Hạn chấm:')
     expect(screen.queryByRole('region', { name: 'Giáo viên chưa chấm bài' })).not.toBeInTheDocument()
+  })
+
+  it('does not say the chosen teacher is grading before they have taken the essay', async () => {
+    server([job({ state: 'WAITING', canChoose: false, claimedAt: null })])
+    show()
+
+    const state = await screen.findByRole('region', { name: 'Trạng thái chấm bài' })
+    expect(state).toHaveTextContent('Đang chờ giáo viên nhận bài.')
+    expect(state).not.toHaveTextContent('đang chấm bài của bạn')
   })
 
   it('says so when the job is finished', async () => {

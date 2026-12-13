@@ -210,6 +210,15 @@ describe('the result of an essay graded by the AI', () => {
     expect(screen.getByLabelText('Bài viết đã đánh dấu')).toHaveTextContent(FELL)
   })
 
+  it('opens the corrected essay from the result card', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const { container } = show(task1)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem bài đã sửa' }))
+
+    expect(container.querySelector('details.wr-corrected')).toHaveAttribute('open')
+  })
+
   it('shows what a Task 2 essay answered of the question, its position, its conclusion and its outline', async () => {
     show(task2)
     const checks = await screen.findByRole('region', { name: 'Kiểm tra theo yêu cầu của đề' })

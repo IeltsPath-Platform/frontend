@@ -29,6 +29,7 @@ import '../reading/reading-practice.css'
 import '../reading/reading-workspace.css'
 import '../reading/reading-exam-annotations.css'
 import '../reading/reading-workspace-practice.css'
+import { freshAudioUrl } from '@/features/learning-path/placement/freshAudioUrl'
 import './listening-workspace.css'
 import './listening-practice.css'
 
@@ -194,7 +195,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
   /** With text selected, Notes starts a note on it; otherwise it shows or hides the panel of the notes already written. */
   function openNotes() {
     if (hasSelection) { setHint(''); setNotesClosed(false); annotations.note(); return }
-    if (annotations.notes.length === 0) { setHint('Bôi đen chữ trong câu hỏi, rồi bấm Notes.'); return }
+    if (annotations.notes.length === 0) { setHint('Bôi đen chữ trong câu hỏi, rồi bấm Ghi chú.'); return }
     setHint('')
     setNotesClosed((closed) => !closed)
   }
@@ -240,6 +241,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
             <ListeningExamAudio
               key={section.id}
               src={audio.mediaUrl}
+              refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)}
               alreadyPlayed={played.has(section.id)}
               onStarted={() => markPlayed(section.id)}
               onEnded={() => audioEnded(section.id, activeIndex)}
@@ -289,7 +291,8 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
     </div>
 
     {!timed && (audio
-      ? <ListeningAudioBar key={section.id} src={audio.mediaUrl} durationHint={audio.durationSeconds} layout="dock" />
+      ? <ListeningAudioBar key={section.id} src={audio.mediaUrl} durationHint={audio.durationSeconds} layout="dock"
+        refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)} />
       : <p className="lw-audio lw-audio-error" role="alert">Section này chưa có bài nghe.</p>)}
 
     <footer className="rw-footer">

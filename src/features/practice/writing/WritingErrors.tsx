@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import type { WritingCorrection, WritingRevision } from './writingApi'
 import { correctedEssay } from './writingResultModel'
 
@@ -19,11 +20,11 @@ export function RevisionSummary({ revision, names }: { revision: WritingRevision
 }
 
 /** The essay with the grader's suggestions in place; what changed is underlined. It sits beside the original, never instead of it. */
-export function CorrectedEssay({ essay, corrections }: { essay: string; corrections: WritingCorrection[] }) {
+export function CorrectedEssay({ essay, corrections, ref }: { essay: string; corrections: WritingCorrection[]; ref?: Ref<HTMLDetailsElement> }) {
   const segments = correctedEssay(essay, corrections)
   if (!segments.some((segment) => segment.changed)) return null
   return (
-    <details className="wr-corrected">
+    <details className="wr-corrected" ref={ref}>
       <summary>Đọc bản đã sửa</summary>
       <p>
         {segments.map((segment, index) => segment.changed

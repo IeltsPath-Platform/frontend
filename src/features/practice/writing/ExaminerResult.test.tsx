@@ -77,6 +77,21 @@ describe('the result of an essay sent to a teacher', () => {
     expect(screen.queryByRole('link', { name: /Quay lại/ })).not.toBeInTheDocument()
   })
 
+  it('does not say the chosen teacher is grading before they have taken the essay', async () => {
+    server(() => json(pending))
+    const respond = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, options) => new URL(String(input)).pathname === '/api/assessments/grading-jobs/mine'
+      ? json([{ id: '50000000-0000-4000-8000-000000000001', reviewSubmissionId: pending.reviewSubmissionId, skill: 'WRITING', source: 'PRACTICE', state: 'WAITING', examinerId, claimedAt: null, requestedAt: '2026-10-21T01:00:00Z', deadline: '2026-10-23T01:00:00Z', canChoose: false, changesLeft: 2, createdAt: '2026-10-21T00:59:00Z' }])
+      : respond(input, options))
+    show()
+
+    const waiting = await screen.findByRole('region', { name: 'Đang chờ giáo viên chấm' })
+    await waitFor(() => expect(waiting).toHaveTextContent('Đang chờ giáo viên bạn chọn nhận bài'))
+    expect(waiting).toHaveTextContent('Chờ nhận bài')
+    expect(waiting).toHaveTextContent('Hạn chấm:')
+    expect(within(waiting).getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step')
+  })
+
   it('tells where the essay stands in three steps: sent, being graded, review ready', async () => {
     server(() => json(pending))
     show()

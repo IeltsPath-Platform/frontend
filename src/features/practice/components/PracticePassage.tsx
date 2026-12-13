@@ -74,7 +74,7 @@ export function PracticePassage({ mode, highlights, onSelection, onAction }: Pra
           else root.current?.focus({ preventScroll: true })
         }}>
           <ContextMenuItem disabled={!menuSelection} onSelect={() => { pendingAction.current = 'highlight' }}><Highlighter />Highlight</ContextMenuItem>
-          <ContextMenuItem disabled={!menuSelection} onSelect={() => { pendingAction.current = 'note' }}><StickyNote />Note</ContextMenuItem>
+          <ContextMenuItem disabled={!menuSelection} onSelect={() => { pendingAction.current = 'note' }}><StickyNote />Ghi chú</ContextMenuItem>
           <ContextMenuItem disabled={!menuSelection} onSelect={() => { pendingAction.current = 'flashcard' }}><Layers />Tạo Flashcard</ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu> : <div ref={root} className="passage-paragraphs-flow" aria-label="Nội dung bài đọc">

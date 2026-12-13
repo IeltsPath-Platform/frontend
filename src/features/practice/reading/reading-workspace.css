@@ -197,6 +197,13 @@
 .rw-group-title { margin: 0 0 0.5rem; font-size: 1.1rem; font-weight: 700; }
 .rw-group-instructions { margin: 0 0 0.9rem; font-size: calc(var(--rw-text-size) - 0.1rem); line-height: 1.55; }
 .rw-question { margin-bottom: 1rem; }
+.rw-question.has-flag { position: relative; }
+.rw-question.has-flag .lp-question__prompt { padding-right: 2.2rem; }
+.rw-question-flag { position: absolute; top: 0; right: 0; z-index: 1; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: 6px; background: transparent; color: #6b7280; cursor: pointer; }
+.rw-question-flag:hover { background: #eff6ff; color: #b45309; }
+.rw-question-flag:focus-visible { outline: 2px solid var(--rw-accent); outline-offset: 1px; }
+.rw-question-flag[aria-pressed='true'] { color: #d97706; }
+.rw-practice .rw-question-flag { top: 0.6rem; right: 0.6rem; }
 
 /* The shared question field, compacted to the density of the test paper. */
 .rw-questions .lp-question { display: grid; gap: 0.2rem; padding: 0; border: 0; background: transparent; box-shadow: none; }
