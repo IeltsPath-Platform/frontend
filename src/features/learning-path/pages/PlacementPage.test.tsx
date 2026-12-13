@@ -145,6 +145,29 @@ describe('PlacementPage', () => {
     expect(api.releasePlacementAssignment).not.toHaveBeenCalled()
   })
 
+  it('continues the unfinished attempt when the same pool is chosen again', async () => {
+    api.getCurrentPlacementAttempt.mockResolvedValue(attempt)
+    api.getPlacementOptions.mockResolvedValue({
+      ...options,
+      openAssignment: { assignmentId: 'open-assignment', pool: 'BAND_3_5', packageId: 'package-1', packageVersionId: 'version-1', retakesLeft: 1, nextRetakeAt: null },
+    })
+    api.getAttemptStructure.mockResolvedValue({ sections: [{
+      id: 'section-1', sortOrder: 1, snapshot: JSON.stringify({ title: 'Passage 1', skill: 'READING' }),
+      items: [{ id: 'item-1', sortOrder: 1, questionSnapshot: JSON.stringify({ stem: 'Where is it?', options: null }) }],
+    }] })
+    api.listAttemptResponses.mockResolvedValue([])
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Làm lại khảo sát' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish survey' }))
+    fireEvent.click(await screen.findByRole('button', { name: /3–5.*2 đề/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu làm bài' }))
+
+    expect(await screen.findByRole('button', { name: 'Làm bài' })).toBeInTheDocument()
+    expect(api.createAttempt).not.toHaveBeenCalled()
+    expect(api.assignPlacementTest).not.toHaveBeenCalled()
+  })
+
   it('skips the survey when placement exists without a current attempt', async () => {
     api.getCurrentPlacementAttempt.mockResolvedValue(null)
     api.getPlacementOptions.mockResolvedValue({ ...options, hasPlacement: true })

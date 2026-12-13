@@ -83,6 +83,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   const navigate = useNavigate()
   const location = useLocation()
   const essayRef = useRef<HTMLElement>(null)
+  const correctedRef = useRef<HTMLDetailsElement>(null)
   const context = useMemo(() => (submissionId ? loadResultContext(submissionId) : null), [submissionId])
   const reporting: AiResultSubject | null = reportSubject ?? (submissionId ? { subjectType: 'WRITING_SUBMISSION', subjectId: submissionId } : null)
   const criteria = submission.criteria ?? []
@@ -102,6 +103,14 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   const [active, setActive] = useState<ActiveFix | null>(null)
   /** Picking a mark of the essay scrolls to its card in the list of mistakes and highlights both. */
   const pick = (number: number) => setActive((current) => ({ number, tick: (current?.tick ?? 0) + 1 }))
+
+  /** Opens the corrected text; an essay with nothing rewritten only has the marked one to show. */
+  function showCorrected() {
+    const corrected = correctedRef.current
+    if (corrected) corrected.open = true
+    const target = corrected ?? essayRef.current
+    target?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   /** Scrolls the marked essay to the first place the excerpt is written and lights that stretch up. */
   function showExcerpt(excerpt: string) {
@@ -135,7 +144,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
             <p className="wr-muted">Điểm từng tiêu chí do AI chấm (thang 0–9) theo band descriptor của IELTS.</p>
             {submission.summary && <p className="wr-summary">{submission.summary}</p>}
             <div className="wr-actions">
-              <button type="button" className="wr-primary" onClick={() => essayRef.current?.scrollIntoView({ behavior: 'smooth' })}>Xem bài đã sửa</button>
+              <button type="button" className="wr-primary" onClick={showCorrected}>Xem bài đã sửa</button>
               {submissionId && <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>}
               {reporting && <ReportAiResult gradedAt={gradedAt} subjectType={reporting.subjectType} subjectId={reporting.subjectId} />}
               {context && <span className="wr-time">Thời gian: <b>{formatClock(context.seconds)}</b>{context.timeLimitSeconds ? ` / ${formatClock(context.timeLimitSeconds)}` : ''}</span>}
@@ -193,7 +202,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
         </section>
 
         {corrections.length > 0 && <WritingFixList active={active} corrections={corrections} errorGroups={groups} />}
-        <CorrectedEssay essay={essay} corrections={corrections} />
+        <CorrectedEssay essay={essay} corrections={corrections} ref={correctedRef} />
 
         <WritingNextSteps
           backTo={`${location.pathname}${location.search}`}

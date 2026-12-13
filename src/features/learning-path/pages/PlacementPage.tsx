@@ -77,8 +77,8 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
     setStarting(true)
     setStartError(null)
     let assignment: PlacementAssignment | null = null
+    const openAssignment = options.data.openAssignment
     try {
-      const openAssignment = options.data.openAssignment
       if (openAssignment?.pool === requestedPool) {
         assignment = openAssignment
       } else {
@@ -86,7 +86,10 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
         if (options.data.retakesLeft <= 0) throw Object.assign(new Error('Bạn đã dùng hết lượt làm lại trong 24 giờ.'), { code: 'PLACEMENT_LIMIT_REACHED' })
         assignment = await learningApi.assignPlacementTest(requestedPool)
       }
-      const created = await learningApi.createAttempt({
+      // Picking the open test again continues the attempt already on it, so the saved answers stay.
+      const unfinished = assignment === openAssignment && attempt?.status === 'IN_PROGRESS'
+        && attempt.packageVersionId === assignment.packageVersionId ? attempt : null
+      const created = unfinished ?? await learningApi.createAttempt({
         packageVersionId: assignment.packageVersionId, attemptType: 'PLACEMENT_TEST', mode: 'STANDARD', channel: 'WEB', expiresAt: null,
       })
       setAttempt(created)

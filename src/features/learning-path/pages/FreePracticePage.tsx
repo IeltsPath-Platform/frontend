@@ -101,7 +101,11 @@ function PracticeSet({ attempt, origin, backTo, backLabel }: {
   return (
     <section className="lp-split" aria-label="Bộ luyện tự do">
       <div className="lp-split__passage">
-        {attempt.audio?.mediaUrl ? <AudioBlock audio={attempt.audio} title="Audio luyện" /> : null}
+        {attempt.audio?.mediaUrl ? <AudioBlock audio={attempt.audio} title="Audio luyện"
+        refreshAudioUrl={async () => {
+          const view = await learningApi.getPracticeAttempt(attempt.attemptId)
+          return 'audio' in view ? view.audio?.mediaUrl ?? null : null
+        }} /> : null}
         {attempt.passage && (attempt.passage.paragraphs.length > 0 || attempt.passage.title)
           ? <PassageBlock passage={attempt.passage} />
           : null}

@@ -92,7 +92,8 @@ export function DiagnosticProbePage() {
       ) : (
         <section className="lp-split" aria-label="Câu hỏi kiểm tra">
           <div className="lp-split__passage">
-            {probe.audio?.mediaUrl ? <AudioBlock audio={probe.audio} title="Audio kiểm tra" /> : null}
+            {probe.audio?.mediaUrl ? <AudioBlock audio={probe.audio} title="Audio kiểm tra"
+        refreshAudioUrl={async () => (await learningApi.getDiagnosticProbe(sessionId, probeId)).audio?.mediaUrl ?? null} /> : null}
             {probe.passage.paragraphs.length > 0 || probe.passage.title ? <PassageBlock passage={probe.passage} /> : null}
           </div>
           <div className="lp-split__work">

@@ -29,7 +29,7 @@ export function SpeakingQuestionCard({ task, question, index, total, voice, next
         <div className="sq-head-left">
           <span className="sq-badge">{`Part ${task.partNo ?? ''}`.trim()}</span>
         </div>
-        {total > 1 && <span className="sq-count">{`Question ${index + 1} / ${total}`}</span>}
+        {total > 1 && <span className="sq-count">{`Câu ${index + 1} / ${total}`}</span>}
       </div>
       {total > 1 && (
         <ol className="sq-progress" aria-label={`Câu ${index + 1} trên ${total}`}>

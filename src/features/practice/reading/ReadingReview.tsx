@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Highlighter, MessageSquareText, X } from 'lucide-react'
 import type { TestSection } from '@/features/learning-path/lib/attemptSnapshot'
+import { freshAudioUrl } from '@/features/learning-path/placement/freshAudioUrl'
 import type { ReadingResultItem, ReadingResultView } from '../lib/readingResultView'
 import type { SkillType } from '@/types/practice'
 import { ListeningAudioBar } from '../listening/ListeningAudioBar'
@@ -220,7 +221,8 @@ export function ReadingReview({ attemptId, sections, view, skill = 'reading', tr
       <div className="rw-body rw-body-exam">
         <section className={`rw-passage${skill === 'listening' ? ' rv-passage-listening' : ''}`} aria-label={skill === 'listening' ? 'Bài nghe' : 'Bài đọc'}>
           <h1 className="rw-passage-title">{section.snapshot?.title ?? `${config.partLabel} ${section.partNo ?? activeIndex + 1}`}</h1>
-          {skill === 'listening' && section.snapshot?.audio && <ListeningAudioBar key={section.id} src={section.snapshot.audio.mediaUrl} durationHint={section.snapshot.audio.durationSeconds} />}
+          {skill === 'listening' && section.snapshot?.audio && <ListeningAudioBar key={section.id} src={section.snapshot.audio.mediaUrl} durationHint={section.snapshot.audio.durationSeconds}
+              refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)} />}
           <div className="rw-passage-scroll" aria-label={skill === 'listening' ? 'Transcript' : 'Nội dung bài đọc'}>
             {skill === 'listening'
               ? (passageParts.length

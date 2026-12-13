@@ -237,9 +237,10 @@ function Step({ state, icon, title, note }: { state: 'done' | 'current' | 'next'
 function Waiting({ job, examinerId, pool, reviewId, onClosed }: {
   job: MyGradingJob | null; examinerId: string | null; pool: boolean; reviewId: string; onClosed?: () => void
 }) {
-  // Nobody has taken the essay yet while it sits in the shared pool, or while no examiner is attached to it.
+  // Nobody has taken the essay yet until an examiner claims it, also when the learner chose who should grade it.
   const claimed = !!job?.claimedAt
-  const queued = pool ? !claimed : job ? job.state === 'IN_POOL' || (!job.examinerId && !examinerId) : !examinerId
+  const queued = pool ? !claimed : job ? job.state === 'IN_POOL' || (job.state === 'WAITING' && !claimed) || (!job.examinerId && !examinerId) : !examinerId
+  const chosen = !pool && !!(job?.examinerId ?? examinerId)
   const overdue = !queued && job?.state === 'OVERDUE'
   const deadline = dateTimeText(job?.deadline)
   const sentAt = dateTimeText(job?.requestedAt ?? job?.createdAt)
@@ -254,9 +255,9 @@ function Waiting({ job, examinerId, pool, reviewId, onClosed }: {
       <ol className="we-steps">
         <Step icon={<Check size={20} strokeWidth={3} />} note={sentAt ? `Lúc ${sentAt}` : undefined} state="done" title="Đã gửi bài" />
         {queued
-          ? <Step icon={<Inbox size={20} />} note="Đang chờ có giáo viên nhận bài" state="current" title="Chờ giáo viên nhận bài" />
+          ? <Step icon={<Inbox size={20} />} note={chosen ? 'Đang chờ giáo viên bạn chọn nhận bài' : 'Đang chờ có giáo viên nhận bài'} state="current" title="Chờ giáo viên nhận bài" />
           : claimed ? <Step icon={<Check size={20} strokeWidth={3} />} note="Giáo viên đã nhận bài" state="done" title="Giáo viên đã nhận" /> : null}
-        <Step icon={<Hourglass size={20} />} note={queued ? 'Bắt đầu khi giáo viên nhận bài' : graderNote} state={queued ? 'next' : 'current'} title="Giáo viên đang chấm" />
+        <Step icon={<Hourglass size={20} />} note={queued ? (chosen && deadline ? graderNote : 'Bắt đầu khi giáo viên nhận bài') : graderNote} state={queued ? 'next' : 'current'} title="Giáo viên đang chấm" />
         <Step icon={<ClipboardCheck size={20} />} note="Hiện ngay tại trang này" state="next" title="Có kết quả" />
       </ol>
       {pool && <ExaminerFallbackWaiting reviewId={reviewId} canCancel={job?.canCancel ?? false} onClosed={onClosed} />}

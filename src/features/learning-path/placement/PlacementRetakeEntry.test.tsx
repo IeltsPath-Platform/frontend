@@ -20,5 +20,6 @@ describe('PlacementRetakeEntry', () => {
     render(<MemoryRouter><PlacementRetakeEntry /></MemoryRouter>)
     expect(await screen.findByText(/hết lượt trong 24 giờ/i)).toBeInTheDocument()
     expect(screen.getByText(/Mở lượt tiếp theo:/i)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Làm lại bài test đầu vào/i })).not.toBeInTheDocument()
   })
 })

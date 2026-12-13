@@ -279,6 +279,14 @@ describe('package authoring API', () => {
     expect((options!.body as FormData).get('file')).toBe(file)
   })
 
+  it('accepts a Premium upload that comes back without a public link', async () => {
+    const file = new File(['ID3x'], 'recording.mp3', { type: 'audio/mpeg' })
+    const premium = { ...uploaded, mediaReference: 'premium/a/b.mp3', mediaUrl: null }
+    respond(premium, 201)
+    await expect(uploadAudio(file, true)).resolves.toEqual(premium)
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${API_BASE_URL}/api/content/admin/media/audio?tier=PREMIUM`)
+  })
+
   it.each([
     { type: 'audio/mpeg', size: 0 }, { type: 'image/png', size: 4 }, { type: 'audio/mpeg', size: AUDIO_MAX_BYTES + 1 },
   ])('rejects an invalid upload before fetching: $type / $size bytes', async ({ type, size }) => {

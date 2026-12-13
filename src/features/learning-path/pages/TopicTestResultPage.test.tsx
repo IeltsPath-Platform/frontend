@@ -108,6 +108,8 @@ describe('TopicTestResultPage', () => {
       api.getAttemptResult.mockRejectedValueOnce(new ApiError(404, 'RESULT_PENDING_EXAMINER', 'Bài đang chờ chấm.'))
       const view = show('/learn/tests/attempt-1/result?course=course-1')
       const waiting = await screen.findByRole('heading', { name: 'Bài đã nộp và đang chờ giáo viên chấm' })
+      // The poll is started by an effect that can run after the heading appears on a slow machine.
+      await waitFor(() => expect(interval.mock.calls.some((call) => call[1] === 15_000)).toBe(true))
       const pollIndex = interval.mock.calls.findIndex((call) => call[1] === 15_000)
       const poll = interval.mock.calls[pollIndex]?.[0]
       const timer = interval.mock.results[pollIndex]?.value
@@ -138,6 +140,16 @@ describe('TopicTestResultPage', () => {
       interval.mockRestore()
       clear.mockRestore()
     }
+  })
+
+  it('says the course is passed when its total passed although the final test is below its mark', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, topicId: '', items: [] })
+    api.listCourses.mockResolvedValue([{ id: 'course-1', testStatus: 'PASSED' }])
+    show('/learn/tests/attempt-1/result?course=course-1')
+
+    expect(await screen.findByRole('heading', { name: 'Đạt khóa học' })).toBeInTheDocument()
+    expect(screen.queryByText('Chưa đạt lần này')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Về khóa để làm lại/ })).not.toBeInTheDocument()
   })
 
   it('shows the teacher criteria and feedback on a course test without the preview grade', async () => {

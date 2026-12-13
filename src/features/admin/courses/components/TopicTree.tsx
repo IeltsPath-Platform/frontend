@@ -11,7 +11,7 @@ import type { TopicOption } from '../../lessons/types'
 import { reorderTopics, updateTopic } from '../api/courseApi'
 import { SKILL_LABEL, type Course } from '../types'
 import { TopicForm } from './TopicForm'
-import { groupTopicsBySkill, swappedGroup, topicError, topicUpdate, type SkillGroup } from '../lib/topicHelpers'
+import { groupTopicsBySkill, siblingFilters, swappedGroup, topicError, topicUpdate, type SkillGroup } from '../lib/topicHelpers'
 
 const SKILL_ICON = { LISTENING: Headphones, READING: BookOpenText, WRITING: PenLine, SPEAKING: Mic } as const
 const SKILL_NAME = { LISTENING: 'Listening', READING: 'Reading', WRITING: 'Writing', SPEAKING: 'Speaking' } as const
@@ -46,7 +46,7 @@ export function TopicTree({ topics, allTopics, courses, courseId, onSaved, onErr
     setBusy(true)
     onError(null)
     try {
-      const page = await searchContent('topics', topicSchema, { parentId: topic.parentTopicId ?? 'root' }, null, undefined, 50)
+      const page = await searchContent('topics', topicSchema, siblingFilters(topic), null, undefined, 50)
       if (page.hasMore) { setReordering({ topic, sibling }); return }
       await reorderTopics(topic.parentTopicId ?? null, swappedGroup(page.content, topic, sibling))
     } catch (reason) {

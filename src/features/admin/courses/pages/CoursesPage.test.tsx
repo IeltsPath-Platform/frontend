@@ -234,7 +234,7 @@ describe('CoursesPage', () => {
     await waitFor(() => expect(branchLoads('t1')).toBe(2))
   })
 
-  it('sends every topic of the parent even when only one course is shown', async () => {
+  it('sends only the top-level topics of the same course when reordering them', async () => {
     db.topics = [
       { ...topics[0]!, id: 'r1', code: 'R1', name: 'Gốc một', sortOrder: 1, hasChildren: false },
       { ...topics[0]!, id: 'x', code: 'X', name: 'Gốc khóa khác', courseId: 'c2', sortOrder: 2, hasChildren: false },
@@ -243,7 +243,7 @@ describe('CoursesPage', () => {
     show()
     await pick('Gốc một', 'Đưa xuống')
     await waitFor(() => expect(api.reorderTopics).toHaveBeenCalledTimes(1))
-    expect(api.reorderTopics).toHaveBeenCalledWith(null, ['r2', 'x', 'r1'])
+    expect(api.reorderTopics).toHaveBeenCalledWith(null, ['r2', 'r1'])
   })
 
   it('lets tied siblings be reordered, since the server numbers the group again', async () => {
@@ -277,8 +277,10 @@ describe('CoursesPage', () => {
   })
 
   it('asks for the whole group to be loaded before reordering a group too large for one page', async () => {
-    // Three roots belong to this course, so its list is complete; the 48 roots of another course make the group too large.
-    db.topics = Array.from({ length: 51 }, (_, index) => ({ ...topics[0]!, id: `r${index + 1}`, code: `R${String(index + 1).padStart(2, '0')}`, name: `Gốc ${index + 1}`, courseId: index < 3 ? 'c1' : 'c2', sortOrder: index + 1, hasChildren: false }))
+    // One page holds 50 topics, so a course with 51 top-level ones cannot be read in one go.
+    db.topics = Array.from({ length: 51 }, (_, index) => ({ ...topics[0]!, id: `r${index + 1}`, code: `R${String(index + 1).padStart(2, '0')}`, name: `Gốc ${index + 1}`, courseId: 'c1', sortOrder: index + 1, hasChildren: false }))
+    // The page has all of them loaded, which is when the arrows are offered; the reorder request is still capped at 50.
+    content.searchContent.mockImplementation((resource, schema, filters, cursor, signal, size) => search(resource, schema, filters, cursor, signal, size ?? 100))
     show()
     await pick('Gốc 1', 'Đưa xuống')
     const dialog = await screen.findByRole('dialog', { name: 'Đổi thứ tự chủ đề' })

@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { Bookmark } from 'lucide-react'
 import { QuestionField } from '@/features/learning-path/components/blocks/QuestionField'
 import type { TestSection } from '@/features/learning-path/lib/attemptSnapshot'
 import type { QuestionOption } from '~types/learningPath'
@@ -18,7 +19,7 @@ function sharedOptions(items: TestSection['items']): QuestionOption[] | null {
 }
 
 /** Area D: the questions of one passage, grouped the way the test paper groups them. */
-export function ReadingQuestionsPanel({ section, numberByItem, answers, disabled, onChange, onBlur, onFocusQuestion, label = 'Câu hỏi Reading', scrollRef, matchingBoard = false }: {
+export function ReadingQuestionsPanel({ section, numberByItem, answers, disabled, onChange, onBlur, onFocusQuestion, label = 'Câu hỏi Reading', scrollRef, matchingBoard = false, flaggedItemIds, onToggleFlag }: {
   section: TestSection
   label?: string
   /** Draws a matching group as statements on the left and one list of options to drop into them (Listening practice). */
@@ -30,6 +31,9 @@ export function ReadingQuestionsPanel({ section, numberByItem, answers, disabled
   onChange: (itemId: string, value: string) => void
   onBlur: (itemId: string) => void
   onFocusQuestion: (questionNumber: number) => void
+  /** Questions bookmarked to come back to. Without `onToggleFlag` a question has no bookmark button. */
+  flaggedItemIds?: ReadonlySet<string>
+  onToggleFlag?: (itemId: string) => void
 }) {
   const items = section.items.filter((item) => item.question !== null)
   const groups = section.snapshot?.groups ?? []
@@ -39,8 +43,14 @@ export function ReadingQuestionsPanel({ section, numberByItem, answers, disabled
     const question = item.question
     if (!question) return null
     const number = numberByItem.get(item.id) ?? 0
+    const flagged = flaggedItemIds?.has(item.id) ?? false
     return (
-      <div id={`reading-question-${item.id}`} key={item.id} className="rw-question" onFocus={() => onFocusQuestion(number)}>
+      <div id={`reading-question-${item.id}`} key={item.id} className={`rw-question${onToggleFlag ? ' has-flag' : ''}`} onFocus={() => onFocusQuestion(number)}>
+        {onToggleFlag && (
+          <button type="button" className="rw-question-flag" aria-label={`Đánh dấu câu ${number}`} aria-pressed={flagged} title={flagged ? 'Bỏ đánh dấu câu này' : 'Đánh dấu để xem lại'} onClick={() => onToggleFlag(item.id)}>
+            <Bookmark size={16} aria-hidden="true" fill={flagged ? 'currentColor' : 'none'} />
+          </button>
+        )}
         <QuestionField
           question={{ ...question, number }}
           value={answers[item.id] ?? ''}

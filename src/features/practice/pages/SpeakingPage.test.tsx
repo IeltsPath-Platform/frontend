@@ -113,7 +113,7 @@ describe('SpeakingPage', () => {
     renderPage(null, { initialIndex: 1 })
 
     expect(screen.getByRole('heading', { name: 'What do you like about it?' })).toBeInTheDocument()
-    expect(screen.getByText('Question 2 / 2')).toBeInTheDocument()
+    expect(screen.getByText('Câu 2 / 2')).toBeInTheDocument()
   })
 
   it('keeps every finished recording for the whole test', () => {
@@ -195,9 +195,9 @@ describe('SpeakingPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Where is your hometown?' })).toBeInTheDocument()
-    expect(screen.getByText('Question 1 / 2')).toBeInTheDocument()
+    expect(screen.getByText('Câu 1 / 2')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Câu 1 trên 2' })).toBeInTheDocument()
-    expect(screen.getByText('RECORDING STUDIO')).toBeInTheDocument()
+    expect(screen.getByText('PHÒNG GHI ÂM')).toBeInTheDocument()
     // Nothing counts down before the microphone is pressed.
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(screen.queryByText(/up to/)).not.toBeInTheDocument()
@@ -225,7 +225,7 @@ describe('SpeakingPage', () => {
       )
       act(() => { vi.advanceTimersByTime(3000) })
 
-      expect(screen.getByRole('button', { name: 'Start Recording' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Bắt đầu ghi âm' })).toBeEnabled()
     })
 
     it('says the time is over, closes recording and still lets the learner move on', () => {
@@ -234,7 +234,7 @@ describe('SpeakingPage', () => {
       act(() => { vi.advanceTimersByTime(3000) })
 
       expect(screen.getByRole('alert')).toHaveTextContent('Đã hết thời gian của phần này')
-      expect(screen.getByRole('button', { name: 'Start Recording' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Bắt đầu ghi âm' })).toBeDisabled()
       expect(screen.getByRole('button', { name: /Câu sau/ })).toBeEnabled()
     })
 
@@ -269,7 +269,7 @@ describe('SpeakingPage', () => {
       renderPage()
 
       expect(screen.queryByText(/Vui lòng đợi/)).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Dừng ghi' })).toBeEnabled()
     })
 
     it('stops the recording by itself when the time runs out', () => {
@@ -311,10 +311,10 @@ describe('SpeakingPage', () => {
   it('starts recording from the microphone button after counting down', () => {
     renderPage()
 
-    pressAndCountDown('Start Recording')
+    pressAndCountDown('Bắt đầu ghi âm')
 
     expect(recorder.startRecording).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Playback' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Nghe lại' })).toBeDisabled()
   })
 
   it('turns the same button into Stop while recording', async () => {
@@ -322,7 +322,7 @@ describe('SpeakingPage', () => {
     recorder.elapsedSeconds = 6
     renderPage()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Dừng ghi' }))
 
     expect(recorder.stopRecording).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Đang ghi')).toBeInTheDocument()
@@ -333,8 +333,8 @@ describe('SpeakingPage', () => {
     recorder.recordingUrl = 'blob:recording'
     renderPage()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Playback' }))
-    pressAndCountDown('Record again')
+    await userEvent.click(screen.getByRole('button', { name: 'Nghe lại' }))
+    pressAndCountDown('Ghi lại')
 
     expect(recorder.playRecording).toHaveBeenCalledTimes(1)
     expect(recorder.startRecording).toHaveBeenCalledTimes(1)
@@ -461,7 +461,7 @@ describe('SpeakingPage examiner voice', () => {
     await waitFor(() => expect(speak).toHaveBeenCalledTimes(1))
     cancel.mockClear()
 
-    pressAndCountDown('Start Recording')
+    pressAndCountDown('Bắt đầu ghi âm')
 
     expect(cancel).toHaveBeenCalled()
     expect(recorder.startRecording).toHaveBeenCalledTimes(1)

@@ -77,7 +77,7 @@ export function SpeakingRecorder({ saved, onSaved, onStart, locked = false, answ
     return () => { window.dispatchEvent(new CustomEvent('study-recording', { detail: { id: recordingId, active: false } })) }
   }, [recordingId, isRecording])
 
-  const heading = isCounting ? 'Get ready' : isRecording ? 'Microphone is live' : recorder.status === 'recorded' ? 'Your recording is ready' : 'Ready when you are'
+  const heading = isCounting ? 'Chuẩn bị nhé' : isRecording ? 'Micro đang thu' : recorder.status === 'recorded' ? 'Bản ghi của bạn đã sẵn sàng' : 'Bạn có thể bắt đầu'
   const state = isCounting ? 'Chuẩn bị' : isRecording ? 'Đang ghi' : isBusy ? 'Đang xử lý' : recorder.status === 'recorded' ? 'Đã ghi xong' : 'Sẵn sàng'
   const hint = isCounting ? 'Sắp bắt đầu ghi âm…'
     : recorder.status === 'requesting' ? 'Đang xin quyền dùng micro…'
@@ -86,15 +86,15 @@ export function SpeakingRecorder({ saved, onSaved, onStart, locked = false, answ
           : locked ? 'Đã hết thời gian của phần này'
             : recorder.status === 'recorded' ? 'Nghe lại, hoặc bấm nút để ghi lại'
               : 'Bấm vào micro để bắt đầu ghi âm'
-  const orbLabel = isRecording ? 'Stop' : recorder.status === 'recorded' ? 'Record again' : 'Start Recording'
+  const orbLabel = isRecording ? 'Dừng ghi' : recorder.status === 'recorded' ? 'Ghi lại' : 'Bắt đầu ghi âm'
   const clock = isCounting ? String(countdown) : limited && isLive ? formatDuration(remaining) : formatDuration(recorder.elapsedSeconds)
-  const clockLabel = isCounting ? 'Chuẩn bị ghi âm' : limited && isLive ? 'Thời gian còn lại' : 'Speaking time'
+  const clockLabel = isCounting ? 'Chuẩn bị ghi âm' : limited && isLive ? 'Thời gian còn lại' : 'Thời gian nói'
   const timerClass = `sr-timer${isCounting ? ' is-counting' : ''}${limited && isRecording && remaining <= LOW_TIME_SECONDS ? ' is-low' : ''}`
 
   return (
     <section className={`sr-card${isRecording ? ' is-recording' : ''}`} aria-labelledby="recording-heading">
       <div className="sr-top">
-        <p className="sr-eyebrow">RECORDING STUDIO</p>
+        <p className="sr-eyebrow">PHÒNG GHI ÂM</p>
         {meta}
         <span className="sr-state">{state}</span>
       </div>
@@ -155,7 +155,7 @@ export function SpeakingRecorder({ saved, onSaved, onStart, locked = false, answ
       {/* While it plays the same button stops it, so playback can never leave the learner without a way out. */}
       <Button type="button" variant="outline" className="sr-playback" disabled={!recorder.recordingUrl} onClick={() => { if (recorder.isPlayingBack) recorder.stopPlayback(); else void recorder.playRecording() }}>
         {recorder.isPlayingBack ? <Square aria-hidden="true" fill="currentColor" /> : <Play aria-hidden="true" />}
-        {recorder.isPlayingBack ? 'Dừng phát' : 'Playback'}
+        {recorder.isPlayingBack ? 'Dừng phát' : 'Nghe lại'}
       </Button>
 
       {recorder.silent && (

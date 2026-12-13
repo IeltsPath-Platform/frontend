@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Monitor } from 'lucide-react'
+import { readDevice } from '@/lib/deviceLabel'
 import type { ProfileSession } from '../api/profileApi'
 import { useSessions } from '../hooks/useSessions'
 import { errorMessage } from '../lib/errorMessage'
@@ -23,7 +24,7 @@ function SessionRow({ session, onRevoke, busy }: {
       <div className="profile-oauth-brand">
         <Monitor size={18} aria-hidden="true" className="profile-subcard-icon" />
         <div>
-          <strong className="profile-oauth-name">{session.userAgent || UNKNOWN_DEVICE}</strong>
+          <strong className="profile-oauth-name" title={session.userAgent ?? undefined}>{readDevice(session.userAgent) ?? UNKNOWN_DEVICE}</strong>
           <span className="profile-oauth-status">
             {[session.ipAddress, lastUsed && `Hoạt động gần nhất: ${lastUsed}`].filter(Boolean).join(' · ')}
           </span>

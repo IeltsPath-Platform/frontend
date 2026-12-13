@@ -3,7 +3,7 @@ import { Eraser, Highlighter, Quote, X } from 'lucide-react'
 import type { Annotation, AnnotationPopup } from './useExamAnnotations'
 import './reading-exam-annotations.css'
 
-/** The small card next to selected text: Note and Highlight; on an existing mark, Clear (and Note when the mark is a note). */
+/** The small card next to selected text: Ghi chú and Highlight; on an existing mark, Bỏ đánh dấu (and Ghi chú when the mark is a note). */
 export function ExamSelectionPopup({ popup, onNote, onOpenNote, onHighlight, onClear }: {
   popup: AnnotationPopup | null
   onNote: () => void
@@ -23,12 +23,12 @@ export function ExamSelectionPopup({ popup, onNote, onOpenNote, onHighlight, onC
     >
       {popup.annotationId ? (
         <>
-          {popup.kind === 'note' && <button type="button" onClick={onOpenNote}><Quote size={20} aria-hidden="true" /><span>Note</span></button>}
-          <button type="button" onClick={onClear}><Eraser size={20} aria-hidden="true" /><span>Clear</span></button>
+          {popup.kind === 'note' && <button type="button" onClick={onOpenNote}><Quote size={20} aria-hidden="true" /><span>Ghi chú</span></button>}
+          <button type="button" onClick={onClear}><Eraser size={20} aria-hidden="true" /><span>Bỏ đánh dấu</span></button>
         </>
       ) : (
         <>
-          <button type="button" onClick={onNote}><Quote size={20} aria-hidden="true" /><span>Note</span></button>
+          <button type="button" onClick={onNote}><Quote size={20} aria-hidden="true" /><span>Ghi chú</span></button>
           <button type="button" onClick={onHighlight}><Highlighter size={20} aria-hidden="true" /><span>Highlight</span></button>
         </>
       )}
@@ -36,7 +36,7 @@ export function ExamSelectionPopup({ popup, onNote, onOpenNote, onHighlight, onC
   )
 }
 
-/** Notes of the open part, on the right edge: the quoted text, a box to write in, and Delete (Delete all once there are two). The note being written is blue. */
+/** Notes of the open part, on the right edge: the quoted text, a box to write in, and Xóa (Xóa tất cả once there are two). The note being written is blue. */
 export function ExamNotesPanel({ notes, partLabel, focusId, onChange, onDelete, onDeleteAll, onFocused, onClose }: {
   notes: Annotation[]
   partLabel: string
@@ -51,9 +51,9 @@ export function ExamNotesPanel({ notes, partLabel, focusId, onChange, onDelete, 
   return (
     <aside className="rw-notes-panel" aria-label="Ghi chú">
       <header className="rw-notes-header">
-        <h2>Notes</h2>
+        <h2>Ghi chú</h2>
         <div className="rw-notes-header-actions">
-          {notes.length > 1 && <button type="button" className="rw-notes-delete-all" onClick={onDeleteAll}>Delete all</button>}
+          {notes.length > 1 && <button type="button" className="rw-notes-delete-all" onClick={onDeleteAll}>Xóa tất cả</button>}
           <button type="button" className="rw-notes-close" aria-label="Đóng ghi chú" onClick={onClose}><X size={18} aria-hidden="true" /></button>
         </div>
       </header>
@@ -102,13 +102,13 @@ function NoteCard({ note, partLabel, active, autoFocus, onActivate, onChange, on
         className="rw-note-field"
         rows={3}
         maxLength={2000}
-        placeholder="Start typing your note"
+        placeholder="Nhập ghi chú của bạn"
         aria-label={`Ghi chú cho: ${note.text}`}
         value={note.note}
         onFocus={onActivate}
         onChange={(event) => onChange(note.id, event.target.value)}
       />
-      <button type="button" className="rw-note-delete" onClick={() => onDelete(note.id)}>Delete</button>
+      <button type="button" className="rw-note-delete" onClick={() => onDelete(note.id)}>Xóa</button>
     </div>
   )
 }

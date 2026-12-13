@@ -28,8 +28,9 @@ vi.mock('../authSession', () => ({
   logoutSession: vi.fn(),
 }))
 
+const toastMock = vi.hoisted(() => vi.fn())
 vi.mock('@/components/toast/toastContext', () => ({
-  useToast: () => ({ toast: vi.fn(), dismiss: vi.fn(), toasts: [] }),
+  useToast: () => ({ toast: toastMock, dismiss: vi.fn(), toasts: [] }),
 }))
 
 function LocationProbe() {
@@ -213,6 +214,49 @@ describe('AuthPage modal & SiteNavbar integration', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(PASSWORD_MISMATCH_MESSAGE)
     expect(registerWithPasswordMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps a 73-character password whole and says it is too long', () => {
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<AuthPage mode="sign-up" />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByLabelText('Mật khẩu')).not.toHaveAttribute('maxlength')
+    expect(screen.getByLabelText('Xác nhận mật khẩu')).not.toHaveAttribute('maxlength')
+
+    fireEvent.change(screen.getByLabelText(/Họ và tên/i), { target: { value: 'Nguyễn Văn A' } })
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'newuser@example.test' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'x'.repeat(73) } })
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: 'x'.repeat(73) } })
+    fireEvent.click(screen.getByRole('button', { name: /Tạo tài khoản/i }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(PASSWORD_LENGTH_MESSAGE)
+    expect(registerWithPasswordMock).not.toHaveBeenCalled()
+  })
+
+  it('tells a new learner to confirm the address by e-mail', async () => {
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <Routes>
+          <Route path="/register" element={<AuthPage mode="sign-up" />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(/Họ và tên/i), { target: { value: 'Nguyễn Văn A' } })
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'newuser@example.test' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'Valid-pass-2026' } })
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: 'Valid-pass-2026' } })
+    fireEvent.click(screen.getByRole('button', { name: /Tạo tài khoản/i }))
+
+    await waitFor(() => expect(toastMock).toHaveBeenCalledWith({
+      title: 'Đã tạo tài khoản. Hãy mở email newuser@example.test để xác nhận địa chỉ.',
+      tone: 'success',
+    }))
   })
 
   it('shows the weak-password reasons under the password field, not as a toast', async () => {

@@ -6,10 +6,10 @@ import { useContentList } from '../../course-drafts/lib/useContentList'
 import type { TopicOption } from '../../lessons/types'
 import { topicSchema } from '../types'
 import { reorderTopics } from '../api/courseApi'
-import { swappedGroup, topicError } from '../lib/topicHelpers'
+import { siblingFilters, swappedGroup, topicError } from '../lib/topicHelpers'
 
 export function TopicReorderDialog({ topic, sibling, onClose, onSaved }: { topic: TopicOption; sibling: TopicOption; onClose: () => void; onSaved: () => void }) {
-  const list = useContentList('topics', topicSchema, { parentId: topic.parentTopicId ?? 'root' }, { size: 50 })
+  const list = useContentList('topics', topicSchema, siblingFilters(topic), { size: 50 })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {

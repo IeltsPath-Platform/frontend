@@ -48,9 +48,13 @@ export function TopicForm({ topic, parentId, courseId, onSaved, onCancel }: {
   const [parent, setParent] = useState(topic?.parentTopicId ?? parentId ?? '')
   const [course, setCourse] = useState(topic?.courseId ?? courseId ?? '')
   const [skill, setSkill] = useState(topic?.skill ?? '')
-  // The position is not asked for: a new topic goes last among its siblings in the course, and the tree moves it up or down.
-  const lastSibling = useContentList('topics', topicRowSchema, { parentId: parentId ?? 'root', sort: 'orderDesc' }, { enabled: !topic, size: 1 })
-  const sortOrder = topic?.sortOrder ?? (lastSibling.items[0]?.sortOrder ?? -1) + 1
+  // The position is not asked for: a new topic, or one moved to another course, goes last among its siblings there, and
+  // the tree moves it up or down.
+  const needsPosition = !topic || (!parent && course !== '' && course !== (topic.courseId ?? ''))
+  const lastSibling = useContentList('topics', topicRowSchema,
+    parent ? { parentId: parent, sort: 'orderDesc' } : { parentId: 'root', courseId: course || 'unassigned', sort: 'orderDesc' },
+    { enabled: needsPosition, size: 1 })
+  const sortOrder = needsPosition ? (lastSibling.items[0]?.sortOrder ?? -1) + 1 : topic.sortOrder
   const [status, setStatus] = useState(topic?.status ?? 'ACTIVE')
   const [, setError] = useAdminError()
   const [saving, setSaving] = useState(false)

@@ -6,6 +6,7 @@ import type { Passage } from '~types/learningPath'
 import { toApiError } from '../api'
 import type { TestItem, TestSection } from '../lib/attemptSnapshot'
 import { ExamAudioPlayer } from './ExamAudioPlayer'
+import { freshAudioUrl } from './freshAudioUrl'
 import { ExamQuestionList } from './ExamQuestionList'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { ResizableSplit } from './ResizableSplit'
@@ -190,7 +191,8 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
       instructions={part.section.snapshot?.instructions || `${isListening ? 'Listen and answer' : 'Read the text and answer'} questions ${range}`}
       onExit={onExit}
       partLabel={part.label}
-      toolbar={isListening && audio ? <ExamAudioPlayer audio={audio} key={part.section.id} /> : undefined}
+      toolbar={isListening && audio ? <ExamAudioPlayer audio={audio} key={part.section.id}
+        refreshAudioUrl={() => freshAudioUrl(props.attemptId, part.section.id)} /> : undefined}
     >
       <div className="pl-stage">
         {hasPassage && passage ? (

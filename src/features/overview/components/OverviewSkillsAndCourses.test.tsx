@@ -75,6 +75,13 @@ describe('OverviewSkillsAndCourses', () => {
     expect(within(within(skillBlock()).getByText('Listening').closest('li')!).getByText('90%')).toBeVisible()
   })
 
+  it('says so when the points of the course are all still unjudged', () => {
+    const data = report(bands, [point('LISTENING', 7, 0.2, 1, 'INSUFFICIENT'), point('READING', 7, 0, 0)])
+    renderBlocks({ report: data })
+    expect(within(skillBlock()).getByText('Chưa có kỹ năng nào được đánh giá trong khóa này.')).toBeVisible()
+    expect(within(skillBlock()).queryByRole('list')).not.toBeInTheDocument()
+  })
+
   it('has no overall band choice', () => {
     renderBlocks()
     expect(within(skillBlock()).queryByRole('button', { name: /tổng hợp/i })).not.toBeInTheDocument()

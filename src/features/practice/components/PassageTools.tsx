@@ -12,7 +12,7 @@ interface PassageToolsProps {
 
 const PASSAGE_TOOLS = [
   { action: 'highlight', label: 'Highlight', icon: Highlighter },
-  { action: 'note', label: 'Note', icon: StickyNote },
+  { action: 'note', label: 'Ghi chú', icon: StickyNote },
   { action: 'flashcard', label: 'Tạo Flashcard', icon: Layers },
 ] as const
 

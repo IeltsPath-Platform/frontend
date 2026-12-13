@@ -29,6 +29,9 @@ const STATE_TEXT: Record<JobState, string> = {
   CLOSED: 'Bài này không còn được chấm.',
 }
 
+/** A chosen examiner who has not taken the essay yet is not grading it. */
+const UNCLAIMED_TEXT = 'Đang chờ giáo viên nhận bài. Kết quả sẽ hiện khi giáo viên chấm xong.'
+
 /** The heading by state; everything not listed is a job still waiting. */
 const TITLES: Partial<Record<JobState, string>> & { WAITING: string } = {
   WAITING: 'Bài đang chờ giáo viên chấm',
@@ -91,7 +94,7 @@ export function GradingJobPage() {
                 <p>{job.state === 'COMPLETED' && examReview
                   ? 'Giáo viên đã chấm xong. Mở lại bài thi để xem điểm và nhận xét.'
                   : job.state === 'CANCELLED' && pool ? (job.autoCancelled ? POOL_AUTO_CANCELLED_TEXT : POOL_CANCELLED_TEXT)
-                    : job.state === 'CANCELLED' && job.autoCancelled ? AUTO_CANCELLED_TEXT : STATE_TEXT[job.state]}</p>
+                    : job.state === 'CANCELLED' && job.autoCancelled ? AUTO_CANCELLED_TEXT : job.state === 'WAITING' && !job.claimedAt ? UNCLAIMED_TEXT : STATE_TEXT[job.state]}</p>
                 {job.state === 'WAITING' && formatJobMoment(job.deadline) && <p>Hạn chấm: {formatJobMoment(job.deadline)}</p>}
                 {!pool && job.state === 'WAITING' && formatJobMoment(job.cancelAt) && (
                   <p className="ww-muted">Nếu quá hạn mà bạn không đổi giáo viên hay hủy yêu cầu, yêu cầu sẽ tự hủy vào khoảng {formatJobMoment(job.cancelAt)} và bạn được cộng lại một lượt bù.</p>

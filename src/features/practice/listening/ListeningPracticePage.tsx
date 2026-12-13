@@ -29,6 +29,7 @@ import '../reading/reading-practice.css'
 import '../reading/reading-workspace.css'
 import '../reading/reading-exam-annotations.css'
 import '../reading/reading-workspace-practice.css'
+import { freshAudioUrl } from '@/features/learning-path/placement/freshAudioUrl'
 import './listening-workspace.css'
 import './listening-practice.css'
 
@@ -194,7 +195,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
   /** With text selected, Notes starts a note on it; otherwise it shows or hides the panel of the notes already written. */
   function openNotes() {
     if (hasSelection) { setHint(''); setNotesClosed(false); annotations.note(); return }
-    if (annotations.notes.length === 0) { setHint('Bôi đen chữ trong câu hỏi, rồi bấm Notes.'); return }
+    if (annotations.notes.length === 0) { setHint('Bôi đen chữ trong câu hỏi, rồi bấm Ghi chú.'); return }
     setHint('')
     setNotesClosed((closed) => !closed)
   }
@@ -240,6 +241,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
             <ListeningExamAudio
               key={section.id}
               src={audio.mediaUrl}
+              refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)}
               alreadyPlayed={played.has(section.id)}
               onStarted={() => markPlayed(section.id)}
               onEnded={() => audioEnded(section.id, activeIndex)}
@@ -289,13 +291,20 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
     </div>
 
     {!timed && (audio
-      ? <ListeningAudioBar key={section.id} src={audio.mediaUrl} durationHint={audio.durationSeconds} layout="dock" />
+      ? <ListeningAudioBar key={section.id} src={audio.mediaUrl} durationHint={audio.durationSeconds} layout="dock"
+        refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)} />
       : <p className="lw-audio lw-audio-error" role="alert">Section này chưa có bài nghe.</p>)}
 
     <footer className="rw-footer">
       <ReadingQuestionNav groups={navGroups} alwaysLabel collapseInactive currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} onSelect={goToQuestion} />
       <div className="rw-footer-actions">
         {error && <p className="rw-error" role="alert">{error}</p>}
+        {!timed && (
+          <div className="rw-step-nav">
+            <button type="button" className="rw-step" disabled={currentQuestion <= 1} onClick={() => goToQuestion(currentQuestion - 1)}><ArrowLeft size={16} aria-hidden="true" /> Câu trước</button>
+            <button type="button" className="rw-step" disabled={currentQuestion >= allItems.length} onClick={() => goToQuestion(currentQuestion + 1)}>Câu tiếp theo <ArrowRight size={16} aria-hidden="true" /></button>
+          </div>
+        )}
         <button type="button" className={`rw-finish${unanswered === 0 ? ' is-ready' : ''}`} disabled={submitting} aria-label={timed ? 'Hoàn thành bài làm' : undefined} onClick={() => void submit()}>
           {submitting ? <LoaderCircle className="animate-spin" size={timed ? 20 : 16} aria-hidden="true" /> : timed ? <Check size={22} aria-hidden="true" /> : null}{timed ? '' : ' Hoàn thành'}
         </button>

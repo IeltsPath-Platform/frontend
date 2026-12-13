@@ -193,7 +193,7 @@ function PackageEditor({ packageId, onClose }: { packageId: string; onClose?: ()
                 </header>
                 <div className="adm-pe-section__body" hidden={isFolded}>
                   {section.instructions ? <p className="adm-pe-section__instructions">{section.instructions}</p> : null}
-                  <SectionContentEditor packageId={packageId} versionId={selected.id} section={section} disabled={locked || readOnly || !!editing} onSaved={() => {}} onMutate={mutateContent} />
+                  <SectionContentEditor packageId={packageId} versionId={selected.id} section={section} premium={pkg.accessLevel === 'PREMIUM'} disabled={locked || readOnly || !!editing} onSaved={() => {}} onMutate={mutateContent} />
                   <SectionQuestionsEditor packageId={packageId} versionId={selected.id} section={section} packageType={pkg.packageType} disabled={locked || readOnly || !!editing} openDraft={openSectionDrafts.find((draft) => draft.request.sectionId === section.id)} onSaved={() => setSectionDraftRefresh((value) => value + 1)} onMutate={mutateContent} />
                 </div>
               </article>

@@ -8,7 +8,6 @@ import { useFormDataErrors } from '@/lib/validation/useFormDataErrors'
 import {
   isPasswordLengthValid,
   PASSWORD_LENGTH_MESSAGE,
-  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MISMATCH_MESSAGE,
 } from '../lib/passwordRules'
@@ -220,7 +219,6 @@ export function AuthForm({
                 autoComplete={passwordAutocomplete}
                 required
                 minLength={isSignUp ? PASSWORD_MIN_LENGTH : undefined}
-                maxLength={isSignUp ? PASSWORD_MAX_LENGTH : undefined}
                 placeholder="Nhập mật khẩu"
                 error={errors.password ?? passwordError ?? undefined}
               />
@@ -243,7 +241,6 @@ export function AuthForm({
                   disabled={!isSignUp}
                   tabIndex={isSignUp ? undefined : -1}
                   minLength={PASSWORD_MIN_LENGTH}
-                  maxLength={PASSWORD_MAX_LENGTH}
                   placeholder="Nhập lại mật khẩu"
                   error={errors.confirmPassword}
                 />

@@ -22,6 +22,7 @@ import { useAttemptAnswers } from '@/features/learning-path/lib/useAttemptAnswer
 import { getAttemptResponses, getAttemptStructure, getReadingAttempt, saveAttemptAnswer, startAttemptSection, submitReadingAttempt } from './readingPracticeApi'
 import type { ReadingAttempt } from './readingPracticeApi'
 import { clockSeconds, toSavedResponses } from './workspace-support'
+import { readFlaggedQuestions, saveFlaggedQuestions } from './flaggedQuestions'
 import '@/features/learning-path/learning-path.css'
 import { parseSections } from './readingSections'
 import { StatusArt } from '@/components/StatusArt'
@@ -75,6 +76,8 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
   const [fontSize, setFontSize] = useState<WorkspaceFontSize>('medium')
   // Exam layout: the screen the tick opens, before the learner confirms the submission.
   const [finishing, setFinishing] = useState(false)
+  // Questions bookmarked to come back to.
+  const [flaggedIds, setFlaggedIds] = useState<ReadonlySet<string>>(() => readFlaggedQuestions(attemptId))
   // The learner can close the notes panel; adding or reopening a note shows it again.
   const [notesClosed, setNotesClosed] = useState(false)
   // Share of the width the passage takes in the exam layout; the learner drags the divider to change it.
@@ -107,6 +110,14 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
   })), [sections, numberByItem, timed, activeIndex, finishing])
   const answeredNumbers = useMemo(() => new Set(allItems.filter((item) => Boolean(answers.answers[item.id]?.trim())).map((item) => numberByItem.get(item.id) ?? 0)), [allItems, answers.answers, numberByItem])
   const unanswered = allItems.length - answeredNumbers.size
+  const flaggedNumbers = useMemo(() => new Set([...flaggedIds].map((id) => numberByItem.get(id) ?? 0)), [flaggedIds, numberByItem])
+
+  function toggleFlag(itemId: string) {
+    const next = new Set(flaggedIds)
+    if (!next.delete(itemId)) next.add(itemId)
+    setFlaggedIds(next)
+    saveFlaggedQuestions(attemptId, next)
+  }
 
   useEffect(() => {
     const firstSection = sections[0]
@@ -139,6 +150,7 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     }
     try {
       await submitReadingAttempt(attemptId, spentRef.current)
+      saveFlaggedQuestions(attemptId, new Set())
       navigate(`/practice/reading/attempts/${attemptId}/result`, { replace: true })
     } catch {
       setError('Chưa nộp được bài. Hãy thử lại.')
@@ -251,6 +263,8 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
         onChange={(itemId, value) => { answers.setAnswer(itemId, value); void answers.saveAnswer(itemId, value) }}
         onBlur={(itemId) => void answers.saveAnswer(itemId, answers.answers[itemId] ?? '')}
         onFocusQuestion={setCurrentQuestion}
+        flaggedItemIds={flaggedIds}
+        onToggleFlag={toggleFlag}
       />
 
       {timed && (
@@ -266,9 +280,15 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     </div>
 
     <footer className="rw-footer">
-      <ReadingQuestionNav groups={navGroups} alwaysLabel={timed} collapseInactive={timed} currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} onSelect={goToQuestion} />
+      <ReadingQuestionNav groups={navGroups} alwaysLabel={timed} collapseInactive={timed} currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} flaggedNumbers={flaggedNumbers} onSelect={goToQuestion} />
       <div className="rw-footer-actions">
         {error && <p className="rw-error" role="alert">{error}</p>}
+        {!timed && (
+          <div className="rw-step-nav">
+            <button type="button" className="rw-step" disabled={currentQuestion <= 1} onClick={() => goToQuestion(currentQuestion - 1)}><ArrowLeft size={16} aria-hidden="true" /> Câu trước</button>
+            <button type="button" className="rw-step" disabled={currentQuestion >= allItems.length} onClick={() => goToQuestion(currentQuestion + 1)}>Câu tiếp theo <ArrowRight size={16} aria-hidden="true" /></button>
+          </div>
+        )}
         <button type="button" className={`rw-finish${unanswered === 0 ? ' is-ready' : ''}${finishing ? ' is-finishing' : ''}`} disabled={submitting} aria-label={timed ? 'Hoàn thành bài làm' : undefined} onClick={() => (timed && !finishing ? setFinishing(true) : void submit(timed))}>
           {submitting ? <LoaderCircle className="animate-spin" size={timed ? 20 : 16} aria-hidden="true" /> : timed ? <Check size={22} aria-hidden="true" /> : null}{timed ? '' : ' Hoàn thành'}
         </button>

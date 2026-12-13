@@ -46,8 +46,10 @@ interface SecuritySectionProps {
 
 function calculatePasswordStrength(pass: string): { score: number; label: string; color: string } {
   if (!pass) return { score: 0, label: '', color: '' }
+  // A password the form refuses is never rated above the weakest level.
+  if (pass.length < PASSWORD_MIN_LENGTH) return { score: 1, label: 'Rất yếu', color: 'bg-red-500' }
   let score = 0
-  if (pass.length >= PASSWORD_MIN_LENGTH) score += 1
+  score += 1
   if (pass.length >= 10) score += 1
   if (/[0-9]/.test(pass)) score += 1
   if (/[A-Z]/.test(pass) || /[^A-Za-z0-9]/.test(pass)) score += 1

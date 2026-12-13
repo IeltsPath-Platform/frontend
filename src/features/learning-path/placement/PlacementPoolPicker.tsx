@@ -33,6 +33,7 @@ export function PlacementPoolPicker({ options, selectedPool, onSelect, onStart, 
         <p className="lp-eyebrow">Bước tiếp theo</p>
         <h1 id="pl-pools-title">Chọn kho đề đầu vào</h1>
         <p>Chọn mức đề phù hợp với bạn. Bạn có thể chọn kho khác khi làm lại.</p>
+        {limited ? null : <p>Còn {options.retakesLeft}/{options.limitPer24h} lượt làm bài trong 24 giờ.</p>}
       </header>
 
       {limited ? (
