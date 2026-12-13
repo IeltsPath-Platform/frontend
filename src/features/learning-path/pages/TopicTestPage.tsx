@@ -26,6 +26,16 @@ const ESSAY_AUTOSAVE_PAUSE_MS = 3_000
 const isEssay = (section: TestSection, question: Question) =>
   section.snapshot?.skill?.toUpperCase() === 'WRITING' && !question.options?.length
 
+/** Short FNV-1a hash of the essay text: an essay edited after a failed hand-in is sent again instead of reusing the old text. */
+function textHash(text: string) {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(16)
+}
+
 export function TopicTestPage() {
   const { attemptId = '' } = useParams()
   const [searchParams] = useSearchParams()
@@ -82,6 +92,8 @@ function TestRunner({
   const inFlight = useRef(false)
 
   const answerable = sections.flatMap((section) => section.items).filter((item) => item.question !== null)
+  const essays = sections.flatMap((candidate) =>
+    candidate.items.filter((item) => item.question !== null && isEssay(candidate, item.question)))
   const answeredCount = answerable.filter((item) => (answers[item.id] ?? '').trim()).length
   const unanswered = answerable.length - answeredCount
   const section = sections[active]
@@ -122,9 +134,24 @@ function TestRunner({
       fail('Chưa lưu được một số câu trả lời. Kiểm tra các câu có cảnh báo rồi nộp lại.')
       return
     }
+    let essaysSent = false
     try {
+      // The AI grades only an essay handed in as a Writing submission; a saved answer alone counts as a blank essay.
+      for (const item of essays) {
+        const text = (answers[item.id] ?? '').trim()
+        if (!text) continue
+        essaysSent = true
+        await learningApi.submitLearnerSubmission({
+          attemptItemId: item.id,
+          promptSnapshot: JSON.stringify({ stem: item.question?.prompt ?? '' }),
+          skill: 'WRITING',
+          textPayload: text,
+          submissionKey: `topic-writing-${attemptId}-${item.id}-${textHash(text)}`,
+        })
+      }
       await learningApi.submitAttempt(attemptId)
-      navigate(`/learn/tests/${attemptId}/result${resultQuery}`, { replace: true })
+      const essayFlag = essaysSent ? `${resultQuery ? '&' : '?'}essay=1` : ''
+      navigate(`/learn/tests/${attemptId}/result${resultQuery}${essayFlag}`, { replace: true })
     } catch (reason) {
       const apiError = toApiError(reason)
       reportApiError(apiError)
