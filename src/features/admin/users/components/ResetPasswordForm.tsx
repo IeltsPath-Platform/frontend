@@ -43,7 +43,7 @@ export function ResetPasswordForm({ user, onCancel, onDone }: {
   return (
     <form className="um-form" noValidate onSubmit={(event) => void submit(event)}>
       <AdminField label="Mật khẩu mới" {...form.field('newPassword')}>
-        <input autoComplete="new-password" className="adm-input" maxLength={PASSWORD_MAX_LENGTH} onChange={(event) => setNewPassword(event.target.value)} type="password" value={newPassword} />
+        <input autoComplete="new-password" className="adm-input" onChange={(event) => setNewPassword(event.target.value)} type="password" value={newPassword} />
       </AdminField>
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Đóng</button>

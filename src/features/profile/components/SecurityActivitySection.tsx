@@ -1,4 +1,5 @@
 import { History } from 'lucide-react'
+import { readDevice } from '@/lib/deviceLabel'
 import { useSecurityEvents } from '../hooks/useSecurityEvents'
 import { formatTime } from '../lib/formatTime'
 import { securityEventLabel } from '../lib/securityEventLabels'
@@ -28,8 +29,8 @@ export function SecurityActivitySection() {
             <li key={event.id} className="profile-oauth-item">
               <div>
                 <strong className="profile-oauth-name">{securityEventLabel(event.eventType)}</strong>
-                <span className="profile-oauth-status">
-                  {[formatTime(event.createdAt), event.ipAddress, event.userAgent].filter(Boolean).join(' · ')}
+                <span className="profile-oauth-status" title={event.userAgent ?? undefined}>
+                  {[formatTime(event.createdAt), event.ipAddress, event.userAgent && (readDevice(event.userAgent) ?? 'Thiết bị không xác định')].filter(Boolean).join(' · ')}
                 </span>
               </div>
             </li>

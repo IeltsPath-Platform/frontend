@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { z } from 'zod'
 import { useAuthSession } from '@/features/auth/authSession'
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/features/auth/lib/passwordRules'
+import { PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/features/auth/lib/passwordRules'
 import { emailText, phoneText, requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { useDebouncedAdminSearch } from '../../adminSearch'
@@ -33,8 +33,8 @@ const createUserSchema = z.object({
   phoneNumber: phoneText(),
   password: z.string({ error: 'Mật khẩu không được để trống.' })
     .min(1, 'Mật khẩu không được để trống.')
-    .min(PASSWORD_MIN_LENGTH, `Mật khẩu có từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự.`)
-    .max(PASSWORD_MAX_LENGTH, `Mật khẩu có từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự.`),
+    .min(PASSWORD_MIN_LENGTH, PASSWORD_LENGTH_MESSAGE)
+    .max(PASSWORD_MAX_LENGTH, PASSWORD_LENGTH_MESSAGE),
 })
 
 /**
@@ -95,7 +95,7 @@ function CreateUserForm({ actorIsRoot, onCreated, onCancel }: { actorIsRoot: boo
         <AdminField label="Email" {...form.field('email')}><input autoComplete="email" className="adm-input" onChange={(event) => setEmail(event.target.value)} type="email" value={email} /></AdminField>
         <AdminField label="Họ tên" {...form.field('fullName')}><input autoComplete="name" className="adm-input" onChange={(event) => setFullName(event.target.value)} value={fullName} /></AdminField>
         <AdminField label="Số điện thoại (không bắt buộc)" {...form.field('phoneNumber')}><input autoComplete="tel" className="adm-input" maxLength={30} onChange={(event) => setPhoneNumber(event.target.value)} type="tel" value={phoneNumber} /></AdminField>
-        <AdminField label={`Mật khẩu tạm thời (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ký tự)`}{...form.field('password')}><input autoComplete="new-password" className="adm-input" maxLength={72} onChange={(event) => setPassword(event.target.value)} type="password" value={password} /></AdminField>
+        <AdminField label={`Mật khẩu tạm thời (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ký tự)`}{...form.field('password')}><input autoComplete="new-password" className="adm-input" onChange={(event) => setPassword(event.target.value)} type="password" value={password} /></AdminField>
       </div>
       {/* Only the root administrator creates another administrator, so nobody else is offered that role. */}
       <RoleChoices emptyHint="Hãy chọn vai trò cho tài khoản." onChange={setRoles} options={actorIsRoot ? STAFF_ROLES : STAFF_ROLES.filter((role) => role !== 'ADMIN')} value={roles} />

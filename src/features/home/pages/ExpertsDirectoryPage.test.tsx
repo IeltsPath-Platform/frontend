@@ -2,13 +2,15 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearAccessToken } from '@/lib/httpClient'
-import { SEEDED_EXAMINERS } from '../examinerPublicApi'
+import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { ExpertsDirectoryPage } from './ExpertsDirectoryPage'
 
 vi.mock('@/components/SiteNavbar', () => ({
   SiteNavbar: () => <header data-testid="site-navbar" />,
 }))
+
+const session = vi.hoisted(() => ({ isLoggedIn: true }))
+vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => session }))
 
 const fetchMock = vi.fn<typeof fetch>()
 const jsonResponse = (body: unknown, status = 200) =>
@@ -46,6 +48,8 @@ const MOCK_API_EXAMINERS = [
 describe('ExpertsDirectoryPage (/mentors)', () => {
   beforeEach(() => {
     clearAccessToken()
+    setAccessToken('learner-token')
+    session.isLoggedIn = true
     fetchMock.mockReset()
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -75,8 +79,6 @@ describe('ExpertsDirectoryPage (/mentors)', () => {
 
     const secondCardLink = within(list).getByRole('link', { name: /Xem hồ sơ GIẢNG VIÊN YẾN CHI/i })
     expect(secondCardLink).toHaveAttribute('href', `/mentors/${MOCK_API_EXAMINERS[1].id}`)
-
-    expect(screen.queryByText('Đang hiển thị dữ liệu mẫu')).not.toBeInTheDocument()
   })
 
   it('filters examiners by skill chip and hides the featured block when only 1 result remains', async () => {
@@ -129,8 +131,8 @@ describe('ExpertsDirectoryPage (/mentors)', () => {
     expect(within(list).queryByText('GIẢNG VIÊN YẾN CHI')).not.toBeInTheDocument()
   })
 
-  it('falls back to SEEDED_EXAMINERS and shows notice when API fails (e.g. 401)', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'Unauthorized' }, 401))
+  it('asks a guest to sign in and requests no examiners', () => {
+    session.isLoggedIn = false
 
     render(
       <MemoryRouter initialEntries={['/mentors']}>
@@ -138,12 +140,49 @@ describe('ExpertsDirectoryPage (/mentors)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Đang hiển thị dữ liệu mẫu')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Đăng nhập để xem chuyên gia' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByRole('list', { name: 'Danh sách chuyên gia' })).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 
-    const list = screen.getByRole('list', { name: 'Danh sách chuyên gia' })
-    for (const seeded of SEEDED_EXAMINERS) {
-      expect(within(list).getByText(seeded.displayName)).toBeInTheDocument()
-    }
+  it('reports a failed load without sample examiners and loads again on retry', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Lỗi máy chủ' }, 500))
+    fetchMock.mockResolvedValueOnce(jsonResponse(MOCK_API_EXAMINERS))
+
+    render(
+      <MemoryRouter initialEntries={['/mentors']}>
+        <ExpertsDirectoryPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa tải được danh sách')
+    expect(screen.queryByRole('list', { name: 'Danh sách chuyên gia' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    const list = await screen.findByRole('list', { name: 'Danh sách chuyên gia' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('ranks by the certified band alone and shows no invented figures', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([
+      { id: '00000000-0000-0000-0000-000000000003', displayName: 'Cô Hương', certificates: [], acceptingSubmissions: true },
+      { id: '00000000-0000-0000-0000-000000000009', displayName: 'ST Examiner 2', ieltsBand: 8, certificates: [], acceptingSubmissions: true },
+    ]))
+
+    render(
+      <MemoryRouter initialEntries={['/mentors']}>
+        <ExpertsDirectoryPage />
+      </MemoryRouter>,
+    )
+
+    const list = await screen.findByRole('list', { name: 'Danh sách chuyên gia' })
+    const cards = within(list).getAllByRole('listitem')
+    expect(cards[0]).toHaveTextContent('ST Examiner 2')
+    expect(cards[0]).toHaveTextContent('OVERALL 8.0')
+    expect(cards[1]).toHaveTextContent('Chưa cập nhật band')
+    expect(list).not.toHaveTextContent('Bài đã chấm')
   })
 
   it('shows empty filter state and resets filters when clicking "Xóa bộ lọc"', async () => {

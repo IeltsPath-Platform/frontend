@@ -17,8 +17,8 @@ vi.mock('../api/profileApi', () => ({
 import { SessionsSection } from './SessionsSection'
 
 const sessions = [
-  { sessionId: 'current-family', current: true, userAgent: 'Chrome on Windows', ipAddress: '203.0.113.x', lastUsedAt: null, startedAt: null },
-  { sessionId: 'other-family', current: false, userAgent: 'Safari on iPhone', ipAddress: '198.51.100.x', lastUsedAt: null, startedAt: null },
+  { sessionId: 'current-family', current: true, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36', ipAddress: '203.0.113.x', lastUsedAt: null, startedAt: null },
+  { sessionId: 'other-family', current: false, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605 Version/17 Safari/604', ipAddress: '198.51.100.x', lastUsedAt: null, startedAt: null },
 ]
 
 describe('SessionsSection', () => {
@@ -31,7 +31,7 @@ describe('SessionsSection', () => {
   it('marks the current device and offers to end the others', async () => {
     render(<SessionsSection onShowToast={vi.fn()} />)
 
-    expect(await screen.findByText('Chrome on Windows')).toBeInTheDocument()
+    expect(await screen.findByText('Chrome · Windows')).toBeInTheDocument()
     expect(screen.getByText('Thiết bị này')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Đăng xuất thiết bị' })).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Đăng xuất các thiết bị khác' })).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('SessionsSection', () => {
   it('ends one device and reloads the list', async () => {
     const onShowToast = vi.fn()
     render(<SessionsSection onShowToast={onShowToast} />)
-    await screen.findByText('Safari on iPhone')
+    await screen.findByText('Safari · iOS')
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất thiết bị' }))
 
@@ -51,7 +51,7 @@ describe('SessionsSection', () => {
 
   it('asks before ending all other devices', async () => {
     render(<SessionsSection onShowToast={vi.fn()} />)
-    await screen.findByText('Safari on iPhone')
+    await screen.findByText('Safari · iOS')
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất các thiết bị khác' }))
     const dialog = screen.getByRole('dialog')

@@ -7,7 +7,6 @@ import {
   Award,
   BadgeCheck,
   BookOpenCheck,
-  CheckCircle2,
   Compass,
   FileCheck2,
   RotateCcw,
@@ -19,13 +18,11 @@ import {
 } from 'lucide-react'
 import { OwlHero } from '@/components/OwlHero'
 import { SiteNavbar } from '@/components/SiteNavbar'
+import { useAuthSession } from '@/features/auth/authSession'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import {
-  fetchPublicExaminers,
-  SEEDED_EXAMINERS,
-  type EnrichedExaminer,
-} from '../examinerPublicApi'
+import { ExaminerSignInPrompt } from '../components/ExaminerSignInPrompt'
+import { fetchPublicExaminers, type EnrichedExaminer } from '../examinerPublicApi'
 import { useHomeScrollReveal } from '../useHomeScrollReveal'
 import '../home.css'
 import '../examiner-detail.css'
@@ -101,25 +98,30 @@ export const EXPERT_STANDARDS_COPY = {
   ],
 } as const
 
+/** The server has no experience field, so this is the number of years the examiner states in their own biography. */
 function parseExperienceYears(examiner: EnrichedExaminer): number {
-  const fromStats = Number.parseInt(examiner.stats.yearsExperience.replace(/\D+/g, ''), 10)
-  if (!Number.isNaN(fromStats) && fromStats > 0) return fromStats
-  const match = examiner.experienceLabel.match(/\d+/)
-  return match ? Number.parseInt(match[0], 10) : 0
+  const match = examiner.bio?.match(/(\d+)\s*\+?\s*năm/i)
+  return match ? Number.parseInt(match[1], 10) : 0
 }
 
 function matchesSkillFilter(examiner: EnrichedExaminer, skill: SkillFilter): boolean {
   if (skill === 'ALL') return true
   const needle = skill.toLowerCase()
-  return examiner.specialties.some((spec) => spec.toLowerCase().includes(needle))
+  const ownWords = [examiner.bio, ...examiner.certificates.flatMap((cert) => [cert.name, cert.score])]
+  return ownWords.some((text) => text?.toLowerCase().includes(needle))
 }
 
 export function ExpertsDirectoryPage() {
   useHomeScrollReveal()
 
-  const [examiners, setExaminers] = useState<readonly EnrichedExaminer[]>(SEEDED_EXAMINERS)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isFallbackData, setIsFallbackData] = useState(false)
+  const { isLoggedIn } = useAuthSession()
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<{ attempt: number; examiners: readonly EnrichedExaminer[]; failed: boolean } | null>(null)
+  const current = isLoggedIn && result?.attempt === attempt ? result : null
+  const examiners = useMemo(() => current?.examiners ?? [], [current])
+  const isLoading = isLoggedIn && !current
+  const hasFailed = current?.failed ?? false
+  const hasExaminers = examiners.length > 0
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedSkill, setSelectedSkill] = useState<SkillFilter>('ALL')
@@ -127,29 +129,19 @@ export function ExpertsDirectoryPage() {
   const [sortBy, setSortBy] = useState<SortOption>('band')
 
   useEffect(() => {
+    if (!isLoggedIn) return
     const controller = new AbortController()
 
     fetchPublicExaminers(controller.signal)
       .then((loaded) => {
-        if (controller.signal.aborted) return
-        if (loaded.length > 0) {
-          setExaminers(loaded)
-          setIsFallbackData(false)
-        } else {
-          setExaminers(SEEDED_EXAMINERS)
-          setIsFallbackData(true)
-        }
-        setIsLoading(false)
+        if (!controller.signal.aborted) setResult({ attempt, examiners: loaded, failed: false })
       })
       .catch(() => {
-        if (controller.signal.aborted) return
-        setExaminers(SEEDED_EXAMINERS)
-        setIsFallbackData(true)
-        setIsLoading(false)
+        if (!controller.signal.aborted) setResult({ attempt, examiners: [], failed: true })
       })
 
     return () => controller.abort()
-  }, [])
+  }, [isLoggedIn, attempt])
 
   // Lọc trên client (danh sách nhỏ).
   // Ghi chú: nếu số chuyên gia vượt 50 thì chuyển sang phân trang và lọc ở server.
@@ -196,7 +188,7 @@ export function ExpertsDirectoryPage() {
   const metrics = useMemo(() => {
     const totalExperts = examiners.length
     const maxBand = examiners.reduce((max, item) => Math.max(max, item.ieltsBand ?? 0), 0)
-    const highestBand = maxBand > 0 ? maxBand.toFixed(1) : '8.5'
+    const highestBand = maxBand > 0 ? maxBand.toFixed(1) : '—'
     const totalCerts = examiners.reduce((sum, item) => sum + item.certificates.length, 0)
     const acceptingCount = examiners.filter((item) => item.acceptingSubmissions).length
     return { totalExperts, highestBand, totalCerts, acceptingCount }
@@ -250,7 +242,7 @@ export function ExpertsDirectoryPage() {
                       </div>
                     ))}
                   </div>
-                ) : (
+                ) : hasExaminers ? (
                   <div className="exd-stats-strip" role="list" aria-label="Số liệu đội ngũ chuyên gia">
                     <div className="exd-stat-box" role="listitem">
                       <strong>{metrics.totalExperts}</strong>
@@ -269,7 +261,7 @@ export function ExpertsDirectoryPage() {
                       <span>Đang nhận bài chấm</span>
                     </div>
                   </div>
-                )}
+                ) : null}
 
                 <div className="exd-hero-actions">
                   <Link to="/practice-tests?skill=writing" className="exd-btn-primary">
@@ -289,6 +281,8 @@ export function ExpertsDirectoryPage() {
                       style={{ width: '100%', height: '22rem', borderRadius: '1.75rem' }}
                     />
                   </div>
+                ) : !hasExaminers ? (
+                  <OwlHero poses={['idea', 'cheer', 'confident']} size="md" />
                 ) : (
                   <div className="exp-hero-collage">
                     <span className="exp-hero-collage-halo" aria-hidden="true" />
@@ -330,6 +324,7 @@ export function ExpertsDirectoryPage() {
         </section>
 
         {/* 2. Sticky Filter Bar */}
+        {hasExaminers ? (
         <section className="exp-filter-bar" aria-labelledby="exp-filter-title">
           <div className="exd-shell exp-filter-inner">
             <h2 id="exp-filter-title" className="sr-only">
@@ -395,15 +390,11 @@ export function ExpertsDirectoryPage() {
                 <span className="exp-count-text">
                   Đang hiện <strong>{filteredExaminers.length}</strong> chuyên gia
                 </span>
-                {isFallbackData ? (
-                  <span className="exp-fallback-notice" role="status">
-                    Đang hiển thị dữ liệu mẫu
-                  </span>
-                ) : null}
               </div>
             </div>
           </div>
         </section>
+        ) : null}
 
         {/* 3. Featured Expert Section */}
         {featuredExaminer ? (
@@ -446,20 +437,13 @@ export function ExpertsDirectoryPage() {
                   <h2 id="exp-featured-title" className="exp-featured-name">
                     {featuredExaminer.displayName}
                   </h2>
-                  <p className="exp-featured-headline">{featuredExaminer.headline}</p>
+                  <p className="exp-featured-headline">{featuredExaminer.experienceLabel}</p>
 
-                  <blockquote className="exp-featured-quote">
-                    “{featuredExaminer.bio}”
-                  </blockquote>
-
-                  <ul className="exp-featured-specs" aria-label="Chuyên môn tiêu biểu">
-                    {featuredExaminer.specialties.slice(0, 4).map((spec) => (
-                      <li key={spec}>
-                        <CheckCircle2 size={13} aria-hidden="true" />
-                        <span>{spec}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {featuredExaminer.bio ? (
+                    <blockquote className="exp-featured-quote">
+                      “{featuredExaminer.bio}”
+                    </blockquote>
+                  ) : null}
 
                   {featuredExaminer.certificates.length > 0 ? (
                     <div className="exp-featured-certs">
@@ -503,7 +487,9 @@ export function ExpertsDirectoryPage() {
               </p>
             </header>
 
-            {isLoading ? (
+            {!isLoggedIn ? (
+              <ExaminerSignInPrompt />
+            ) : isLoading ? (
               <div
                 className="exp-grid"
                 data-testid="experts-loading-skeleton"
@@ -520,6 +506,14 @@ export function ExpertsDirectoryPage() {
                   </div>
                 ))}
               </div>
+            ) : hasFailed ? (
+              <StatusArt compact kind="error" message="Không tải được danh sách chuyên gia. Vui lòng thử lại." title="Chưa tải được danh sách">
+                <Button type="button" onClick={() => setAttempt((value) => value + 1)} className="home-orange-cta">
+                  <RotateCcw size={15} aria-hidden="true" /> Thử lại
+                </Button>
+              </StatusArt>
+            ) : !hasExaminers ? (
+              <StatusArt compact kind="empty" message="Hiện chưa có chuyên gia nào đang hoạt động." title="Chưa có chuyên gia" />
             ) : filteredExaminers.length === 0 ? (
               <StatusArt compact headingId="exp-no-results" kind="no-results" message="Không có chuyên gia nào khớp với từ khóa hoặc bộ lọc kỹ năng bạn đã chọn. Hãy thử điều chỉnh hoặc xóa bộ lọc." title="Không tìm thấy chuyên gia phù hợp">
                 <Button type="button" onClick={handleResetFilters} className="home-orange-cta">
@@ -529,8 +523,6 @@ export function ExpertsDirectoryPage() {
             ) : (
               <div className="exp-grid" role="list" aria-label="Danh sách chuyên gia">
                 {filteredExaminers.map((examiner) => {
-                  const visibleSpecs = examiner.specialties.slice(0, 3)
-                  const remainingSpecs = Math.max(0, examiner.specialties.length - 3)
                   const firstCert = examiner.certificates[0]
 
                   return (
@@ -571,23 +563,7 @@ export function ExpertsDirectoryPage() {
                         </div>
 
                         <h3 className="exp-card-name">{examiner.displayName}</h3>
-                        <p className="exp-card-headline">{examiner.headline}</p>
-                        {examiner.experienceLabel !== examiner.headline ? (
-                          <p className="exp-card-experience">{examiner.experienceLabel}</p>
-                        ) : null}
-
-                        <div className="exp-card-chips" aria-label="Chuyên môn">
-                          {visibleSpecs.map((spec) => (
-                            <span key={spec} className="exp-card-chip">
-                              {spec}
-                            </span>
-                          ))}
-                          {remainingSpecs > 0 ? (
-                            <span className="exp-card-chip exp-card-chip--more">
-                              +{remainingSpecs}
-                            </span>
-                          ) : null}
-                        </div>
+                        <p className="exp-card-headline">{examiner.experienceLabel}</p>
 
                         <div className="exp-card-cert-row">
                           <div className="exp-card-cert-main">
@@ -595,23 +571,12 @@ export function ExpertsDirectoryPage() {
                             <span>
                               {firstCert
                                 ? `${firstCert.name}${firstCert.score ? ` (${firstCert.score})` : ''}`
-                                : 'Chứng chỉ quốc tế'}
+                                : 'Chưa cập nhật chứng chỉ'}
                             </span>
                           </div>
                           <span className="exp-card-cert-total">
                             {examiner.certificates.length} chứng chỉ
                           </span>
-                        </div>
-
-                        <div className="exp-card-stats">
-                          <div className="exp-card-stat">
-                            <span>Bài đã chấm</span>
-                            <strong>{examiner.stats.essaysGraded}</strong>
-                          </div>
-                          <div className="exp-card-stat">
-                            <span>Thời gian phản hồi</span>
-                            <strong>{examiner.stats.avgTurnaround}</strong>
-                          </div>
                         </div>
 
                         <span className="exp-card-cta">
