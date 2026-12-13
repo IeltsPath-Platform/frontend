@@ -95,8 +95,9 @@ describe('finishing a Writing essay', () => {
     expect(calls.map((call) => call.path)).toEqual(expect.arrayContaining(['/api/access/me/points', '/api/access/me/subscription']))
     expect(cardOf(dialog, 'Giáo viên chấm').getByText('Còn 4 lượt giáo viên chấm (gói Premium).')).toBeInTheDocument()
     expect(cardOf(dialog, 'Giáo viên chấm').getByRole('button', { name: 'Chọn giáo viên' })).toBeEnabled()
-    expect(cardOf(dialog, 'AI chấm').getByText(/số dư 0 point · còn thiếu 3 point/)).toBeInTheDocument()
-    expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Nạp point để AI chấm' })).toBeInTheDocument()
+    // Premium makes the AI free, so an empty wallet does not stand in the way.
+    expect(cardOf(dialog, 'AI chấm').getByText(/Chi phí miễn phí · số dư 0 point/)).toBeInTheDocument()
+    expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Chấm bằng AI · Miễn phí' })).toBeEnabled()
   })
 
   it('shows no price while the grading terms cannot be read, and the choice once a retry reads them', async () => {
@@ -186,14 +187,14 @@ describe('finishing a Writing essay', () => {
     expect(screen.getByText('2 point')).toBeInTheDocument()
   })
 
-  it('says a Premium learner has no credit left, while the AI stays open with enough points', async () => {
+  it('says a Premium learner has no credit left, while the AI stays open for free', async () => {
     server({ balance: 5, subscription: subscription({ remainingCredits: 0, humanGradingCreditsUsed: 4 }) })
     show()
     const dialog = await finish()
 
     expect(cardOf(dialog, 'Giáo viên chấm').getByText('Hôm nay bạn đã dùng hết lượt giáo viên chấm. Lượt mới có lại vào ngày mai.')).toBeInTheDocument()
     expect(cardOf(dialog, 'Giáo viên chấm').getByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
-    expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Chấm bằng AI · 3 point' })).toBeInTheDocument()
+    expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Chấm bằng AI · Miễn phí' })).toBeInTheDocument()
   })
 
   it('leaves the teacher open when the subscription cannot be read, because the server checks it when sending', async () => {
@@ -250,7 +251,7 @@ describe('finishing a Writing essay', () => {
       const dialog = await finish()
       expect(cardOf(dialog, 'Giáo viên chấm').getByText(/Bạn gửi lại được sau khi giáo viên chấm xong/)).toBeInTheDocument()
       expect(cardOf(dialog, 'Giáo viên chấm').getByRole('button', { name: 'Chọn giáo viên' })).toBeDisabled()
-      expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Chấm bằng AI · 3 point' })).toBeEnabled()
+      expect(cardOf(dialog, 'AI chấm').getByRole('button', { name: 'Chấm bằng AI · Miễn phí' })).toBeEnabled()
       expect(submissions()).toHaveLength(0)
     })
 

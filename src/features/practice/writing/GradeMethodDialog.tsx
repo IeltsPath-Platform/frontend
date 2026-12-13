@@ -60,10 +60,10 @@ export function GradeMethodDialog({ options, context, onTeacher, onAi, onClose, 
               <p className="we-method-desc">{copy?.ai ?? 'AI chấm ngay trong vài giây, trả band, lỗi cần sửa và gợi ý cải thiện.'} Kết quả AI chỉ mang tính tham khảo.</p>
               <p className={`we-method-status${ai.enabled && !ai.reason ? '' : ' is-warn'}`}>
                 {ai.enabled && !ai.reason ? <Wallet aria-hidden="true" size={16} /> : <CircleAlert aria-hidden="true" size={16} />}
-                {ai.reason ? ai.reason : <>Chi phí {ai.cost} point{ai.balance === null ? '' : ` · số dư ${ai.balance} point`}{ai.enabled ? '' : ` · còn thiếu ${ai.shortBy} point`}</>}
+                {ai.reason ? ai.reason : <>Chi phí {ai.cost === 0 ? 'miễn phí' : `${ai.cost} point`}{ai.balance === null ? '' : ` · số dư ${ai.balance} point`}{ai.enabled ? '' : ` · còn thiếu ${ai.shortBy} point`}</>}
               </p>
               <button type="button" className="ww-primary" disabled={!!ai.reason} onClick={onAi}>
-                {ai.reason ? 'Chưa khả dụng' : ai.enabled ? `Chấm bằng AI · ${ai.cost} point` : <><Wallet size={16} aria-hidden="true" />Nạp point để AI chấm</>}
+                {ai.reason ? 'Chưa khả dụng' : ai.enabled ? `Chấm bằng AI · ${ai.cost === 0 ? 'Miễn phí' : `${ai.cost} point`}` : <><Wallet size={16} aria-hidden="true" />Nạp point để AI chấm</>}
               </button>
             </section>
           </div>
