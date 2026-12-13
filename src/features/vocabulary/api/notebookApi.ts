@@ -12,6 +12,7 @@ export interface VocabularyCatalogSense {
   cefrLevel?: string | null
   topicId?: string | null
   topicName?: string | null
+  topic?: { id: string; slug?: string; name: string; nameVi?: string | null } | null
   register?: string | null
   grammarNote?: string | null
   usageNote?: string | null
@@ -42,6 +43,11 @@ export interface VocabularyCatalogPage {
 
 export interface VocabularyItemDetailSense extends VocabularyCatalogSense {
   partOfSpeech?: string | null
+  collocations?: Array<{ id?: string; phrase: string; meaningVi?: string | null; meaning?: string | null; example?: string | null; relatedItemId?: string | null }>
+  synonyms?: Array<{ id?: string; relatedLemma: string; relatedItemId?: string | null; kind?: string }>
+  antonyms?: Array<{ id?: string; relatedLemma: string; relatedItemId?: string | null; kind?: string }>
+  commonMistakes?: Array<{ id?: string; wrongUsage: string; correctUsage: string; explanation?: string | null }>
+  examples?: Array<{ id?: string; sentence: string; translationVi?: string | null; translation?: string | null; audio?: string | null }>
 }
 
 export interface VocabularyItemDetail {
@@ -101,6 +107,7 @@ export interface VocabularySetSummary {
 }
 
 export interface VocabularySetDetail extends VocabularySetSummary {
+  topics?: VocabularyTopic[]
   topicSummaries?: Array<{ topicId: string; name: string; count: number }>
 }
 
@@ -619,6 +626,39 @@ export const notebookApi = {
   // --------------------------------------------------------------------------
   // Author / Admin APIs
   // --------------------------------------------------------------------------
+  createAdminVocabularyItem: (body: {
+    lemma: string
+    ipa?: string | null
+    ipaUk?: string | null
+    ipaUs?: string | null
+  }) =>
+    apiRequest<{ id: string; lemma: string; senses: Array<{ id: string }> }>(ROOT_ADMIN_VOCABULARY, {
+      method: 'POST',
+      auth: true,
+      body,
+    }),
+
+  addAdminVocabularySense: (
+    itemId: string,
+    body: {
+      partOfSpeech: string
+      vietnameseMeaning: string
+      englishDefinition?: string | null
+      exampleSentence: string
+      sortOrder?: number
+      cefrLevel?: string | null
+      topicId?: string | null
+    }
+  ) =>
+    apiRequest<{ id: string; lemma: string; senses: Array<{ id: string }> }>(
+      `${ROOT_ADMIN_VOCABULARY}/${itemId}/senses`,
+      {
+        method: 'POST',
+        auth: true,
+        body,
+      }
+    ),
+
   updateAdminItem: (id: string, body: AdminItemPayload) =>
     apiRequest<unknown>(`${ROOT_ADMIN_VOCABULARY}/items/${id}`, {
       method: 'PUT',

@@ -31,7 +31,7 @@ describe('AdminSidebar groups', () => {
     const links = within(flyout('Câu hỏi & đề')).getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(links).toEqual(['/content-author/questions', '/content-author/packages', '/content-author/practice-tests', '/content-author/placement-tests', '/content-author/mock-tests', '/content-author/ai-drafts'])
     const curriculum = within(flyout('Chương trình học')).getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(curriculum).toEqual(['/content-author/courses', '/content-author/knowledge-graph'])
+    expect(curriculum).toEqual(['/content-author/courses', '/content-author/vocabulary', '/content-author/knowledge-graph'])
   })
 
   it('opens the sub-menu when the pointer rests on the icon and closes it when the pointer leaves', async () => {

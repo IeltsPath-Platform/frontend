@@ -6,13 +6,21 @@ import { AdminVocabularyPage } from './AdminVocabularyPage'
 
 const { api, media } = vi.hoisted(() => ({
   api: {
+    getCatalogVocabulary: vi.fn(),
+    getVocabularyItem: vi.fn(),
+    createAdminVocabularyItem: vi.fn(),
+    addAdminVocabularySense: vi.fn(),
     updateAdminItem: vi.fn(),
+    updateAdminSense: vi.fn(),
+    getAdminTopics: vi.fn(),
     createAdminTopic: vi.fn(),
     updateAdminTopic: vi.fn(),
     deleteAdminTopic: vi.fn(),
     createAdminSet: vi.fn(),
     updateAdminSet: vi.fn(),
     deleteAdminSet: vi.fn(),
+    getSetWords: vi.fn(),
+    updateAdminSetItems: vi.fn(),
   },
   media: { uploadAdminImage: vi.fn() },
 }))
@@ -192,4 +200,60 @@ describe('AdminVocabularyPage item form', () => {
       ),
     )
   })
+
+  it('creates a new vocabulary word with first sense, CEFR and topic, and adds a second sense', async () => {
+    search.topics.mockResolvedValue(cursorPage([
+      { id: 'topic-1', slug: 'environment', name: 'Environment', nameVi: 'Môi trường', coverKey: null, coverUrl: null, sortOrder: 0, wordCount: 5, status: 'ACTIVE' },
+    ]))
+    api.createAdminVocabularyItem.mockResolvedValue({ id: 'word-new', lemma: 'sustainable', senses: [] })
+    api.addAdminVocabularySense.mockResolvedValue({ id: 'word-new', lemma: 'sustainable', senses: [{ id: 'sense-1' }] })
+    // The page opens the created word through the admin lookup.
+    search.item.mockResolvedValue({
+      id: 'word-new',
+      lemma: 'sustainable',
+      senses: [
+        { id: 'sense-1', vietnameseMeaning: 'bền vững', englishDefinition: 'able to continue', exampleSentence: 'Sustainable energy.', cefrLevel: 'B2', topicId: 'topic-1' },
+      ],
+    })
+
+    show()
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo từ mới/i }))
+    await screen.findByRole('option', { name: 'Môi trường' })
+    fireEvent.change(screen.getByLabelText(/Từ gốc/i), { target: { value: 'sustainable' } })
+    fireEvent.change(screen.getByLabelText(/Nghĩa tiếng Việt/i), { target: { value: 'bền vững' } })
+    fireEvent.change(screen.getByLabelText(/Câu ví dụ/i), { target: { value: 'Sustainable energy is vital.' } })
+    fireEvent.change(screen.getByLabelText(/CEFR Level/i), { target: { value: 'B2' } })
+    // The page also has a topic filter; pick the select of the create form, the one listing the topic.
+    const topicSelect = screen.getByRole('option', { name: 'Môi trường' }).closest('select')!
+    fireEvent.change(topicSelect, { target: { value: 'topic-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo từ' }))
+
+    await waitFor(() => expect(api.createAdminVocabularyItem).toHaveBeenCalledWith(expect.objectContaining({ lemma: 'sustainable' })))
+    await waitFor(() => expect(api.addAdminVocabularySense).toHaveBeenCalledWith(
+      'word-new',
+      expect.objectContaining({
+        vietnameseMeaning: 'bền vững',
+        exampleSentence: 'Sustainable energy is vital.',
+        cefrLevel: 'B2',
+        topicId: 'topic-1',
+      }),
+    ))
+
+    const addSenseBtn = await screen.findByRole('button', { name: /Thêm nét nghĩa/i })
+    fireEvent.click(addSenseBtn)
+    fireEvent.change(screen.getByLabelText(/Nghĩa tiếng Việt/i), { target: { value: 'có thể duy trì lâu dài' } })
+    fireEvent.change(screen.getByLabelText(/Câu ví dụ/i), { target: { value: 'A sustainable policy.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm nghĩa' }))
+
+    await waitFor(() => expect(api.addAdminVocabularySense).toHaveBeenCalledWith(
+      'word-new',
+      expect.objectContaining({
+        vietnameseMeaning: 'có thể duy trì lâu dài',
+        exampleSentence: 'A sustainable policy.',
+        sortOrder: 1,
+      }),
+    ))
+  })
+
 })
