@@ -28,13 +28,23 @@ it.each([false, true])('labels the lesson review according to blocking=%s', asyn
   if (!blocking) expect(screen.queryByText('Làm xong để luyện tập tiếp và mở bài sau.')).not.toBeInTheDocument()
 })
 
-it('says the next lesson is open when the Practice passed without a blocking review', async () => {
+it('says the next lesson is open once the review of a failed Practice is finished', async () => {
   getLessonPracticeSets.mockResolvedValue({
-    lessonId: 'lesson-2', practiceStatus: 'PASSED', practicePassReason: 'ATTEMPT_NOT_BLOCKED', items: [],
+    lessonId: 'lesson-2', practiceStatus: 'PASSED', practicePassReason: 'REVIEW_FINISHED', items: [],
   })
   render(<MemoryRouter><LessonPractice lessonId="lesson-2" /></MemoryRouter>)
   expect(await screen.findByText(
-    'Bài tiếp theo đã mở. Nên làm các bài ôn gợi ý để củng cố điểm còn yếu.',
+    'Đã đạt phần luyện tập của bài, bài tiếp theo đã mở. Các bộ còn lại là tùy chọn để luyện thêm.',
+  )).toBeInTheDocument()
+})
+
+it('asks for a passing set or the review while the Practice is still required', async () => {
+  getLessonPracticeSets.mockResolvedValue({
+    lessonId: 'lesson-2', practiceStatus: 'REQUIRED', practicePassReason: null, items: [],
+  })
+  render(<MemoryRouter><LessonPractice lessonId="lesson-2" /></MemoryRouter>)
+  expect(await screen.findByText(
+    'Bắt buộc: đạt từ 70% ở một bộ dưới đây, hoặc làm xong bài ôn của phần chưa đạt, để mở bài tiếp theo.',
   )).toBeInTheDocument()
 })
 

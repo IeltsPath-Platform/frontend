@@ -327,6 +327,8 @@ export interface ReviewDetail {
   sourceLessonTitle: string
   /** Markdown: the summary of the lesson that teaches the knowledge point. */
   theory: string[]
+  /** Questions that check the theory before the practice set; empty when the theory step has none. */
+  quickCheck?: Question[]
   set: ReviewSet | null
   failedSets: number
   maxFailedSets: number | null

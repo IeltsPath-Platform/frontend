@@ -89,6 +89,11 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
       // Picking the open test again continues the attempt already on it, so the saved answers stay.
       const unfinished = assignment === openAssignment && attempt?.status === 'IN_PROGRESS'
         && attempt.packageVersionId === assignment.packageVersionId ? attempt : null
+      // A new test replaces the one left in progress: cancel it so the old attempt does not stay open beside the new one.
+      if (!unfinished && attempt?.status === 'IN_PROGRESS') {
+        await learningApi.cancelAttempt(attempt.id)
+        setAttempt({ ...attempt, status: 'CANCELLED' })
+      }
       const created = unfinished ?? await learningApi.createAttempt({
         packageVersionId: assignment.packageVersionId, attemptType: 'PLACEMENT_TEST', mode: 'STANDARD', channel: 'WEB', expiresAt: null,
       })

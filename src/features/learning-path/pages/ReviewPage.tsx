@@ -1,5 +1,5 @@
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowRight, Ban, BookOpenCheck, Loader2, RefreshCw, SkipForward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,7 @@ import type {
 import { learningApi, toApiError } from '../api'
 import { AudioBlock } from '../components/blocks/AudioBlock'
 import { ErrorHintNote } from '../components/blocks/ErrorHintNote'
-import { ExerciseBlock } from '../components/blocks/ExerciseBlock'
+import { ExerciseBlock, type GradedOutcome } from '../components/blocks/ExerciseBlock'
 import { RewardSummary } from '../components/RewardSummary'
 import { PassageBlock } from '../components/blocks/PassageBlock'
 import { DiagnosisPanel, WaitingPanel } from '../components/DiagnosisPanel'
@@ -113,16 +113,10 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
   const writing = review.status === 'PENDING' && isWritingReview(review) && (review.state ?? 'ACTIVE') === 'ACTIVE'
   const set = !writing && review.status === 'PENDING' && stage === 'PRACTICE' ? review.set : null
   const showTheoryGate = !writing && review.status === 'PENDING' && stage === 'THEORY'
-  // The theory step never waits for a click: the review opens its questions at once, whether it starts at the theory
-  // (a low score) or returns to it after a failed set. The theory stays on the page above the questions.
-  const opensQuestions = showTheoryGate
-  const autoOpened = useRef(false)
-  const openQuestions = useEffectEvent(() => { void confirmTheory() })
-  useEffect(() => {
-    if (!opensQuestions || autoOpened.current) return
-    autoOpened.current = true
-    openQuestions()
-  }, [opensQuestions])
+  // The theory step asks its quick-check questions first; the learner sees the answers, then moves on to the practice
+  // set. A theory step without questions only asks the learner to confirm that it was read.
+  const quickCheck = showTheoryGate ? review.quickCheck ?? [] : []
+  const [theoryChecked, setTheoryChecked] = useState(false)
   const parents: TrailItem[] = [{ label: 'Khóa học', to: '/learn' }]
   if (reviewOrigin) {
     if (reviewOrigin.course) {
@@ -172,7 +166,21 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
     }
   }
 
-  /** The theory is the lesson summary, so confirming that it was read is all the theory step asks. */
+  /** Grades the quick check. The server moves the review to its practice step, but the page stays to show the answers. */
+  async function submitQuickCheck(answers: AnswerInput[]): Promise<GradedOutcome> {
+    try {
+      const checked = await learningApi.submitTheoryCheck(review.reviewId, { requestId: newRequestId(), answers })
+      setTheoryChecked(true)
+      const percent = checked.total > 0 ? Math.round((checked.correct / checked.total) * 100) : 100
+      return { passed: percent >= 70, percent, correctCount: checked.correct, totalCount: checked.total, results: checked.results }
+    } catch (reason) {
+      const error = toApiError(reason)
+      reportApiError(error)
+      throw error
+    }
+  }
+
+  /** A theory step without quick-check questions only asks the learner to confirm that the theory was read. */
   async function confirmTheory() {
     setConfirming(true)
     setConfirmError(null)
@@ -242,13 +250,25 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
         </p>
       ) : null}
 
-      {opensQuestions && !confirmError ? (
-        <p className="lp-hint" role="status">
-          <Loader2 aria-hidden="true" className="lp-spin" size={16} /> Đang mở bộ câu hỏi ôn…
-        </p>
+      {quickCheck.length > 0 ? (
+        <section aria-label="Kiểm tra nhanh lý thuyết">
+          <ExerciseBlock
+            allowResubmit={false}
+            block={toExerciseBlock('Kiểm tra nhanh', quickCheck, review.knowledgePoint.code, `${review.reviewId}:quick-check`)}
+            onSubmit={submitQuickCheck}
+          />
+          {theoryChecked ? (
+            <div className="lp-complete-bar">
+              <p>Xem lại đáp án và giải thích ở trên, rồi sang bước luyện tập.</p>
+              <Button className="lp-btn lp-btn--accent lp-btn--cta" onClick={onReload} type="button">
+                Tiếp tục luyện ôn<ArrowRight aria-hidden="true" />
+              </Button>
+            </div>
+          ) : null}
+        </section>
       ) : null}
 
-      {showTheoryGate && (!opensQuestions || confirmError) ? (
+      {showTheoryGate && quickCheck.length === 0 ? (
         <section className="lp-complete-bar" aria-label="Xác nhận đã đọc lý thuyết">
           <p>Xác nhận đã đọc lý thuyết để sang bước luyện tập.</p>
           <Button
