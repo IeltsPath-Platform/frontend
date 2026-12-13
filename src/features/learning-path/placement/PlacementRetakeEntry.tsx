@@ -25,7 +25,7 @@ export function PlacementRetakeEntry() {
         <div><strong>Làm lại bài test đầu vào</strong><span>{retakesLeft > 0 ? `Còn ${retakesLeft} lượt trong 24 giờ` : 'Đã hết lượt trong 24 giờ'}</span></div>
       </div>
       {retakesLeft === 0 && nextDate ? <p className="pl-retake-entry__next"><CalendarClock aria-hidden="true" size={16} />Mở lượt tiếp theo: {nextDate}</p> : null}
-      <Link className="pl-retake-entry__link" to="/learn/placement">Làm lại bài test đầu vào{retakesLeft > 0 ? ` · còn ${retakesLeft} lượt` : ' · hết lượt'}</Link>
+      {retakesLeft > 0 ? <Link className="pl-retake-entry__link" to="/learn/placement">Làm lại bài test đầu vào · còn {retakesLeft} lượt</Link> : null}
     </section>
   )
 }

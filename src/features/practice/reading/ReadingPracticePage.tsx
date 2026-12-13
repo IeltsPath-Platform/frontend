@@ -283,6 +283,12 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
       <ReadingQuestionNav groups={navGroups} alwaysLabel={timed} collapseInactive={timed} currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} flaggedNumbers={flaggedNumbers} onSelect={goToQuestion} />
       <div className="rw-footer-actions">
         {error && <p className="rw-error" role="alert">{error}</p>}
+        {!timed && (
+          <div className="rw-step-nav">
+            <button type="button" className="rw-step" disabled={currentQuestion <= 1} onClick={() => goToQuestion(currentQuestion - 1)}><ArrowLeft size={16} aria-hidden="true" /> Câu trước</button>
+            <button type="button" className="rw-step" disabled={currentQuestion >= allItems.length} onClick={() => goToQuestion(currentQuestion + 1)}>Câu tiếp theo <ArrowRight size={16} aria-hidden="true" /></button>
+          </div>
+        )}
         <button type="button" className={`rw-finish${unanswered === 0 ? ' is-ready' : ''}${finishing ? ' is-finishing' : ''}`} disabled={submitting} aria-label={timed ? 'Hoàn thành bài làm' : undefined} onClick={() => (timed && !finishing ? setFinishing(true) : void submit(timed))}>
           {submitting ? <LoaderCircle className="animate-spin" size={timed ? 20 : 16} aria-hidden="true" /> : timed ? <Check size={22} aria-hidden="true" /> : null}{timed ? '' : ' Hoàn thành'}
         </button>
