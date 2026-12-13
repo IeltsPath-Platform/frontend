@@ -66,7 +66,7 @@ describe('SectionQuestionsEditor', () => {
     show('MOCK_TEST')
     expect(screen.getByText('Câu đầu')).toBeInTheDocument()
     expect(screen.getByText('Câu chưa xuất bản')).toBeInTheDocument()
-    expect(screen.getByText('Sai mục đích: cần EXAM')).toBeInTheDocument()
+    expect(screen.getByText('Sai mục đích: cần Bài thi')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Đưa câu 1 xuống' }))
     await waitFor(() => expect(api.reorderSectionQuestions).toHaveBeenCalledWith('package', 'version', section.id, ['row-2', 'row-1']))
     expect(api.reorderSectionQuestions).toHaveBeenCalledTimes(1)
@@ -78,6 +78,32 @@ describe('SectionQuestionsEditor', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /Trắc nghiệm/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Thêm câu đã chọn' }))
     await waitFor(() => expect(api.addSectionQuestion).toHaveBeenCalledWith('package', 'version', section.id, { questionVersionId: 'v3', maxScore: 1 }))
+  })
+
+  async function tickThree() {
+    bank.searchQuestions.mockResolvedValue(cursorPage([3, 4, 5].map((n) => ({ id: `q${n}`, code: `Q-SECTION-${n}`, currentPublishedVersionId: `v${n}`, questionType: 'MULTIPLE_CHOICE', skill: 'READING' }))))
+    show('PRACTICE_TEST')
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm câu hỏi' }))
+    for (const n of [3, 4, 5]) fireEvent.click(await screen.findByRole('checkbox', { name: new RegExp(`Q-SECTION-${n}`) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm câu đã chọn' }))
+  }
+
+  it('adds every ticked question in the order they were ticked', async () => {
+    api.addSectionQuestion.mockResolvedValue({})
+    await tickThree()
+    await waitFor(() => expect(api.addSectionQuestion).toHaveBeenCalledTimes(3))
+    expect(api.addSectionQuestion.mock.calls.map((call) => call[3].questionVersionId)).toEqual(['v3', 'v4', 'v5'])
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm câu hỏi' })).not.toBeInTheDocument())
+  })
+
+  it('stops at the first refusal and keeps the questions that did not go in ticked', async () => {
+    api.addSectionQuestion.mockResolvedValueOnce({}).mockRejectedValue(new Error('refused'))
+    await tickThree()
+    expect(await screen.findByText(/Mới thêm được 1\/3 câu\./)).toBeInTheDocument()
+    expect(api.addSectionQuestion).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('checkbox', { name: /Q-SECTION-3/ })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Q-SECTION-4/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Q-SECTION-5/ })).toBeChecked()
   })
 
   it('confirms before removing a question and disables every write when locked', async () => {

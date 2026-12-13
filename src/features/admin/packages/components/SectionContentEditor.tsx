@@ -17,8 +17,10 @@ function safeMediaUrl(value: string | null | undefined): string | undefined {
   catch { return undefined }
 }
 
-export function SectionContentEditor({ packageId, versionId, section, disabled, onSaved, onMutate }: {
+export function SectionContentEditor({ packageId, versionId, section, disabled, onSaved, onMutate, premium = false }: {
   packageId: string; versionId: string; section: PackageSection; disabled: boolean; onSaved: () => void
+  /** The package is for Premium learners, so its recording is uploaded privately. */
+  premium?: boolean
   onMutate: (action: () => Promise<unknown>, message: string) => Promise<boolean>
 }) {
   const { confirm, confirmDialog } = useAdminConfirm()
@@ -72,7 +74,7 @@ export function SectionContentEditor({ packageId, versionId, section, disabled, 
     // A chosen file is uploaded first and its key attached in the same save; without one the stored key is kept.
     let mediaReference = reference.trim()
     void mutate(async () => {
-      if (file) mediaReference = (await uploadAudio(file)).mediaReference
+      if (file) mediaReference = (await uploadAudio(file, premium)).mediaReference
       await updateAudio(packageId, versionId, section.id, { mediaReference, durationSeconds: seconds, transcript: transcript || null })
     }, 'Đã lưu audio.', () => { setFile(null); setReference(mediaReference) })
   }

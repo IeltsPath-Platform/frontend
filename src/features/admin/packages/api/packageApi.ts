@@ -89,11 +89,13 @@ export async function deleteAudio(id: string, versionId: string, sectionId: stri
   z.null().parse(await apiRequest<unknown>(`${sectionPath(id, versionId, sectionId)}/audio`, { auth: true, method: 'DELETE' }))
 }
 
-export async function uploadAudio(file: File) {
+/** A Premium recording is kept in the private bucket and only served through links that expire. */
+export async function uploadAudio(file: File, premium = false) {
   z.file().min(1).max(AUDIO_MAX_BYTES).mime([...AUDIO_CONTENT_TYPES]).parse(file)
   const body = new FormData()
   body.append('file', file)
-  return audioUploadSchema.parse(await apiRequest<unknown>('/api/content/admin/media/audio', { auth: true, method: 'POST', body }))
+  const path = premium ? '/api/content/admin/media/audio?tier=PREMIUM' : '/api/content/admin/media/audio'
+  return audioUploadSchema.parse(await apiRequest<unknown>(path, { auth: true, method: 'POST', body }))
 }
 
 export async function previewVersion(id: string, versionId: string, signal?: AbortSignal) {

@@ -268,7 +268,7 @@ describe('package authoring through HTTP', () => {
     backend(({ path, method }) => {
       if (path === base && method === 'GET') return json(makePackage())
       if (path === `${base}/publication-schedules`) return json([{ packageId, versionId: draftId, publishAt: null, lastPublishError: 'QUESTION_ALREADY_USED' }])
-      if (path === `/api/content/packages/${packageId}/publish` && method === 'POST') return json({ message: 'Wrong purpose', details: { code: 'QUESTION_PURPOSE_MISMATCH' } }, 422)
+      if (path === `/api/content/packages/${packageId}/publish` && method === 'POST') return json({ message: 'Câu sai mục đích: Q-1.', details: { code: 'QUESTION_PURPOSE_MISMATCH' } }, 422)
       throw new Error(`Unexpected request ${method} ${path}`)
     })
     show()
@@ -277,7 +277,7 @@ describe('package authoring through HTTP', () => {
     expect(screen.getByText('Có câu đã thuộc một đề khác đã xuất bản')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Xuất bản ngay' }))
     await answerConfirm(true)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Có câu sai mục đích với loại đề')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Câu sai mục đích: Q-1.')
     expect(screen.getByRole('button', { name: 'Sửa Reading One' })).toBeEnabled()
     expect(requests.filter((request) => request.path.endsWith('/publish'))).toHaveLength(1)
     expect(requests.filter((request) => request.path === base)).toHaveLength(1)

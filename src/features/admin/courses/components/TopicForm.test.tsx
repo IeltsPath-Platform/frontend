@@ -21,9 +21,10 @@ const topic: TopicOption = { id: 'topic-edit', code: 'ORIGINAL', name: 'Tên ban
 const parent: TopicOption = { ...topic, id: 'parent', code: 'PARENT', name: 'Chủ đề cha', sortOrder: 2 }
 const legacyChild: TopicOption = { ...topic, id: 'legacy-child', code: 'LEGACY', name: 'Chủ đề con cũ', parentTopicId: parent.id, sortOrder: 3 }
 const body = { name: 'Tên đang chỉnh sửa', description: null, parentTopicId: null, courseId: courses[1]!.id, skill: 'READING' }
-// A new topic goes after the last of its siblings (the parent topic above, at 2); an edited one keeps the position it has.
+// A new topic goes after the last of its siblings (the parent topic above, at 2), and so does an edited one that moves to
+// the second course.
 const createdBody = { ...body, bandMin: null, bandMax: null, sortOrder: 3 }
-const editedBody = { ...body, bandMin: topic.bandMin, bandMax: topic.bandMax, sortOrder: topic.sortOrder }
+const editedBody = { ...body, bandMin: topic.bandMin, bandMax: topic.bandMax, sortOrder: 3 }
 const chooseSkill = (skill: keyof typeof SKILL_LABEL) => fireEvent.click(screen.getByRole('radio', { name: SKILL_LABEL[skill] }))
 
 /** What the search endpoints hold: the options of the course and parent pickers, and the last sibling of a new topic. */
@@ -288,7 +289,17 @@ describe('TopicForm field errors', () => {
     fireEvent.submit(screen.getByRole('form'))
     await waitFor(() => expect(api.createTopic).toHaveBeenCalled())
     expect(api.createTopic.mock.calls[0]![0]).toHaveProperty('sortOrder', 41)
-    expect(content.searchContent).toHaveBeenCalledWith('topics', expect.anything(), { parentId: 'root', sort: 'orderDesc' }, null, expect.anything(), 1)
+    expect(content.searchContent).toHaveBeenCalledWith('topics', expect.anything(), { parentId: 'root', courseId: courses[0]!.id, sort: 'orderDesc' }, null, expect.anything(), 1)
+  })
+
+  it('keeps the position of a topic that stays in its course', async () => {
+    api.updateTopic.mockResolvedValue(topic)
+    render(<TopicForm topic={topic} parentId={null} courseId={courses[0]!.id} courses={courses} topics={[parent, topic]} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    await ready()
+    fireEvent.submit(screen.getByRole('form'))
+    await waitFor(() => expect(api.updateTopic).toHaveBeenCalled())
+    expect(api.updateTopic.mock.calls[0]![1]).toHaveProperty('sortOrder', topic.sortOrder)
+    expect(content.searchContent.mock.calls.some(([, , filters]) => filters.sort === 'orderDesc')).toBe(false)
   })
 
   it('puts the first topic of an empty group at position 0', async () => {

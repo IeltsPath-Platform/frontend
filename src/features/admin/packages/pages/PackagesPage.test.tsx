@@ -3,13 +3,14 @@ import { cursorPage } from '@/test/cursor-fixtures'
 import { AdminSearchContext } from '../../adminSearch'
 import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test/render'
+import { answerConfirm } from '@/test/confirm'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
 import { courseId, makeCatalogPackage, makePackage, packageId, topicId } from '../testFixtures'
 import { PackagesPage } from './PackagesPage'
 
-const api = vi.hoisted(() => ({ searchPackages: vi.fn(), getPackage: vi.fn(), previewVersion: vi.fn(), listSchedules: vi.fn() }))
+const api = vi.hoisted(() => ({ searchPackages: vi.fn(), getPackage: vi.fn(), previewVersion: vi.fn(), listSchedules: vi.fn(), archivePackage: vi.fn(), restorePackage: vi.fn() }))
 const content = vi.hoisted(() => ({ searchContent: vi.fn() }))
 vi.mock('../api/packageApi', () => api)
 vi.mock('../../course-drafts/api/contentSearchApi', () => content)
@@ -36,6 +37,30 @@ describe('PackagesPage', () => {
     })
   })
   afterEach(() => vi.useRealTimers())
+  async function pick(name: string) {
+    await screen.findByRole('table')
+    fireEvent.click(screen.getByRole('button', { name: 'Hành động của gói READING-PRACTICE-1' }))
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+  }
+  it('hides a published package from learners only after the author confirms', async () => {
+    api.searchPackages.mockResolvedValue(cursorPage([{ ...makeCatalogPackage(), status: 'PUBLISHED' }]))
+    api.archivePackage.mockReset().mockResolvedValue({})
+    show()
+    await pick('Lưu trữ gói READING-PRACTICE-1')
+    await answerConfirm(false)
+    expect(api.archivePackage).not.toHaveBeenCalled()
+    await pick('Lưu trữ gói READING-PRACTICE-1')
+    await answerConfirm(true)
+    await waitFor(() => expect(api.archivePackage).toHaveBeenCalledWith(packageId))
+  })
+  it('brings an archived package back', async () => {
+    api.searchPackages.mockResolvedValue(cursorPage([{ ...makeCatalogPackage(), status: 'ARCHIVED' }]))
+    api.restorePackage.mockReset().mockResolvedValue({})
+    show()
+    await pick('Khôi phục gói READING-PRACTICE-1')
+    await waitFor(() => expect(api.restorePackage).toHaveBeenCalledWith(packageId))
+    expect(screen.queryByRole('menuitem', { name: 'Lưu trữ gói READING-PRACTICE-1' })).not.toBeInTheDocument()
+  })
   it('opens the editor of a package in a side drawer from the actions menu, keeping the catalog behind it', async () => {
     api.getPackage.mockResolvedValue(makePackage())
     show()

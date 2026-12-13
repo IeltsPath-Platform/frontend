@@ -3,19 +3,21 @@ import { useDebouncedAdminSearch } from '../../adminSearch'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
-import { Eye, Pencil } from 'lucide-react'
+import { Archive, ArchiveRestore, Eye, Pencil } from 'lucide-react'
 import { AdminDrawer } from '../../components/AdminLayer'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminRowMenu } from '../../components/AdminRowMenu'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
 import { useCursorList } from '../../lib/useCursorList'
+import { useAdminConfirm } from '../../lib/useAdminConfirm'
+import { useAdminErrorToast } from '../../lib/useAdminError'
 import { AdminPage } from '../../pages/AdminPage'
-import { searchPackages } from '../api/packageApi'
+import { archivePackage, restorePackage, searchPackages } from '../api/packageApi'
 import { PackageCreateForm } from '../components/PackageCreateForm'
 import { PackageEditorDrawer } from './PackageEditorPage'
 import { PackagePreviewDialog } from '../components/PackagePreviewDialog'
-import { PACKAGE_STATUS_LABEL, PACKAGE_TYPE_LABEL } from '../lib/packageLabels'
-import { PACKAGE_TYPES, type PackageFilters, type PackageType } from '../types'
+import { PACKAGE_STATUS_LABEL, PACKAGE_TYPE_LABEL, packageError } from '../lib/packageLabels'
+import { PACKAGE_TYPES, type PackageFilters, type PackageListItem, type PackageType } from '../types'
 import '../packages.css'
 
 /** Practice, placement and mock tests are managed on their own screens; the server leaves them out of this list. */
@@ -39,6 +41,25 @@ export function PackagesPage() {
   const creating = search.has('create')
   // The package being edited sits in the address (?package=…), so a refresh or a shared link reopens the same drawer.
   const editingId = z.guid().safeParse(search.get('package')).data
+  const { confirm, confirmDialog } = useAdminConfirm()
+  const fail = useAdminErrorToast()
+  const [busy, setBusy] = useState(false)
+  // A hidden package is no longer offered to learners; attempts they already started stay as they are.
+  async function toggleArchived(pkg: PackageListItem) {
+    if (busy) return
+    const restoring = pkg.status === 'ARCHIVED'
+    if (!restoring && !(await confirm({ title: 'Lưu trữ gói này?', message: `Học viên sẽ không còn thấy gói “${pkg.title}”. Bài đã bắt đầu vẫn làm tiếp được, và bạn có thể khôi phục sau.`, confirmLabel: 'Lưu trữ', tone: 'danger' }))) return
+    setBusy(true)
+    try {
+      if (restoring) await restorePackage(pkg.id)
+      else await archivePackage(pkg.id)
+      packages.refresh()
+    } catch (reason) {
+      fail(packageError(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
   function closeEditor() { packages.refresh(); setSearch((previous) => { const next = new URLSearchParams(previous); next.delete('package'); next.delete('version'); return next }) }
   return <AdminPage title="Đề & gói câu hỏi" subtitle="Tạo gói đề, soạn các phiên bản và xuất bản khi nội dung đã sẵn sàng." actions={<button className="adm-btn adm-btn--primary" type="button" disabled={creating} onClick={() => setSearch((previous) => { const next = new URLSearchParams(previous); next.set('create', 'PRACTICE_SET'); return next })}>Gói mới</button>}>
     <div className="adm-package-workspace">
@@ -61,10 +82,13 @@ export function PackagesPage() {
         <td className="adm-col-actions"><AdminRowMenu label={`Hành động của gói ${pkg.code}`} items={[
           { key: 'edit', label: 'Chỉnh sửa', ariaLabel: `Chỉnh sửa gói ${pkg.code}`, icon: <Pencil aria-hidden="true" size={16} />, onSelect: () => setSearch((previous) => { const next = new URLSearchParams(previous); next.set('package', pkg.id); return next }) },
           { key: 'detail', label: 'Chi tiết', ariaLabel: `Chi tiết gói ${pkg.code}`, icon: <Eye aria-hidden="true" size={16} />, onSelect: () => setPreviewing({ id: pkg.id, title: `${pkg.code} · ${pkg.title}` }) },
+          ...(pkg.status === 'PUBLISHED' ? [{ key: 'archive', label: 'Lưu trữ', ariaLabel: `Lưu trữ gói ${pkg.code}`, icon: <Archive aria-hidden="true" size={16} />, onSelect: () => void toggleArchived(pkg) }] : []),
+          ...(pkg.status === 'ARCHIVED' ? [{ key: 'restore', label: 'Khôi phục', ariaLabel: `Khôi phục gói ${pkg.code}`, icon: <ArchiveRestore aria-hidden="true" size={16} />, onSelect: () => void toggleArchived(pkg) }] : []),
         ]} /></td>
       </tr>)}</tbody></table></div></> : null}
       <InfiniteSentinel hasMore={packages.hasMore} itemCount={rows.length} loadingMore={packages.loadingMore} moreError={packages.moreError} noun="gói" onReachEnd={packages.loadMore} onRetry={packages.retryMore} resetKey={filterKey} />
       {editingId ? <PackageEditorDrawer packageId={editingId} onClose={closeEditor} /> : null}
+      {confirmDialog}
       {previewing ? <PackagePreviewDialog packageId={previewing.id} title={previewing.title} onClose={() => setPreviewing(null)} /> : null}
     </div>
   </AdminPage>

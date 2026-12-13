@@ -12,13 +12,19 @@ export function topicUpdate(topic: TopicOption): TopicUpdate {
     skill: topic.skill as TopicCreate['skill'], courseId: topic.courseId }
 }
 
+/** The search that lists a topic and its siblings: a top-level topic is ordered inside its course only. */
+export function siblingFilters(topic: TopicOption) {
+  return topic.parentTopicId ? { parentId: topic.parentTopicId } : { parentId: 'root', courseId: topic.courseId ?? 'unassigned' }
+}
+
 /**
- * The ids of every topic that shares the topic's parent, in display order, with the topic and its neighbour swapped.
- * The view may show only one course, so the group comes from all topics: the server needs the whole group.
+ * The ids of every sibling of the topic, in display order, with the topic and its neighbour swapped. A top-level topic
+ * shares its order with the other topics of its course; the server needs that whole group.
  */
 export function swappedGroup(allTopics: readonly TopicOption[], topic: TopicOption, sibling: TopicOption): string[] {
   const group = allTopics
-    .filter((item) => (item.parentTopicId ?? null) === (topic.parentTopicId ?? null))
+    .filter((item) => (item.parentTopicId ?? null) === (topic.parentTopicId ?? null)
+      && (!!topic.parentTopicId || (item.courseId ?? null) === (topic.courseId ?? null)))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code))
     .map((item) => item.id)
   const first = group.indexOf(topic.id)

@@ -1,4 +1,4 @@
-import { adminErrorCode, adminErrorMessage } from '../../lib/adminErrors'
+import { adminErrorCode, adminErrorDetails, adminErrorMessage } from '../../lib/adminErrors'
 import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
 import type { ContentPackage } from '../types'
 
@@ -23,6 +23,18 @@ const ERROR_LABEL: Record<string, string> = {
   INVALID_CONTENT_STATE: 'Nội dung chưa đủ điều kiện xuất bản', QUESTION_ALREADY_IN_VERSION: 'Câu này đã có trong đề',
   EMPTY_FILE: 'Chọn file audio có nội dung', UNSUPPORTED_AUDIO: 'File không phải audio hợp lệ (mp3, m4a, wav, ogg)', AUDIO_TOO_LARGE: 'File lớn hơn 25 MB',
   STORAGE_UNAVAILABLE: 'Kho lưu trữ chưa sẵn sàng, thử lại sau', PUBLISH_FAILED: 'Xuất bản theo lịch thất bại, hệ thống sẽ thử lại',
+  QUESTION_NOT_PUBLISHED: 'Có câu chưa xuất bản hoặc đã lưu trữ',
+}
+/** In these refusals the server names the questions concerned, so its own sentence is shown. */
+const SERVER_EXPLAINS = new Set(['QUESTION_ALREADY_USED', 'QUESTION_PURPOSE_MISMATCH', 'QUESTION_NOT_PUBLISHED', 'INVALID_PACKAGE_LESSON'])
+
+/** Everything that keeps a version from being published, one line each. */
+function publishBlockers(reason: unknown): string {
+  const issues = adminErrorDetails(reason).issues
+  const lines = (Array.isArray(issues) ? issues : [])
+    .map((issue) => (issue as { message?: unknown } | null)?.message)
+    .filter((message): message is string => typeof message === 'string' && message !== '')
+  return lines.length ? [`Chưa xuất bản được, còn ${lines.length} lỗi cần sửa:`, ...lines.map((line) => `• ${line}`)].join('\n') : adminErrorMessage(reason)
 }
 export function publicationError(code: string) { return ERROR_LABEL[code] ?? 'Xuất bản theo lịch chưa thành công. Kiểm tra nội dung và lịch xuất bản.' }
 export function packageError(reason: unknown) {
@@ -31,6 +43,8 @@ export function packageError(reason: unknown) {
   if (code === 'INVALID_DRAFT_ITEM' || code === 'DRAFT_ITEMS_DUPLICATED') return aiDraftError(reason)
   if (code === 'VERSION_NOT_DRAFT') return 'Phiên bản này không còn là bản nháp. Tải lại gói để xem trạng thái mới.'
   if (code === 'DRAFT_EXISTS') return 'Gói đã có bản nháp. Tải lại gói để mở bản nháp hiện có.'
+  if (code === 'PACKAGE_PUBLISH_BLOCKED') return publishBlockers(reason)
+  if (code && SERVER_EXPLAINS.has(code)) return adminErrorMessage(reason)
   if (code && ERROR_LABEL[code]) return code === 'INVALID_CONTENT_STATE' ? `${ERROR_LABEL[code]}. ${adminErrorMessage(reason)}` : ERROR_LABEL[code]!
   return adminErrorMessage(reason)
 }
