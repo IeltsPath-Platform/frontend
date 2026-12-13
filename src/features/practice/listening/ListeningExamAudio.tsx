@@ -55,7 +55,8 @@ export function ListeningExamAudio({ src, alreadyPlayed, onStarted, onEnded, ref
           src={expiring.url}
           preload="auto"
           onLoadedMetadata={expiring.onLoadedMetadata}
-          onPlay={() => { setPhase('playing'); onStarted() }}
+          // `playing`, not `play`: the part counts as heard only once there is sound, not when a start is merely asked.
+          onPlaying={() => { setPhase('playing'); onStarted() }}
           onEnded={() => { setPhase('done'); onEnded() }}
           onError={expiring.onError}
         />

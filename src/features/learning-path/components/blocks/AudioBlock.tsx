@@ -35,6 +35,7 @@ export function AudioBlock({ audio, title = 'Bài nghe', refreshAudioUrl }: Audi
         onError={expiring.onError} onLoadedMetadata={expiring.onLoadedMetadata} src={expiring.url}>
         Trình duyệt không phát được audio.
       </audio>
+      {expiring.failed ? <p className="lp-error" role="alert">Không tải được bài nghe. Kiểm tra mạng rồi tải lại trang.</p> : null}
       {audio.transcript ? (
         <details className="lp-audio__transcript">
           <summary>Transcript</summary>

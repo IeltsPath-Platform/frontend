@@ -5,7 +5,8 @@ import { ReadingSplitHandle } from '../reading/ReadingWorkspaceParts'
 import type { WorkspaceFontSize } from '../reading/ReadingWorkspaceParts'
 import { WritingChart, WritingTopBar } from './WritingParts'
 import type { WritingTask } from './writingApi'
-import { countWords, formatClock, loadDraft, saveDraft } from './writingText'
+import { clearDraft, countWords, draftKeyFor, formatClock, loadDraft, saveDraft } from './writingText'
+import { useAuthSession } from '@/features/auth/authSession'
 import { useGradeFlow } from './useGradeFlow'
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
 import { usePracticeSession } from '@/features/study-time/usePracticeSession'
@@ -27,7 +28,8 @@ function spendHint(task: WritingTask) {
  */
 export function WritingExamPage({ task }: { task: WritingTask }) {
   const practiceSessionId = usePracticeSession('WRITING', true)
-  const draftKey = `${task.sectionId}:exam`
+  const { userId } = useAuthSession()
+  const draftKey = draftKeyFor(userId, `${task.sectionId}:exam`)
   const limit = task.timeLimitSeconds
   const [text, setText] = useState(() => loadDraft(draftKey)?.texts[0] ?? '')
   const [seconds, setSeconds] = useState(() => loadDraft(draftKey)?.seconds ?? 0)
@@ -75,6 +77,17 @@ export function WritingExamPage({ task }: { task: WritingTask }) {
     grade.start()
   }
 
+  // The clock ran out on too little to grade: without a way to start over, the locked essay would stay for good.
+  const cannotSend = timeUp && (words === 0 || (grade.minWords !== null && words < grade.minWords))
+
+  function startOver() {
+    clearDraft(draftKey)
+    draft.current = { text: '', seconds: 0 }
+    submitted.current = false
+    setText('')
+    setSeconds(0)
+  }
+
   return (
     <div className={`rw-root rw-exam lp-tokens ww-exam rw-text-${fontSize}`}>
       {practiceSessionId && <StudyActivityTracker sourceType="WRITING" sourceId={practiceSessionId} enabled={!timeUp} />}
@@ -107,6 +120,11 @@ export function WritingExamPage({ task }: { task: WritingTask }) {
           <textarea value={text} readOnly={timeUp} aria-label="Bài viết của bạn" spellCheck={false} onChange={(event) => changeText(event.target.value)} />
           <p className="ww-exam-words" aria-live="polite">Words: {words}</p>
           {timeUp && <p className="ww-exam-timeup" role="status">Hết giờ. Bài viết đã được khóa.</p>}
+          {cannotSend && (
+            <p className="ww-exam-timeup">
+              Bài chưa đủ số từ để chấm. <button type="button" className="ww-secondary" onClick={startOver}>Làm lại từ đầu</button>
+            </p>
+          )}
         </section>
 
         {/* A single task has no other part to go to, so both arrows stay grey. */}

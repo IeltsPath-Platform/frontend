@@ -21,7 +21,8 @@ import type { TestSection } from '@/features/learning-path/lib/attemptSnapshot'
 import { useAttemptAnswers } from '@/features/learning-path/lib/useAttemptAnswers'
 import { getAttemptResponses, getAttemptStructure, getReadingAttempt, saveAttemptAnswer, startAttemptSection, submitReadingAttempt } from './readingPracticeApi'
 import type { ReadingAttempt } from './readingPracticeApi'
-import { clockSeconds, toSavedResponses } from './workspace-support'
+import { clockSeconds, serverOffset, toSavedResponses } from './workspace-support'
+import { useSubmitWhenTimeUp, useUnsavedRetry } from './useExamEnd'
 import { readFlaggedQuestions, saveFlaggedQuestions } from './flaggedQuestions'
 import '@/features/learning-path/learning-path.css'
 import { parseSections } from './readingSections'
@@ -39,7 +40,7 @@ export function ReadingPracticePage() {
     const [attempt, structure, responses] = await Promise.all([
       getReadingAttempt(attemptId), getAttemptStructure(attemptId), getAttemptResponses(attemptId),
     ])
-    return { attempt, sections: parseSections(structure), saved: toSavedResponses(responses) }
+    return { attempt, sections: parseSections(structure), saved: toSavedResponses(responses), clockOffset: serverOffset(structure.serverNow) }
   })
 
   if (!attemptId) return <Navigate replace to={CATALOG_PATH} />
@@ -50,7 +51,7 @@ export function ReadingPracticePage() {
   if (resource.data.attempt.status && resource.data.attempt.status !== 'IN_PROGRESS') return <Navigate replace to={CATALOG_PATH} />
   return <>
     <StudyActivityTracker sourceType="ASSESSMENT" sourceId={attemptId} />
-    <ReadingRunner key={attemptId} attemptId={attemptId} attempt={resource.data.attempt} sections={resource.data.sections} saved={resource.data.saved} />
+    <ReadingRunner key={attemptId} attemptId={attemptId} attempt={resource.data.attempt} sections={resource.data.sections} saved={resource.data.saved} clockOffset={resource.data.clockOffset} />
   </>
 }
 
@@ -59,16 +60,17 @@ function NavigateResult({ attemptId, navigate }: { attemptId: string; navigate: 
   return <LoadingState label="Đang mở kết quả…" />
 }
 
-function ReadingRunner({ attemptId, attempt, sections, saved }: {
+function ReadingRunner({ attemptId, attempt, sections, saved, clockOffset }: {
   attemptId: string
   attempt: ReadingAttempt
   sections: TestSection[]
   saved: AttemptItemResponse[]
+  clockOffset: number
 }) {
   const navigate = useNavigate()
   const [activeIndex, setActiveIndex] = useState(0)
   const [currentQuestion, setCurrentQuestion] = useState(1)
-  const [seconds, setSeconds] = useState(() => clockSeconds(attempt, attempt.mode === 'TIMED'))
+  const [seconds, setSeconds] = useState(() => clockSeconds(attempt, attempt.mode === 'TIMED', clockOffset))
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState('')
@@ -87,9 +89,11 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
   const activeSectionRef = useRef<string | undefined>(sections[0]?.id)
   const spentRef = useRef<Record<string, number>>({})
   const submittingRef = useRef(false)
-  const autoSubmitRef = useRef<() => void>(() => undefined)
   const timed = attempt.mode === 'TIMED'
+  const timeUp = timed && Boolean(attempt.expiresAt) && seconds <= 0
   const answers = useAttemptAnswers(attemptId, saved, async (id, itemId, answer, revision) => saveAttemptAnswer(id, itemId, answer, revision))
+  const unsaved = useUnsavedRetry(answers, !timeUp)
+  const examEnd = useSubmitWhenTimeUp(timeUp, () => void submit(true))
   const section = sections[activeIndex]
   // Highlights and notes work the same in both layouts.
   // Practice layout: one tool at a time. Highlight and Note mark every selection as soon as it is made; Tra từ vựng (the one
@@ -126,13 +130,13 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setSeconds(clockSeconds(attempt, timed))
+      setSeconds(clockSeconds(attempt, timed, clockOffset))
       // Time only counts while the page is in view and a passage is open.
       const open = activeSectionRef.current
       if (open && !document.hidden) spentRef.current[open] = (spentRef.current[open] ?? 0) + 1
     }, 1000)
     return () => window.clearInterval(id)
-  }, [attempt, timed])
+  }, [attempt, timed, clockOffset])
 
   async function submit(force = false) {
     if (submittingRef.current) return
@@ -142,7 +146,8 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     setSubmitting(true)
     setError('')
     const savedAll = await Promise.all(allItems.map((item) => answers.saveAnswer(item.id, answers.answers[item.id] ?? '')))
-    if (savedAll.some((value) => !value)) {
+    // Once time is up the server takes no more answers: what it already holds is handed in.
+    if (savedAll.some((value) => !value) && !timeUp) {
       setError('Một số câu chưa lưu được. Hãy thử lại trước khi nộp bài.')
       setSubmitting(false)
       submittingRef.current = false
@@ -156,16 +161,9 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
       setError('Chưa nộp được bài. Hãy thử lại.')
       setSubmitting(false)
       submittingRef.current = false
+      if (timeUp) examEnd.submitFailed()
     }
   }
-
-  useEffect(() => {
-    autoSubmitRef.current = () => { void submit(true) }
-  })
-
-  useEffect(() => {
-    if (timed && attempt.expiresAt && Date.parse(attempt.expiresAt) <= Date.now()) window.setTimeout(() => autoSubmitRef.current(), 0)
-  }, [seconds, timed, attempt.expiresAt])
 
   async function selectSection(index: number) {
     if (index === activeIndex || !sections[index]) return
@@ -259,7 +257,7 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
         scrollRef={questionsRef}
         numberByItem={numberByItem}
         answers={answers.answers}
-        disabled={submitting || section.completedAt !== null}
+        disabled={submitting || timeUp || section.completedAt !== null}
         onChange={(itemId, value) => { answers.setAnswer(itemId, value); void answers.saveAnswer(itemId, value) }}
         onBlur={(itemId) => void answers.saveAnswer(itemId, answers.answers[itemId] ?? '')}
         onFocusQuestion={setCurrentQuestion}
@@ -283,6 +281,7 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
       <ReadingQuestionNav groups={navGroups} alwaysLabel={timed} collapseInactive={timed} currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} flaggedNumbers={flaggedNumbers} onSelect={goToQuestion} />
       <div className="rw-footer-actions">
         {error && <p className="rw-error" role="alert">{error}</p>}
+        {unsaved > 0 && !timeUp && <p className="rw-error" role="status">{unsaved} câu chưa lưu được, đang thử lại…</p>}
         {!timed && (
           <div className="rw-step-nav">
             <button type="button" className="rw-step" disabled={currentQuestion <= 1} onClick={() => goToQuestion(currentQuestion - 1)}><ArrowLeft size={16} aria-hidden="true" /> Câu trước</button>

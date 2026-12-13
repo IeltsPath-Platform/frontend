@@ -557,6 +557,10 @@ export function createHttpLearningApi(): LearningApi {
       return assessmentRequest<AssessmentAttempt | null>('/attempts/placement/current')
     },
 
+    async getAttempt(attemptId: string): Promise<AssessmentAttempt> {
+      return assessmentRequest<AssessmentAttempt>(`/attempts/${encodeURIComponent(attemptId)}`)
+    },
+
     async listAttemptResponses(attemptId: string): Promise<AttemptItemResponse[]> {
       return assessmentRequest<AttemptItemResponse[]>(`/attempts/${attemptId}/responses`)
     },

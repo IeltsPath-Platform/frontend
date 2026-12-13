@@ -99,6 +99,23 @@ export interface WritingDraft {
   hints?: number
 }
 
+/**
+ * The draft key of one learner, so two accounts on the same browser do not read each other's essays. A draft saved
+ * before keys named the learner is moved to whoever opens it first, so it is not lost.
+ */
+export function draftKeyFor(userId: string | null | undefined, key: string): string {
+  if (!userId) return key
+  const owned = `${userId}:${key}`
+  try {
+    const earlier = window.localStorage.getItem(DRAFT_PREFIX + key)
+    if (earlier !== null) {
+      if (window.localStorage.getItem(DRAFT_PREFIX + owned) === null) window.localStorage.setItem(DRAFT_PREFIX + owned, earlier)
+      window.localStorage.removeItem(DRAFT_PREFIX + key)
+    }
+  } catch { /* private mode: nothing to move */ }
+  return owned
+}
+
 export function loadDraft(key: string): WritingDraft | null {
   try {
     const raw = window.localStorage.getItem(DRAFT_PREFIX + key)

@@ -86,6 +86,12 @@
   .rw-notes-panel { animation: none; }
 }
 
+/* A narrow screen has no room beside the test: the notes lie over it instead of squeezing it. */
+@media (max-width: 900px) {
+  .rw-root.rw-has-notes { padding-right: 0; }
+  .rw-root .rw-notes-panel { width: min(19rem, 100%); }
+}
+
 .rw-notes-header {
   display: flex;
   align-items: center;

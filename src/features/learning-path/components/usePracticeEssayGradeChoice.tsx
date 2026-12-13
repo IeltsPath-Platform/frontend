@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
+import { POINT_PRODUCTS } from '@/features/home/pricingData'
+import { NotEnoughPointsDialog } from '@/features/practice/writing/WritingParts'
 import { ExaminerPickDialog } from '@/features/practice/writing/ExaminerPickDialog'
 import { GradeMethodDialog } from '@/features/practice/writing/GradeMethodDialog'
 import { gradeOptions } from '@/features/practice/writing/gradeOptions'
@@ -46,7 +49,8 @@ export function usePracticeEssayGradeChoice({ attemptId, questionVersionId, essa
   onSent: (submissionId: string) => void
 }): { open: () => void; checking: boolean; dialogs: ReactNode } {
   const wallet = useWritingWallet()
-  const [popup, setPopup] = useState<'method' | 'examiner' | null>(null)
+  const [popup, setPopup] = useState<'method' | 'examiner' | 'short' | null>(null)
+  const [activating, setActivating] = useState(false)
   const [access, setAccess] = useState<GradingAccess>({ balance: null, subscription: undefined })
   const [terms, setTerms] = useState<GradingTerms | null>(null)
   const [termsLoading, setTermsLoading] = useState(true)
@@ -125,9 +129,29 @@ export function usePracticeEssayGradeChoice({ attemptId, questionVersionId, essa
           context={context}
           onClose={close}
           onTeacher={() => setPopup('examiner')}
-          onAi={() => { if (terms) { setPopup(null); onAi() } }}
+          onAi={() => {
+            if (!options.ai.enabled) { setPopup('short'); return }
+            setPopup(null)
+            onAi()
+          }}
         />
       )}
+      {popup === 'short' && terms && (
+        <NotEnoughPointsDialog
+          cost={terms.pointCost}
+          balance={access.balance ?? wallet.balance}
+          onClose={close}
+          onActivate={() => { setPopup(null); setActivating(true) }}
+        />
+      )}
+      <KeyActivationDialog
+        product={activating ? POINT_PRODUCTS[0] : null}
+        isLoggedIn={wallet.isLoggedIn}
+        client={wallet.client}
+        onClose={() => setActivating(false)}
+        onActivated={(result) => wallet.onActivated(result)}
+        returnFocus={() => undefined}
+      />
       {popup === 'examiner' && terms && (
         <ExaminerPickDialog
           words={words}

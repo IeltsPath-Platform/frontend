@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { HttpError } from '@/lib/httpClient'
+import { HttpError, isTemporaryFailure } from '@/lib/httpClient'
 import { getSpeakingSubmission, settleSpeakingSubmission } from './speakingPracticeApi'
 import type { SpeakingSubmission } from './speakingPracticeApi'
 import { finishSpeakingTiming, markSpeakingGradeReady, noteSpeakingPoll } from './speakingTiming'
@@ -68,6 +68,8 @@ export function useSpeakingSubmissionResult(submissionId: string): SpeakingSubmi
       } catch (cause) {
         if (stopped || controller.signal.aborted) return
         setError(cause instanceof Error ? cause.message : 'Không tải được trạng thái bài Speaking.')
+        // A dropped connection or a busy server passes, so the page asks again; anything else waits for the learner.
+        if (isTemporaryFailure(cause) && !blocked.current) timer = window.setTimeout(load, pollDelay(polls++))
       }
     }
     const onVisible = () => {

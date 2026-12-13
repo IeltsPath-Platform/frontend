@@ -67,6 +67,8 @@ export interface LearningApi {
   getCurrentPlacementAttempt(): Promise<AssessmentAttempt | null>
   /** Saved responses of an owned attempt, with the revision each next save must send. */
   listAttemptResponses(attemptId: string): Promise<AttemptItemResponse[]>
+  /** An owned attempt with its current status. */
+  getAttempt(attemptId: string): Promise<AssessmentAttempt>
   /** Records the first time the learner opens a section, so its time can be shown once finished. Repeating it is harmless. */
   startAttemptSection(attemptId: string, sectionId: string): Promise<void>
   /** Finishes one section of an attempt; its items take no more responses. Repeating it is harmless. */

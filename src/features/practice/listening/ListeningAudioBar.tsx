@@ -63,7 +63,7 @@ export function ListeningAudioBar({ src, durationHint, layout = 'inline', refres
         expiring.onLoadedMetadata()
       }}
       onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
-      onPlay={() => setPlaying(true)}
+      onPlay={() => { setPlaying(true); setPlayRefused(false) }}
       onPause={() => setPlaying(false)}
       onEnded={() => setPlaying(false)}
       onError={expiring.onError}
@@ -71,7 +71,8 @@ export function ListeningAudioBar({ src, durationHint, layout = 'inline', refres
   )
   const back = <button type="button" className="lw-audio-step" onClick={() => seek(current - 5)} aria-label="Tua lại 5 giây"><RotateCcw size={16} aria-hidden="true" /><span>5</span></button>
   const play = (
-    <button type="button" className="lw-audio-play" onClick={toggle} disabled={failed} aria-label={playing ? 'Tạm dừng' : 'Phát bài nghe'}>
+    // One refused start may pass, so only a recording that cannot be loaded closes the button.
+    <button type="button" className="lw-audio-play" onClick={toggle} disabled={expiring.failed} aria-label={playing ? 'Tạm dừng' : 'Phát bài nghe'}>
       {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
     </button>
   )
