@@ -57,13 +57,12 @@ function itemMeta(item: PracticeSetItem, review: 'BLOCKING' | 'SUGGESTED' | 'NON
 }
 
 const PRACTICE_STATUS_TEXT: Record<string, string> = {
-  REQUIRED: 'Bắt buộc: làm hết các bộ dưới đây, và bài ôn nếu có, để hoàn thành bài và mở bài tiếp theo.',
+  REQUIRED: 'Bắt buộc: đạt từ 70% ở một bộ dưới đây, hoặc làm xong bài ôn của phần chưa đạt, để mở bài tiếp theo.',
   PASSED: 'Đã đạt phần luyện tập của bài, bài tiếp theo đã mở. Các bộ còn lại là tùy chọn để luyện thêm.',
   LOCKED: 'Chưa mở',
 }
 /** Shown on a set the learner has already handed in: the redo is practice only, it moves neither mastery nor XP. */
 const REDO_NOTE = 'Bạn đã làm bộ này trước đó, nên lần làm lại này chỉ để luyện thêm: kết quả không được ghi vào mức thành thạo và không tính XP.'
-const SOFT_PASS_TEXT ='Bài tiếp theo đã mở. Nên làm các bài ôn gợi ý để củng cố điểm còn yếu.'
 
 /** The Practice of a lesson: the pending reviews it created, then its sets. */
 export function LessonPractice({ lessonId, onChanged, reviewOrigin }: {
@@ -314,9 +313,7 @@ function PracticeView({ catalog, onReload, reviewOrigin, reviews }: {
           {catalog.items.length > 0 ? <span className="lp-practice-head__count">{catalog.items.length} bộ bài tập</span> : null}
         </div>
         <p className="lp-practice-head__lead">
-          {catalog.practiceStatus === 'PASSED' && catalog.practicePassReason === 'ATTEMPT_NOT_BLOCKED'
-            ? SOFT_PASS_TEXT
-            : (PRACTICE_STATUS_TEXT[catalog.practiceStatus] ?? catalog.practiceStatus)}
+          {PRACTICE_STATUS_TEXT[catalog.practiceStatus] ?? catalog.practiceStatus}
         </p>
       </header>
       {error ? <p className="lp-error" role="alert">{error}</p> : null}

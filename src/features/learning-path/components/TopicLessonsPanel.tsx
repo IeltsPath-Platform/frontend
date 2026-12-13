@@ -49,6 +49,16 @@ export function TopicLessonsPanel({ topicId }: { topicId: string }) {
   )
 }
 
+/**
+ * What unlocks a paid lesson of a topic: its own skill for Listening, Reading and Writing; the four-skill combo for a
+ * topic outside those skills (Grammar, Vocabulary...), which no single-skill unlock covers. Speaking is not sold yet.
+ */
+function unlockTargetOf(skill: string | null): CourseUnlockTarget | null {
+  const key = skill?.toUpperCase() ?? null
+  if (key === 'LISTENING' || key === 'READING' || key === 'WRITING') return key
+  return key === 'SPEAKING' ? null : 'COMBO'
+}
+
 /** The lessons and the topic test of one topic, once loaded. */
 export function TopicLessonsView({
   lessons: unsorted,
@@ -78,6 +88,7 @@ export function TopicLessonsView({
   // A lesson behind the paywall is not the one to continue with: opening it would only be refused.
   const nextId = lessons.find((lesson) => lesson.status === 'AVAILABLE' && !lesson.paywall)?.id ?? null
   const totalMinutes = totalLessonMinutes(lessons)
+  const target = unlockTargetOf(skill)
 
   return (
     <>
@@ -102,7 +113,7 @@ export function TopicLessonsView({
             isNext={lesson.id === nextId}
             key={lesson.id}
             lesson={lesson}
-            onUnlock={courseId && skill && ['LISTENING', 'READING', 'WRITING'].includes(skill) ? () => setUnlockTarget(skill as CourseUnlockTarget) : undefined}
+            onUnlock={courseId && target ? () => setUnlockTarget(target) : undefined}
           />
         ))}
       </ol>
