@@ -93,9 +93,9 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
       } else {
         if (inProgress) {
           const confirmed = await confirm({
-            title: 'Chuyển sang kho đề khác?',
+            title: 'Bắt đầu đề mới?',
             message: 'Lượt thi đang làm sẽ bị hủy và các câu trả lời đã lưu sẽ không còn. Bạn có muốn tiếp tục không?',
-            confirmLabel: 'Hủy lượt thi và chuyển kho',
+            confirmLabel: 'Hủy lượt thi và bắt đầu đề mới',
             cancelLabel: 'Giữ lượt thi này',
             tone: 'danger',
           })
@@ -118,6 +118,12 @@ function PlacementFlow({ initialAttempt }: { initialAttempt: AssessmentAttempt |
       // Picking the open test again continues the attempt already on it, so the saved answers stay.
       const unfinished = assignment === openAssignment && inProgress
         && inProgress.packageVersionId === assignment.packageVersionId ? inProgress : null
+      // A new test replaces the one left in progress: cancel it so the old attempt does not stay open beside the new one.
+      // When a new assignment was taken above, the learner was already asked and the attempt is already cancelled.
+      if (assignment === openAssignment && !unfinished && inProgress) {
+        await learningApi.cancelAttempt(inProgress.id)
+        setAttempt({ ...inProgress, status: 'CANCELLED' })
+      }
       const created = unfinished ?? await learningApi.createAttempt({
         packageVersionId: assignment.packageVersionId, attemptType: 'PLACEMENT_TEST', mode: 'STANDARD', channel: 'WEB', expiresAt: null,
       })

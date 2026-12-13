@@ -140,7 +140,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
           <header className="pl-panel__head pl-panel__head--end">
             <span className="pl-writing__count" aria-live="polite">
               <PenLine aria-hidden="true" size={16} />
-              <span>Word count: <strong>{words}</strong>/{minWords}</span>
+              <span>Số từ: <strong>{words}</strong>/{minWords}</span>
             </span>
           </header>
           <div className="pl-panel__scroll">

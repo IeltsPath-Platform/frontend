@@ -305,7 +305,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
               </label>
             ) : null}
           </div>
-          <span aria-live="polite">Word count: {words}</span>
+          <span aria-live="polite">Số từ: {words}</span>
         </header>
         <div className="lp-ws-card__scroll">
           {restoring && saved.status === 'loading' ? <LoadingState label="Đang tải bài viết và kết quả chấm…" /> : null}

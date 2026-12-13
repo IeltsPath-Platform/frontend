@@ -210,6 +210,8 @@ export type ReviewDetailDto = {
   lessonId: string
   theory: string[]
   set: ReviewSetDto | null
+  /** Quick-check questions of the theory step; empty at the practice step. */
+  quickCheck?: QuestionDto[] | null
   stage?: 'PRACTICE' | 'THEORY'
   theoryReason?: string | null
   theoryScope?: string | null
@@ -793,6 +795,7 @@ export function mapReviewDetail(dto: ReviewDetailDto, topicId: string): ReviewDe
     },
     sourceLessonTitle: 'Bài học trước',
     theory,
+    quickCheck: (dto.quickCheck ?? []).map(mapQuestion),
     set,
     failedSets,
     maxFailedSets,

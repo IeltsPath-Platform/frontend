@@ -94,6 +94,12 @@ describe('the result of an essay graded by the AI', () => {
     expect(await screen.findByRole('button', { name: 'Gửi giáo viên chấm' })).toBeInTheDocument()
   })
 
+  it('leads back to the Writing catalog from a graded practice essay', async () => {
+    show(task1)
+
+    expect(await screen.findByRole('link', { name: 'Về danh mục Writing' })).toHaveAttribute('href', '/practice-tests?skill=writing')
+  })
+
   it('lets the learner report the AI result of a Writing submission by its own id', async () => {
     show(task1)
 

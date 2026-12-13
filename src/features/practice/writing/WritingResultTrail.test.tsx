@@ -67,7 +67,10 @@ describe('the result of a graded essay', () => {
     show()
 
     await screen.findByRole('navigation', { name: 'Đường dẫn trang' })
-    expect(screen.queryByRole('link', { name: /^Về / })).not.toBeInTheDocument()
+    // The only way back besides the trail is the catalog link among the result card's actions, not a bar on top.
+    const back = screen.getAllByRole('link', { name: /^Về / })
+    expect(back.map((link) => link.textContent)).toEqual(['Về danh mục Writing'])
+    expect(back[0].closest('.wr-actions')).not.toBeNull()
     expect(document.querySelector('.wr-top, .rw-exit')).toBeNull()
   })
 })

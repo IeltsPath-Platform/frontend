@@ -18,13 +18,17 @@ export function TopicTestResultPage() {
   const topicId = searchParams.get('topic') ?? ''
   const courseId = searchParams.get('course') ?? ''
   const practice = searchParams.get('practice') === '1'
-  const resource = useApiResource<ResultViewModel | { pendingExaminer: true }>(`result:${attemptId}`, async () => {
+  // Set by the test page when essays were handed in: their AI grading may still run, and the result appears after it.
+  const essaysSent = searchParams.get('essay') === '1'
+  const resource = useApiResource<ResultViewModel | { pendingExaminer: true } | { gradingEssays: true }>(`result:${attemptId}`, async () => {
     let result: AttemptResult
     try {
       result = await learningApi.getAttemptResult(attemptId)
     } catch (error) {
+      const apiError = toApiError(error)
       // Waiting is a stable page state, so a refresh keeps it visible just like a completed result.
-      if (toApiError(error).code === 'RESULT_PENDING_EXAMINER') return { pendingExaminer: true }
+      if (apiError.code === 'RESULT_PENDING_EXAMINER') return { pendingExaminer: true }
+      if (essaysSent && apiError.status === 404) return { gradingEssays: true }
       throw error
     }
     const withTopic = topicId && !result.topicId ? { ...result, topicId } : result
@@ -71,17 +75,27 @@ export function TopicTestResultPage() {
   })
 
   const data = resource.data
-  const result = data && !('pendingExaminer' in data) ? data : null
+  const result = data && !('pendingExaminer' in data) && !('gradingEssays' in data) ? data : null
   const pendingCourse = data !== null && 'pendingExaminer' in data
+  const gradingEssays = data !== null && 'gradingEssays' in data
   const awaiting = pendingCourse || result?.awaitingExaminer === true
   const reload = resource.reload
   useEffect(() => {
-    if (!awaiting) return
-    const timer = window.setInterval(reload, 15_000)
+    if (!awaiting && !gradingEssays) return
+    // AI grading usually ends within a minute, an examiner takes hours.
+    const timer = window.setInterval(reload, gradingEssays ? 5_000 : 15_000)
     return () => window.clearInterval(timer)
-  }, [awaiting, reload])
+  }, [awaiting, gradingEssays, reload])
 
   if (resource.status === 'loading') return <LoadingState label="Đang chấm bài…" />
+  if (gradingEssays) return (
+    <article className="lp-page lp-result-page" aria-labelledby="lp-grading-title">
+      <Clock aria-hidden="true" size={28} />
+      <h1 id="lp-grading-title">Bài đã nộp, AI đang chấm bài viết</h1>
+      <p role="status">Kết quả tự hiện khi chấm xong, thường trong vài phút. Bạn có thể rời trang và quay lại sau.</p>
+      <Button asChild className="lp-btn"><Link to={topicId ? topicPagePath(topicId) : courseId ? `/learn/courses/${courseId}` : '/learn'}>{topicId ? 'Về chặng học' : 'Về khóa học'}</Link></Button>
+    </article>
+  )
   if (pendingCourse) return (
     <article className="lp-page lp-result-page" aria-labelledby="lp-waiting-title">
       <Clock aria-hidden="true" size={28} />

@@ -43,9 +43,9 @@ describe('courseSkillMastery', () => {
     expect(rows[2]).toEqual({ skill: 'WRITING', mastery: null, points: 0 })
   })
 
-  it('counts a point with too little evidence without letting it into the mean', () => {
+  it('lets a point still below the tier threshold into the mean once it has evidence', () => {
     const rows = courseSkillMastery(report({ knowledgePoints: [kp('WRITING', 6, 0.2, 1, 'INSUFFICIENT'), kp('WRITING', 6, 0.8, 4)] }), 6)
-    expect(rows[2]).toEqual({ skill: 'WRITING', mastery: 0.8, points: 2 })
+    expect(rows[2]).toEqual({ skill: 'WRITING', mastery: 0.68, points: 2 })
   })
 
   it('is empty for a course without a band level, a missing report, or a report without points', () => {

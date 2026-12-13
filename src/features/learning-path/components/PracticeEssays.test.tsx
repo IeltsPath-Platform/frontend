@@ -178,7 +178,7 @@ describe('PracticeEssays', () => {
       expect(screen.getByRole('textbox', { name })).toHaveValue(paragraphs[index])
       expect(screen.getByRole('textbox', { name })).toHaveAttribute('readonly')
     })
-    expect(screen.getByText('Word count: 15')).toBeInTheDocument()
+    expect(screen.getByText('Số từ: 15')).toBeInTheDocument()
     expect(screen.getByText('Link ideas more smoothly')).toBeInTheDocument()
     expect(screen.getByText('peoples')).toBeInTheDocument()
     expect(screen.getByText('people')).toBeInTheDocument()
@@ -239,7 +239,7 @@ describe('PracticeEssays', () => {
 
     expect(await screen.findByText(grade.summary!)).toBeInTheDocument()
     expect(screen.getByText('Không có nội dung bài viết đã nộp để hiển thị.')).toBeInTheDocument()
-    expect(screen.getByText('Word count: 6')).toBeInTheDocument()
+    expect(screen.getByText('Số từ: 6')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Introduction' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nộp để chấm' })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'Bài mẫu' })).not.toBeInTheDocument()
@@ -254,7 +254,7 @@ describe('PracticeEssays', () => {
     expect(send).toBeDisabled()
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Introduction' }), 'Free tuition helps')
-    expect(screen.getByText('Word count: 3')).toBeInTheDocument()
+    expect(screen.getByText('Số từ: 3')).toBeInTheDocument()
     expect(screen.getByText('Còn thiếu 2 từ so với yêu cầu')).toBeInTheDocument()
     expect(send).toBeEnabled()
     expect(submitPracticeEssay).not.toHaveBeenCalled()
