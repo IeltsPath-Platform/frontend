@@ -269,7 +269,8 @@ function ReviewView({ review, isSpeaking, onAdvance, onReload, reviewOrigin }: {
           aria-label="Bộ câu hỏi ôn"
         >
           <div className="lp-split__passage">
-            {set.audio?.mediaUrl ? <AudioBlock audio={set.audio} title="Audio ôn" /> : null}
+            {set.audio?.mediaUrl ? <AudioBlock audio={set.audio} title="Audio ôn"
+        refreshAudioUrl={async () => (await learningApi.getReview(review.reviewId)).set?.audio?.mediaUrl ?? null} /> : null}
             {set.passage.paragraphs.length > 0 || set.passage.title ? <PassageBlock passage={set.passage} /> : null}
           </div>
           <div className="lp-split__work">

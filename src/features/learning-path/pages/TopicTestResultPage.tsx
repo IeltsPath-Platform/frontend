@@ -32,11 +32,12 @@ export function TopicTestResultPage() {
     // A practice-test milestone changes no status, so there is nothing to wait for.
     if (practice && courseId) return { ...withTopic, nextTopicId: null, courseId, coursePassed: false, practice: true }
 
-    if (courseId && withTopic.passed) {
+    // A course is passed on its weighted total, so the course may be passed although this test is below its own mark.
+    if (courseId) {
       let courses = await learningApi.listCourses()
       for (let i = 0; i < 4; i += 1) {
         const current = courses.find((course) => course.id === courseId)
-        if (current?.testStatus === 'PASSED') break
+        if (!current || current.testStatus === 'PASSED') break
         await new Promise((resolve) => setTimeout(resolve, 400))
         courses = await learningApi.listCourses()
       }
@@ -124,6 +125,9 @@ function ResultView({ result }: { result: ResultViewModel }) {
   const essays = useEssayDetails(result.attemptId, !isCourse)
   if (result.awaitingExaminer) return <PendingResultView result={result} essays={essays} />
   if (result.practice) return <PracticeResultView essays={essays} result={result} />
+  // The course total (process, mid and final) passed although this test alone is below its mark.
+  const passedOnTotal = isCourse && !result.passed && result.coursePassed === true
+  const passed = result.passed || passedOnTotal
   const retryPath = result.topicId
     ? topicPagePath(result.topicId)
     : result.courseId
@@ -133,30 +137,34 @@ function ResultView({ result }: { result: ResultViewModel }) {
 
   return (
     <article className="lp-page lp-result-page" aria-labelledby="lp-result-title">
-      <header className={`lp-score${result.passed ? ' is-passed' : ''}`}>
+      <header className={`lp-score${passed ? ' is-passed' : ''}`}>
         <div className="lp-score__dial" aria-hidden="true" style={{ '--pct': result.percent } as CSSProperties}>
           <span>{result.percent}%</span>
         </div>
         <div className="lp-score__body">
           <p className="lp-eyebrow">Kết quả · mã đề {result.packageCode}</p>
           <h1 id="lp-result-title">
-            {result.passed
-              ? (isCourse ? 'Đạt thi cuối khóa' : 'Đạt bài kiểm tra cuối')
-              : 'Chưa đạt lần này'}
+            {passedOnTotal
+              ? 'Đạt khóa học'
+              : result.passed
+                ? (isCourse ? 'Đạt thi cuối khóa' : 'Đạt bài kiểm tra cuối')
+                : 'Chưa đạt lần này'}
           </h1>
-          <p className="lp-score__line"><strong>{result.score}/{result.maxScore}</strong> câu đúng · {result.percent}% · cần từ 70%</p>
+          <p className="lp-score__line"><strong>{result.score}/{result.maxScore}</strong> câu đúng · {result.percent}%{passedOnTotal ? '' : ' · cần từ 70%'}</p>
           <p>
-            {result.passed
+            {passedOnTotal
+              ? 'Bài thi cuối dưới 70%, nhưng khóa được tính theo điểm tổng gồm quá trình học, giữa khóa và cuối khóa, và điểm tổng của bạn đã đạt.'
+              : result.passed
               ? isCourse
                 ? (result.coursePassed
                   ? 'Bạn đã hoàn thành khóa học. Bạn có thể chọn khóa khác hoặc xem lại lộ trình.'
                   : 'Đã đạt điểm bài này. Nếu khóa còn phần chờ giáo viên chấm, kết quả khóa có sau khi chấm xong.')
                 : result.nextTopicId
-                  ? 'Chủ đề đã đạt. Chặng tiếp theo đã mở.'
-                  : 'Topic đã qua. Bạn đã hoàn thành toàn bộ lộ trình hiện có trong khóa — mở thi cuối khóa nếu sẵn sàng.'
+                  ? 'Chặng đã đạt. Chặng tiếp theo đã mở.'
+                  : 'Chặng đã đạt. Bạn đã hoàn thành toàn bộ lộ trình hiện có trong khóa. Hãy mở bài thi cuối khóa khi đã sẵn sàng.'
               : isCourse
-                ? 'Đáp án được ẩn khi chưa đạt. Ôn lại các topic rồi làm lại; lần sau bạn sẽ nhận mã đề khác.'
-                : 'Đáp án được ẩn khi chưa đạt. Ôn lại các bài trong topic rồi làm lại; lần sau bạn sẽ nhận mã đề khác.'}
+                ? 'Đáp án được ẩn khi chưa đạt. Ôn lại các chặng rồi làm lại; lần sau bạn sẽ nhận mã đề khác.'
+                : 'Đáp án được ẩn khi chưa đạt. Ôn lại các bài trong chặng rồi làm lại; lần sau bạn sẽ nhận mã đề khác.'}
           </p>
           <div className="lp-score__actions">
             {result.passed && result.nextTopicId ? (
@@ -166,20 +174,20 @@ function ResultView({ result }: { result: ResultViewModel }) {
                 </Link>
               </Button>
             ) : null}
-            {result.passed && isCourse ? (
+            {passed && isCourse ? (
               <Button asChild className="lp-btn lp-btn--accent">
                 <Link to={coursePath}>
                   <Trophy aria-hidden="true" />Về khóa học<ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
             ) : null}
-            {result.passed ? (
+            {passed ? (
               <Button asChild className="lp-btn" variant="outline"><Link to="/learn">Xem danh sách khóa</Link></Button>
             ) : (
               <Button asChild className="lp-btn">
                 <Link to={retryPath}>
                   <RotateCcw aria-hidden="true" />
-                  {isCourse ? 'Về khóa để làm lại' : 'Về topic để làm lại'}
+                  {isCourse ? 'Về khóa để làm lại' : 'Về chặng để làm lại'}
                 </Link>
               </Button>
             )}

@@ -1,9 +1,10 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, ShieldAlert } from 'lucide-react'
 import { usePendingReviews } from '../lib/reviewGate'
+import { useNamedReviews } from '../lib/reviewNames'
 
 export function ReviewGateBanner() {
-  const reviews = usePendingReviews()
+  const reviews = useNamedReviews(usePendingReviews())
   const { pathname } = useLocation()
   const first = reviews[0]
   if (!first || pathname.startsWith('/learn/reviews/')) return null

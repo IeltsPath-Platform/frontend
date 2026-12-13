@@ -26,6 +26,7 @@ import { RewardSummary } from './RewardSummary'
 import { newRequestId } from '../lib/requestId'
 import { startStudyPointPractice } from '../lib/studyPointPractice'
 import { reportApiError, reviewRefsFromSubmission, setPendingReviews } from '../lib/reviewGate'
+import { useNamedReviews } from '../lib/reviewNames'
 import { useApiResource } from '../lib/useApiResource'
 import type { ReviewOrigin } from '../lib/routes'
 import { StatusArt } from '@/components/StatusArt'
@@ -73,6 +74,7 @@ export function LessonPractice({ lessonId, onChanged, reviewOrigin }: {
   const resource = useApiResource(`practice:${lessonId}`, () => learningApi.getLessonPracticeSets(lessonId))
   const reviews = useApiResource(`practice-reviews:${lessonId}`, async () =>
     (await learningApi.getPendingReviews()).filter((review) => review.lessonId === lessonId))
+  const namedReviews = useNamedReviews(reviews.data ?? [])
   const reloadAll = () => {
     resource.reload()
     reviews.reload()
@@ -95,7 +97,7 @@ export function LessonPractice({ lessonId, onChanged, reviewOrigin }: {
       catalog={resource.data}
       onReload={reloadAll}
       reviewOrigin={reviewOrigin}
-      reviews={reviews.data ?? []}
+      reviews={namedReviews}
     />
   )
 }
@@ -245,7 +247,11 @@ function PracticeView({ catalog, onReload, reviewOrigin, reviews }: {
         ) : (
         <section className={`lp-split${active.attempt.passage || active.attempt.audio ? '' : ' lp-split--single'}`} aria-label="Bài luyện thêm">
           <div className="lp-split__passage">
-            {active.attempt.audio?.mediaUrl ? <AudioBlock audio={active.attempt.audio} title="Audio luyện" /> : null}
+            {active.attempt.audio?.mediaUrl ? <AudioBlock audio={active.attempt.audio} title="Audio luyện"
+        refreshAudioUrl={async () => {
+          const view = await learningApi.getPracticeAttempt(active.attempt.attemptId)
+          return 'audio' in view ? view.audio?.mediaUrl ?? null : null
+        }} /> : null}
             {active.attempt.passage && (active.attempt.passage.paragraphs.length > 0 || active.attempt.passage.title)
               ? <PassageBlock passage={active.attempt.passage} />
               : null}

@@ -44,7 +44,7 @@ export function OverviewSkillsAndCourses({ report, courses, reportSource, course
   const courseRows = selected ? courseSkillMastery(report, selected.bandLevel) : []
   const rows = courseRows.map((row) => ({ skill: row.skill, value: row.mastery === null ? null : row.mastery * 100, text: row.mastery === null ? '—' : `${Math.round(row.mastery * 100)}%`, width: row.mastery === null ? 0 : row.mastery * 100 }))
   const weakest = weakestSkill(rows)
-  const courseHasData = courseRows.some((row) => row.points > 0)
+  const courseHasData = courseRows.some((row) => row.mastery !== null)
 
   return (
     <div className="overview-focus-grid">

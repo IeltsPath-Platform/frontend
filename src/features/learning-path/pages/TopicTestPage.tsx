@@ -1,9 +1,11 @@
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, CloudOff, Infinity as InfinityIcon, Loader2, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { AnswerMap } from '~types/learningPath'
+import { Textarea } from '@/components/ui/textarea'
+import { countWords } from '@/features/practice/writing/writingText'
+import type { AttemptItemResponse, Question } from '~types/learningPath'
 import { learningApi, toApiError } from '../api'
 import { AudioBlock } from '../components/blocks/AudioBlock'
 import { PassageBlock } from '../components/blocks/PassageBlock'
@@ -15,9 +17,14 @@ import { ApiErrorState, PageSkeleton } from '../components/PageState'
 import { parseAttemptStructure, type TestItem, type TestSection } from '../lib/attemptSnapshot'
 import { reportApiError } from '../lib/reviewGate'
 import { useApiResource } from '../lib/useApiResource'
+import { useAttemptAnswers, type SaveState } from '../lib/useAttemptAnswers'
 import { StatusArt } from '@/components/StatusArt'
 
-type SaveState = 'saving' | 'saved' | 'error'
+const ESSAY_AUTOSAVE_PAUSE_MS = 3_000
+
+/** The snapshot carries no question type: an open question of a Writing section is written as an essay, as in the placement test. */
+const isEssay = (section: TestSection, question: Question) =>
+  section.snapshot?.skill?.toUpperCase() === 'WRITING' && !question.options?.length
 
 export function TopicTestPage() {
   const { attemptId = '' } = useParams()
@@ -26,7 +33,14 @@ export function TopicTestPage() {
   const courseId = searchParams.get('course')
   // A practice-test milestone of a course: same test screen, but not the course's final test.
   const practice = searchParams.get('practice') === '1'
-  const resource = useApiResource(`attempt:${attemptId}`, async () => parseAttemptStructure(await learningApi.getAttemptStructure(attemptId)))
+  // A test can be left and opened again: it starts from the answers the server already holds.
+  const resource = useApiResource(`attempt:${attemptId}`, async () => {
+    const [structure, responses] = await Promise.all([
+      learningApi.getAttemptStructure(attemptId),
+      learningApi.listAttemptResponses(attemptId),
+    ])
+    return { sections: parseAttemptStructure(structure), responses }
+  })
 
   if (resource.status === 'loading') return <PageSkeleton label="Đang tải đề…" variant="article" />
   if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
@@ -37,7 +51,8 @@ export function TopicTestPage() {
       courseId={courseId}
       key={attemptId}
       practice={practice}
-      sections={resource.data}
+      responses={resource.data.responses}
+      sections={resource.data.sections}
       topicId={topicId}
     />
   )
@@ -46,34 +61,25 @@ export function TopicTestPage() {
 function TestRunner({
   attemptId,
   sections,
+  responses,
   topicId,
   courseId,
   practice,
 }: {
   attemptId: string
   sections: TestSection[]
+  responses: AttemptItemResponse[]
   topicId: string | null
   courseId: string | null
   practice: boolean
 }) {
   const navigate = useNavigate()
   const [active, setActive] = useState(0)
-  const [answers, setAnswers] = useState<AnswerMap>({})
-  const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({})
+  const { answers, saveStates, saveAnswer, setAnswer, isMounted } = useAttemptAnswers(attemptId, responses)
   const [submitting, setSubmitting] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const savedValues = useRef<AnswerMap>({})
-  const revisions = useRef<Record<string, number>>({})
-  const queues = useRef<Record<string, Promise<boolean>>>({})
   const inFlight = useRef(false)
-  const mounted = useRef(true)
-  // Strict Mode re-runs effect cleanup+setup on the same instance; reset so async
-  // saves/submit can still update UI after the simulated cleanup.
-  useEffect(() => {
-    mounted.current = true
-    return () => { mounted.current = false }
-  }, [])
 
   const answerable = sections.flatMap((section) => section.items).filter((item) => item.question !== null)
   const answeredCount = answerable.filter((item) => (answers[item.id] ?? '').trim()).length
@@ -90,35 +96,8 @@ function TestRunner({
       ? `?course=${courseId}${practice ? '&practice=1' : ''}`
       : ''
 
-  function saveAnswer(itemId: string, rawValue: string): Promise<boolean> {
-    const value = rawValue.trim()
-    const run = async () => {
-      // Never answered counts as empty, so erasing a saved answer is still sent to the server.
-      if ((savedValues.current[itemId] ?? '') === value) return true
-      if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saving' }))
-      try {
-        const response = await learningApi.saveItemResponse(attemptId, itemId, {
-          payload: JSON.stringify({ answer: value }),
-          schemaVersion: 1,
-          expectedRevision: revisions.current[itemId] ?? 0,
-        })
-        revisions.current[itemId] = response.revision
-        savedValues.current[itemId] = value
-        if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saved' }))
-        return true
-      } catch (reason) {
-        reportApiError(toApiError(reason))
-        if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'error' }))
-        return false
-      }
-    }
-    const next = (queues.current[itemId] ?? Promise.resolve(true)).then(run)
-    queues.current[itemId] = next
-    return next
-  }
-
   function changeAnswer(item: TestItem, value: string) {
-    setAnswers((current) => ({ ...current, [item.id]: value }))
+    setAnswer(item.id, value)
     setConfirming(false)
     if (item.question?.options) void saveAnswer(item.id, value)
   }
@@ -133,7 +112,7 @@ function TestRunner({
     setSubmitting(true)
     setError(null)
     const fail = (message: string) => {
-      if (!mounted.current) return
+      if (!isMounted()) return
       setError(message)
       inFlight.current = false
       setSubmitting(false)
@@ -154,6 +133,12 @@ function TestRunner({
   }
 
   if (sections.length === 0 || !section) return <StatusArt compact kind="empty" title="Đề này chưa có câu hỏi." />
+
+  const audio = section.snapshot?.audio
+  const passage = section.snapshot?.passage
+  const hasPassage = Boolean(passage && (passage.paragraphs.length > 0 || passage.title))
+  // A grammar or writing section has nothing to read or listen to: the questions then take the whole width.
+  const hasMaterial = Boolean(audio) || hasPassage
 
   return (
     <article className="lp-page lp-test-page" aria-labelledby="lp-test-title">
@@ -186,16 +171,13 @@ function TestRunner({
         })}
       </nav>
 
-      <section className="lp-split lp-split--test" aria-label={`Phần ${active + 1}`} key={section.id}>
-        <div className="lp-split__passage">
-          {section.snapshot?.audio ? <AudioBlock audio={section.snapshot.audio} title={section.snapshot.title} /> : null}
-          {section.snapshot?.passage && (section.snapshot.passage.paragraphs.length > 0 || section.snapshot.passage.title) ? (
-            <PassageBlock passage={section.snapshot.passage} />
-          ) : null}
-          {!section.snapshot?.audio && !(section.snapshot?.passage && (section.snapshot.passage.paragraphs.length > 0 || section.snapshot.passage.title)) ? (
-            <UnsupportedBlock block={{ id: section.id, sortOrder: section.sortOrder, type: 'SECTION' }} />
-          ) : null}
-        </div>
+      <section className={`lp-split lp-split--test${hasMaterial ? '' : ' lp-split--solo'}`} aria-label={`Phần ${active + 1}`} key={section.id}>
+        {hasMaterial ? (
+          <div className="lp-split__passage">
+            {audio ? <AudioBlock audio={audio} title={section.snapshot?.title ?? ''} /> : null}
+            {passage && hasPassage ? <PassageBlock passage={passage} /> : null}
+          </div>
+        ) : null}
         <div className="lp-split__work">
           <div className="lp-exercise">
             <header className="lp-exercise__head">
@@ -210,13 +192,23 @@ function TestRunner({
                 <li key={item.id}>
                   {item.question ? (
                     <>
-                      <QuestionField
-                        disabled={submitting}
-                        onBlur={() => void saveAnswer(item.id, answers[item.id] ?? '')}
-                        onChange={(value) => changeAnswer(item, value)}
-                        question={item.question}
-                        value={answers[item.id] ?? ''}
-                      />
+                      {isEssay(section, item.question) ? (
+                        <EssayField
+                          disabled={submitting}
+                          onChange={(value) => changeAnswer(item, value)}
+                          onSave={() => void saveAnswer(item.id, answers[item.id] ?? '')}
+                          question={item.question}
+                          value={answers[item.id] ?? ''}
+                        />
+                      ) : (
+                        <QuestionField
+                          disabled={submitting}
+                          onBlur={() => void saveAnswer(item.id, answers[item.id] ?? '')}
+                          onChange={(value) => changeAnswer(item, value)}
+                          question={item.question}
+                          value={answers[item.id] ?? ''}
+                        />
+                      )}
                       <SaveIndicator state={saveStates[item.id]} />
                     </>
                   ) : (
@@ -243,6 +235,45 @@ function TestRunner({
         </Button>
       </footer>
     </article>
+  )
+}
+
+/** An essay of a test: saved when the learner leaves the box or pauses, graded after the test is submitted. */
+function EssayField({ question, value, onChange, onSave, disabled }: {
+  question: Question
+  value: string
+  onChange: (value: string) => void
+  onSave: () => void
+  disabled: boolean
+}) {
+  const promptId = `${question.id}-prompt`
+  const save = useEffectEvent(onSave)
+
+  useEffect(() => {
+    if (disabled) return
+    const timer = window.setTimeout(() => save(), ESSAY_AUTOSAVE_PAUSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [value, disabled])
+
+  return (
+    <div className="lp-question">
+      <p className="lp-question__prompt" id={promptId}>
+        <span aria-label={`Câu ${question.number}`} className="lp-question__num">{question.number}</span>
+        <span>{question.prompt}</span>
+      </p>
+      {question.images?.map((image) => <img alt={image.altText ?? 'Hình của đề bài'} className="lp-test-essay__image" key={image.url} src={image.url} />)}
+      <Textarea
+        aria-labelledby={promptId}
+        className="lp-test-essay__input text-base md:text-base"
+        disabled={disabled}
+        onBlur={onSave}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Viết bài của bạn ở đây"
+        rows={12}
+        value={value}
+      />
+      <p aria-live="polite" className="lp-test-essay__count">Số từ: {countWords(value)}</p>
+    </div>
   )
 }
 

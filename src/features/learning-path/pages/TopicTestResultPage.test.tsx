@@ -140,6 +140,16 @@ describe('TopicTestResultPage', () => {
     }
   })
 
+  it('says the course is passed when its total passed although the final test is below its mark', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, topicId: '', items: [] })
+    api.listCourses.mockResolvedValue([{ id: 'course-1', testStatus: 'PASSED' }])
+    show('/learn/tests/attempt-1/result?course=course-1')
+
+    expect(await screen.findByRole('heading', { name: 'Đạt khóa học' })).toBeInTheDocument()
+    expect(screen.queryByText('Chưa đạt lần này')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Về khóa để làm lại/ })).not.toBeInTheDocument()
+  })
+
   it('shows the teacher criteria and feedback on a course test without the preview grade', async () => {
     api.getAttemptResult.mockResolvedValue({ ...result, items: [{ ...result.items[1], examinerReview: {
       status: 'DONE', band: 6.5, criteria: [{ criterion: 'TR', band: 6, comment: 'Phát triển ví dụ.' }], feedback: 'Lập luận rõ ràng.',

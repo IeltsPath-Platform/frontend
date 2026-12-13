@@ -36,6 +36,7 @@ import { LessonDocuments } from '../components/resources/LessonDocuments'
 import { LessonSlides } from '../components/resources/LessonSlides'
 import { LessonSummary } from '../components/resources/LessonSummary'
 import { reportApiError, setPendingReviews, usePendingReviews } from '../lib/reviewGate'
+import { useNamedReviews } from '../lib/reviewNames'
 import { useApiResource } from '../lib/useApiResource'
 import { useSyncPendingReviews } from '../lib/useSyncPendingReviews'
 
@@ -132,7 +133,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
   const [completing, setCompleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const completeInFlight = useRef(false)
-  const pendingReviews = usePendingReviews()
+  const pendingReviews = useNamedReviews(usePendingReviews())
   const activeReview = pendingReviews[0]
 
   const resources = useApiResource(`lesson-resources:${lesson.id}`, () => learningApi.getLessonResources(lesson.id))

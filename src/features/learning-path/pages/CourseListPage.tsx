@@ -15,13 +15,14 @@ import { timeAgo } from '../lib/relativeTime'
 import { useApiResource } from '../lib/useApiResource'
 import { PlacementRetakeEntry } from '../placement/PlacementRetakeEntry'
 
-type CourseFilter = 'ALL' | 'RECOMMENDED' | 'IN_PROGRESS' | 'PASSED'
+type CourseFilter = 'ALL' | 'RECOMMENDED' | 'IN_PROGRESS' | 'PASSED' | 'READY_FOR_FINAL'
 
 const FILTERS: Array<{ key: CourseFilter; label: string; match: (course: CourseSummary) => boolean }> = [
   { key: 'ALL', label: 'Tất cả', match: () => true },
   { key: 'RECOMMENDED', label: 'Gợi ý cho bạn', match: (course) => course.recommended },
   { key: 'IN_PROGRESS', label: 'Đang học', match: isInProgress },
   { key: 'PASSED', label: 'Đã hoàn thành', match: (course) => course.testStatus === 'PASSED' },
+  { key: 'READY_FOR_FINAL', label: 'Sẵn sàng thi cuối khóa', match: (course) => course.testStatus === 'AVAILABLE' },
 ]
 
 export function CourseListPage() {

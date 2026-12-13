@@ -3342,6 +3342,23 @@ a.lp-step__row:hover {
   }
 }
 
+/* A test section with nothing to read or listen to is one column. */
+.lp-split--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lp-test-essay__image {
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--lp-line);
+}
+.lp-test-essay__input {
+  min-height: 16rem;
+}
+.lp-test-essay__count {
+  font-size: .875rem;
+  color: var(--lp-muted);
+}
+
 /* Inside the workspace nothing gets its own frame: no card for the passage, none for the exercise or a question */
 .lp-split .lp-passage {
   gap: .75rem;
