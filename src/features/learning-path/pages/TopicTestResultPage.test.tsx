@@ -108,6 +108,8 @@ describe('TopicTestResultPage', () => {
       api.getAttemptResult.mockRejectedValueOnce(new ApiError(404, 'RESULT_PENDING_EXAMINER', 'Bài đang chờ chấm.'))
       const view = show('/learn/tests/attempt-1/result?course=course-1')
       const waiting = await screen.findByRole('heading', { name: 'Bài đã nộp và đang chờ giáo viên chấm' })
+      // The poll is started by an effect that can run after the heading appears on a slow machine.
+      await waitFor(() => expect(interval.mock.calls.some((call) => call[1] === 15_000)).toBe(true))
       const pollIndex = interval.mock.calls.findIndex((call) => call[1] === 15_000)
       const poll = interval.mock.calls[pollIndex]?.[0]
       const timer = interval.mock.results[pollIndex]?.value
