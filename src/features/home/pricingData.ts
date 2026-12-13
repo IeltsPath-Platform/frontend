@@ -14,6 +14,8 @@ export type ActivationProduct =
       points: number
     }
 
+// The public pricing page cannot read the key products (that list needs a sign-in), so these figures must be kept equal to
+// the access-service key_products rows by hand.
 export const PREMIUM_PRODUCTS = [
   {
     code: 'PREMIUM_30D',
@@ -28,7 +30,7 @@ export const PREMIUM_PRODUCTS = [
     name: 'Premium 90 Ngày',
     type: 'PREMIUM',
     premiumDays: 90,
-    humanGradingCredits: 12,
+    humanGradingCredits: 8,
     featured: true,
   },
 ] as const satisfies readonly ActivationProduct[]
