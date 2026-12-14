@@ -41,7 +41,7 @@
 /* Shell: blue top bar, light icon sidebar on the left (a bottom bar on narrow screens), padded canvas for the page. */
 .adm-shell {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 60px 1fr 64px;
   grid-template-areas: "bar" "main" "side";
   min-height: 100dvh;
@@ -70,7 +70,7 @@
 .adm-brand__label { color: var(--adm-brand); font-weight: 700; letter-spacing: .03em; font-size: .85rem; }
 @media (max-width: 640px) { .adm-brand__logo { width: 84px; } .adm-brand__divider, .adm-brand__label { display: none; } }
 
-.adm-search { position: relative; display: flex; align-items: center; flex: 1; max-width: 400px; margin: 0 auto; background: #fff; border: 1px solid transparent; border-radius: 6px; padding: 0 10px; gap: 8px; color: #6a7894; }
+.adm-search { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; max-width: 400px; margin: 0 auto; background: #fff; border: 1px solid transparent; border-radius: 6px; padding: 0 10px; gap: 8px; color: #6a7894; }
 .adm-search:focus-within { box-shadow: 0 0 0 3px rgb(255 255 255 / 35%); }
 .adm-search input { flex: 1; min-width: 0; height: 40px; background: transparent; border: 0; color: var(--adm-text); font: inherit; }
 .adm-search input:focus-visible { outline: none; }
@@ -96,6 +96,8 @@
 @media (prefers-reduced-motion: reduce) { .adm-sidebar .adm-flyout { transition: none; } }
 
 .adm-topbar__tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+/* On a phone the search shrinks first (min-width: 0 above) and the bar keeps to the screen width. */
+@media (max-width: 640px) { .adm-topbar { gap: 8px; padding: 0 10px; } .adm-topbar__tools { gap: 6px; } }
 .adm-account { position: relative; margin-left: auto; }
 .adm-account__button { display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: #fff; cursor: pointer; padding: 4px 6px; border-radius: 8px; font: inherit; }
 .adm-account__button:hover { background: rgb(255 255 255 / 12%); }
