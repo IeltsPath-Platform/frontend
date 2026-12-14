@@ -133,6 +133,7 @@ export interface WritingRevision {
 }
 
 export interface WritingSubmission {
+  examinerFallbackAvailable?: boolean
   submissionId: string
   /** AWAITING_EXAMINER: sent to an examiner instead of the AI; their review is read apart (see examinerApi). */
   status: 'GRADING' | 'PAYMENT_PENDING' | 'GRADED' | 'FAILED' | 'AWAITING_EXAMINER'

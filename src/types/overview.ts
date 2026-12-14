@@ -10,7 +10,7 @@ export type OverviewSidebarTab =
 export interface LearningOrbitSkill {
   name: 'Listening' | 'Reading' | 'Writing' | 'Speaking'
   band: number | null
-  badgeText: 'PRIORITY FOCUS' | 'ĐANG TỐT' | 'CHƯA CÓ DỮ LIỆU'
+  badgeText: 'CẦN ƯU TIÊN' | 'ĐANG TỐT' | 'CHƯA CÓ DỮ LIỆU'
   badgeType: 'red' | 'green' | 'orange' | 'blue'
   percent: number
   details: { label: string; score?: string }[]

@@ -26,9 +26,14 @@ export function WeeklyGoalCard({ initialGoal, onGoalUpdated }: WeeklyGoalCardPro
   const [updating, setUpdating] = useState(false)
   const [targetError, setTargetError] = useState('')
 
-  // Sync if prop changes
-  if (initialGoal && !goal) {
-    setGoal(initialGoal)
+  // Take a newly loaded goal from the parent during render instead of in an effect, so it shows without an extra pass.
+  const [syncedGoal, setSyncedGoal] = useState(initialGoal)
+  if (initialGoal !== syncedGoal) {
+    setSyncedGoal(initialGoal)
+    if (initialGoal) {
+      setGoal(initialGoal)
+      setTargetInput(String(initialGoal.target))
+    }
   }
 
   const target = goal?.target ?? 120

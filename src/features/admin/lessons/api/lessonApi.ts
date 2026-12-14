@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { apiRequest, HttpError } from '@/lib/httpClient'
+import { lessonQuestionSourcesSchema, type LessonQuestionSources } from '../../ai-drafts/types'
 import {
   lessonEditorSchema,
   lessonSummarySchema,
@@ -106,6 +107,21 @@ export async function setLessonKnowledgePoints(lessonId: string, knowledgePointI
 
 export async function addBlock(lessonId: string, request: BlockRequest): Promise<void> {
   await write(`/lessons/${lessonId}/blocks`, 'POST', request)
+}
+
+/** Stores the pasted text as a passage and adds it to the lesson in one step. */
+export async function addLessonPassage(lessonId: string, passage: { text: string; knowledgePointIds: string[] }): Promise<void> {
+  await write(`/lessons/${lessonId}/passages`, 'POST', passage)
+}
+
+/** Stores an uploaded recording with its transcript and adds it to the lesson in one step. */
+export async function addLessonAudio(lessonId: string, audio: { mediaReference: string; durationSeconds: number; transcript: string; knowledgePointIds: string[] }): Promise<void> {
+  await write(`/lessons/${lessonId}/audio`, 'POST', audio)
+}
+
+/** The passages and transcripts of the lesson, and for each of its knowledge points the kind of source it is written from. */
+export async function fetchLessonQuestionSources(lessonId: string, signal?: AbortSignal): Promise<LessonQuestionSources> {
+  return lessonQuestionSourcesSchema.parse(await apiRequest<unknown>(`${ADMIN}/lessons/${lessonId}/question-sources`, { auth: true, signal }))
 }
 
 export async function updateBlock(lessonId: string, blockId: string, request: BlockRequest): Promise<void> {

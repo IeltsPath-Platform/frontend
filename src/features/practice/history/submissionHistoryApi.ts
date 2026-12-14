@@ -17,6 +17,7 @@ export const submissionHistoryItemSchema = z.object({
   promptPreview: z.string().nullish(),
   band: z.number().nullish(),
   percent: z.number().nullish(),
+  awaitingExaminer: z.boolean().optional(),
   correctCount: z.number().int().nullish(),
   totalCount: z.number().int().nullish(),
   passed: z.boolean().nullish(),
@@ -76,6 +77,14 @@ export async function listPlacementHistory(page: number, size: number = HISTORY_
   const query = new URLSearchParams({ page: String(page), size: String(size) })
   return placementHistoryPageSchema.parse(
     await apiRequest<unknown>(`/api/assessments/attempts/placement/history?${query}`, { auth: true, signal }),
+  )
+}
+
+/** The learner's mock exams, in the shape of the placement list. */
+export async function listMockHistory(page: number, size: number = HISTORY_PAGE_SIZE, signal?: AbortSignal) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  return placementHistoryPageSchema.parse(
+    await apiRequest<unknown>(`/api/assessments/attempts/mock/history?${query}`, { auth: true, signal }),
   )
 }
 

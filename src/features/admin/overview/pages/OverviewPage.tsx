@@ -165,7 +165,7 @@ export function OverviewPage() {
       name: 'kết quả kiểm tra cây tri thức',
       resource: health,
       rows: health.data ? [
-        { key: 'missing', count: health.data.missingMetadataIds.length, label: 'KP thiếu CEFR hoặc can-do', to: GRAPH_FLAGGED, total: activeTotal },
+        { key: 'missing', count: health.data.missingMetadataIds.length, label: 'KP thiếu CEFR hoặc khả năng đạt được', to: GRAPH_FLAGGED, total: activeTotal },
         { key: 'isolated', count: health.data.isolatedIds.length, label: 'KP cô lập, chưa nối với KP nào', to: GRAPH_FLAGGED, total: activeTotal },
         { key: 'violations', count: health.data.levelViolations.length, label: 'Cạnh tiên quyết sai cấp độ', to: GRAPH },
       ] : [],

@@ -17,6 +17,8 @@ export function TopicLessonsDrawer({ topic, onClose, openLessonId }: { topic: To
   const [lesson, setLesson] = useState<{ id: string; title: string } | null>(null)
   // The list loads again each time it comes back into view, so a change made in the editor or the form shows in it.
   const [listVersion, setListVersion] = useState(0)
+  // A linked lesson opens once. The list remounts after the editor closes, so the drawer remembers that it was opened.
+  const [openedLink, setOpenedLink] = useState<string>()
   const creating = view.kind === 'create'
   const backToList = () => { setView({ kind: 'list' }); setListVersion((version) => version + 1) }
   return (
@@ -32,13 +34,13 @@ export function TopicLessonsDrawer({ topic, onClose, openLessonId }: { topic: To
       >
         {creating
           ? <NewLessonForm onCancel={backToList} onCreated={backToList} topicId={topic.id} />
-          : <TopicLessonsPanel key={listVersion} onCreate={() => setView({ kind: 'create' })} onOpen={setLesson} openLessonId={openLessonId} topicId={topic.id} />}
+          : <TopicLessonsPanel key={listVersion} onCreate={() => setView({ kind: 'create' })} onOpen={setLesson} openLessonId={openLessonId === openedLink ? undefined : openLessonId} topicId={topic.id} />}
       </AdminDrawer>
       {lesson ? (
         <LessonEditorDrawer
           fallbackTitle={lesson.title}
           lessonId={lesson.id}
-          onClose={() => { setLesson(null); setListVersion((version) => version + 1) }}
+          onClose={() => { setLesson(null); setOpenedLink(openLessonId); setListVersion((version) => version + 1) }}
           topicName={topic.name}
           topicSkill={topic.skill}
         />

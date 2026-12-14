@@ -64,7 +64,7 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="site-footer-bottom"><BookOpenCheck aria-hidden="true" /><span>© {new Date().getFullYear()} The IELTS Space. All rights reserved.</span></div>
+      <div className="site-footer-bottom"><BookOpenCheck aria-hidden="true" /><span>© {new Date().getFullYear()} The IELTS Space. Đã đăng ký bản quyền.</span></div>
     </footer>
   )
 }

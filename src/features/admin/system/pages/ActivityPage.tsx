@@ -104,7 +104,7 @@ export function ActivityPage() {
                 <article className="adm-card sys-stat"><span>MAU</span><strong>{latest?.mau ?? 0}</strong><small>30 ngày tính đến ngày trên</small></article>
               </section>
               <section aria-label="Biểu đồ DAU" className="adm-card sys-panel"><h2>Người học hoạt động theo ngày</h2><DailyChart rows={resource.data.daily} /></section>
-              <section aria-label="Retention theo cohort" className="adm-card sys-panel"><h2>Retention theo cohort tuần</h2><RetentionTable rows={resource.data.retention} /></section>
+              <section aria-label="Tỷ lệ quay lại theo nhóm" className="adm-card sys-panel"><h2>Tỷ lệ quay lại theo nhóm tuần</h2><RetentionTable rows={resource.data.retention} /></section>
             </>
           )}
         </>

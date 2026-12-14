@@ -1,4 +1,5 @@
-﻿import { apiRequest } from '@/lib/httpClient'
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
+import { apiRequest } from '@/lib/httpClient'
 import { z } from 'zod'
 import {
   questionDetailSchema,
@@ -82,4 +83,10 @@ export async function archiveQuestionVersion(questionId: string, versionId: stri
   return questionDetailSchema.parse(
     await apiRequest<unknown>(`${BASE}/${questionId}/versions/${versionId}/archive`, { method: 'POST', auth: true }),
   )
+}
+
+export function searchQuestions(filters: QuestionFilters, cursor: string | null, signal?: AbortSignal) {
+  const { page: _page, size, code, include: _include, ...rest } = filters
+  void _page; void _include
+  return searchContent('questions', questionSchema, { ...rest, q: code }, cursor, signal, Math.min(size ?? 20, 50))
 }

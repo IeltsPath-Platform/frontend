@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Headphones, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { NoteTrack } from '@/features/practice/speaking/NoteTrack'
 import {
   NOTE_CATEGORIES, NOTE_LIMITS, categoryLabel, formatAt, type NoteCategory, type SpeakingNote,
@@ -40,6 +41,9 @@ export function RecordingPlayer({ jobId, recording, notes, question, onAddNote, 
   const { bindAudio, url, loading, error: audioError, load, seek, skip, onReady, fail, nowMs, pause } = useSignedAudio(fetchUrl)
   const [draft, setDraft] = useState<{ atMs: number; category: NoteCategory; note: string; suggestion: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const notify = useAdminErrorToast()
+  // The recording is fetched from a short-lived address that can fail on its own, so the failure is announced once it arrives.
+  useEffect(() => { if (audioError) notify(audioError) }, [audioError, notify])
 
   const startNote = useCallback(() => {
     pause()
@@ -93,7 +97,6 @@ export function RecordingPlayer({ jobId, recording, notes, question, onAddNote, 
           <Headphones aria-hidden="true" size={16} />{loading ? 'Đang tải…' : 'Nghe bản ghi'}
         </button>
       )}
-      {audioError ? <p className="adm-alert adm-alert--error" role="alert">{audioError}</p> : null}
 
       <NoteTrack durationMs={recording.durationMs} notes={sorted} onSeek={seek} />
 

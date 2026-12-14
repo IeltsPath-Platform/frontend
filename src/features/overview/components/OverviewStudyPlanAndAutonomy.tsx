@@ -29,7 +29,7 @@ export const OverviewStudyPlanAndAutonomy: React.FC<OverviewStudyPlanAndAutonomy
       {/* Left Column: Study Plan */}
       <section className="study-plan-card">
         <div className="plan-header">
-          <h2 className="plan-title">Study Plan</h2>
+          <h2 className="plan-title">Kế hoạch học</h2>
           <p className="plan-subtitle">Kế hoạch AI cá nhân hoá – Hôm nay, 25/08</p>
         </div>
 
@@ -100,7 +100,7 @@ export const OverviewStudyPlanAndAutonomy: React.FC<OverviewStudyPlanAndAutonomy
       {/* Right Column: SPACE Autonomy */}
       <section className="space-autonomy-card">
         <div className="autonomy-header">
-          <h2 className="autonomy-title">SPACE Autonomy</h2>
+          <h2 className="autonomy-title">Mức tự chủ SPACE</h2>
           <p className="autonomy-subtitle">
             Thang 0: Dependent ➔ 3: Transfer – Cập nhật cuối module
           </p>
@@ -110,9 +110,9 @@ export const OverviewStudyPlanAndAutonomy: React.FC<OverviewStudyPlanAndAutonomy
         <div className="autonomy-pentagon-wrapper">
           {/* Center Badge */}
           <div className="autonomy-center-badge">
-            <span className="center-level-label">LEVEL</span>
+            <span className="center-level-label">CẤP ĐỘ</span>
             <strong className="center-level-score">2.6</strong>
-            <span className="center-level-transfer">/ 3 Transfer</span>
+            <span className="center-level-transfer">/ 3 Vận dụng</span>
           </div>
 
           {/* Pentagon Nodes */}

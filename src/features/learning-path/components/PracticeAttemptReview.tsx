@@ -80,7 +80,8 @@ export function PracticeAttemptReview({ attemptId, item, onBack, backLabel = 'V�
         ) : null}
         {backButton}
       </header>
-      {attempt.audio?.mediaUrl ? <AudioBlock audio={attempt.audio} title="Audio luyện" /> : null}
+      {attempt.audio?.mediaUrl ? <AudioBlock audio={attempt.audio} title="Audio luyện"
+        refreshAudioUrl={async () => (await learningApi.getPracticeAttemptReview(attemptId)).attempt.audio?.mediaUrl ?? null} /> : null}
       {attempt.passage && (attempt.passage.paragraphs.length > 0 || attempt.passage.title)
         ? <PassageBlock passage={attempt.passage} />
         : null}

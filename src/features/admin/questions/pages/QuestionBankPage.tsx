@@ -8,9 +8,9 @@ import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentin
 import { AdminRowMenu } from '../../components/AdminRowMenu'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { useAdminConfirm } from '../../lib/useAdminConfirm'
-import { useInfiniteList } from '../../lib/useInfiniteList'
+import { useCursorList } from '../../lib/useCursorList'
 import { AdminPage } from '../../pages/AdminPage'
-import { archiveQuestion, createQuestion, getQuestion, listQuestions } from '../api/questionApi'
+import { archiveQuestion, createQuestion, getQuestion, searchQuestions } from '../api/questionApi'
 import { QuestionDetailModal } from '../components/QuestionDetailModal'
 import { QuestionEditPanel } from '../components/QuestionEditPanel'
 import {
@@ -84,7 +84,6 @@ export function QuestionBankPage() {
   const { query } = useAdminSearch()
   const [skill, setSkill] = useState('')
   const [purpose, setPurpose] = useState('')
-  const [code, setCode] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   // The overview links here with a status already chosen, such as ?status=DRAFT.
   const [status, setStatus] = useState(() => (PUBLICATION_STATUSES.some((item) => item === searchParams.get('status')) ? searchParams.get('status')! : ''))
@@ -109,15 +108,15 @@ export function QuestionBankPage() {
     setEditing(null)
     if (searchParams.has('edit')) setSearchParams((previous) => { const next = new URLSearchParams(previous); next.delete('edit'); return next }, { replace: true })
   }
-  const searchCode = query.trim() || code.trim()
+  const searchCode = query.trim()
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedCode(searchCode), 300)
     return () => window.clearTimeout(timer)
   }, [searchCode])
 
   const filterKey = `questions|${skill}|${purpose}|${status}|${debouncedCode}`
-  const list = useInfiniteList(filterKey, (page, signal) =>
-    listQuestions({ skill, purpose, status, code: debouncedCode, page, size: PAGE_SIZE }, signal))
+  const list = useCursorList(filterKey, (cursor, signal) =>
+    searchQuestions({ skill, purpose, status, code: debouncedCode, size: PAGE_SIZE }, cursor, signal))
   const rows = list.items
 
   /** Soft delete: the question is archived, not removed, so it stays under the "Đã lưu trữ" status filter. */
@@ -175,10 +174,6 @@ export function QuestionBankPage() {
 
       <div className="adm-filters">
         <label className="adm-field">
-          <span>Mã câu hỏi</span>
-          <input className="adm-input" onChange={(event) => changeFilter(setCode, event.target.value)} type="search" value={code} />
-        </label>
-        <label className="adm-field">
           <span>Kỹ năng</span>
           <select className="adm-select" onChange={(event) => changeFilter(setSkill, event.target.value)} value={skill}>
             <option value="">Tất cả</option>
@@ -211,7 +206,7 @@ export function QuestionBankPage() {
         <>
           <InfiniteCount items={rows.length} noun="câu hỏi" total={list.total} />
           <div className="adm-table-wrap">
-            <table className="adm-table adm-table--sticky">
+            <table className="adm-table">
               <caption className="adm-sr-only">Danh sách câu hỏi</caption>
               <thead>
                 <tr>

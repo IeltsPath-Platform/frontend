@@ -71,7 +71,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
   }, [resource.data])
   useEffect(() => {
     const data = resource.data
-    if (!data || past) return
+    // The course path waits for all four skills, so there is no band to sync while an examiner still grades one.
+    if (!data || past || data.result.pendingExaminerSkills?.length) return
     let active = true
     void (async () => {
       let options: PlacementOptions | null = null
@@ -105,6 +106,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
   const { result } = resource.data
   const { courses, options, bandApplied } = coursePath
   const recommendedBand = courses.find((course) => course.recommended)?.bandLevel ?? null
+  // A skill still with the examiner leaves the overall band without enough data: no band, feasibility or course path yet.
+  const awaitingExaminer = (result.pendingExaminerSkills?.length ?? 0) > 0
   const overall = result.overallBand ?? 0
   const bySkill = new Map(result.skills.map((entry) => [entry.skill, entry]))
   const easierPool = easierPlacementPool(result.pool, result.overallBand)
@@ -126,8 +129,10 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
 
       <section className="pl-report__scores" aria-label="Band hiện tại và mục tiêu">
         <div className="pl-report-card">
-          <h2>Estimated overall band score</h2>
-          <p className="pl-report-card__big pl-report-card__big--current">{result.overallBand !== null ? overall.toFixed(1) : '–'}</p>
+          <h2>Band tổng ước tính</h2>
+          {awaitingExaminer
+            ? <p className="pl-report-card__big pl-report-card__big--current pl-report-card__big--pending">Chưa đủ dữ liệu</p>
+            : <p className="pl-report-card__big pl-report-card__big--current">{result.overallBand !== null ? overall.toFixed(1) : '–'}</p>}
           <ul className="pl-report-card__skills">
             {SKILL_ORDER.map((skill) => {
               const entry = bySkill.get(skill)
@@ -152,7 +157,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
         </div>
         <ChevronsRight aria-hidden="true" className="pl-report__arrow" size={28} />
         <div className="pl-report-card">
-          <h2>Target band</h2>
+          <h2>Band mục tiêu</h2>
           <p className="pl-report-card__big pl-report-card__big--target">{goal ? goal.targetBand.toFixed(1) : '–'}</p>
           <ul className="pl-report-card__skills pl-report-card__skills--target">
             <li><span>Số ngày còn lại</span><strong>{days !== null ? `${days} ngày` : 'Chưa chọn'}</strong></li>
@@ -174,7 +179,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
         {options?.retakesLeft === 0 && options.nextRetakeAt ? <p role="status">Mở lượt tiếp theo: {new Date(options.nextRetakeAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</p> : null}
       </section>}
 
-      {result.partial ? <p className="pl-report__partial" role="status">Một phần bài thi chưa thể chấm tự động. Kết quả chỉ tính các kỹ năng đã có band; kỹ năng chưa chấm không bị tính là 0.</p> : null}
+      {result.pendingExaminerSkills?.length ? <p className="pl-report__partial" role="status">Phần {result.pendingExaminerSkills.map((skill) => SKILL_META[skill].label).join(', ')} đang chờ giáo viên chấm. Band và khóa gợi ý sẽ cập nhật khi chấm xong.</p>
+        : result.partial ? <p className="pl-report__partial" role="status">Một phần bài thi chưa thể chấm tự động. Kết quả chỉ tính các kỹ năng đã có band; kỹ năng chưa chấm không bị tính là 0.</p> : null}
       {!past && result.reachedCeiling && result.pool && result.pool !== 'BAND_5_9' ? (
         <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề cao hơn">
           <div><h2>Bạn đạt mức tối đa của kho {placementPoolLabel(result.pool)}</h2><p>Thử kho cao hơn để kết quả phản ánh đầy đủ hơn trình độ của bạn.</p></div>
@@ -191,7 +197,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
         </section>
       ) : null}
 
-      <section className="pl-report__block" aria-labelledby="pl-report-feasible">
+      {awaitingExaminer ? null : <section className="pl-report__block" aria-labelledby="pl-report-feasible">
         <h2 className="pl-report__heading" id="pl-report-feasible">Đánh giá khả thi</h2>
         <div className="pl-report__feasible">
           <div className="pl-band-steps" role="img" aria-label={`Band hiện tại ${overall.toFixed(1)}${goal ? `, mục tiêu ${goal.targetBand.toFixed(1)}` : ''}`}>
@@ -212,7 +218,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
             <p className="pl-report__tip"><Lightbulb aria-hidden="true" size={18} /><span><strong>Gợi ý:</strong> {plan.tip}</span></p>
           </div>
         </div>
-      </section>
+      </section>}
 
       <section className="pl-report__block" aria-labelledby="pl-report-detail">
         <h2 className="pl-report__heading" id="pl-report-detail">Phân tích chi tiết</h2>
@@ -223,7 +229,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
             {SKILL_ORDER.map((skill) => {
               // One block per skill however many parts the test split it into; its band comes from the skill list.
               const sections = result.sections.filter((section) => section.skill === skill)
-              if (!bySkill.has(skill)) return <NotGradedReport key={skill} skill={skill} />
+              const pendingExaminer = result.pendingExaminerSkills?.includes(skill) ?? false
+              if (!bySkill.has(skill) && !(skill === 'WRITING' && sections.some((section) => section.essays.length))) return <NotGradedReport key={skill} pendingExaminer={pendingExaminer} skill={skill} />
               const band = bySkill.get(skill)?.band ?? null
               if (skill === 'READING' || skill === 'LISTENING') {
                 const parts = sections.map((section, index) => ({
@@ -234,10 +241,9 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
               }
               if (skill === 'WRITING') {
                 const tasks = sections.flatMap((section) => section.essays).map((essay, index) => {
-                  // Only the grade the report's band came from: a late one from Learning, after Assessment graded
-                  // the essay itself, would show other bands.
-                  const graded = grades?.writing?.find((candidate) => candidate.submission.task === essay.task
-                    && essay.band !== null && candidate.submission.overallBand === essay.band)
+                  const showAutomaticDetail = !pendingExaminer && essay.gradedBy !== 'EXAMINER' && essay.gradedBy !== null
+                  const graded = showAutomaticDetail ? grades?.writing?.find((candidate) => candidate.submission.task === essay.task
+                    && essay.band !== null && candidate.submission.overallBand === essay.band) : undefined
                   return {
                     title: essay.task === 'TASK_1' ? 'Task 1' : essay.task === 'TASK_2' ? 'Task 2' : `Task ${index + 1}`,
                     essay,
@@ -246,16 +252,18 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
                     gradedAt: result.completedAt,
                   }
                 })
-                return <WritingReport band={band} key={skill} partial={result.partial} tasks={tasks} />
+                return <WritingReport band={band} key={skill} partial={result.partial} pendingExaminer={pendingExaminer} tasks={tasks} />
               }
-              const detail = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
-              return <SpeakingReport band={band} detail={detail} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} reportAttemptId={detail ? attemptId : undefined} />
+              const automatic = grades?.speaking?.status === 'GRADED' && grades.speaking.result ? parseSpeakingResult(grades.speaking.result) : null
+              const detail = !pendingExaminer && result.speakingFeedback?.gradedBy !== 'EXAMINER'
+                && result.speakingFeedback?.gradedBy !== null ? automatic : null
+              return <SpeakingReport attemptId={attemptId} band={band} detail={detail} feedback={result.speakingFeedback ?? null} gradedAt={result.completedAt} key={skill} pendingExaminer={pendingExaminer} reportAttemptId={detail ? attemptId : undefined} />
             })}
           </div>
         )}
       </section>
 
-      {!past && (courses.length > 0 || (result.overallBand !== null && !bandApplied)) ? (
+      {!past && !awaitingExaminer && (courses.length > 0 || (result.overallBand !== null && !bandApplied)) ? (
         <section className="pl-report__block" aria-labelledby="pl-report-courses">
           <h2 className="pl-report__heading" id="pl-report-courses">Lộ trình khóa học</h2>
           <ul className="pl-courses">

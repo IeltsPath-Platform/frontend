@@ -77,7 +77,7 @@ describe('the tab "Báo cáo kết quả AI" of the page "Lịch sử nộp bài
     await screen.findByText('Question 1')
     const [withDeadline, without] = lines()
     expect(within(withDeadline).getByText('Chờ xử lý')).toBeInTheDocument()
-    expect(withDeadline).toHaveTextContent(/Giám khảo sẽ phản hồi trước \d{2}:\d{2}, \d{1,2}\/\d{1,2}\/2026/)
+    expect(withDeadline).toHaveTextContent(/Giáo viên sẽ phản hồi trước \d{2}:\d{2}, \d{1,2}\/\d{1,2}\/2026/)
     expect(within(without).getByText('Chờ xử lý')).toBeInTheDocument()
     expect(without).not.toHaveTextContent('phản hồi trước')
   })
@@ -91,7 +91,7 @@ describe('the tab "Báo cáo kết quả AI" of the page "Lịch sử nộp bài
     expect(within(row).getByText('Đã ghi nhận: AI chấm sai điểm')).toBeInTheDocument()
     expect(row).toHaveTextContent('Đã hoàn 3 point')
     expect(row).toHaveTextContent('Kết quả bài này không còn được tính vào tiến độ học.')
-    expect(row).toHaveTextContent('Giám khảo: Điểm Task 2 chấm thấp.')
+    expect(row).toHaveTextContent('Giáo viên: Điểm Task 2 chấm thấp.')
   })
 
   it('tells an accepted wrong feedback with the score kept, and leaves the refund out when nothing was charged', async () => {
@@ -102,7 +102,7 @@ describe('the tab "Báo cáo kết quả AI" of the page "Lịch sử nộp bài
     const [row] = lines()
     expect(within(row).getByText('Đã ghi nhận: nhận xét của AI chưa phù hợp')).toBeInTheDocument()
     expect(row).toHaveTextContent('Điểm của bài vẫn giữ nguyên.')
-    expect(row).toHaveTextContent('Giám khảo: Nhận xét chưa sát bài.')
+    expect(row).toHaveTextContent('Giáo viên: Nhận xét chưa sát bài.')
     expect(row).not.toHaveTextContent('Đã hoàn')
     expect(row).not.toHaveTextContent('không còn được tính')
   })
@@ -114,7 +114,7 @@ describe('the tab "Báo cáo kết quả AI" of the page "Lịch sử nộp bài
     await screen.findByText('Question 1')
     const [row] = lines()
     expect(within(row).getByText('Không chấp nhận')).toBeInTheDocument()
-    expect(row).toHaveTextContent('Giám khảo: Điểm đúng với band descriptor.')
+    expect(row).toHaveTextContent('Giáo viên: Điểm đúng với band descriptor.')
     expect(row).not.toHaveTextContent('Đã hoàn')
   })
 

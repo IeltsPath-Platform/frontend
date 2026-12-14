@@ -6,6 +6,26 @@ function clientAnswering(status: number, body: unknown) {
   return createAccessClient({ baseUrl: 'http://gateway', accessToken: 'token', fetcher })
 }
 
+const SUBSCRIPTION = {
+  id: 's', userId: 'u', planId: 'p', planCode: 'PREMIUM', planName: 'Premium', status: 'ACTIVE',
+  startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z', humanGradingCreditsTotal: 4,
+  humanGradingCreditsUsed: 1, remainingCredits: 5, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z',
+}
+
+describe('the bonus credits of a subscription', () => {
+  it('reads the number the server sends', async () => {
+    const client = clientAnswering(200, { ...SUBSCRIPTION, humanGradingBonusCredits: 2 })
+
+    await expect(client.getSubscription()).resolves.toMatchObject({ remainingCredits: 5, humanGradingBonusCredits: 2 })
+  })
+
+  it('reads none from a server that does not send the field yet', async () => {
+    const client = clientAnswering(200, SUBSCRIPTION)
+
+    await expect(client.getSubscription()).resolves.toMatchObject({ humanGradingBonusCredits: 0 })
+  })
+})
+
 describe('activating a key that the server refuses with 403', () => {
   it('tells the learner to verify the email when that is the reason', async () => {
     const client = clientAnswering(403, { message: 'Vui lòng xác minh email trước khi nhập mã kích hoạt' })

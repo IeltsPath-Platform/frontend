@@ -2,15 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { z } from 'zod'
 import { useAuthSession } from '@/features/auth/authSession'
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/features/auth/lib/passwordRules'
+import { PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/features/auth/lib/passwordRules'
 import { emailText, phoneText, requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
-import { useAdminSearch } from '../../adminSearch'
+import { useDebouncedAdminSearch } from '../../adminSearch'
 import { AdminField } from '../../components/AdminField'
 import { AdminDrawer, AdminModal } from '../../components/AdminLayer'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
 import { AdminPage } from '../../pages/AdminPage'
-import { createUser, listUsers, updateUserRoles } from '../api/userAdminApi'
+import { createUser, searchUsers, updateUserRoles } from '../api/userAdminApi'
 import { UserDetails } from '../components/UserDetails'
 import { ResetPasswordForm } from '../components/ResetPasswordForm'
 import { LoginHistoryModal } from '../components/LoginHistoryModal'
@@ -24,11 +24,8 @@ import { ASSIGNABLE_USER_ROLES, STAFF_ROLES, USER_STATUSES, type CreateUserInput
 import '../users.css'
 import { useAdminError } from '../../lib/useAdminError'
 import { useToast } from '@/components/toast/toastContext'
-import { AdminPager } from '../../components/AdminPager'
-import { useAdminResource } from '../../lib/useAdminResource'
-import { usePage } from '../../../point-management/shared/paging'
-
-const PAGE_SIZE = 10
+import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
+import { useCursorList } from '../../lib/useCursorList'
 
 const createUserSchema = z.object({
   email: emailText(),
@@ -36,8 +33,8 @@ const createUserSchema = z.object({
   phoneNumber: phoneText(),
   password: z.string({ error: 'Mật khẩu không được để trống.' })
     .min(1, 'Mật khẩu không được để trống.')
-    .min(PASSWORD_MIN_LENGTH, `Mật khẩu có từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự.`)
-    .max(PASSWORD_MAX_LENGTH, `Mật khẩu có từ ${PASSWORD_MIN_LENGTH} đến ${PASSWORD_MAX_LENGTH} ký tự.`),
+    .min(PASSWORD_MIN_LENGTH, PASSWORD_LENGTH_MESSAGE)
+    .max(PASSWORD_MAX_LENGTH, PASSWORD_LENGTH_MESSAGE),
 })
 
 /**
@@ -98,7 +95,7 @@ function CreateUserForm({ actorIsRoot, onCreated, onCancel }: { actorIsRoot: boo
         <AdminField label="Email" {...form.field('email')}><input autoComplete="email" className="adm-input" onChange={(event) => setEmail(event.target.value)} type="email" value={email} /></AdminField>
         <AdminField label="Họ tên" {...form.field('fullName')}><input autoComplete="name" className="adm-input" onChange={(event) => setFullName(event.target.value)} value={fullName} /></AdminField>
         <AdminField label="Số điện thoại (không bắt buộc)" {...form.field('phoneNumber')}><input autoComplete="tel" className="adm-input" maxLength={30} onChange={(event) => setPhoneNumber(event.target.value)} type="tel" value={phoneNumber} /></AdminField>
-        <AdminField label={`Mật khẩu tạm thời (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ký tự)`}{...form.field('password')}><input autoComplete="new-password" className="adm-input" maxLength={72} onChange={(event) => setPassword(event.target.value)} type="password" value={password} /></AdminField>
+        <AdminField label={`Mật khẩu tạm thời (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} ký tự)`}{...form.field('password')}><input autoComplete="new-password" className="adm-input" onChange={(event) => setPassword(event.target.value)} type="password" value={password} /></AdminField>
       </div>
       {/* Only the root administrator creates another administrator, so nobody else is offered that role. */}
       <RoleChoices emptyHint="Hãy chọn vai trò cho tài khoản." onChange={setRoles} options={actorIsRoot ? STAFF_ROLES : STAFF_ROLES.filter((role) => role !== 'ADMIN')} value={roles} />
@@ -141,7 +138,7 @@ function RoleEditor({ user, onSaved }: { user: User; onSaved: () => void }) {
 }
 
 export function UsersPage() {
-  const { query } = useAdminSearch()
+  const query = useDebouncedAdminSearch()
   const { userId, email } = useAuthSession()
   const [roleFilter, setRoleFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -154,13 +151,11 @@ export function UsersPage() {
   const done = (message: string) => toast({ title: 'Thành công', description: message, tone: 'success' })
   const search = query.trim()
   const filterKey = `admin-users:${roleFilter}:${statusFilter}:${search}`
-  const [page, setPage] = usePage(filterKey)
-  const list = useAdminResource(`${filterKey}:${page}`, (signal) => listUsers({ page: page - 1, size: PAGE_SIZE, role: roleFilter || undefined, status: statusFilter || undefined, search: search || undefined }, signal))
+  const list = useCursorList(filterKey, (cursor, signal) => searchUsers({ role: roleFilter || undefined, status: statusFilter || undefined, q: search || undefined }, cursor, signal))
   const { toggleLock, lockDialog } = useUserLock(list.refresh)
   const actorIsRoot = useActorIsRoot()
 
-  const rows = list.data?.content ?? []
-  const total = list.data?.totalElements ?? 0
+  const rows = list.items
   // The signed-in administrator is not among the rows; another actor outside this page shows a shortened id.
   const actorName = (actorId: string) => (actorId === userId ? email : rows.find((user) => user.id === actorId)?.email) ?? actorId.slice(0, 8)
 
@@ -185,16 +180,17 @@ export function UsersPage() {
 
       {list.status === 'loading' ? <AdminLoading label="Đang tải người dùng…" /> : null}
       {list.status === 'error' ? <AdminError message={list.error ?? 'Không tải được người dùng.'} onRetry={list.reload} /> : null}
-      {list.status === 'success' && total === 0 ? <AdminEmpty title="Không tìm thấy người dùng">Thử đổi từ khóa hoặc bộ lọc.</AdminEmpty> : null}
-      {list.status === 'success' && total > 0 ? (
+      {list.status === 'success' && rows.length === 0 ? <AdminEmpty title="Không tìm thấy người dùng">Thử đổi từ khóa hoặc bộ lọc.</AdminEmpty> : null}
+      {list.status === 'success' && rows.length > 0 ? (
         <>
+          <InfiniteCount items={rows.length} total={list.total} noun="người dùng" />
           <div className="adm-table-wrap um-table-wrap">
             <table className="adm-table um-table">
               <caption className="adm-sr-only">Danh sách người dùng</caption>
               <thead><tr><th className="adm-stt" scope="col">STT</th><th scope="col">Email</th><th scope="col">Họ tên</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col">Ngày tạo</th><th className="um-col-actions" scope="col">Hành động</th></tr></thead>
               <tbody>{rows.map((user, index) => (
                 <tr key={user.id}>
-                  <td className="adm-stt">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                  <td className="adm-stt">{index + 1}</td>
                   <td><div className="um-user"><span aria-hidden="true" className={`um-avatar um-role--${(primaryRole(user.roles) ?? 'customer').toLowerCase()}`}>{(user.fullName || user.email).charAt(0)}</span>{user.email}</div></td>
                   <td>{user.fullName || '—'}</td>
                   <td><div className="um-badges">{user.roles.map((role) => <RoleBadge key={role.id} role={role.name} />)}{user.rootAdmin ? <span className="adm-badge um-root-badge" title="Quản trị viên gốc: duy nhất được phân quyền và quản lý tài khoản quản trị khác">Gốc</span> : null}</div></td>
@@ -214,7 +210,7 @@ export function UsersPage() {
               ))}</tbody>
             </table>
           </div>
-          <AdminPager noun="người dùng" onPage={setPage} page={page} pageCount={list.data?.totalPages ?? 1} total={total} />
+          <InfiniteSentinel hasMore={list.hasMore} loadingMore={list.loadingMore} moreError={list.moreError} itemCount={rows.length} onReachEnd={list.loadMore} onRetry={list.retryMore} resetKey={filterKey} noun="người dùng" />
           {lockDialog}
           {selected ? <AdminModal title="Phân quyền" description={selected.email} onClose={() => setSelectedId(null)}>
             {(close) => <RoleEditor key={`${selected.id}:${selected.updatedAt}`} onSaved={() => { list.refresh(); close() }} user={selected} />}

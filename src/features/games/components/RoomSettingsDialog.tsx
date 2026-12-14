@@ -56,7 +56,7 @@ export function RoomSettingsDialog({
       ROCKET_ROOM_DEFAULTS.secondsPerQuestion,
   })
   const [wordFilter, setWordFilter] = useState(roomWordFilter(room.settings))
-  const wordFilters = useWordFilters()
+  const wordFilters = useWordFilters(toGameType(room.gameType))
   const requiredWords = rocket
     ? (rocketValue.questionCount ?? 0)
     : wordlyRequiredWords(value.wordLimit)

@@ -161,7 +161,7 @@ describe('orbitSkills', () => {
     }))
 
     expect(skills.map((skill) => skill.name)).toEqual(['Listening', 'Reading', 'Writing', 'Speaking'])
-    expect(skills[0]).toMatchObject({ band: 5.5, badgeText: 'PRIORITY FOCUS', percent: 62 })
+    expect(skills[0]).toMatchObject({ band: 5.5, badgeText: 'CẦN ƯU TIÊN', percent: 62 })
     expect(skills[0].details[0]).toEqual({ label: 'Cần ưu tiên', score: '2' })
     expect(skills[1]).toMatchObject({ badgeText: 'ĐANG TỐT', percent: 80 })
     expect(skills[2]).toMatchObject({ band: null, badgeText: 'CHƯA CÓ DỮ LIỆU', percent: 0 })

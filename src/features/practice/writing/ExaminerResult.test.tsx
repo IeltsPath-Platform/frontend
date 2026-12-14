@@ -44,6 +44,20 @@ describe('the result of an essay sent to a teacher', () => {
   beforeEach(() => { calls.length = 0; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); setAccessToken('test-access-token') })
   afterEach(() => { clearAccessToken(); vi.unstubAllGlobals() })
 
+  it('shows task point judgments with their wording while keeping the long essay band', async () => {
+    server(() => json({ ...done, taskPoints: [
+      { code: '50000000-0000-4000-8000-000000000001', criterion: 'Nêu rõ quan điểm', judgment: 'PASS' },
+      { code: '50000000-0000-4000-8000-000000000002', criterion: 'Dẫn chứng cho quan điểm', judgment: 'FAIL' },
+    ] }))
+    show()
+    const points = await screen.findByRole('region', { name: 'KP của đề' })
+    expect(points).toHaveTextContent('Nêu rõ quan điểm')
+    expect(points).toHaveTextContent('Dẫn chứng cho quan điểm')
+    expect(points).toHaveTextContent('Chưa đạt')
+    expect(screen.getByLabelText('Band Score')).toHaveTextContent('6.5')
+    expect(screen.queryByRole('region', { name: 'Kết quả chấm bài viết ngắn' })).not.toBeInTheDocument()
+  })
+
   it('says the teacher is still grading, shows who they are and the essay, with no buttons: it checks again by itself', async () => {
     server(() => json(pending))
     show()
@@ -63,6 +77,21 @@ describe('the result of an essay sent to a teacher', () => {
     expect(screen.queryByRole('link', { name: /Quay lại/ })).not.toBeInTheDocument()
   })
 
+  it('does not say the chosen teacher is grading before they have taken the essay', async () => {
+    server(() => json(pending))
+    const respond = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, options) => new URL(String(input)).pathname === '/api/assessments/grading-jobs/mine'
+      ? json([{ id: '50000000-0000-4000-8000-000000000001', reviewSubmissionId: pending.reviewSubmissionId, skill: 'WRITING', source: 'PRACTICE', state: 'WAITING', examinerId, claimedAt: null, requestedAt: '2026-10-21T01:00:00Z', deadline: '2026-10-23T01:00:00Z', canChoose: false, changesLeft: 2, createdAt: '2026-10-21T00:59:00Z' }])
+      : respond(input, options))
+    show()
+
+    const waiting = await screen.findByRole('region', { name: 'Đang chờ giáo viên chấm' })
+    await waitFor(() => expect(waiting).toHaveTextContent('Đang chờ giáo viên bạn chọn nhận bài'))
+    expect(waiting).toHaveTextContent('Chờ nhận bài')
+    expect(waiting).toHaveTextContent('Hạn chấm:')
+    expect(within(waiting).getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step')
+  })
+
   it('tells where the essay stands in three steps: sent, being graded, review ready', async () => {
     server(() => json(pending))
     show()
@@ -79,7 +108,7 @@ describe('the result of an essay sent to a teacher', () => {
     show()
 
     const cancelled = await screen.findByRole('region', { name: 'Đã hủy yêu cầu chấm bài' })
-    expect(cancelled).toHaveTextContent('Lượt giáo viên chấm của bạn đã được hoàn lại')
+    expect(cancelled).toHaveTextContent('Bạn được cộng lại một lượt bù')
     expect(screen.getByRole('region', { name: 'Bài viết' })).toHaveTextContent(ESSAY)
     expect(screen.queryByRole('region', { name: 'Đang chờ giáo viên chấm' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Band Score')).not.toBeInTheDocument()
@@ -253,7 +282,7 @@ describe('the result of an essay sent to a teacher', () => {
 
       const notice = await screen.findByRole('region', { name: 'Giáo viên chưa chấm bài' })
       expect(notice).toHaveTextContent(`đến ${new Date('2026-10-30T01:00:00Z').toLocaleString('vi-VN')} yêu cầu sẽ tự hủy`)
-      expect(notice).toHaveTextContent('lượt chấm được hoàn lại')
+      expect(notice).toHaveTextContent('bạn được cộng lại một lượt bù, dùng đến hết gói Premium')
     })
 
     it('shows nothing while the teacher still has time', async () => {

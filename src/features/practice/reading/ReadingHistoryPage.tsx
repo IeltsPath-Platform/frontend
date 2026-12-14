@@ -47,7 +47,7 @@ export function ReadingHistoryPage() {
     {loading && <Loading label="Đang tải lịch sử…" variant="list" />}
     {!loading && !error && items.length === 0 && <StatusArt compact kind="empty" title="Bạn chưa nộp bài Reading nào"><Link className="home-orange-cta" to="/practice-tests?skill=reading">Chọn đề Reading</Link></StatusArt>}
     <ol className="reading-history-list">{items.filter((item) => item.status === 'SUBMITTED').map((item) => <li key={item.attemptId}>
-      <div><h2>{historyTitle(item, titles)}</h2><p>{item.scope === 'PART' && item.partNos[0] ? `Passage ${item.partNos[0]}` : 'Full test'}</p>
+      <div><h2>{historyTitle(item, titles)}</h2><p>{item.scope === 'PART' && item.partNos[0] ? `Passage ${item.partNos[0]}` : 'Cả đề'}</p>
       <time dateTime={item.submittedAt ?? undefined}>{item.submittedAt ? new Date(item.submittedAt).toLocaleDateString('vi-VN') : 'Ngày nộp chưa có'}</time></div>
       <strong>{item.percent === null ? '—' : `${Math.round(item.percent)}%`}</strong>
       <Link to={`/practice/reading/attempts/${item.attemptId}/result`}>Xem kết quả</Link>

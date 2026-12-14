@@ -156,9 +156,7 @@ export function UnlockDialog({ courseId, target, onClose, onChanged }: {
               >
                 Nạp Points
               </button>
-            </div>
-            <p className="lp-unlock__note">Gói Premium cũng mở mọi kỹ năng trong thời hạn gói.</p>
-          </>
+            </div>          </>
         )}
         {message ? <p className="lp-unlock__message" role="status">{message}</p> : null}
       </DialogContent>

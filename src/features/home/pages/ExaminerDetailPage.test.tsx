@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearAccessToken } from '@/lib/httpClient'
+import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
 import { TeacherSection } from '../components/TeacherSection'
 import { resolveSupabaseAvatarUrl, SUPABASE_AVATARS_BUCKET_URL } from '../examinerPublicApi'
 import { ExaminerDetailPage } from './ExaminerDetailPage'
@@ -9,6 +9,9 @@ import { ExaminerDetailPage } from './ExaminerDetailPage'
 vi.mock('@/components/SiteNavbar', () => ({
   SiteNavbar: () => <header data-testid="site-navbar" />,
 }))
+
+const session = vi.hoisted(() => ({ isLoggedIn: true }))
+vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => session }))
 
 const fetchMock = vi.fn<typeof fetch>()
 const jsonResponse = (body: unknown, status = 200) =>
@@ -46,6 +49,8 @@ const DB_EXAMINERS = [
 describe('Supabase avatar URL resolver & Public Examiner Pages', () => {
   beforeEach(() => {
     clearAccessToken()
+    setAccessToken('learner-token')
+    session.isLoggedIn = true
     fetchMock.mockReset()
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -69,7 +74,7 @@ describe('Supabase avatar URL resolver & Public Examiner Pages', () => {
     ).toBe('https://kndrsdqzbzsaiuuruqno.supabase.co/storage/v1/object/public/avatars/images/u1/a.png')
   })
 
-  it('TeacherSection on HomePage loads real examiners from GET /api/users/examiners without login', async () => {
+  it('TeacherSection on HomePage loads real examiners from GET /api/users/examiners for a signed-in learner', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = new URL(String(input))
       if (url.pathname === '/api/users/examiners') return jsonResponse(DB_EXAMINERS)
@@ -87,7 +92,7 @@ describe('Supabase avatar URL resolver & Public Examiner Pages', () => {
     expect(img.src).toBe(`${SUPABASE_AVATARS_BUCKET_URL}/images/00000000-0000-0000-0000-000000000003/linh-phuong.png`)
   })
 
-  it('ExaminerDetailPage renders database examiner profile, certificates and Supabase avatar for guests without login', async () => {
+  it('ExaminerDetailPage renders database examiner profile, certificates and Supabase avatar for a signed-in learner', async () => {
     const targetId = '00000000-0000-0000-0000-000000000004'
     fetchMock.mockImplementation(async (input) => {
       const url = new URL(String(input))
@@ -109,5 +114,36 @@ describe('Supabase avatar URL resolver & Public Examiner Pages', () => {
     expect(screen.getByText(/Kết quả: Distinction/)).toBeInTheDocument()
     const portrait = screen.getByAltText('Chân dung giảng viên Giảng Viên Minh Khôi') as HTMLImageElement
     expect(portrait.src).toBe(`${SUPABASE_AVATARS_BUCKET_URL}/images/00000000-0000-0000-0000-000000000004/minh-khoi.webp`)
+    expect(screen.getAllByText('Chưa có dữ liệu')).toHaveLength(2)
+    expect(screen.queryByText(/3\.000\+|99\.1%|Phản hồi </)).not.toBeInTheDocument()
+  })
+
+  it('asks a guest to sign in instead of showing a profile', () => {
+    session.isLoggedIn = false
+
+    render(
+      <MemoryRouter initialEntries={['/mentors/00000000-0000-0000-0000-000000000004']}>
+        <Routes>
+          <Route path="/mentors/:mentorSlug" element={<ExaminerDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Đăng nhập để xem chuyên gia' })).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('says an unknown examiner was not found rather than showing another one', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(DB_EXAMINERS))
+
+    render(
+      <MemoryRouter initialEntries={['/mentors/linh-phuong']}>
+        <Routes>
+          <Route path="/mentors/:mentorSlug" element={<ExaminerDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Không tìm thấy chuyên gia' })).toBeInTheDocument()
   })
 })

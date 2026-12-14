@@ -6,9 +6,10 @@ import { KeyActivationDialog } from '@/features/home/components/KeyActivationDia
 import { POINT_PRODUCTS } from '@/features/home/pricingData'
 import { getPendingExaminerSubmission } from './examinerApi'
 import { ExaminerPickDialog } from './ExaminerPickDialog'
+import { GradeFailedDialog } from './GradeFailedDialog'
 import { GradeMethodDialog } from './GradeMethodDialog'
 import { GradeConfirmDialog, GradingTermsDialog, NotEnoughPointsDialog } from './WritingParts'
-import { gradeOptions } from './gradeOptions'
+import { gradeOptions, hasActivePremium } from './gradeOptions'
 import type { WritingMode, WritingTask } from './writingApi'
 import { countWords } from './writingText'
 import { useExaminerSubmission } from './useExaminerSubmission'
@@ -35,7 +36,7 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
   benefits: string[]
   /** Checks shown under the figures besides the word count, such as the steps done. */
   extraChecks: Array<{ text: string; ok: boolean }>
-}): { start: () => void; checking: boolean; dialogs: ReactNode; pendingNotice: ReactNode } {
+}): { start: () => void; checking: boolean; dialogs: ReactNode; pendingNotice: ReactNode; minWords: number | null } {
   const { pathname, search } = useLocation()
   const [popup, setPopup] = useState<Popup>(null)
   const [waiting, setWaiting] = useState<string | null>(null)
@@ -61,10 +62,10 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
   const pendingId = examiner.pendingId ?? waiting
   const words = countWords(essay)
   const terms = grading.terms
-  const minWords = task.minWords ?? terms?.minWords ?? 0
   const canGrade = terms !== null && words >= terms.minWords
   const options = terms ? gradeOptions({ balance: access.balance, cost: terms.pointCost, subscription: access.subscription, teacherPending: pendingId !== null }) : null
   const context = `Writing ${task.task === 'TASK_2' ? 'Task 2' : 'Task 1'} · ${task.title} · ${label}`
+  const premium = hasActivePremium(access.subscription)
 
   function start() {
     if (checking) return
@@ -100,11 +101,22 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
           onClose={() => { examiner.clearError(); setPopup(null) }}
         />
       )}
-      {popup === 'confirm' && terms && (
+      {grading.failedId && (
+        <GradeFailedDialog
+          submissionId={grading.failedId}
+          retrying={grading.grading}
+          onRetry={() => void grading.grade()}
+          onSent={grading.finishSentToExaminer}
+          onClose={() => { grading.closeFailed(); setPopup(null) }}
+        />
+      )}
+      {popup === 'confirm' && terms && !grading.failedId && (
         <GradeConfirmDialog
           busy={grading.grading}
           error={grading.error || (canGrade ? '' : `Cần ít nhất ${terms.minWords} từ để AI chấm bài.`)}
           canGrade={canGrade}
+          free={premium}
+          copy={premium ? { note: 'Bài sẽ được khóa sau khi chấm. Gói Premium không trừ point.' } : undefined}
           onGrade={() => void grading.grade()}
           onClose={() => { grading.clearError(); setPopup(null) }}
           figures={{
@@ -112,7 +124,11 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
             balance: access.balance ?? wallet.balance,
             context,
             benefits,
-            checks: [...extraChecks, { text: `Số từ: ${words} (tối thiểu ${minWords})`, ok: words >= minWords }],
+            // The least the AI marks and the length the task asks for differ: only the first one blocks grading.
+            checks: [...extraChecks, {
+              text: `Số từ: ${words} (tối thiểu ${terms.minWords} để AI chấm${task.minWords && task.minWords > terms.minWords ? `, đề yêu cầu ${task.minWords}` : ''})`,
+              ok: canGrade,
+            }],
           }}
         />
       )}
@@ -150,5 +166,5 @@ export function useGradeFlow({ task, mode, draftKey, essay, seconds, label, bene
     </div>
   ) : null
 
-  return { start, checking, dialogs, pendingNotice }
+  return { start, checking, dialogs, pendingNotice, minWords: terms?.minWords ?? null }
 }

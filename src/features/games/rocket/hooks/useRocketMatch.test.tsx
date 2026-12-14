@@ -396,6 +396,40 @@ describe('useRocketMatch multiplayer', () => {
     expect(second).toBe(first)
   })
 
+  it('sends an answer clicked while a reconnect resync is still loading', async () => {
+    api.current.mockResolvedValueOnce(openRound(2))
+    const { result, rerender } = await startAiming()
+    let finishResync: (value: RocketCurrent) => void = () => undefined
+    api.current.mockReturnValueOnce(new Promise<RocketCurrent>((resolve) => (finishResync = resolve)))
+    api.answer.mockResolvedValueOnce(ack('a'))
+    socket.connected = true
+    rerender()
+    await waitFor(() => expect(api.current).toHaveBeenCalledTimes(2))
+
+    act(() => result.current.choose('a'))
+    expect(api.answer).not.toHaveBeenCalled()
+    await act(async () => finishResync(openRound(2)))
+    await waitFor(() => expect(result.current.state.phase).toBe('locked'))
+    expect(api.answer).toHaveBeenCalledTimes(1)
+    expect(api.answer.mock.calls[0][2]).toMatchObject({ optionId: 'a' })
+  })
+
+  it('drops a waiting click once the resync has moved to another round', async () => {
+    api.current.mockResolvedValueOnce(openRound(2))
+    const { result, rerender } = await startAiming()
+    let finishResync: (value: RocketCurrent) => void = () => undefined
+    api.current.mockReturnValueOnce(new Promise<RocketCurrent>((resolve) => (finishResync = resolve)))
+    socket.connected = true
+    rerender()
+    await waitFor(() => expect(api.current).toHaveBeenCalledTimes(2))
+
+    act(() => result.current.choose('a'))
+    await act(async () => finishResync(openRound(3)))
+    await waitFor(() => expect(result.current.state.round?.number).toBe(3))
+    await waitFor(() => expect(result.current.state.phase).toBe('aiming'))
+    expect(api.answer).not.toHaveBeenCalled()
+  })
+
   it('turns an eliminated player into a spectator who cannot answer', async () => {
     api.current.mockResolvedValueOnce(openRound(2))
     api.answer.mockResolvedValueOnce(ack('b'))

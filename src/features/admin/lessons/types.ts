@@ -66,7 +66,7 @@ const hasLessonId = (lesson: { id?: string | null; lessonId?: string | null }) =
 
 /** An item of `GET /api/content/admin/topics/{topicId}/lessons`. */
 export const lessonSummarySchema = z
-  .object({ ...lessonFields, blockCount: z.number().nullish(), knowledgePointIds: z.array(z.string()).nullish() })
+  .object({ ...lessonFields, blockCount: z.number().nullish(), knowledgePointCount: z.number().nullish(), knowledgePointIds: z.array(z.string()).nullish() })
   .refine(hasLessonId, { message: 'lesson id is missing' })
   .transform((lesson) => ({
     id: (lesson.id ?? lesson.lessonId) as string,
@@ -78,7 +78,7 @@ export const lessonSummarySchema = z
     status: lesson.status,
     estimatedMinutes: lesson.estimatedMinutes ?? null,
     blockCount: lesson.blockCount ?? null,
-    knowledgePointCount: lesson.knowledgePointIds?.length ?? null,
+    knowledgePointCount: lesson.knowledgePointCount ?? lesson.knowledgePointIds?.length ?? null,
   }))
 
 /** `GET /api/content/admin/lessons/{id}`: the editor view with every block and question status. */
@@ -108,6 +108,7 @@ export const lessonEditorSchema = z
 
 /** One topic of `GET /api/content/topics` (a tree; flattened by the API module). */
 export interface TopicOption {
+  hasChildren?: boolean
   id: string
   code: string
   name: string

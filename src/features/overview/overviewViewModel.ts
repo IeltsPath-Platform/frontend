@@ -210,7 +210,7 @@ export function orbitSkills(report: LearnerReportSummary | null): LearningOrbitS
     return {
       name: SKILL_LABEL[skill] as LearningOrbitSkill['name'],
       band: row?.band ?? null,
-      badgeText: !row || row.kpCount === 0 ? 'CHƯA CÓ DỮ LIỆU' : priority > 0 ? 'PRIORITY FOCUS' : 'ĐANG TỐT',
+      badgeText: !row || row.kpCount === 0 ? 'CHƯA CÓ DỮ LIỆU' : priority > 0 ? 'CẦN ƯU TIÊN' : 'ĐANG TỐT',
       badgeType: ORBIT_COLORS[skill],
       percent: row?.mastery == null ? 0 : Math.round(row.mastery * 100),
       details: [

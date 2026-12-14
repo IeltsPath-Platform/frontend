@@ -93,7 +93,7 @@ export function PackagePreview({ packageId, versionId, onClose, embedded = false
             </div>
           </li>
         })}</ol>
-        {answers?.audioTranscript ? <details className="adm-pv-transcript"><summary>Transcript</summary><p>Transcript: {answers.audioTranscript}</p></details> : null}
+        {answers?.audioTranscript ? <details className="adm-pv-transcript"><summary>Lời thoại</summary><p>Lời thoại: {answers.audioTranscript}</p></details> : null}
         </div>
       </details>
     })}

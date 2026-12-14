@@ -10,16 +10,16 @@ describe('adminMenu', () => {
 
   it('shows content authors their content screens', () => {
     expect(menuFor(['CONTENT_AUTHOR']).map((item) => item.path)).toEqual([
-      '/content-author', '/content-author/courses', '/content-author/knowledge-graph', '/content-author/questions', '/content-author/packages',
-      '/content-author/practice-tests', '/content-author/placement-tests', '/content-author/mock-tests', '/content-author/course-import',
+      '/content-author', '/content-author/courses', '/content-author/vocabulary', '/content-author/knowledge-graph', '/content-author/questions', '/content-author/packages',
+      '/content-author/practice-tests', '/content-author/placement-tests', '/content-author/mock-tests',
       '/content-author/rubrics', '/content-author/error-types', '/content-author/ai-drafts',
       '/content-author/settings',
     ])
   })
 
-  it('shows an examiner their dashboard, the grading screens and the knowledge graph', () => {
+  it('shows an examiner their dashboard and the grading screens, and no knowledge graph', () => {
     expect(menuFor(['EXAMINER']).map((item) => item.path)).toEqual([
-      '/examiner', '/examiner/grading/writing', '/examiner/grading/speaking', '/examiner/work-items', '/examiner/knowledge-graph',
+      '/examiner', '/examiner/grading/writing', '/examiner/grading/speaking', '/examiner/work-items',
     ])
   })
 
@@ -46,19 +46,13 @@ describe('adminMenu', () => {
     for (const role of ['ADMIN', 'EXAMINER', 'CUSTOMER']) expect(menuFor([role]).some((item) => item.path.includes('/packages'))).toBe(false)
   })
 
-  it('shows course import only to content authors, and has no work queue or AI evaluation for them', () => {
+  it('does not expose examiner work queues or AI evaluation to content authors', () => {
     const authorPaths = menuFor(['CONTENT_AUTHOR']).map((item) => item.path)
     expect(authorPaths).not.toContain('/content-author/work-items')
     expect(authorPaths).not.toContain('/content-author/ai-evaluation')
     expect(rolesFor('/content-author/work-items')).toEqual([])
     expect(rolesFor('/content-author/ai-evaluation')).toEqual([])
-    const paths = ['/content-author/course-import']
-    const labels = ['Nhập khóa học từ Excel']
-    paths.forEach((path, index) => {
-      expect(menuFor(['CONTENT_AUTHOR']).find((item) => item.path === path)?.label).toBe(labels[index])
-      expect(rolesFor(path)).toEqual(['CONTENT_AUTHOR'])
-      for (const role of ['ADMIN', 'EXAMINER', 'CUSTOMER']) expect(menuFor([role]).some((item) => item.path === path)).toBe(false)
-    })
+    expect(rolesFor('/content-author/course-import')).toEqual([])
   })
 
   it('looks up route roles and rejects unknown routes', () => {
@@ -69,9 +63,9 @@ describe('adminMenu', () => {
     expect(rolesFor('/admin/users')).toEqual(['ADMIN'])
     for (const path of ['/admin/vocabulary', '/content-author/vocabulary']) expect(rolesFor(path)).toEqual(['CONTENT_AUTHOR'])
     expect(rolesFor('/admin/unknown')).toEqual([])
-    expect(rolesFor('/examiner/knowledge-graph')).toEqual(['EXAMINER'])
+    expect(rolesFor('/examiner/knowledge-graph')).toEqual([])
     expect(rolesFor('/content-author/knowledge-graph')).toEqual(['CONTENT_AUTHOR'])
-    expect(rolesFor('/admin/knowledge-graph')).toEqual(['CONTENT_AUTHOR', 'EXAMINER'])
+    expect(rolesFor('/admin/knowledge-graph')).toEqual(['CONTENT_AUTHOR'])
     expect(rolesFor('/admin/examiner/profile')).toEqual(['EXAMINER'])
     expect(rolesFor('/admin/grading/writing')).toEqual(['EXAMINER'])
   })

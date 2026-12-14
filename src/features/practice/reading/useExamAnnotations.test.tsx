@@ -49,7 +49,10 @@ describe('marking a selection of the passage', () => {
     // jsdom has no layout, so a range has no boxes; the popup falls back to the last pointer position.
     Range.prototype.getClientRects = () => [] as unknown as DOMRectList
   })
-  afterEach(() => window.getSelection()?.removeAllRanges())
+  afterEach(() => {
+    window.getSelection()?.removeAllRanges()
+    localStorage.clear()
+  })
 
   it('asks what to do with the selection when no pen is chosen, and marks nothing by itself', async () => {
     render(<Harness />)

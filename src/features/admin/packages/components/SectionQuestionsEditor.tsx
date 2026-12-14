@@ -6,7 +6,9 @@ import { useAdminConfirm } from '../../lib/useAdminConfirm'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { QuestionChooser } from '../../lessons/components/QuestionChooser'
 import { QuestionImageEditor } from '../../questions/components/QuestionImageEditor'
+import { PURPOSE_LABEL } from '../../questions/lib/labels'
 import { addSectionQuestion, moveToNewerQuestionVersion, removeSectionQuestion, reorderSectionQuestions } from '../api/packageApi'
+import { packageError } from '../lib/packageLabels'
 import type { PackageSection, PackageType } from '../types'
 import { useAdminError } from '../../lib/useAdminError'
 import { SectionAiButton } from './SectionAiButton'
@@ -37,8 +39,8 @@ export function SectionQuestionsEditor({ packageId, versionId, section, packageT
   const unpublishedCount = questions.filter((question) => question.status === 'DRAFT').length
   const taken = section.questions.map((question) => question.questionVersionId).join(',')
   const schema = useMemo(() => z.object({ picked: z.array(z.string()) }).superRefine((value, ctx) => {
-    if (value.picked.length !== 1) ctx.addIssue({ code: 'custom', path: ['picked'], message: 'Chọn đúng một câu hỏi để thêm vào phần.' })
-    else if (taken.split(',').includes(value.picked[0]!)) ctx.addIssue({ code: 'custom', path: ['picked'], message: 'Câu này đã có trong phần. Chọn câu khác.' })
+    if (!value.picked.length) ctx.addIssue({ code: 'custom', path: ['picked'], message: 'Chọn ít nhất một câu hỏi để thêm vào phần.' })
+    else if (value.picked.some((id) => taken.split(',').includes(id))) ctx.addIssue({ code: 'custom', path: ['picked'], message: 'Có câu đã nằm trong phần. Bỏ chọn câu đó.' })
   }), [taken])
   const form = useFormErrors(schema, { picked: selected })
   const pickedError = form.field('picked').error
@@ -55,7 +57,27 @@ export function SectionQuestionsEditor({ packageId, versionId, section, packageT
     event.preventDefault()
     if (locked) return
     if (!form.validate()) return
-    void mutate(() => addSectionQuestion(packageId, versionId, section.id, { questionVersionId: selected[0]!, maxScore: DEFAULT_SCORE }), 'Đã thêm câu hỏi.', () => { setSelected([]); setChoosing(false) })
+    const picked = selected
+    let added = 0
+    let failure: unknown
+    void mutate(async () => {
+      // One at a time: the section keeps the order in which they were ticked.
+      for (const questionVersionId of picked) {
+        try {
+          await addSectionQuestion(packageId, versionId, section.id, { questionVersionId, maxScore: DEFAULT_SCORE })
+          added += 1
+        } catch (reason) {
+          // Nothing was added, so the usual refusal is enough; otherwise the list must reload to show what did go in.
+          if (!added) throw reason
+          failure = reason
+          return
+        }
+      }
+    }, 'Đã thêm câu hỏi.', () => {
+      setSelected(picked.slice(added))
+      if (failure) setError(`Mới thêm được ${added}/${picked.length} câu. ${packageError(failure)}`)
+      else setChoosing(false)
+    })
   }
 
   function move(index: number, delta: number) {
@@ -83,7 +105,7 @@ export function SectionQuestionsEditor({ packageId, versionId, section, packageT
       <p className="adm-muted">{question.maxScore} điểm · Thứ tự {question.sortOrder}</p>
       {question.status === 'DRAFT' ? <span className="adm-badge adm-badge--warn">Câu chưa xuất bản</span> : null}
       {question.newerVersionNumber ? <span className="adm-badge adm-badge--warn">Có phiên bản mới (v{question.newerVersionNumber})</span> : null}
-      {question.purpose && question.purpose !== purpose ? <span className="adm-badge adm-badge--warn">Sai mục đích: cần {purpose}</span> : null}
+      {question.purpose && question.purpose !== purpose ? <span className="adm-badge adm-badge--warn">Sai mục đích: cần {PURPOSE_LABEL[purpose]}</span> : null}
       {section.skill === 'WRITING' ? <div className="adm-package-question-image"><QuestionImageEditor editable={false} questionId={question.questionId ?? ''} versionId={question.questionVersionId} /></div> : null}
       <div className="adm-package-actions">
         {question.newerVersionNumber && !disabled ? <button className="adm-btn adm-btn--small" type="button" disabled={locked} onClick={() => void mutate(() => moveToNewerQuestionVersion(packageId, versionId, section.id, question.id), `Đã chuyển câu ${index + 1} sang phiên bản ${question.newerVersionNumber}.`)}>Dùng phiên bản mới</button> : null}
@@ -107,7 +129,7 @@ export function SectionQuestionsEditor({ packageId, versionId, section, packageT
     {choosing ? <AdminModal onClose={() => setChoosing(false)} size="wide" stacked top title="Thêm câu hỏi" description={section.title}>{(close) => <>
       <form aria-label={`Thêm câu hỏi vào ${section.title}`} noValidate onSubmit={add}>
         <fieldset className="adm-package-fields" disabled={locked}>
-          <QuestionChooser purpose={purpose} emptyText="Không còn câu hỏi trống nào cho phần này." fixedSkill={section.skill} freeOnly hideSelected value={selected} known={section.questions} onChange={(next) => setSelected(next.length ? [next.at(-1)!] : [])} />
+          <QuestionChooser purpose={purpose} emptyText="Không còn câu hỏi trống nào cho phần này." fixedSkill={section.skill} freeOnly hideSelected value={selected} known={section.questions} onChange={(next) => setSelected(section.skill === 'WRITING' ? next.slice(-1) : next)} />
           {pickedError ? <p className="adm-field__error" role="alert">{pickedError}</p> : null}
           <div className="adm-package-actions"><button className="adm-btn adm-btn--primary" type="submit">Thêm câu đã chọn</button><button className="adm-btn" type="button" onClick={close}>Hủy</button></div>
         </fieldset>

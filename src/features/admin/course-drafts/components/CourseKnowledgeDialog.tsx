@@ -1,3 +1,7 @@
+import { useContentList, useContentSearchText } from '../lib/useContentList'
+import { ContentListFooter } from './ContentListFooter'
+import { AdminError, AdminLoading } from '../../components/AdminState'
+import { treeNodeSchema } from '../../knowledge-graph/types'
 import { useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { AdminModal } from '../../components/AdminLayer'
@@ -19,7 +23,7 @@ const groupWords = (key: LevelKey) => (key === 'NONE' ? 'chưa xếp cấp' : `c
  * `skill` is the skill the record being edited teaches. Then the list opens on that skill and the points for every skill
  * (and those without one), with a switch to see them all; a point already picked always stays on the list.
  */
-export function CourseKnowledgeDialog({ offered: allOffered, picked, limit, description, skill, onChange, onClose }: {
+export function CourseKnowledgeDialog({ picked, limit, description, skill, onChange, onClose }: {
   offered: readonly TreeNode[]; picked: readonly string[]; limit: number; description: string
   skill?: string | null
   onChange: (next: string[]) => void; onClose: () => void
@@ -29,13 +33,14 @@ export function CourseKnowledgeDialog({ offered: allOffered, picked, limit, desc
   const [folded, setFolded] = useState<readonly LevelKey[]>([])
   const skillName = skill && skill !== 'ALL' ? SKILL_LABEL[skill as keyof typeof SKILL_LABEL] : undefined
   const [onlySkill, setOnlySkill] = useState(skillName !== undefined)
-  const offered = skillName && onlySkill
-    ? allOffered.filter((node) => !node.skill || node.skill === 'ALL' || node.skill === skill || picked.includes(node.id))
-    : allOffered
-  const levels: LevelKey[] = [...CEFR_LEVELS.filter((item) => offered.some((node) => node.cefrLevel === item)).reverse(), ...(offered.some((node) => !node.cefrLevel) ? (['NONE'] as const) : [])]
-  const needle = text.trim().toLowerCase()
-  const shown = offered.filter((node) => (level === 'ALL' || keyOf(node) === level)
-    && (!needle || node.code.toLowerCase().includes(needle) || node.name.toLowerCase().includes(needle) || (node.canDo ?? '').toLowerCase().includes(needle)))
+  const q = useContentSearchText(text)
+  const list = useContentList('knowledge-points', treeNodeSchema, {
+    q, sort: 'cefrDesc', skill: skillName && onlySkill ? [skill!, 'ALL'] : undefined,
+    cefrLevel: level === 'ALL' ? undefined : level,
+  })
+  const offered = list.items
+  const levels: LevelKey[] = [...[...CEFR_LEVELS].reverse(), 'NONE']
+  const shown = offered
   const groups = levels.map((item) => ({ level: item, nodes: shown.filter((node) => keyOf(node) === item) })).filter((group) => group.nodes.length)
   const atLimit = picked.length >= limit
 
@@ -65,16 +70,18 @@ export function CourseKnowledgeDialog({ offered: allOffered, picked, limit, desc
       <div className="adm-kp-dialog__bar">
         <label className="adm-kp-search">
           <Search aria-hidden="true" size={16} />
-          <input aria-label="Lọc điểm kiến thức" className="adm-input" onChange={(event) => setText(event.target.value)} placeholder="Tìm theo mã, tên hoặc mô tả can-do" type="search" value={text} />
+          <input aria-label="Lọc điểm kiến thức" className="adm-input" onChange={(event) => setText(event.target.value)} placeholder="Tìm theo mã hoặc tên" type="search" value={text} />
         </label>
         {skillName ? <AdminSwitch checked={onlySkill} onChange={setOnlySkill}>Chỉ kỹ năng {skillName} và Chung</AdminSwitch> : null}
         <div aria-label="Lọc theo cấp độ" className="adm-kp-levels" role="group">
-          <button aria-pressed={level === 'ALL'} className="adm-kp-level" onClick={() => setLevel('ALL')} type="button">Tất cả <span>{offered.length}</span></button>
+          <button aria-pressed={level === 'ALL'} className="adm-kp-level" onClick={() => setLevel('ALL')} type="button">Tất cả</button>
           {levels.map((item) => <button aria-pressed={level === item} className="adm-kp-level" key={item} onClick={() => setLevel(item)} type="button">
-            {item === 'NONE' ? 'Chưa xếp cấp' : item} <span>{offered.filter((node) => keyOf(node) === item).length}</span>
+            {item === 'NONE' ? 'Chưa xếp cấp' : item}
           </button>)}
         </div>
       </div>
+      {list.status === 'loading' ? <AdminLoading /> : null}
+      {list.status === 'error' ? <AdminError message={list.error!} onRetry={list.reload} /> : null}
       <div className="adm-kp-dialog__list">
         {groups.length ? groups.map((group) => {
           const pickedHere = group.nodes.filter((node) => picked.includes(node.id)).length
@@ -101,11 +108,12 @@ export function CourseKnowledgeDialog({ offered: allOffered, picked, limit, desc
           })}</ul></div></div>
         </section>
         }) : <p className="adm-muted adm-kp-dialog__empty">Không có điểm kiến thức khớp bộ lọc.</p>}
+        <ContentListFooter list={list} noun="điểm kiến thức" autoLoad={folded.length === 0} />
       </div>
       <footer className="adm-kp-dialog__footer">
         <span aria-live="polite" className="adm-muted">{picked.length}/{limit} đã chọn{atLimit ? ' · đã đạt tối đa' : ''}</span>
         <div className="adm-kp-dialog__actions">
-          <button className="adm-btn" disabled={atLimit || shown.every((node) => picked.includes(node.id))} onClick={selectAll} type="button">Chọn tất cả</button>
+          <button className="adm-btn" disabled={atLimit || shown.every((node) => picked.includes(node.id))} onClick={selectAll} type="button">Chọn các điểm đã tải</button>
           <button className="adm-btn" disabled={!picked.length} onClick={() => onChange([])} type="button">Bỏ chọn tất cả</button>
           <button className="adm-btn adm-btn--primary" onClick={close} type="button">Xong</button>
         </div>

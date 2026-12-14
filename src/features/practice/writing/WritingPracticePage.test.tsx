@@ -69,12 +69,15 @@ describe('WritingPracticePage', () => {
   it('counts the words and finishes only when something is written', () => {
     renderPractice()
     const finish = screen.getByRole('button', { name: 'Hoàn thành' })
-    expect(finish).toBeDisabled()
+    fireEvent.click(finish)
+    expect(screen.getByRole('alert')).toHaveTextContent('Bài viết đang trống.')
+    expect(start).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Introduction' }), { target: { value: 'One two three' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'Overview' }), { target: { value: 'four five' } })
 
-    expect(screen.getByText('Word count: 5')).toBeInTheDocument()
+    expect(screen.getByText('Số từ: 5 · Còn 145 từ')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.click(finish)
     expect(start).toHaveBeenCalledTimes(1)
   })

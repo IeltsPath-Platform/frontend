@@ -143,7 +143,7 @@ export function CourseSkillBoard({
           {canUnlockCombo(course) ? (
             <button className="lp-board__combo" onClick={() => setUnlockTarget('COMBO')} type="button">
               <KeyRound aria-hidden="true" size={15} />
-              Mở cả 4 kỹ năng · {comboPrice?.toLocaleString('vi-VN')} Points
+              Mở cả 4 kỹ năng · {comboPrice?.toLocaleString('vi-VN')} point
             </button>
           ) : null}
         </div>
@@ -294,7 +294,7 @@ function LaneHead({
           {unlockable ? (
             <Button className="lp-lane__unlock" onClick={onUnlock} type="button" variant="outline">
               <KeyRound aria-hidden="true" size={15} />
-              Mở khóa{unlockPrice != null ? ` · ${unlockPrice.toLocaleString('vi-VN')} Points` : ''}
+              Mở khóa{unlockPrice != null ? ` · ${unlockPrice.toLocaleString('vi-VN')} point` : ''}
             </Button>
           ) : null}
         </div>

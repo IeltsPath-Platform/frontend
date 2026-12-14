@@ -9,12 +9,10 @@ import {
   questionDraftSchema,
   questionGenerationRequestSchema,
   questionDraftItemPatchSchema,
-  practiceSetDraftSchema,
-  practiceSetGenerationRequestSchema,
+  lessonQuestionDraftSchema,
   type AiDraft,
+  type LessonQuestionDraft,
   type AiDraftQuery,
-  type PracticeSetDraft,
-  type PracticeSetGenerationRequest,
   type RejectAiDraftRequest,
   type ApproveQuestionDraftRequest,
   type QuestionDraft,
@@ -27,6 +25,7 @@ const ADMIN = '/api/content/admin/ai-drafts'
 export async function fetchAiDrafts(query: AiDraftQuery = {}, signal?: AbortSignal): Promise<AiDraft[]> {
   const parsed = aiDraftQuerySchema.parse(query)
   const params = new URLSearchParams()
+  if (parsed.q) params.set('q', parsed.q)
   if (parsed.kind !== undefined) (Array.isArray(parsed.kind) ? parsed.kind : [parsed.kind]).forEach((kind) => params.append('kind', kind))
   if (parsed.status !== undefined) params.set('status', parsed.status)
   if (parsed.page !== undefined) params.set('page', String(parsed.page))
@@ -59,17 +58,10 @@ export async function requestQuestionDraft(body: QuestionGenerationRequest): Pro
   }))
 }
 
-/** Queues a practice set for one lesson; the draft is read again with {@link getPracticeSetDraft} until it is READY or FAILED. */
-export async function requestPracticeSetDraft(body: PracticeSetGenerationRequest): Promise<PracticeSetDraft> {
-  const request = practiceSetGenerationRequestSchema.parse(body)
-  return practiceSetDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/practice-sets`, {
-    method: 'POST', auth: true, body: request,
-  }))
-}
-
-export async function getPracticeSetDraft(id: string, signal?: AbortSignal): Promise<PracticeSetDraft> {
+/** A question draft of a lesson, with the state of its lesson and of the source it was written from. */
+export async function getLessonQuestionDraft(id: string, signal?: AbortSignal): Promise<LessonQuestionDraft> {
   const draftId = z.guid().parse(id)
-  return practiceSetDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/${draftId}`, { auth: true, signal }))
+  return lessonQuestionDraftSchema.parse(await apiRequest<unknown>(`${ADMIN}/questions/${draftId}`, { auth: true, signal }))
 }
 
 export async function approveQuestionDraft(id: string, body: ApproveQuestionDraftRequest): Promise<QuestionDraft> {

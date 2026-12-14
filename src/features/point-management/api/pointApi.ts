@@ -3,6 +3,37 @@ import type {
   ActionDto, BatchDto, IssuedKeyDto, KeyDto, KeyProductDto, KeyState, OverviewDto, PageDto, Product, SaleDto, StockDto,
 } from '../data/types'
 import { productFromCatalog } from '../data/selectors'
+import { cursorSearchParams, type CursorPage } from '@/features/admin/lib/cursorPage'
+import type { CountsDto } from '../data/types'
+
+export async function searchProducts(params: { q?: string; keyType?: string }, cursor: string | null, signal?: AbortSignal): Promise<CursorPage<Product>> {
+  const page = await apiRequest<CursorPage<KeyProductDto>>(`/api/access/key-products/search?${cursorSearchParams({ ...params, status: 'ACTIVE' }, cursor)}`, { auth: true, signal })
+  return { ...page, content: page.content.map(productFromCatalog) }
+}
+
+export const pointSearch = {
+  salesByIds(ids: string[], signal?: AbortSignal) {
+    return apiRequest<Pick<SaleDto, 'id' | 'displayName' | 'active'>[]>(`${MANAGER}/sales/lookup`, { method: 'POST', auth: true, body: { ids }, signal })
+  },
+  learners(q: string, cursor: string | null, signal?: AbortSignal) {
+    return apiRequest<CursorPage<Learner>>(`/api/users/learners/search?${cursorSearchParams({ q }, cursor)}`, { auth: true, signal })
+  },
+  batches(params: { productId?: string; month?: string; q?: string }, cursor: string | null, signal?: AbortSignal) {
+    return apiRequest<CursorPage<BatchDto>>(`${MANAGER}/batches/search?${cursorSearchParams(params, cursor)}`, { auth: true, signal })
+  },
+  keys(code: string, params: { state?: KeyState; saleId?: string; pool?: boolean; held?: boolean; q?: string }, cursor: string | null, signal?: AbortSignal) {
+    return apiRequest<CursorPage<KeyDto>>(`${MANAGER}/batches/${encodeURIComponent(code)}/keys/search?${cursorSearchParams(params, cursor)}`, { auth: true, signal })
+  },
+  issued(params: { productId?: string; state?: KeyState; q?: string }, cursor: string | null, signal?: AbortSignal) {
+    return apiRequest<CursorPage<KeyDto>>(`${SALE}/issued/search?${cursorSearchParams(params, cursor)}`, { auth: true, signal })
+  },
+  sales(params: { q?: string; active?: boolean }, cursor: string | null, signal?: AbortSignal) {
+    return apiRequest<CursorPage<SaleDto>>(`${MANAGER}/sales/search?${cursorSearchParams(params, cursor)}`, { auth: true, signal })
+  },
+  counts(scope: 'manager' | 'sale', group: 'batches' | 'products', params: { q?: string; month?: string; productId?: string; availableOnly?: boolean; poolOnly?: boolean }, cursor: string | null, signal?: AbortSignal) {
+    return apiRequest<CursorPage<CountsDto>>(`/api/access/${scope}/${scope === 'manager' ? 'overview' : 'stock'}/${group}/search?${cursorSearchParams(params, cursor)}`, { auth: true, signal })
+  },
+}
 
 const MANAGER = '/api/access/manager'
 const SALE = '/api/access/sale'
@@ -54,7 +85,7 @@ export const managerApi = {
   overview(month: string | undefined, signal?: AbortSignal) {
     return apiRequest<OverviewDto>(`${MANAGER}/overview${query({ month })}`, { auth: true, signal })
   },
-  listBatches(params: { productId?: string; month?: string; page: number; size: number }, signal?: AbortSignal) {
+  listBatches(params: { productId?: string; month?: string; q?: string; page: number; size: number }, signal?: AbortSignal) {
     return apiRequest<PageDto<BatchDto>>(`${MANAGER}/batches${query(params)}`, { auth: true, signal })
   },
   batch(code: string, signal?: AbortSignal) {

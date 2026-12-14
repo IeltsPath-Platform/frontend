@@ -21,7 +21,9 @@ import type { TestSection } from '@/features/learning-path/lib/attemptSnapshot'
 import { useAttemptAnswers } from '@/features/learning-path/lib/useAttemptAnswers'
 import { getAttemptResponses, getAttemptStructure, getReadingAttempt, saveAttemptAnswer, startAttemptSection, submitReadingAttempt } from './readingPracticeApi'
 import type { ReadingAttempt } from './readingPracticeApi'
-import { clockSeconds, toSavedResponses } from './workspace-support'
+import { clockSeconds, serverOffset, toSavedResponses } from './workspace-support'
+import { useSubmitWhenTimeUp, useUnsavedRetry } from './useExamEnd'
+import { readFlaggedQuestions, saveFlaggedQuestions } from './flaggedQuestions'
 import '@/features/learning-path/learning-path.css'
 import { parseSections } from './readingSections'
 import { StatusArt } from '@/components/StatusArt'
@@ -38,7 +40,7 @@ export function ReadingPracticePage() {
     const [attempt, structure, responses] = await Promise.all([
       getReadingAttempt(attemptId), getAttemptStructure(attemptId), getAttemptResponses(attemptId),
     ])
-    return { attempt, sections: parseSections(structure), saved: toSavedResponses(responses) }
+    return { attempt, sections: parseSections(structure), saved: toSavedResponses(responses), clockOffset: serverOffset(structure.serverNow) }
   })
 
   if (!attemptId) return <Navigate replace to={CATALOG_PATH} />
@@ -49,7 +51,7 @@ export function ReadingPracticePage() {
   if (resource.data.attempt.status && resource.data.attempt.status !== 'IN_PROGRESS') return <Navigate replace to={CATALOG_PATH} />
   return <>
     <StudyActivityTracker sourceType="ASSESSMENT" sourceId={attemptId} />
-    <ReadingRunner key={attemptId} attemptId={attemptId} attempt={resource.data.attempt} sections={resource.data.sections} saved={resource.data.saved} />
+    <ReadingRunner key={attemptId} attemptId={attemptId} attempt={resource.data.attempt} sections={resource.data.sections} saved={resource.data.saved} clockOffset={resource.data.clockOffset} />
   </>
 }
 
@@ -58,16 +60,17 @@ function NavigateResult({ attemptId, navigate }: { attemptId: string; navigate: 
   return <LoadingState label="Đang mở kết quả…" />
 }
 
-function ReadingRunner({ attemptId, attempt, sections, saved }: {
+function ReadingRunner({ attemptId, attempt, sections, saved, clockOffset }: {
   attemptId: string
   attempt: ReadingAttempt
   sections: TestSection[]
   saved: AttemptItemResponse[]
+  clockOffset: number
 }) {
   const navigate = useNavigate()
   const [activeIndex, setActiveIndex] = useState(0)
   const [currentQuestion, setCurrentQuestion] = useState(1)
-  const [seconds, setSeconds] = useState(() => clockSeconds(attempt, attempt.mode === 'TIMED'))
+  const [seconds, setSeconds] = useState(() => clockSeconds(attempt, attempt.mode === 'TIMED', clockOffset))
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState('')
@@ -75,6 +78,8 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
   const [fontSize, setFontSize] = useState<WorkspaceFontSize>('medium')
   // Exam layout: the screen the tick opens, before the learner confirms the submission.
   const [finishing, setFinishing] = useState(false)
+  // Questions bookmarked to come back to.
+  const [flaggedIds, setFlaggedIds] = useState<ReadonlySet<string>>(() => readFlaggedQuestions(attemptId))
   // The learner can close the notes panel; adding or reopening a note shows it again.
   const [notesClosed, setNotesClosed] = useState(false)
   // Share of the width the passage takes in the exam layout; the learner drags the divider to change it.
@@ -84,9 +89,11 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
   const activeSectionRef = useRef<string | undefined>(sections[0]?.id)
   const spentRef = useRef<Record<string, number>>({})
   const submittingRef = useRef(false)
-  const autoSubmitRef = useRef<() => void>(() => undefined)
   const timed = attempt.mode === 'TIMED'
+  const timeUp = timed && Boolean(attempt.expiresAt) && seconds <= 0
   const answers = useAttemptAnswers(attemptId, saved, async (id, itemId, answer, revision) => saveAttemptAnswer(id, itemId, answer, revision))
+  const unsaved = useUnsavedRetry(answers, !timeUp)
+  const examEnd = useSubmitWhenTimeUp(timeUp, () => void submit(true))
   const section = sections[activeIndex]
   // Highlights and notes work the same in both layouts.
   // Practice layout: one tool at a time. Highlight and Note mark every selection as soon as it is made; Tra từ vựng (the one
@@ -107,6 +114,14 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
   })), [sections, numberByItem, timed, activeIndex, finishing])
   const answeredNumbers = useMemo(() => new Set(allItems.filter((item) => Boolean(answers.answers[item.id]?.trim())).map((item) => numberByItem.get(item.id) ?? 0)), [allItems, answers.answers, numberByItem])
   const unanswered = allItems.length - answeredNumbers.size
+  const flaggedNumbers = useMemo(() => new Set([...flaggedIds].map((id) => numberByItem.get(id) ?? 0)), [flaggedIds, numberByItem])
+
+  function toggleFlag(itemId: string) {
+    const next = new Set(flaggedIds)
+    if (!next.delete(itemId)) next.add(itemId)
+    setFlaggedIds(next)
+    saveFlaggedQuestions(attemptId, next)
+  }
 
   useEffect(() => {
     const firstSection = sections[0]
@@ -115,13 +130,13 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setSeconds(clockSeconds(attempt, timed))
+      setSeconds(clockSeconds(attempt, timed, clockOffset))
       // Time only counts while the page is in view and a passage is open.
       const open = activeSectionRef.current
       if (open && !document.hidden) spentRef.current[open] = (spentRef.current[open] ?? 0) + 1
     }, 1000)
     return () => window.clearInterval(id)
-  }, [attempt, timed])
+  }, [attempt, timed, clockOffset])
 
   async function submit(force = false) {
     if (submittingRef.current) return
@@ -131,7 +146,8 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     setSubmitting(true)
     setError('')
     const savedAll = await Promise.all(allItems.map((item) => answers.saveAnswer(item.id, answers.answers[item.id] ?? '')))
-    if (savedAll.some((value) => !value)) {
+    // Once time is up the server takes no more answers: what it already holds is handed in.
+    if (savedAll.some((value) => !value) && !timeUp) {
       setError('Một số câu chưa lưu được. Hãy thử lại trước khi nộp bài.')
       setSubmitting(false)
       submittingRef.current = false
@@ -139,21 +155,15 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     }
     try {
       await submitReadingAttempt(attemptId, spentRef.current)
+      saveFlaggedQuestions(attemptId, new Set())
       navigate(`/practice/reading/attempts/${attemptId}/result`, { replace: true })
     } catch {
       setError('Chưa nộp được bài. Hãy thử lại.')
       setSubmitting(false)
       submittingRef.current = false
+      if (timeUp) examEnd.submitFailed()
     }
   }
-
-  useEffect(() => {
-    autoSubmitRef.current = () => { void submit(true) }
-  })
-
-  useEffect(() => {
-    if (timed && attempt.expiresAt && Date.parse(attempt.expiresAt) <= Date.now()) window.setTimeout(() => autoSubmitRef.current(), 0)
-  }, [seconds, timed, attempt.expiresAt])
 
   async function selectSection(index: number) {
     if (index === activeIndex || !sections[index]) return
@@ -221,7 +231,7 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     {timed && !finishing && sectionNumbers.length > 0 && (
       <div className="rw-exam-banner">
         <strong>{partLabel}</strong>
-        <p>Read the text and answer questions {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>
+        <p>Đọc bài và trả lời câu {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>
       </div>
     )}
 
@@ -247,10 +257,12 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
         scrollRef={questionsRef}
         numberByItem={numberByItem}
         answers={answers.answers}
-        disabled={submitting || section.completedAt !== null}
+        disabled={submitting || timeUp || section.completedAt !== null}
         onChange={(itemId, value) => { answers.setAnswer(itemId, value); void answers.saveAnswer(itemId, value) }}
         onBlur={(itemId) => void answers.saveAnswer(itemId, answers.answers[itemId] ?? '')}
         onFocusQuestion={setCurrentQuestion}
+        flaggedItemIds={flaggedIds}
+        onToggleFlag={toggleFlag}
       />
 
       {timed && (
@@ -266,9 +278,16 @@ function ReadingRunner({ attemptId, attempt, sections, saved }: {
     </div>
 
     <footer className="rw-footer">
-      <ReadingQuestionNav groups={navGroups} alwaysLabel={timed} collapseInactive={timed} currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} onSelect={goToQuestion} />
+      <ReadingQuestionNav groups={navGroups} alwaysLabel={timed} collapseInactive={timed} currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} flaggedNumbers={flaggedNumbers} onSelect={goToQuestion} />
       <div className="rw-footer-actions">
         {error && <p className="rw-error" role="alert">{error}</p>}
+        {unsaved > 0 && !timeUp && <p className="rw-error" role="status">{unsaved} câu chưa lưu được, đang thử lại…</p>}
+        {!timed && (
+          <div className="rw-step-nav">
+            <button type="button" className="rw-step" disabled={currentQuestion <= 1} onClick={() => goToQuestion(currentQuestion - 1)}><ArrowLeft size={16} aria-hidden="true" /> Câu trước</button>
+            <button type="button" className="rw-step" disabled={currentQuestion >= allItems.length} onClick={() => goToQuestion(currentQuestion + 1)}>Câu tiếp theo <ArrowRight size={16} aria-hidden="true" /></button>
+          </div>
+        )}
         <button type="button" className={`rw-finish${unanswered === 0 ? ' is-ready' : ''}${finishing ? ' is-finishing' : ''}`} disabled={submitting} aria-label={timed ? 'Hoàn thành bài làm' : undefined} onClick={() => (timed && !finishing ? setFinishing(true) : void submit(timed))}>
           {submitting ? <LoaderCircle className="animate-spin" size={timed ? 20 : 16} aria-hidden="true" /> : timed ? <Check size={22} aria-hidden="true" /> : null}{timed ? '' : ' Hoàn thành'}
         </button>

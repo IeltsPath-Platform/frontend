@@ -57,12 +57,13 @@ export function PricingCards({
               <strong>{subscription.planName}</strong>
               <p>
                 {getPremiumPeriodText(subscription.endsAt)}
-                {' · '}{subscription.remainingCredits.toLocaleString('vi-VN')} lượt chấm giáo viên còn lại
+                {' · '}{subscription.remainingCredits.toLocaleString('vi-VN')} lượt chấm giáo viên còn lại hôm nay
+                {subscription.humanGradingBonusCredits > 0 && ` (gồm ${subscription.humanGradingBonusCredits.toLocaleString('vi-VN')} lượt bù)`}
               </p>
             </div>
           )}
           {accessStatus === 'ready' && !hasPremium && (
-            <div><span className="home-current-badge">Đang sử dụng</span><strong>FREE</strong></div>
+            <div><span className="home-current-badge">Đang sử dụng</span><strong>MIỄN PHÍ</strong></div>
           )}
         </div>
       )}
@@ -77,16 +78,16 @@ export function PricingCards({
           <header className="home-combined-card-heading">
             <span className="home-combined-icon"><Crown aria-hidden="true" /></span>
             <div>
-              <span className="home-plan-tag">PREMIUM ACCESS</span>
+              <span className="home-plan-tag">GÓI PREMIUM</span>
               <h3 id="home-premium-title">Gói Premium</h3>
-              <p>Luyện đề Premium, chấm Writing/Speaking bằng AI không tốn Point và nhờ giáo viên chấm không giới hạn lượt.</p>
+              <p>Luyện đề Premium, chấm Writing/Speaking bằng AI không tốn Point và nhờ giáo viên chấm theo hạn mức mỗi ngày.</p>
             </div>
           </header>
 
           <ul className="home-combined-benefits">
             <li><Check size={18} aria-hidden="true" /><span>Luyện các đề có dấu Premium ở cả bốn kỹ năng</span></li>
             <li><Check size={18} aria-hidden="true" /><span>AI chấm Writing và Speaking không tốn Point, thêm lượt chấm mỗi ngày</span></li>
-            <li><Check size={18} aria-hidden="true" /><span>Nhờ giáo viên chấm Writing/Speaking không giới hạn lượt</span></li>
+            <li><Check size={18} aria-hidden="true" /><span>Nhờ giáo viên chấm Writing/Speaking theo hạn mức lượt mỗi ngày</span></li>
             <li><Check size={18} aria-hidden="true" /><span>Báo cáo phân tích tiến độ học tập nâng cao</span></li>
             <li className="home-unavailable"><Minus size={18} aria-hidden="true" /><span>Không kèm AI Points và không mở khóa khóa học: mở khóa vẫn trừ điểm trong Ví Point</span></li>
           </ul>
@@ -108,13 +109,13 @@ export function PricingCards({
                   </div>
                   {product.featured && <span className="home-recommended-badge">Phổ biến nhất</span>}
                 </div>
-                <p><strong>{product.premiumDays} ngày Premium</strong><span>{product.humanGradingCredits} lượt chấm giáo viên</span></p>
+                <p><strong>{product.premiumDays} ngày Premium</strong><span>{product.humanGradingCredits} lượt chấm giáo viên mỗi ngày</span></p>
               </label>
             ))}
           </div>
           <p className="home-price-figure" aria-live="polite">
             <strong>{selectedPremiumProduct.premiumDays}</strong>
-            <span>ngày học Premium<br />kèm {selectedPremiumProduct.humanGradingCredits} lượt giáo viên chấm</span>
+            <span>ngày học Premium<br />kèm {selectedPremiumProduct.humanGradingCredits} lượt giáo viên chấm mỗi ngày</span>
           </p>
           <Button
             type="button"
@@ -130,7 +131,7 @@ export function PricingCards({
           <header className="home-combined-card-heading">
             <span className="home-combined-icon"><Wallet aria-hidden="true" /></span>
             <div>
-              <span className="home-plan-tag">AI GRADING POINTS</span>
+              <span className="home-plan-tag">POINT CHẤM AI</span>
               <h3 id="home-point-title">Thẻ nạp Point</h3>
               <p>Nạp điểm vào Ví Point để dùng AI chấm tự động, độc lập với FREE hoặc Premium.</p>
             </div>
@@ -158,7 +159,7 @@ export function PricingCards({
                     <code>{product.code}</code>
                   </div>
                 </div>
-                <p><strong>+{product.points} Points</strong><span>Cộng vào Ví Point</span></p>
+                <p><strong>+{product.points} point</strong><span>Cộng vào Ví Point</span></p>
               </label>
             ))}
           </div>
@@ -179,7 +180,7 @@ export function PricingCards({
       </div>
 
       <p className="home-pricing-note">
-        Lượt chấm giáo viên thuộc chu kỳ Premium đang hoạt động. Khi gói chuyển sang EXPIRED, mọi lượt chưa dùng của chu kỳ đó sẽ bị hủy. AI Points trong Ví Point không hết hạn theo thời gian.
+        Lượt chấm giáo viên được cấp mới mỗi ngày trong thời gian Premium đang hoạt động; lượt chưa dùng của ngày hôm trước không cộng dồn. Khi gói chuyển sang EXPIRED, không còn lượt chấm giáo viên. AI Points trong Ví Point không hết hạn theo thời gian.
       </p>
     </>
   )

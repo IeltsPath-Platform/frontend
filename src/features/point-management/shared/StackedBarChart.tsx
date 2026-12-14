@@ -32,11 +32,13 @@ function groupRows(rows: readonly ChartRow[]): { group: string; rows: ChartRow[]
  * products and are not compared by size. The column total sits on the tip; every value is also in the tooltip and
  * the table.
  */
-export function StackedBarChart({ title, series, rows }: {
+export function StackedBarChart({ title, series, rows, expandedTable = false }: {
   title: string
   series: readonly string[]
   rows: readonly ChartRow[]
+  expandedTable?: boolean
 }) {
+  const TableContainer = expandedTable ? 'div' : 'details'
   return (
     <figure aria-label={title} className="pm-chart">
       <figcaption className="pm-chart__head">
@@ -108,8 +110,8 @@ export function StackedBarChart({ title, series, rows }: {
         })}
       </div>
 
-      <details className="pm-chart__table">
-        <summary>Xem dạng bảng</summary>
+      <TableContainer className="pm-chart__table">
+        {expandedTable ? <h3>Dữ liệu từng dòng</h3> : <summary>Xem dạng bảng</summary>}
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead>
@@ -130,7 +132,7 @@ export function StackedBarChart({ title, series, rows }: {
             </tbody>
           </table>
         </div>
-      </details>
+      </TableContainer>
     </figure>
   )
 }

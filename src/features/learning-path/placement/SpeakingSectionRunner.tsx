@@ -3,13 +3,13 @@ import { ArrowRight, Check, Mic, RotateCcw, SkipForward, Square } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { learningApi, toApiError } from '../api'
 import { reportApiError } from '../lib/reviewGate'
-import { useExamClock } from './examClock'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { partLabel } from './placementGroups'
 import type { TestSection } from '../lib/attemptSnapshot'
 import { questionItems, readSpokenSeconds, spokenAnswer } from './placementSkills'
 import { uploadSpeakingRecording } from './speakingRecordingApi'
-import { rememberSpeakingTake } from './speakingTakes'
+import { shortHash } from './shortHash'
+import { readSpeakingUploads, rememberSpeakingTake, rememberSpeakingUpload } from './speakingTakes'
 import { useMicRecorder } from './useMicRecorder'
 
 const MIC_TEST_SECONDS = 20
@@ -41,11 +41,12 @@ const needsPreparation = (section: TestSection) =>
  * listens back to every take before handing the section in.
  */
 export function SpeakingSectionRunner(props: SectionRunnerProps) {
-  const { attemptId, group, answers, setAnswer, saveAnswer, onOpenPart, onExit, onComplete } = props
+  const { attemptId, group, answers, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, completedSectionIds } = props
   // The parts are taken as one run of questions; each item remembers which part it belongs to.
   const parts = group.sections.map((section, index) => ({ section, label: partLabel(section, index), items: questionItems(section) }))
   const items = parts.flatMap((part) => part.items)
   const partOf = (itemId: string) => parts.find((part) => part.items.some((item) => item.id === itemId)) ?? parts[0]
+  const isLocked = (itemId: string) => completedSectionIds?.has(partOf(itemId).section.id) ?? false
   const recorder = useMicRecorder()
   const [phase, setPhase] = useState<Phase>({ kind: 'guide' })
   const [prepareLeft, setPrepareLeft] = useState(PREPARE_SECONDS)
@@ -56,10 +57,13 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   // Playback URLs and blobs stay in memory for this visit so failed uploads can be retried without another recording.
   const [takes, setTakes] = useState<Record<string, string>>({})
   const takeUrls = useRef<string[]>([])
+  // Takes are kept on the server as soon as they are recorded; their references survive a reload of the page.
+  const [storedUploads] = useState(() => readSpeakingUploads(attemptId))
   const recordings = useRef<Record<string, Blob>>({})
-  const uploadedReferences = useRef<Record<string, string>>({})
+  const uploadedReferences = useRef<Record<string, string>>({ ...storedUploads })
   const uploads = useRef<Record<string, Promise<string>>>({})
-  const examClock = useExamClock()
+  // Lengths whose save failed; they are saved again before the section is handed in.
+  const unsavedLengths = useRef<Record<string, string>>({})
 
   useEffect(() => () => { takeUrls.current.forEach((url) => URL.revokeObjectURL(url)) }, [])
 
@@ -76,19 +80,23 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     takeUrls.current.push(url)
     recordings.current[itemId] = recording
     delete uploadedReferences.current[itemId]
-    // In a mock exam each take is sent as soon as it is recorded: when the time runs out only the submissions are left
-    // to send, which fits the short grace the server allows. A failed upload is retried when the section is handed in.
-    if (examClock) {
-      const upload = uploadSpeakingRecording(recording).then((uploaded) => uploaded.mediaReference)
-      uploads.current[itemId] = upload
-      upload.then((reference) => { if (uploads.current[itemId] === upload) uploadedReferences.current[itemId] = reference })
-        .catch(() => undefined)
-    }
+    rememberSpeakingUpload(attemptId, itemId, null)
+    // Each take is sent as soon as it is recorded, so a reload does not lose it, and when the time of a mock exam runs
+    // out only the submissions are left to send, which fits the short grace the server allows.
+    // A failed upload is retried when the section is handed in.
+    const upload = uploadSpeakingRecording(recording).then((uploaded) => uploaded.mediaReference)
+    uploads.current[itemId] = upload
+    upload.then((reference) => {
+      if (uploads.current[itemId] !== upload) return
+      uploadedReferences.current[itemId] = reference
+      rememberSpeakingUpload(attemptId, itemId, reference)
+    }).catch(() => undefined)
     setTakes((previous) => ({ ...previous, [itemId]: url }))
   }
   // Recorded lengths live in the answer map, so a resumed section knows which questions are done.
   const isRecorded = (itemId: string) => readSpokenSeconds(answers[itemId]) > 0
-  const firstOpen = Math.max(0, items.findIndex((item) => !isRecorded(item.id)))
+  const openIndex = items.findIndex((item) => !isLocked(item.id) && !isRecorded(item.id))
+  const firstOpen = openIndex >= 0 ? openIndex : Math.max(0, items.findIndex((item) => !isLocked(item.id)))
 
   /** Asks one question, after its preparation time when it has one. */
   function ask(index: number) {
@@ -103,10 +111,11 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
 
   /** After a question: the next one of the same part, the opening of the next part, or the review. */
   function moveOn(index: number) {
-    const next = items[index + 1]
+    const next = items.find((item, position) => position > index && !isLocked(item.id))
+    const nextIndex = next ? items.indexOf(next) : -1
     if (!next) setPhase({ kind: 'review' })
-    else if (partOf(next.id) !== partOf(items[index]!.id)) setPhase({ kind: 'part', index: index + 1 })
-    else setPhase({ kind: 'question', index: index + 1, stage: 'countdown' })
+    else if (partOf(next.id) !== partOf(items[index]!.id)) setPhase({ kind: 'part', index: nextIndex })
+    else setPhase({ kind: 'question', index: nextIndex, stage: 'countdown' })
   }
 
   /** Each recording's length is saved as the item's response, so a resumed section knows what was recorded. */
@@ -114,42 +123,58 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
     const value = spokenAnswer(length)
     setAnswer(itemId, value)
     const saved = await saveAnswer(itemId, value)
+    if (saved) delete unsavedLengths.current[itemId]
+    else unsavedLengths.current[itemId] = value
     if (!saved) setError('Chưa lưu được bản ghi. Kiểm tra kết nối rồi ghi lại câu này.')
     return saved
   }
 
-  /** Sends a submission for every recorded question and hands the section in. */
-  async function finish() {
+  /**
+   * Sends a submission for every recorded question and hands the section in. Skipping is best effort: a take that cannot
+   * be saved or sent is left out so the section can always be handed in, e.g. when the microphone is not usable.
+   */
+  async function finish(skipping = false) {
     setFinishing(true)
     setError(null)
     // Takes still on their way up finish first; any that failed are uploaded again below.
     await Promise.allSettled(Object.values(uploads.current))
-    const missingIndex = items.findIndex((item) => isRecorded(item.id)
-      && !recordings.current[item.id] && !uploadedReferences.current[item.id])
-    if (missingIndex >= 0) {
-      setError('Một số bản ghi không còn trên thiết bị. Hãy ghi lại câu được mở để có thể nộp bài.')
+    // A length that could not be saved while recording is saved again, as the other skills do before handing in.
+    const pending = Object.entries(unsavedLengths.current).filter(([itemId]) => !isLocked(itemId))
+    const lengthsSaved = await Promise.all(pending.map(async ([itemId, value]) => {
+      const saved = await saveAnswer(itemId, value)
+      if (saved) delete unsavedLengths.current[itemId]
+      return saved
+    }))
+    if (!skipping && lengthsSaved.includes(false)) {
+      setError('Chưa lưu được bản ghi. Kiểm tra kết nối rồi nộp lại.')
       setFinishing(false)
-      ask(missingIndex)
       return
     }
     try {
       for (const item of items) {
-        if (!isRecorded(item.id)) continue
-        let mediaReference = uploadedReferences.current[item.id]
-        if (!mediaReference) {
-          const recording = recordings.current[item.id]
-          if (!recording) continue
-          mediaReference = (await uploadSpeakingRecording(recording)).mediaReference
-          uploadedReferences.current[item.id] = mediaReference
+        // A take that is gone from this device (blob lost after a reload) counts as unanswered; what exists is sent.
+        if (!isRecorded(item.id) || isLocked(item.id)) continue
+        try {
+          let mediaReference = uploadedReferences.current[item.id]
+          if (!mediaReference) {
+            const recording = recordings.current[item.id]
+            if (!recording) continue
+            mediaReference = (await uploadSpeakingRecording(recording)).mediaReference
+            uploadedReferences.current[item.id] = mediaReference
+            rememberSpeakingUpload(attemptId, item.id, mediaReference)
+          }
+          const submission = await learningApi.submitLearnerSubmission({
+            attemptItemId: item.id,
+            promptSnapshot: JSON.stringify({ stem: item.question?.prompt ?? '' }),
+            skill: 'SPEAKING',
+            audioReference: mediaReference,
+            // Each take has its own key, so a take recorded again after a partial hand-in is not mistaken for the old one.
+            submissionKey: `placement-speaking-${attemptId}-${item.id}-${shortHash(mediaReference)}`,
+          })
+          rememberSpeakingTake(attemptId, item.id, submission.id)
+        } catch (reason) {
+          if (!skipping) throw reason
         }
-        const submission = await learningApi.submitLearnerSubmission({
-          attemptItemId: item.id,
-          promptSnapshot: JSON.stringify({ stem: item.question?.prompt ?? '' }),
-          skill: 'SPEAKING',
-          audioReference: mediaReference,
-          submissionKey: `placement-speaking-${attemptId}-${item.id}`,
-        })
-        rememberSpeakingTake(attemptId, item.id, submission.id)
       }
       await onComplete()
     } catch (reason) {
@@ -210,7 +235,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   const footer = (
     <>
       <nav className="pl-qnav" aria-label="Tiến độ phần Speaking">
-        <span className="pl-qnav__chip" data-answered={phase.kind !== 'guide'}>Intro</span>
+        <span className="pl-qnav__chip" data-answered={phase.kind !== 'guide'}>Mở đầu</span>
         {parts.map((part) => (
           <div className="pl-qnav__part" key={part.section.id}>
             <span className="pl-qnav__label">{part.label}</span>
@@ -227,7 +252,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
       </nav>
       {recorder.state === 'unavailable' ? (
         <div className="pl-exam__actions">
-          <Button className="pl-btn pl-btn--accent" disabled={finishing} onClick={() => void finish()} type="button">
+          <Button className="pl-btn pl-btn--accent" disabled={finishing} onClick={() => void finish(true)} type="button">
             <SkipForward aria-hidden="true" />
             Bỏ qua phần Speaking
           </Button>
@@ -261,7 +286,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
               <li><strong>Làm bài ở nơi yên tĩnh.</strong> Nói gần micro để bản ghi rõ ràng.</li>
               <li><strong>Mỗi câu có thời gian nói tối đa riêng.</strong> Ghi âm tự bắt đầu sau khi hiện câu hỏi và tự dừng khi hết giờ; nói xong sớm hãy bấm dừng. Part 2 có 1 phút chuẩn bị.</li>
             </ul>
-            <p className="lp-hint">Bản ghi được gửi lên khi bạn nộp bài và được chấm tự động. Nếu hệ thống không chấm được, kết quả sẽ ghi rõ.</p>
+            <p className="lp-hint">Nếu hệ thống không chấm tự động được, giáo viên IELTSPath sẽ nghe bản ghi của bạn để chấm.</p>
             <Button className="pl-btn pl-btn--accent" onClick={() => setPhase({ kind: 'mic' })} type="button">Tiếp tục<ArrowRight aria-hidden="true" /></Button>
           </section>
         ) : null}
@@ -318,7 +343,11 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
                   {takes[item.id] ? (
                     <audio className="pl-speaking__playback" controls src={takes[item.id]}>Trình duyệt không phát được bản ghi.</audio>
                   ) : (
-                    <p className="lp-hint">{isRecorded(item.id) ? 'Bản ghi của lần làm trước không phát lại được.' : 'Bạn chưa ghi âm câu này.'}</p>
+                    <p className="lp-hint">
+                      {!isRecorded(item.id) ? 'Bạn chưa ghi âm câu này.'
+                        : storedUploads[item.id] ? 'Bản ghi đã lưu, không phát lại được ở đây nhưng vẫn được nộp.'
+                          : 'Bản ghi của lần làm trước không còn trên thiết bị nên sẽ không được nộp.'}
+                    </p>
                   )}
                 </li>
               ))}

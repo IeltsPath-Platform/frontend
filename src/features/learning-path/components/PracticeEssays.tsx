@@ -1,3 +1,5 @@
+import { ExaminerFallbackActions } from '@/features/practice/ExaminerFallbackActions'
+import { writingFallbackAfterFailure } from '@/features/practice/examinerFallbackApi'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -10,7 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { VocabularyLookup } from '@/features/practice/writing/VocabularyLookup'
-import { boldRuns, countWords, essaySections, joinSections } from '@/features/practice/writing/writingText'
+import { boldRuns, clearDraft, countWords, essaySections, joinSections, loadDraft, saveDraft } from '@/features/practice/writing/writingText'
+import { useAuthSession } from '@/features/auth/authSession'
 import { learningApi, toApiError, userMessage, type ApiError } from '../api'
 import { mapEssayGrade } from '../api/learningAdapters'
 import { newRequestId } from '../lib/requestId'
@@ -50,7 +53,7 @@ function gradedBefore(essay: PracticeEssay) {
 
 /** An essay of the set that was sent to a teacher on an earlier visit and waits for their grade. */
 function sentBefore(essay: PracticeEssay) {
-  return essay.latest?.status === 'AWAITING_EXAMINER'
+  return essay.latest?.status === 'AWAITING_EXAMINER' && !essay.latest.examinerFallbackAvailable
 }
 
 /** The page of an essay sent to a teacher: who grades it, and the review once it is done. */
@@ -204,9 +207,23 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
   total: number
 }) {
   const sections = essaySections(essay.task)
-  const [paragraphs, setParagraphs] = useState<string[]>(() => sections.map(() => ''))
+  // Text not sent yet is kept on this device, per learner, so a reload or leaving the set does not lose it.
+  const { userId } = useAuthSession()
+  const draftKey = `practice-essay-${userId ?? 'guest'}-${attemptId}-${essay.id}`
+  const [paragraphs, setParagraphs] = useState<string[]>(() => {
+    const texts = loadDraft(draftKey)?.texts
+    return texts && texts.length === sections.length ? texts : sections.map(() => '')
+  })
   const text = joinSections(paragraphs)
+
+  function writePart(partIndex: number, value: string) {
+    const next = paragraphs.map((paragraph, index) => (index === partIndex ? value : paragraph))
+    setParagraphs(next)
+    if (next.some((part) => part.trim())) saveDraft(draftKey, { texts: next, seconds: 0 })
+    else clearDraft(draftKey)
+  }
   const [submitting, setSubmitting] = useState(false)
+  const [fallbackId, setFallbackId] = useState<string | null>(essay.latest?.examinerFallbackAvailable ? essay.latest.id : null)
   const [error, setError] = useState<string | null>(null)
   // The same id is kept while the text is unchanged, so retrying after a failure is graded and charged once.
   const pending = useRef<{ requestId: string; text: string } | null>(null)
@@ -258,13 +275,14 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
     words,
     context: `${title} · Luyện tập bài học`,
     onAi: () => void submit(),
-    onSent,
+    onSent: (submissionId) => { clearDraft(draftKey); onSent(submissionId) },
   })
 
   async function submit() {
     if (inFlight.current || graded || restoring || locked || waiting || text.trim() === '') return
     inFlight.current = true
     setSubmitting(true)
+    setFallbackId(null)
     setError(null)
     if (!pending.current || pending.current.text !== text) pending.current = { requestId: newRequestId(), text }
     try {
@@ -274,11 +292,13 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
       })
       pending.current = null
       freshlyGraded.current = true
+      if (result.status === 'GRADED') clearDraft(draftKey)
       onGrade(result)
     } catch (reason) {
       const apiError = toApiError(reason)
       reportApiError(apiError)
       setError(gradingMessage(apiError))
+      setFallbackId(await writingFallbackAfterFailure(apiError))
     } finally {
       inFlight.current = false
       setSubmitting(false)
@@ -300,7 +320,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
               </label>
             ) : null}
           </div>
-          <span aria-live="polite">Word count: {words}</span>
+          <span aria-live="polite">Số từ: {words}</span>
         </header>
         <div className="lp-ws-card__scroll">
           {restoring && saved.status === 'loading' ? <LoadingState label="Đang tải bài viết và kết quả chấm…" /> : null}
@@ -320,8 +340,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
                     className={`lp-essay__text${showSample ? ' lp-essay__text--sample' : ''}`}
                     disabled={submitting}
                     id={`essay-${essay.id}-${partIndex}`}
-                    onChange={(event) => setParagraphs((previous) => previous.map((paragraph, paragraphIndex) =>
-                      paragraphIndex === partIndex ? event.target.value : paragraph))}
+                    onChange={(event) => writePart(partIndex, event.target.value)}
                     placeholder={`Viết phần ${section} của bạn ở đây…`}
                     readOnly={showSample || graded || locked || waiting}
                     spellCheck
@@ -355,7 +374,7 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
                 <p className={`lp-essay__count${shortBy > 0 ? ' is-short' : ''}`}>
                   {shortBy > 0 ? `Còn thiếu ${shortBy} từ so với yêu cầu` : minWords !== null ? 'Đủ số từ' : ''}
                 </p>
-                <Button
+                {!fallbackId && <Button
                   className="lp-btn lp-btn--accent"
                   disabled={showSample || submitting || choice.checking || text.trim() === ''}
                   onClick={choice.open}
@@ -363,8 +382,10 @@ function EssayEditor({ active, attemptId, essay, grade, index, locked, onGrade, 
                 >
                   {submitting ? <Spinner /> : null}
                   {submitting ? 'Đang chấm bài…' : 'Nộp để chấm'}
-                </Button>
+                </Button>}
 
+                {fallbackId && <ExaminerFallbackActions submissionId={fallbackId} skill="WRITING" inPractice
+                  onRetry={() => void submit()} onSent={() => { onSent(fallbackId); setFallbackId(null) }} />}
                 {error ? (
                   <p className="lp-error lp-ws-card__note" role="alert">
                     <CircleAlert aria-hidden="true" size={16} /> {error}

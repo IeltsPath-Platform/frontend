@@ -43,6 +43,7 @@ export function KnowledgeTable({ nodes, selectedId, isolated, missing, actions }
               </td>
               <td>
                 {isolated.has(node.id) ? <span className="adm-badge adm-badge--warn">Chưa nối</span> : null}{' '}
+                {node.levelViolation ? <span className="adm-badge adm-badge--danger">Tiên quyết vượt cấp</span> : null}{' '}
                 {missing.has(node.id) ? <span className="adm-badge adm-badge--danger">Thiếu metadata</span> : null}
               </td>
               <td className="adm-col-actions"><KnowledgePointMenu actions={actions} node={node} /></td>

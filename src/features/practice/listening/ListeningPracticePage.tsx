@@ -16,7 +16,8 @@ import { ReadingQuestionsPanel } from '../reading/ReadingQuestionsPanel'
 import { ExamNotesPanel, ExamSelectionPopup } from '../reading/ExamAnnotationUi'
 import { useExamAnnotations } from '../reading/useExamAnnotations'
 import { parseSections } from '../reading/readingSections'
-import { clockSeconds, isTypingTarget, toSavedResponses } from '../reading/workspace-support'
+import { clockSeconds, isTypingTarget, serverOffset, toSavedResponses } from '../reading/workspace-support'
+import { useSubmitWhenTimeUp, useUnsavedRetry } from '../reading/useExamEnd'
 import { getAttemptResponses, getAttemptStructure, getReadingAttempt, saveAttemptAnswer, startAttemptSection, submitReadingAttempt } from '../reading/readingPracticeApi'
 import type { ReadingAttempt } from '../reading/readingPracticeApi'
 import { ListeningAudioBar } from './ListeningAudioBar'
@@ -29,6 +30,7 @@ import '../reading/reading-practice.css'
 import '../reading/reading-workspace.css'
 import '../reading/reading-exam-annotations.css'
 import '../reading/reading-workspace-practice.css'
+import { freshAudioUrl } from '@/features/learning-path/placement/freshAudioUrl'
 import './listening-workspace.css'
 import './listening-practice.css'
 
@@ -40,7 +42,7 @@ export function ListeningPracticePage() {
     const [attempt, structure, responses] = await Promise.all([
       getReadingAttempt(attemptId), getAttemptStructure(attemptId), getAttemptResponses(attemptId),
     ])
-    return { attempt, sections: parseSections(structure), saved: toSavedResponses(responses) }
+    return { attempt, sections: parseSections(structure), saved: toSavedResponses(responses), clockOffset: serverOffset(structure.serverNow) }
   })
 
   if (!attemptId) return <Navigate replace to={CATALOG_PATH} />
@@ -51,20 +53,24 @@ export function ListeningPracticePage() {
   if (resource.data.attempt.status && resource.data.attempt.status !== 'IN_PROGRESS') return <Navigate replace to={CATALOG_PATH} />
   return <>
     <StudyActivityTracker sourceType="ASSESSMENT" sourceId={attemptId} />
-    <ListeningRunner key={attemptId} attemptId={attemptId} attempt={resource.data.attempt} sections={resource.data.sections} saved={resource.data.saved} />
+    <ListeningRunner key={attemptId} attemptId={attemptId} attempt={resource.data.attempt} sections={resource.data.sections} saved={resource.data.saved} clockOffset={resource.data.clockOffset} />
   </>
 }
 
-function ListeningRunner({ attemptId, attempt, sections, saved }: {
+function ListeningRunner({ attemptId, attempt, sections, saved, clockOffset }: {
   attemptId: string
   attempt: ReadingAttempt
   sections: TestSection[]
   saved: AttemptItemResponse[]
+  clockOffset: number
 }) {
   const navigate = useNavigate()
   const [activeIndex, setActiveIndex] = useState(0)
   const [currentQuestion, setCurrentQuestion] = useState(1)
-  const [seconds, setSeconds] = useState(() => clockSeconds(attempt, attempt.mode === 'TIMED'))
+  const [seconds, setSeconds] = useState(() => clockSeconds(attempt, attempt.mode === 'TIMED', clockOffset))
+  // Exam only: the part whose recording is sounding now, and the question the learner asked for while it was.
+  const playingRef = useRef<string | null>(null)
+  const [leaving, setLeaving] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [error, setError] = useState('')
@@ -81,9 +87,11 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
   const activeSectionRef = useRef<string | undefined>(sections[0]?.id)
   const spentRef = useRef<Record<string, number>>({})
   const submittingRef = useRef(false)
-  const autoSubmitRef = useRef<() => void>(() => undefined)
   const timed = attempt.mode === 'TIMED'
+  const timeUp = timed && Boolean(attempt.expiresAt) && seconds <= 0
   const answers = useAttemptAnswers(attemptId, saved, async (id, itemId, answer, revision) => saveAttemptAnswer(id, itemId, answer, revision))
+  const unsaved = useUnsavedRetry(answers, !timeUp)
+  const examEnd = useSubmitWhenTimeUp(timeUp, () => void submit(true))
   const section = sections[activeIndex]
   // The practice layout has the tool rail, so selected text opens no card; the exam layout has none and keeps it.
   const annotations = useExamAnnotations({ enabled: true, sectionId: section?.id, passageRef, questionsRef, menuOnSelection: timed })
@@ -109,13 +117,13 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setSeconds(clockSeconds(attempt, timed))
+      setSeconds(clockSeconds(attempt, timed, clockOffset))
       // Time only counts while the page is in view and a section is open.
       const open = activeSectionRef.current
       if (open && !document.hidden) spentRef.current[open] = (spentRef.current[open] ?? 0) + 1
     }, 1000)
     return () => window.clearInterval(id)
-  }, [attempt, timed])
+  }, [attempt, timed, clockOffset])
 
   async function submit(force = false) {
     if (submittingRef.current) return
@@ -125,7 +133,8 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
     setSubmitting(true)
     setError('')
     const savedAll = await Promise.all(allItems.map((item) => answers.saveAnswer(item.id, answers.answers[item.id] ?? '')))
-    if (savedAll.some((value) => !value)) {
+    // Once time is up the server takes no more answers: what it already holds is handed in.
+    if (savedAll.some((value) => !value) && !timeUp) {
       setError('Một số câu chưa lưu được. Hãy thử lại trước khi nộp bài.')
       setSubmitting(false)
       submittingRef.current = false
@@ -138,16 +147,9 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
       setError('Chưa nộp được bài. Hãy thử lại.')
       setSubmitting(false)
       submittingRef.current = false
+      if (timeUp) examEnd.submitFailed()
     }
   }
-
-  useEffect(() => {
-    autoSubmitRef.current = () => { void submit(true) }
-  })
-
-  useEffect(() => {
-    if (timed && attempt.expiresAt && Date.parse(attempt.expiresAt) <= Date.now()) window.setTimeout(() => autoSubmitRef.current(), 0)
-  }, [seconds, timed, attempt.expiresAt])
 
   async function selectSection(index: number) {
     if (index === activeIndex || !sections[index]) return
@@ -159,8 +161,13 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
   function goToQuestion(questionNumber: number) {
     const target = allItems[questionNumber - 1]
     if (!target) return
-    setCurrentQuestion(questionNumber)
     const targetSection = sections.findIndex((candidate) => candidate.items.some((item) => item.id === target.id))
+    // A recording plays once, so leaving its part while it sounds loses the rest: the learner is asked first.
+    if (timed && targetSection >= 0 && targetSection !== activeIndex && playingRef.current === section?.id) {
+      setLeaving(questionNumber)
+      return
+    }
+    setCurrentQuestion(questionNumber)
     const reveal = () => window.setTimeout(() => document.getElementById(`reading-question-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
     if (targetSection >= 0 && targetSection !== activeIndex) void selectSection(targetSection).then(reveal)
     else reveal()
@@ -194,7 +201,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
   /** With text selected, Notes starts a note on it; otherwise it shows or hides the panel of the notes already written. */
   function openNotes() {
     if (hasSelection) { setHint(''); setNotesClosed(false); annotations.note(); return }
-    if (annotations.notes.length === 0) { setHint('Bôi đen chữ trong câu hỏi, rồi bấm Notes.'); return }
+    if (annotations.notes.length === 0) { setHint('Bôi đen chữ trong câu hỏi, rồi bấm Ghi chú.'); return }
     setHint('')
     setNotesClosed((closed) => !closed)
   }
@@ -233,16 +240,17 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
       <div className="rw-exam-banner lw-exam-banner">
         <div>
           <strong>{partLabel}</strong>
-          {sectionNumbers.length > 0 && <p>Listen and answer questions {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>}
+          {sectionNumbers.length > 0 && <p>Nghe và trả lời câu {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>}
         </div>
         {audio
           ? (
             <ListeningExamAudio
               key={section.id}
               src={audio.mediaUrl}
+              refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)}
               alreadyPlayed={played.has(section.id)}
-              onStarted={() => markPlayed(section.id)}
-              onEnded={() => audioEnded(section.id, activeIndex)}
+              onStarted={() => { playingRef.current = section.id; markPlayed(section.id) }}
+              onEnded={() => { playingRef.current = null; audioEnded(section.id, activeIndex) }}
             />
           )
           : <p className="lw-audio-error" role="alert">Phần này chưa có bài nghe.</p>}
@@ -269,7 +277,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
           matchingBoard
           numberByItem={numberByItem}
           answers={answers.answers}
-          disabled={submitting || section.completedAt !== null}
+          disabled={submitting || timeUp || section.completedAt !== null}
           onChange={(itemId, value) => { answers.setAnswer(itemId, value); void answers.saveAnswer(itemId, value) }}
           onBlur={(itemId) => void answers.saveAnswer(itemId, answers.answers[itemId] ?? '')}
           onFocusQuestion={setCurrentQuestion}
@@ -289,13 +297,21 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
     </div>
 
     {!timed && (audio
-      ? <ListeningAudioBar key={section.id} src={audio.mediaUrl} durationHint={audio.durationSeconds} layout="dock" />
+      ? <ListeningAudioBar key={section.id} src={audio.mediaUrl} durationHint={audio.durationSeconds} layout="dock"
+        refreshAudioUrl={() => freshAudioUrl(attemptId, section.id)} />
       : <p className="lw-audio lw-audio-error" role="alert">Section này chưa có bài nghe.</p>)}
 
     <footer className="rw-footer">
       <ReadingQuestionNav groups={navGroups} alwaysLabel collapseInactive currentQuestion={currentQuestion} answeredNumbers={answeredNumbers} onSelect={goToQuestion} />
       <div className="rw-footer-actions">
         {error && <p className="rw-error" role="alert">{error}</p>}
+        {unsaved > 0 && !timeUp && <p className="rw-error" role="status">{unsaved} câu chưa lưu được, đang thử lại…</p>}
+        {!timed && (
+          <div className="rw-step-nav">
+            <button type="button" className="rw-step" disabled={currentQuestion <= 1} onClick={() => goToQuestion(currentQuestion - 1)}><ArrowLeft size={16} aria-hidden="true" /> Câu trước</button>
+            <button type="button" className="rw-step" disabled={currentQuestion >= allItems.length} onClick={() => goToQuestion(currentQuestion + 1)}>Câu tiếp theo <ArrowRight size={16} aria-hidden="true" /></button>
+          </div>
+        )}
         <button type="button" className={`rw-finish${unanswered === 0 ? ' is-ready' : ''}`} disabled={submitting} aria-label={timed ? 'Hoàn thành bài làm' : undefined} onClick={() => void submit()}>
           {submitting ? <LoaderCircle className="animate-spin" size={timed ? 20 : 16} aria-hidden="true" /> : timed ? <Check size={22} aria-hidden="true" /> : null}{timed ? '' : ' Hoàn thành'}
         </button>
@@ -329,6 +345,22 @@ function ListeningRunner({ attemptId, attempt, sections, saved }: {
         <div className="rw-confirm-actions">
           <Button type="button" variant="outline" onClick={() => setConfirmOpen(false)}>Làm tiếp</Button>
           <Button type="button" onClick={() => void submit(true)}>Nộp bài</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={leaving !== null} onOpenChange={(open) => { if (!open) setLeaving(null) }}>
+      <DialogContent className="rw-confirm">
+        <DialogTitle>Chuyển phần?</DialogTitle>
+        <DialogDescription>Bài nghe của phần này đang phát và chỉ phát một lần. Nếu chuyển bây giờ, bạn sẽ không nghe được phần còn lại.</DialogDescription>
+        <div className="rw-confirm-actions">
+          <Button type="button" variant="outline" onClick={() => setLeaving(null)}>Nghe tiếp</Button>
+          <Button type="button" onClick={() => {
+            const question = leaving
+            playingRef.current = null
+            setLeaving(null)
+            if (question !== null) goToQuestion(question)
+          }}>Chuyển phần</Button>
         </div>
       </DialogContent>
     </Dialog>

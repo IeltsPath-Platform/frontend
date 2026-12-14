@@ -101,6 +101,14 @@ describe('PracticeTestStop', () => {
     expect(screen.getByRole('button', { name: 'Làm lại' })).toBeEnabled()
   })
 
+  it('shows waiting instead of a provisional percentage while an examiner grades it', async () => {
+    vi.spyOn(learningApi, 'listPracticeTests').mockResolvedValue([milestone({ status: 'DONE', percent: 100, awaitingExaminer: true })])
+    renderIt()
+    expect(await screen.findByText('Đang chờ chấm')).toBeInTheDocument()
+    expect(screen.queryByText('100%')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Làm lại' })).toBeEnabled()
+  })
+
   it('tells the learner which chặng to finish when the server says the test is still locked', async () => {
     const list = vi.spyOn(learningApi, 'listPracticeTests').mockResolvedValue([milestone({ status: 'AVAILABLE' })])
     vi.spyOn(learningApi, 'createPracticeTestAssignment')

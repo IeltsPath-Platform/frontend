@@ -161,6 +161,12 @@ export function useAudioRecorder({ saved = null, onSaved }: RecorderOptions = {}
     return () => window.clearInterval(interval)
   }, [status])
 
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => { closed.current = true }
+  }, [])
+
   useEffect(() => () => {
     stopVisualizer()
     releaseMedia()
@@ -183,6 +189,11 @@ export function useAudioRecorder({ saved = null, onSaved }: RecorderOptions = {}
     loudest.current = 0
     try {
       const nextStream = await openMicrophone(inputId)
+      // The page was left while the browser was still asking: nothing would ever stop this microphone.
+      if (closed.current) {
+        nextStream.getTracks().forEach((track) => track.stop())
+        return
+      }
       stream.current = nextStream
       setInputName(nextStream.getAudioTracks()[0]?.label ?? '')
       void refreshInputs()

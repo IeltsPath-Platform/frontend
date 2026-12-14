@@ -1,3 +1,7 @@
+import { useContentList } from '../../course-drafts/lib/useContentList'
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
+import { ContentSelect } from '../../course-drafts/components/ContentSelect'
+import { knowledgePointSchema } from '../types'
 import { useEffect, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { useToast } from '@/components/toast/toastContext'
@@ -8,10 +12,9 @@ import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { AdminError, AdminLoading } from '../../components/AdminState'
 import { adminErrorMessage } from '../../lib/adminErrors'
 import { useAdminError } from '../../lib/useAdminError'
-import { useAdminResource } from '../../lib/useAdminResource'
 import type { TopicOption } from '../../lessons/types'
 import {
-  createKnowledgePoint, fetchKnowledgePoints, fetchPrerequisites, replacePrerequisites, updateKnowledgePoint,
+  createKnowledgePoint, replacePrerequisites, updateKnowledgePoint,
 } from '../api/knowledgePointApi'
 import {
   CEFR_OPTIONS, CODE_PATTERN, CODE_PATTERN_MESSAGE, EMPTY_FORM, KIND_OPTIONS, LEARNING_TYPE_OPTIONS, SKILL_OPTIONS, formOf, requestOf,
@@ -54,11 +57,11 @@ function pointSchema(autoApplied: boolean, hasSuggestionContext: boolean) {
     kind: requiredChoice('loại'),
     skill: autoApplied ? requiredChoice('kỹ năng') : z.string().optional(),
     learningType: requiredChoice('kiểu học'),
-    canDo: z.string({ error: 'Can-do không được để trống.' }).trim().min(1, 'Can-do không được để trống.'),
+    canDo: z.string({ error: 'Khả năng đạt được không được để trống.' }).trim().min(1, 'Khả năng đạt được không được để trống.'),
   })
 }
 
-function Form({ point, loaded, topics, onSaved, onClose }: {
+function Form({ point, loaded, onSaved, onClose }: {
   point: KnowledgePoint | null
   loaded: Loaded
   topics: readonly TopicOption[]
@@ -142,16 +145,13 @@ function Form({ point, loaded, topics, onSaved, onClose }: {
         </AdminField>
       </div>
       <AdminField label="Chủ đề" {...errors.field('topicId')}>
-        <select className="adm-select" {...text('topicId')}>
-          <option value="">Chọn chủ đề</option>
-          {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.name} ({topic.code})</option>)}
-        </select>
+        <ContentSelect resource="topics" label="Chủ đề" value={form.topicId} onChange={set('topicId')} emptyLabel="Chọn chủ đề" />
       </AdminField>
       <ChoiceChips clearable error={errors.field('skill').error} label="Kỹ năng" onChange={set('skill')} options={SKILL_OPTIONS} required={autoApplied} value={form.skill} />
       <ChoiceChips error={errors.field('kind').error} label="Loại" onChange={set('kind')} options={KIND_OPTIONS} required value={form.kind} />
       <ChoiceChips error={errors.field('learningType').error} label="Kiểu học" onChange={set('learningType')} options={LEARNING_TYPE_OPTIONS} required value={form.learningType} />
       <ChoiceChips clearable label="Cấp CEFR" onChange={set('cefrLevel')} options={CEFR_OPTIONS} value={form.cefrLevel} />
-      <AdminField label="Can-do" {...errors.field('canDo')}>
+      <AdminField label="Khả năng đạt được" {...errors.field('canDo')}>
         <textarea className="adm-textarea kg-textarea" {...text('canDo')} />
       </AdminField>
       <label className="adm-field">
@@ -166,7 +166,7 @@ function Form({ point, loaded, topics, onSaved, onClose }: {
         <span>Mô tả</span>
         <textarea className="adm-textarea kg-textarea" {...text('description')} />
       </label>
-      <PrerequisitePicker candidates={candidates} onChange={setPrerequisites} selected={prerequisites} />
+      <PrerequisitePicker excludeId={point?.id} candidates={candidates} onChange={setPrerequisites} selected={prerequisites} />
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Đóng</button>
         <button className="adm-btn adm-btn--primary" disabled={saving} type="submit">Lưu</button>
@@ -186,20 +186,19 @@ export function KnowledgePointDrawer({ node, topics, onSaved, onClose }: {
   onSaved: () => void
   onClose: () => void
 }) {
-  const loaded = useAdminResource<Loaded>(`point|${node?.id ?? 'new'}`, async (signal) => {
-    const [points, prerequisites] = await Promise.all([
-      fetchKnowledgePoints(null, signal),
-      node ? fetchPrerequisites(node.id, signal) : Promise.resolve([]),
-    ])
-    return { points, prerequisiteIds: prerequisites.map((item) => item.id) }
-  })
-  const point = node ? loaded.data?.points.find((item) => item.id === node.id) ?? null : null
+  const points = useContentList('knowledge-points', knowledgePointSchema, { ids: node?.id, includeInactive: true }, { enabled: !!node, size: 1 })
+  const prerequisites = useContentList('knowledge-points/' + (node?.id ?? 'new') + '/relations', knowledgePointSchema, { direction: 'PREREQUISITES', includeInactive: true }, { enabled: !!node, size: 50 })
+  const loaded = { status: points.status === 'success' && prerequisites.status === 'success' ? 'success' : points.status === 'error' || prerequisites.status === 'error' ? 'error' : 'loading',
+    error: points.error ?? prerequisites.error, reload: () => { points.reload(); prerequisites.reload() },
+    data: { points: [...points.items, ...prerequisites.items], prerequisiteIds: prerequisites.items.map((item) => item.id) } }
+  const point = points.items[0] ?? null
 
   return (
     <AdminDrawer description={node?.name} onClose={onClose} size="lg" title={node ? `Sửa ${node.code}` : 'Tạo điểm kiến thức'}>
       {(close) => {
         if (loaded.status === 'error') return <AdminError message={loaded.error ?? 'Không tải được điểm kiến thức.'} onRetry={loaded.reload} />
         if (loaded.status !== 'success' || !loaded.data) return <AdminLoading label="Đang tải điểm kiến thức…" />
+        if (prerequisites.hasMore || prerequisites.moreError) return <><p>Tải đầy đủ tiên quyết trước khi sửa danh sách.</p><ul>{prerequisites.items.map((item) => <li key={item.id}>{item.code} · {item.name}</li>)}</ul><ContentListFooter list={prerequisites} noun="điểm tiên quyết" /></>
         if (node && !point) return <AdminError message="Không tìm thấy điểm kiến thức này nữa. Hãy tải lại trang." onRetry={loaded.reload} />
         return <Form loaded={loaded.data} onClose={close} onSaved={onSaved} point={point} topics={topics} />
       }}

@@ -20,8 +20,8 @@ export const MAX_CHECKLIST_CRITERION_CHARS = 500
 export interface VersionFormState {
   versionNumber: number
   stem: string
-  /** CHOICE question types: the options and the key of the correct one. */
-  options: Array<{ key: string; content: string }>
+  /** CHOICE question types: the options and the key of the correct one. A wrong option may name the error it traps. */
+  options: Array<{ key: string; content: string; errorCode?: string }>
   correctKey: string
   /** Fill-in types: accepted answers, one per line. */
   accepted: string
@@ -111,13 +111,18 @@ export function formStateFromVersion(type: QuestionType | string, version: Quest
   } catch {
     // An unreadable answer spec leaves the answer fields empty for the author to fill in again.
   }
+  const codes = (spec.distractors && typeof spec.distractors === 'object' ? spec.distractors : {}) as Record<string, unknown>
+  const withCode = (option: { key: string; content: string }) => {
+    const code = codes[option.key]
+    return typeof code === 'string' ? { ...option, errorCode: code } : option
+  }
   const stored = [...(version.options ?? [])]
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     .map((option) => ({ key: option.optionKey, content: option.content }))
   return {
     ...base,
     stem: version.stem ?? '',
-    options: type === 'TRUE_FALSE_NOT_GIVEN' || stored.length === 0 ? base.options : stored,
+    options: (type === 'TRUE_FALSE_NOT_GIVEN' || stored.length === 0 ? base.options : stored).map(withCode),
     correctKey: typeof spec.correct === 'string' ? spec.correct : '',
     accepted: Array.isArray(spec.accepted) ? spec.accepted.join('\n') : '',
     maxWords: typeof spec.maxWords === 'number' ? String(spec.maxWords) : '',
@@ -234,7 +239,10 @@ export function buildVersionRequest(type: QuestionType | string, form: VersionFo
     if (filled.length < 2) problems.push('Cần ít nhất 2 lựa chọn.')
     if (!keys.includes(form.correctKey.trim())) problems.push('Cần chọn đáp án đúng trong các lựa chọn.')
     options = filled.map((option, index) => ({ optionKey: option.key.trim(), content: option.content.trim(), sortOrder: index + 1 }))
-    answerSpec = { type: 'CHOICE', correct: form.correctKey.trim() }
+    const distractors = Object.fromEntries(filled
+      .filter((option) => option.key.trim() !== form.correctKey.trim() && option.errorCode?.trim())
+      .map((option) => [option.key.trim(), option.errorCode!.trim()]))
+    answerSpec = { type: 'CHOICE', correct: form.correctKey.trim(), ...(Object.keys(distractors).length ? { distractors } : {}) }
   } else if (shape === 'FILL') {
     const accepted = form.accepted.split('\n').map((line) => line.trim()).filter(Boolean)
     if (accepted.length === 0) problems.push('Cần ít nhất một đáp án được chấp nhận.')

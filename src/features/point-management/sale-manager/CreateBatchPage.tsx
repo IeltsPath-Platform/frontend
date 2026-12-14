@@ -3,14 +3,13 @@ import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
-import { useAdminResource } from '@/features/admin/lib/useAdminResource'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { KIND_LABEL } from '../data/selectors'
-import { loadProducts, managerApi } from '../api/pointApi'
+import { managerApi } from '../api/pointApi'
+import type { Product } from '../data/types'
+import { ProductSearch } from '../shared/ProductSearch'
 import { formatDate, formatNumber } from '../shared/format'
 import { MANAGER_BASE } from '../shared/point-menu'
 import { productBenefit, productGrant } from '../shared/product-text'
-import { AsyncBlock } from '../shared/AsyncBlock'
 
 /** The most keys one batch may hold; the same limit the server enforces. */
 const MAX_KEYS = 1000
@@ -38,17 +37,13 @@ function defaultExpiry(): string {
 }
 
 export function CreateBatchPage() {
-  const products = useAdminResource('point-products', (signal) => loadProducts(signal))
-  return (
-    <AsyncBlock resource={products} label="Đang tải sản phẩm">
-      {(list) => <CreateBatchForm products={list} />}
-    </AsyncBlock>
-  )
+  return <CreateBatchForm />
 }
 
-function CreateBatchForm({ products }: { products: Awaited<ReturnType<typeof loadProducts>> }) {
+function CreateBatchForm() {
   const navigate = useNavigate()
-  const [productId, setProductId] = useState(products[0]?.id ?? '')
+  const [product, setProduct] = useState<Product | null>(null)
+  const productId = product?.id ?? ''
   const [quantityText, setQuantityText] = useState('1.000')
   const [expiresAt, setExpiresAt] = useState(defaultExpiry)
   const [noExpiry, setNoExpiry] = useState(false)
@@ -62,10 +57,10 @@ function CreateBatchForm({ products }: { products: Awaited<ReturnType<typeof loa
   const form = useFormErrors(schema, { quantity: quantityText, expiresAt })
   const quantityError = form.field('quantity').error
   const expiryError = form.field('expiresAt').error
-  const product = products.find((item) => item.id === productId)
   const expiryText = noExpiry ? 'Không giới hạn' : formatDate(expiresAt || null)
 
   function review() {
+    if (!product) { notifyError('Vui lòng chọn sản phẩm key.'); return }
     if (!form.validate()) return
     setChecked(false)
     setConfirming(true)
@@ -99,22 +94,7 @@ function CreateBatchForm({ products }: { products: Awaited<ReturnType<typeof loa
         <section aria-label="Thông tin đợt key" className="adm-content">
           <div className="pm-step">
             <h2><span className="pm-step__no">1</span>Chọn sản phẩm key</h2>
-            {(['POINTS', 'PREMIUM'] as const).map((kind) => (
-              <div key={kind}>
-                <p className="pm-group-label">{KIND_LABEL[kind]}</p>
-                <div aria-label={`Sản phẩm ${KIND_LABEL[kind]}`} className="pm-options" role="radiogroup">
-                  {products.filter((item) => item.kind === kind).map((item) => (
-                    <label className={`pm-option${productId === item.id ? ' is-selected' : ''}`} key={item.id}>
-                      <input checked={productId === item.id} name="product" onChange={() => setProductId(item.id)} type="radio" />
-                      <span className="pm-option__text">
-                        <strong>{item.name}</strong>
-                        <small>{productGrant(item)}</small>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
+            <ProductSearch value={product} onChange={setProduct} />
           </div>
 
           <div className="pm-step">

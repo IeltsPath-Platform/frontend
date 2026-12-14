@@ -98,7 +98,7 @@ function Exams({ catalog }: { catalog: MockExamCatalog }) {
         <li>Đồng hồ chạy theo máy chủ: tải lại trang hay mất mạng cũng không làm đồng hồ dừng.</li>
         <li>Mỗi kỹ năng có thời gian riêng. Hết giờ hoặc khi bạn bấm nộp, kỹ năng đó khóa và bạn không quay lại được.</li>
         <li>Writing và Speaking được chấm tự động sau khi nộp; kết quả đủ 4 kỹ năng hiện trên trang kết quả.</li>
-        <li>Nếu bài không chấm được, điểm phí được hoàn lại và lượt thi không bị tính vào giới hạn 24 giờ.</li>
+        <li>Nếu hệ thống không chấm tự động được, bài được chuyển cho giáo viên chấm và phí không hoàn. Phí chỉ hoàn khi bài không thể chấm được (ví dụ mất bản ghi âm).</li>
       </ul>
       <p className="mock-fee">
         <Timer aria-hidden="true" size={18} />

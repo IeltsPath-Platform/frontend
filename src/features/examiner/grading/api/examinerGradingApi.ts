@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { cursorPageSchema, cursorSearchParams } from '@/features/admin/lib/cursorPage'
 import { apiRequest } from '@/lib/httpClient'
-import { errorTypeSchema } from '@/features/admin/error-types/types'
+import { errorTypeSchema, type ErrorType } from '@/features/admin/error-types/types'
 import {
-  completedPageSchema, completionSchema, draftSchema, gradedReviewSchema, gradingEntrySchema, gradingEssaySchema, gradingPageSchema,
+  completedItemSchema, completedPageSchema, completionSchema, draftSchema, gradedReviewSchema, gradingEntrySchema, gradingEssaySchema, gradingPageSchema,
   gradingSpeakingSchema, recordingUrlSchema, shortCompletionSchema,
   type Completion, type ShortCompletion,
 } from '../types'
@@ -15,30 +16,25 @@ const MAX_LIST_SIZE = 100
 /** Jobs a learner chose this examiner for: waiting (`QUEUED`) or taken and being graded (`PROCESSING`). */
 export type QueueStatus = 'QUEUED' | 'PROCESSING'
 
-export async function listMyGradingJobs(status: QueueStatus, page = 0, signal?: AbortSignal, size = GRADING_PAGE_SIZE) {
+export async function listMyGradingJobs(status: QueueStatus, page = 0, signal?: AbortSignal, size = GRADING_PAGE_SIZE, search = '') {
   const query = new URLSearchParams({ mode: 'HUMAN', status, page: String(z.int().nonnegative().parse(page)), size: String(z.int().positive().max(MAX_LIST_SIZE).parse(size)) })
+  if (search) query.set('q', search)
   return gradingPageSchema.parse(await apiRequest<unknown>(`${JOBS}?${query}`, { auth: true, signal }))
 }
 
-/**
- * Everything the examiner has open, waiting and being graded together, for a screen that filters and pages on its own.
- * Each list holds at most 100 jobs (the server's page limit); `truncated` says one was cut off.
- */
-export async function listMyOpenGradingJobs(signal?: AbortSignal) {
-  const [queued, processing] = await Promise.all(
-    (['QUEUED', 'PROCESSING'] as const).map((status) => listMyGradingJobs(status, 0, signal, MAX_LIST_SIZE)),
-  )
-  return {
-    entries: [...queued.content, ...processing.content],
-    truncated: queued.totalElements > queued.content.length || processing.totalElements > processing.content.length,
-  }
+/** A bounded dashboard sample, globally ordered by the server across both open states. */
+export async function listMyOpenGradingJobs(signal?: AbortSignal, q = '') {
+  const params = cursorSearchParams({ q, mode: 'HUMAN', status: 'QUEUED,PROCESSING', sort: 'ATTENTION_FIRST' }, null, 50)
+  const page = cursorPageSchema(gradingEntrySchema).parse(await apiRequest<unknown>(`${JOBS}/search?${params}`, { auth: true, signal }))
+  return { entries: page.content, truncated: page.hasMore, totalElements: page.totalElements }
 }
 
 const COMPLETED = '/api/assessments/examiners/me/completed'
 
 /** What this examiner finished, newest first. */
-export async function listMyCompletedReviews(page = 0, signal?: AbortSignal, size = GRADING_PAGE_SIZE) {
+export async function listMyCompletedReviews(page = 0, signal?: AbortSignal, size = GRADING_PAGE_SIZE, search = '') {
   const query = new URLSearchParams({ page: String(z.int().nonnegative().parse(page)), size: String(z.int().positive().max(MAX_LIST_SIZE).parse(size)) })
+  if (search) query.set('q', search)
   return completedPageSchema.parse(await apiRequest<unknown>(`${COMPLETED}?${query}`, { auth: true, signal }))
 }
 
@@ -75,9 +71,22 @@ export async function completeShortGrading(jobId: string, body: ShortCompletion)
   await apiRequest<unknown>(`${JOBS}/${z.guid().parse(jobId)}/human-review`, { auth: true, method: 'POST', body: shortCompletionSchema.parse(body) })
 }
 
-/** The codes an examiner may mark with. Reviewed or not, any active code is accepted; learners only see approved ones. */
-export async function fetchActiveErrorTypes(signal?: AbortSignal) {
-  return z.array(errorTypeSchema).parse(await apiRequest<unknown>('/api/content/error-types?activeOnly=true', { auth: true, signal }))
+/** Reviewed or not, active codes of the current skill may be marked by an examiner. */
+export async function searchActiveErrorTypes(skill: 'WRITING' | 'SPEAKING', filter: { q: string; category: string }, cursor: string | null, signal?: AbortSignal) {
+  const params = cursorSearchParams({ ...filter, skill, active: true, sort: 'code' }, cursor)
+  return cursorPageSchema(errorTypeSchema).parse(await apiRequest<unknown>(`/api/content/admin/error-types/search?${params}`, { auth: true, signal }))
+}
+
+/** Only selected draft codes are resolved; the catalog itself is never enumerated. */
+export async function lookupActiveErrorTypes(skill: 'WRITING' | 'SPEAKING', selected: readonly string[], signal?: AbortSignal): Promise<ErrorType[]> {
+  const codes = [...new Set(selected)]
+  const rows: ErrorType[] = []
+  for (let at = 0; at < codes.length; at += 50) {
+    const params = cursorSearchParams({ skill, active: true, codes: codes.slice(at, at + 50).join(','), sort: 'code' }, null, 50)
+    const page = cursorPageSchema(errorTypeSchema).parse(await apiRequest<unknown>(`/api/content/admin/error-types/search?${params}`, { auth: true, signal }))
+    rows.push(...page.content)
+  }
+  return rows
 }
 
 /** What the examiner of a Speaking job reads: the questions answered. Taking the job comes first, as for an essay. */
@@ -107,4 +116,19 @@ export async function uploadModelAnswer(jobId: string, take: Blob, signal?: Abor
 export async function getModelAnswerUrl(jobId: string, key: string, signal?: AbortSignal) {
   const query = new URLSearchParams({ key })
   return recordingUrlSchema.parse(await apiRequest<unknown>(`${JOBS}/${z.guid().parse(jobId)}/model-answer-url?${query}`, { auth: true, signal }))
+}
+
+export interface GradingSearchFilters {
+  q: string; skill: 'WRITING' | 'SPEAKING'; source: string; sort?: string; workState?: string; deadline?: string; from?: string; to?: string
+}
+
+export async function searchGradingJobs(filter: GradingSearchFilters, cursor: string | null, signal: AbortSignal) {
+  const params = cursorSearchParams({ ...filter, status: 'QUEUED,PROCESSING', mode: 'HUMAN' }, cursor)
+  return cursorPageSchema(gradingEntrySchema).and(z.object({ counts: z.record(z.string(), z.number()) }))
+    .parse(await apiRequest<unknown>(`${JOBS}/search?${params}`, { auth: true, signal }))
+}
+
+export async function searchCompletedReviews(filter: GradingSearchFilters, cursor: string | null, signal: AbortSignal) {
+  const params = cursorSearchParams({ q: filter.q, skill: filter.skill, source: filter.source, from: filter.from, to: filter.to, sort: 'COMPLETED_DESC' }, cursor)
+  return cursorPageSchema(completedItemSchema).parse(await apiRequest<unknown>(`${COMPLETED}/search?${params}`, { auth: true, signal }))
 }

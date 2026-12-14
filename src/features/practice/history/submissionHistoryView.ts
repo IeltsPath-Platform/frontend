@@ -54,7 +54,8 @@ function essayStatus(status: string | null | undefined): Status {
 function speakingStatus(status: string | null | undefined): Status {
   if (status === 'GRADED') return { text: 'Đã chấm', tone: 'done' }
   if (status === 'CANCELLED') return { text: 'Đã hủy yêu cầu', tone: 'late' }
-  if (status === 'NEEDS_EXAMINER' || status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
+  if (status === 'NEEDS_EXAMINER') return { text: 'Chưa chấm được', tone: 'late' }
+  if (status === 'AWAITING_EXAMINER') return { text: 'Chờ giáo viên chấm', tone: 'wait' }
   return { text: 'Đang chấm', tone: 'wait' }
 }
 
@@ -85,8 +86,9 @@ function speakingRow(item: SubmissionHistoryItem, where: string, title: string):
 /** A test taken inside a course: topic test, course test or a practice test milestone. */
 function testRow(item: SubmissionHistoryItem, meta: string, title: string, query: string): HistoryRow {
   return {
-    key: `${item.kind}:${item.id}`, tone: 'done', mark: percentMark(item.percent), meta, title,
-    facts: [`Nộp ${dateText(item.submittedAt)}`], status: 'Đã nộp',
+    key: `${item.kind}:${item.id}`, tone: item.awaitingExaminer ? 'wait' : 'done',
+    mark: item.awaitingExaminer ? null : percentMark(item.percent), meta, title,
+    facts: [`Nộp ${dateText(item.submittedAt)}`], status: item.awaitingExaminer ? 'Đang chờ giáo viên chấm' : 'Đã nộp',
     href: item.attemptId ? `/learn/tests/${item.attemptId}/result${query}` : null, openLabel: 'Xem kết quả',
   }
 }
@@ -186,6 +188,16 @@ export function placementRow(item: PlacementHistoryItem): HistoryRow {
   }
 }
 
+/** A line of the mock exam tab. Its result page also shows the wait, so it opens before grading has finished. */
+export function mockRow(item: PlacementHistoryItem): HistoryRow {
+  return {
+    key: `MOCK:${item.attemptId}`, tone: item.graded ? 'done' : 'wait', mark: bandMark(item.overallBand),
+    meta: 'Thi thử IELTS', title: 'Bài thi thử IELTS', facts: [`Nộp ${dateText(item.submittedAt)}`],
+    status: !item.graded ? 'Đang chấm' : item.partial ? 'Chấm chưa đầy đủ' : 'Đã chấm',
+    href: `/mock-exams/attempts/${item.attemptId}/result`, openLabel: 'Xem kết quả',
+  }
+}
+
 /** The key `historyTitleMap` files a title under, so a practice bank title can be found for a line. */
 const titleKey = (item: ReadingHistoryItem) => `${item.scope}:${item.packageId}:${item.scope === 'PART' ? item.partNos[0] ?? '' : ''}`
 
@@ -197,7 +209,7 @@ export function practiceRow(item: ReadingHistoryItem, titles: ReadonlyMap<string
   const title = titles.get(titleKey(item)) ?? `Bài ${skill}${partNo ? ` · ${partWord} ${partNo}` : ''}`
   return {
     key: `ATTEMPT:${item.attemptId}`, tone: 'done', mark: percentMark(item.percent),
-    meta: `${skill} · ${partNo ? `${partWord} ${partNo}` : 'Full test'}`, title,
+    meta: `${skill} · ${partNo ? `${partWord} ${partNo}` : 'Cả đề'}`, title,
     facts: [`Nộp ${dateText(item.submittedAt)}`], status: 'Đã nộp',
     href: `/practice/${item.skill.toLowerCase()}/attempts/${item.attemptId}/result`, openLabel: 'Xem kết quả',
   }

@@ -1,0 +1,34 @@
+.adm-picklist__anchor { position: relative; }
+.adm-picklist__trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; text-align: left; cursor: pointer; }
+.adm-picklist__trigger:disabled { background: var(--adm-surface-2); cursor: not-allowed; }
+.adm-picklist__trigger svg { flex: none; color: var(--adm-muted); }
+.adm-picklist__trigger[aria-expanded="true"] { border-color: var(--adm-accent); }
+.adm-picklist__value { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.adm-picklist__value.is-empty { color: var(--adm-muted); }
+.adm-picklist__code { color: var(--adm-muted); font-size: .85em; }
+
+/* Floats over what follows, so opening a list never moves the page under it. */
+.adm-picklist__panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: 100%; min-width: min(300px, calc(100vw - 32px)); background: var(--adm-surface); color: var(--adm-text); border: 1px solid var(--adm-border); border-radius: var(--adm-radius); box-shadow: 0 12px 28px rgb(13 43 141 / 18%); scroll-margin-bottom: 80px; }
+.adm-picklist__search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--adm-border); color: var(--adm-muted); }
+.adm-picklist__search svg { flex: none; }
+.adm-picklist__search input { flex: 1; min-width: 0; height: 42px; border: 0; outline: 0; background: transparent; color: var(--adm-text); font: inherit; }
+.adm-picklist__search:focus-within { box-shadow: inset 0 -2px 0 var(--adm-accent); }
+/* The row carries the focus mark; an outline on the input as well would draw a second box inside the panel. */
+.adm-picklist .adm-picklist__search input:focus-visible { outline: none; }
+.adm-picklist__scroll { max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.adm-picklist__scroll ul { margin: 0; padding: 0; list-style: none; }
+.adm-picklist__option { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; background: transparent; border: 0; border-radius: 6px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.adm-picklist__option:hover { background: var(--adm-surface-2); }
+.adm-picklist__option:focus-visible { outline: 2px solid var(--adm-focus); outline-offset: -2px; }
+.adm-picklist__option[aria-pressed="true"] { background: var(--adm-accent-soft); font-weight: 600; }
+.adm-picklist__option svg { flex: none; color: var(--adm-accent); }
+.adm-picklist__name { display: flex; flex-direction: column; min-width: 0; }
+.adm-picklist__name small { color: var(--adm-muted); font-size: .75rem; font-weight: 400; overflow-wrap: anywhere; }
+.adm-picklist__none { margin: 0; padding: 12px 10px; color: var(--adm-muted); text-align: center; }
+.adm-picklist__panel .adm-infinite__count { display: none; }
+.adm-picklist__panel .adm-infinite__sentinel { justify-content: center; padding: 6px; color: var(--adm-muted); font-size: .8rem; text-align: center; }
+
+/* Inside a form field that already prints the label, the picker's own label would print it twice. */
+.adm-field > .adm-field__label + .adm-picklist { margin: 0; }
+.adm-field > .adm-field__label + .adm-picklist > span { display: none; }
+.adm-field.is-invalid .adm-picklist__trigger { border-color: var(--adm-danger); }

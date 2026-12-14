@@ -9,9 +9,11 @@ export const courseSchema = z.object({
   skillUnlockPoints: z.partialRecord(z.enum(TOPIC_SKILLS), z.number().int().positive()).optional(),
   comboUnlockPoints: z.number().int().positive().nullable().optional(),
   free: z.boolean().optional(),
+  topicCount: z.number().optional(),
   status: z.enum(CONTENT_STATUSES), createdAt: z.string(), updatedAt: z.string(),
 })
 export const topicSchema = z.object({
+  hasChildren: z.boolean().optional(),
   id: z.string(), parentTopicId: z.string().nullable(), code: z.string(), name: z.string(),
   description: z.string().nullable(),
   sortOrder: z.number().int(), status: z.enum(CONTENT_STATUSES),

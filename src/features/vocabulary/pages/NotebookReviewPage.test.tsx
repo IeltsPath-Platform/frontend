@@ -117,9 +117,26 @@ describe('NotebookReviewPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/không còn từ vựng nào cần ôn gấp/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Tuyệt! Bạn đã hoàn thành các từ đến hạn\./i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Quay lại sổ tay' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Khám phá từ điển' })).toBeInTheDocument()
     expect(notebookApi.getNotebookEntries).toHaveBeenCalledTimes(1)
     expect(notebookApi.getDueFlashcards).not.toHaveBeenCalled()
+  })
+
+  it('shows empty completion screen without falling back to recent 30 cards when /due is empty', async () => {
+    vi.mocked(notebookApi.getDueFlashcards).mockResolvedValue({ items: [], page: 0, size: 50, total: 0 })
+    render(
+      <MemoryRouter initialEntries={['/vocabulary/notebook/review']}>
+        <Routes><Route path="/vocabulary/notebook/review" element={<NotebookReviewPage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Tuyệt! Bạn đã hoàn thành các từ đến hạn.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Quay lại sổ tay' })).toHaveAttribute('href', '/vocabulary/notebook')
+    expect(screen.getByRole('link', { name: 'Khám phá từ điển' })).toHaveAttribute('href', '/vocabulary')
+    expect(notebookApi.getDueFlashcards).toHaveBeenCalledTimes(1)
+    expect(notebookApi.getNotebookEntries).not.toHaveBeenCalled()
   })
 })
 

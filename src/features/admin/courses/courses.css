@@ -72,6 +72,8 @@
 
 /* Course tabs: one per course. They scroll sideways on a narrow screen so the page itself never does. */
 .adm-course-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--adm-border); scrollbar-width: thin; }
+.adm-course-tabs__items { display: flex; flex: 0 0 auto; gap: 2px; }
+.adm-course-tabs__pagination { display: flex; flex: 0 0 auto; align-items: center; min-width: 156px; }
 .adm-course-tab { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name count" "detail count"; align-items: center; column-gap: 12px; flex: 0 0 auto; min-width: 156px; min-height: 56px; margin-bottom: -1px; padding: 8px 14px; background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; color: var(--adm-muted); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease; }
 .adm-course-tab:hover { background: var(--adm-accent-soft); }
 .adm-course-tab.is-selected { background: var(--adm-accent-soft); border-bottom-color: var(--adm-accent); }

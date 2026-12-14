@@ -11,6 +11,7 @@ export interface StatusMeta {
 
 export const TOPIC_STATUS: Record<TopicStatus, StatusMeta> = {
   PASSED: { label: 'Đã qua', tone: 'success', icon: CheckCircle2 },
+  COMPLETED: { label: 'Đã hoàn thành', tone: 'accent', icon: CircleDot },
   IN_PROGRESS: { label: 'Đang học', tone: 'primary', icon: PlayCircle },
   LOCKED: { label: 'Chưa mở', tone: 'locked', icon: Lock },
 }

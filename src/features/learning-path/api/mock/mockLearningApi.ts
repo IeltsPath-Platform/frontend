@@ -157,6 +157,7 @@ export function createMockLearningApi({ storage = null, latencyMs = 0, now = () 
     }),
     createAttempt: (request) => respond((s) => tests.createAttempt(s, request, timestamp())),
     cancelAttempt: async () => {},
+    getAttempt: (attemptId) => respond((s) => tests.getAttempt(s, attemptId)),
     getAttemptStructure: (attemptId) => respond((s) => tests.getAttemptStructure(s, attemptId)),
     saveItemResponse: (attemptId, itemId, request) => respond((s) => tests.saveItemResponse(s, attemptId, itemId, request, timestamp())),
     submitAttempt: (attemptId) => respond((s) => tests.submitAttempt(s, attemptId, timestamp())),

@@ -12,51 +12,56 @@ export interface InfiniteSentinelProps {
   as?: 'div' | 'li' | 'tr'
   colSpan?: number
   resetKey?: string
+  axis?: 'vertical' | 'horizontal'
+  autoLoad?: boolean
 }
 
-function findScrollRoot(element: HTMLElement): HTMLElement | null {
+function findScrollRoot(element: HTMLElement, axis: 'vertical' | 'horizontal'): HTMLElement | null {
   let parent = element.parentElement
   while (parent) {
     const style = window.getComputedStyle(parent)
-    const verticalOverflow = style.overflowY === 'auto' || style.overflowY === 'scroll'
-    if (verticalOverflow && !parent.classList.contains('adm-table-wrap')) return parent
+    const overflow = axis === 'horizontal' ? style.overflowX : style.overflowY
+    if ((overflow === 'auto' || overflow === 'scroll') && (axis === 'horizontal' || !parent.classList.contains('adm-table-wrap'))) return parent
     parent = parent.parentElement
   }
   return null
 }
 
-function SentinelContent({ hasMore, loadingMore, moreError, itemCount, noun, onReachEnd, onRetry, observerAvailable }: Omit<InfiniteSentinelProps, 'as' | 'colSpan'> & { observerAvailable: boolean }): ReactNode {
+function SentinelContent({ hasMore, loadingMore, moreError, itemCount, noun, onReachEnd, onRetry }: Omit<InfiniteSentinelProps, 'as' | 'colSpan'>): ReactNode {
   if (loadingMore) return <AdminLoading label="Đang tải thêm…" />
   if (moreError) return <><span>{moreError}</span><button className="adm-btn" onClick={onRetry} type="button">Thử lại</button></>
-  if (hasMore && !observerAvailable) return <button className="adm-btn" onClick={onReachEnd} type="button">Tải thêm</button>
+  if (hasMore) return <button className="adm-btn" onClick={onReachEnd} type="button">Tải thêm</button>
   if (!hasMore && itemCount > 0) return <span>Đã hiện tất cả {itemCount} {noun}.</span>
   return null
 }
 
 /** A small observed target at the end of a list, rooted in its nearest scrolling ancestor. */
 export function InfiniteSentinel(props: InfiniteSentinelProps) {
-  const { hasMore, loadingMore, moreError, itemCount, noun, onReachEnd, onRetry, as = 'div', colSpan = 1, resetKey } = props
+  const { hasMore, loadingMore, moreError, itemCount, noun, onReachEnd, onRetry, as = 'div', colSpan = 1, resetKey, axis = 'vertical', autoLoad = true } = props
   const [element, setElement] = useState<HTMLElement | null>(null)
   const previousResetKey = useRef(resetKey)
   const observerAvailable = typeof IntersectionObserver !== 'undefined'
 
   useEffect(() => {
-    if (!element || !observerAvailable || !hasMore || loadingMore || moreError) return
+    if (!element || !observerAvailable || !autoLoad || !hasMore || loadingMore || moreError) return
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) onReachEnd()
-    }, { root: findScrollRoot(element), rootMargin: '0px 0px 400px 0px' })
+    }, { root: findScrollRoot(element, axis), rootMargin: axis === 'horizontal' ? '0px 400px 0px 0px' : '0px 0px 400px 0px' })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [element, hasMore, loadingMore, moreError, observerAvailable, onReachEnd])
+  }, [element, hasMore, loadingMore, moreError, observerAvailable, onReachEnd, axis, autoLoad])
 
   useEffect(() => {
     if (previousResetKey.current === resetKey) return
     previousResetKey.current = resetKey
     if (!element) return
-    const root = findScrollRoot(element)
-    if (root) root.scrollTop = 0
+    const root = findScrollRoot(element, axis)
+    if (root) {
+      if (axis === 'horizontal') root.scrollLeft = 0
+      else root.scrollTop = 0
+    }
     else if (window.scrollY !== 0) window.scrollTo({ top: 0 })
-  }, [element, resetKey])
+  }, [element, resetKey, axis])
 
   const content = <SentinelContent
     hasMore={hasMore}
@@ -64,7 +69,6 @@ export function InfiniteSentinel(props: InfiniteSentinelProps) {
     loadingMore={loadingMore}
     moreError={moreError}
     noun={noun}
-    observerAvailable={observerAvailable}
     onReachEnd={onReachEnd}
     onRetry={onRetry}
   />

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
+import { cursorPage } from '@/test/cursor-fixtures'
 import { overallBand } from '../lib/reviewLabels'
 import { ExaminerReviewPage } from './ExaminerReviewPage'
 import { ReviewEssayPage } from './ReviewEssayPage'
@@ -9,7 +10,7 @@ import { ReviewEssayPage } from './ReviewEssayPage'
 const jobId = '10000000-0000-4000-8000-000000000001'
 const otherJob = '10000000-0000-4000-8000-000000000002'
 const entry = (overrides = {}) => ({ id: jobId, submissionId: jobId, attemptType: 'TOPIC_GATE', source: 'TOPIC_GATE', skill: 'WRITING', task: 'TASK_2', status: 'QUEUED', reason: 'QA_SAMPLE', assignedExaminerId: null, claimedAt: null, createdAt: '2026-10-21T01:00:00Z', waitSeconds: 7200, overdue: false, ...overrides })
-const page = (content: unknown[], totalElements = content.length) => ({ content, page: 0, size: 20, totalElements })
+const page = (content: unknown[], overrides = {}) => cursorPage(content, overrides)
 const essay = { jobId, attemptId: otherJob, attemptItemId: otherJob, prompt: 'Discuss both views.', essay: 'Some people think...', task: 'TASK_2', rubric: { code: 'TASK_2', criteria: [{ code: 'TR' }] }, source: 'TOPIC_GATE' }
 
 type Call = { path: string; query: URLSearchParams; method: string; body: unknown }
@@ -50,8 +51,9 @@ describe('ExaminerReviewPage', () => {
     show()
 
     expect(await screen.findByText('Quá 48 giờ')).toBeInTheDocument()
-    expect(calls[0].path).toBe('/api/assessments/qa-reviews/queue')
-    expect(calls[0].query.get('page')).toBe('0')
+    expect(calls[0].path).toBe('/api/assessments/qa-reviews/queue/search')
+    expect(calls[0].query.get('includeTotal')).toBe('true')
+    expect(calls[0].query.get('cursor')).toBeNull()
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows[0]).toHaveTextContent('Task 2')
     expect(rows[0]).toHaveTextContent('Thi cuối chủ đề')
@@ -61,13 +63,16 @@ describe('ExaminerReviewPage', () => {
   })
 
   it('loads the next queue page when the sentinel is reached', async () => {
-    backend(({ path, query }) => path.endsWith('/queue')
-      ? json({ content: [entry({ id: query.get('page') === '1' ? otherJob : jobId, waitSeconds: query.get('page') === '1' ? 3600 : 7200 })], page: Number(query.get('page')), size: 20, totalElements: 21, totalPages: 2 })
+    backend(({ path, query }) => path.endsWith('/queue/search')
+      ? query.get('cursor') === 'next-page'
+        ? json(page([entry({ id: otherJob, waitSeconds: 3600 })], { totalElements: null }))
+        : json(page([entry()], { hasMore: true, nextCursor: 'next-page', totalElements: 2 }))
       : json(page([])))
     show()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Tải thêm' }))
-    await waitFor(() => expect(calls.some((call) => call.path.endsWith('/queue') && call.query.get('page') === '1')).toBe(true))
+    await waitFor(() => expect(calls.some((call) => call.path.endsWith('/queue/search') && call.query.get('cursor') === 'next-page')).toBe(true))
+    expect(await screen.findByText('Đã hiện tất cả 2 bài.')).toBeInTheDocument()
     expect(screen.getAllByRole('row').filter((row) => !row.querySelector('.adm-infinite__sentinel'))).toHaveLength(3)
   })
 
@@ -92,7 +97,7 @@ describe('ExaminerReviewPage', () => {
   })
 
   it('shows the essays the caller already claimed with a link to continue', async () => {
-    backend(({ path }) => json(path.endsWith('/mine') ? page([entry({ status: 'CLAIMED' })]) : page([])))
+    backend(({ path }) => json(path.endsWith('/mine/search') ? page([entry({ status: 'CLAIMED' })]) : page([])))
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Bài tôi đang chấm' }))
 
@@ -101,12 +106,12 @@ describe('ExaminerReviewPage', () => {
     expect(link).toHaveAttribute('href', `/content-author/examiner-review/${jobId}`)
   })
 
-  it('shows examiner quality sorted by the biggest difference, with a short id when the name is unknown', async () => {
-    backend(({ path }) => path.endsWith('/examiner-quality')
-      ? json([
-        { examinerId: 'aaaaaaaa-0000-4000-8000-000000000001', examinerName: 'Linh Tran', reviewedEssays: 4, averageAbsoluteBandDifference: 0.5, overOneBandRate: 0.25 },
+  it('shows examiner quality in the server order for the biggest difference, with a short id when the name is unknown', async () => {
+    backend(({ path }) => path.endsWith('/examiner-quality/search')
+      ? json(page([
         { examinerId: 'bbbbbbbb-0000-4000-8000-000000000002', examinerName: null, reviewedEssays: 6, averageAbsoluteBandDifference: 1.25, overOneBandRate: 0.5 },
-      ])
+        { examinerId: 'aaaaaaaa-0000-4000-8000-000000000001', examinerName: 'Linh Tran', reviewedEssays: 4, averageAbsoluteBandDifference: 0.5, overOneBandRate: 0.25 },
+      ]))
       : json(page([])))
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Chất lượng giám khảo' }))
@@ -117,6 +122,8 @@ describe('ExaminerReviewPage', () => {
     expect(rows[0]).toHaveTextContent('1,25')
     expect(rows[0]).toHaveTextContent('50%')
     expect(rows[1]).toHaveTextContent('Linh Tran')
+    const qualityCall = calls.find((call) => call.path.endsWith('/examiner-quality/search'))!
+    expect(qualityCall.query.get('sort')).toBe('DIFFERENCE_DESC')
   })
 })
 

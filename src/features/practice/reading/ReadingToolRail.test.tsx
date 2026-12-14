@@ -15,8 +15,8 @@ describe('the practice tool rail of the reading page', () => {
   it('names the three tools with their keys', () => {
     show(null)
 
-    expect(screen.getByRole('button', { name: /Highlight/ })).toHaveAttribute('aria-keyshortcuts', 'H')
-    expect(screen.getByRole('button', { name: /Note/ })).toHaveAttribute('aria-keyshortcuts', 'N')
+    expect(screen.getByRole('button', { name: /Tô sáng/ })).toHaveAttribute('aria-keyshortcuts', 'H')
+    expect(screen.getByRole('button', { name: /Ghi chú/ })).toHaveAttribute('aria-keyshortcuts', 'N')
     expect(screen.getByRole('button', { name: /Tra từ vựng/ })).toHaveAttribute('aria-keyshortcuts', 'T')
     expect(screen.getByText('Phím (H)')).toBeInTheDocument()
     expect(screen.getByText('Phím (N)')).toBeInTheDocument()
@@ -24,8 +24,8 @@ describe('the practice tool rail of the reading page', () => {
   })
 
   it.each<[ReadingTool, RegExp]>([
-    ['highlight', /Highlight/],
-    ['note', /Note/],
+    ['highlight', /Tô sáng/],
+    ['note', /Ghi chú/],
     ['lookup', /Tra từ vựng/],
   ])('shows %s as the one tool in use, and no other', (tool, name) => {
     show(tool)
@@ -44,8 +44,8 @@ describe('the practice tool rail of the reading page', () => {
   it('hands the tool that was pressed to the page, and nothing else', async () => {
     const { onPick } = show('lookup')
 
-    await userEvent.click(screen.getByRole('button', { name: /Note/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Highlight/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Ghi chú/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Tô sáng/ }))
 
     expect(onPick.mock.calls).toEqual([['note'], ['highlight']])
   })

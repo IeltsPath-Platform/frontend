@@ -82,7 +82,7 @@ export function InputField({
             variant="ghost"
             size="icon"
             className="auth-password-toggle"
-            aria-label={isPasswordVisible ? 'Hide password' : 'Show password'}
+            aria-label={isPasswordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             onClick={() => setPasswordVisible((current) => !current)}
           >
             {isPasswordVisible ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}

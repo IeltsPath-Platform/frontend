@@ -6,7 +6,7 @@ import { useAuthSession } from '@/features/auth/authSession'
 import { listMyCompletedReviews, listMyOpenGradingJobs } from '../../grading/api/examinerGradingApi'
 import { GradeAction } from '../../grading/components/JobActions'
 import { UNSUPPORTED_NOTE, canGradeHere } from '../../grading/lib/gradingLabels'
-import { deadlineText, viewQueue } from '../../grading/lib/queueView'
+import { deadlineText } from '../../grading/lib/queueView'
 import type { GradingEntry } from '../../grading/types'
 import { ATTENTION_LIMIT, needsAttention, whyText, type AttentionReason } from '../lib/attention'
 import { getExaminerSummary, getMyExaminerProfile } from '../api/examinerDashboardApi'
@@ -47,14 +47,14 @@ function JobCard({ entry, reason }: { entry: GradingEntry; reason: AttentionReas
 function Todo({ open }: { open: AdminResource<Awaited<ReturnType<typeof listMyOpenGradingJobs>>> }) {
   return (
     <Block resource={open} title="Việc cần làm ngay" to={QUEUE_PATH} toLabel="Xem toàn bộ hàng đợi">
-      {({ entries }) => {
+      {({ entries, totalElements }) => {
         // Writing and Speaking jobs both wait for this examiner, so both are counted.
-        const writing = entries
-        const urgent = needsAttention(writing).slice(0, ATTENTION_LIMIT)
-        const next = urgent.length === 0 ? viewQueue(writing.filter(canGradeHere), { tab: 'ALL', source: '', search: '', sort: 'DUE_FIRST' })[0] : undefined
-        if (writing.length === 0) return <AdminEmpty title="Chưa có bài nào chờ bạn chấm">Khi học viên chọn bạn chấm bài, bài sẽ xuất hiện ở đây.</AdminEmpty>
+        const available = entries
+        const urgent = needsAttention(available).slice(0, ATTENTION_LIMIT)
+        const next = urgent.length === 0 ? available.find(canGradeHere) : undefined
+        if (available.length === 0) return <AdminEmpty title="Chưa có bài nào chờ bạn chấm">Khi học viên chọn bạn chấm bài, bài sẽ xuất hiện ở đây.</AdminEmpty>
         const shown = urgent.length > 0 ? urgent.length : 1
-        const rest = writing.length - shown
+        const rest = (totalElements ?? available.length) - shown
         return (
           <>
             {urgent.length > 0
@@ -66,7 +66,7 @@ function Todo({ open }: { open: AdminResource<Awaited<ReturnType<typeof listMyOp
                 </>
               )}
             {rest > 0 ? <p className="ex-rest">Còn {rest} bài khác trong hàng đợi.</p> : null}
-            {writing.some((entry) => !canGradeHere(entry)) ? <p className="adm-muted">{UNSUPPORTED_NOTE}</p> : null}
+            {available.some((entry) => !canGradeHere(entry)) ? <p className="adm-muted">{UNSUPPORTED_NOTE}</p> : null}
           </>
         )
       }}

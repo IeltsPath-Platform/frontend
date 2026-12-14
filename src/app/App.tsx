@@ -28,6 +28,8 @@ import { ReadingResultPage } from '@/features/practice/reading/ReadingResultPage
 import { ReadingHistoryPage } from '@/features/practice/reading/ReadingHistoryPage'
 import { HomePage } from '@/features/home/HomePage'
 import { AccountDeletedPage, AccountDeletionPage } from '@/features/profile/pages/AccountDeletionPage'
+import { PrivacyPolicyPage } from '@/features/legal/pages/PrivacyPolicyPage'
+import { TermsOfUsePage } from '@/features/legal/pages/TermsOfUsePage'
 import { ExaminerDetailPage } from '@/features/home/pages/ExaminerDetailPage'
 import { ExpertsDirectoryPage } from '@/features/home/pages/ExpertsDirectoryPage'
 import { DeckDetailPage } from '@/features/flashcards/pages/DeckDetailPage'
@@ -97,12 +99,36 @@ function RocketRoute() {
   return USE_MOCK_ROCKET ? page : <RequireLearner>{page}</RequireLearner>
 }
 
+/**
+ * Screens where the learner is taking a test or studying. The floating owl covers the answer bar and
+ * navigation there, so it stays hidden; result and review pages keep it.
+ */
+const TEST_OR_STUDY_SCREENS = [
+  /^\/learn\/placement\/?$/,
+  /^\/learn\/practice\/[^/]+\/?$/,
+  /^\/learn\/lessons\/[^/]+(\/practice)?\/?$/,
+  /^\/learn\/reviews\/[^/]+(\/diagnostics\/.+)?\/?$/,
+  /^\/learn\/tests\/[^/]+\/?$/,
+  /^\/mock-exams\/attempts\/[^/]+\/?$/,
+  /^\/practice\/(reading|listening)\/attempts\/[^/]+\/?$/,
+  /^\/practice\/(writing|speaking)\/tasks\//,
+  /^\/vocabulary\/sets\/[^/]+\/study\/?$/,
+  /^\/vocabulary\/notebook\/review\/?$/,
+  /^\/flashcards\/decks\/[^/]+\/(learn|test)\/?$/,
+  /^\/flashcards\/study\/?$/,
+]
+
+function isTakingTestOrStudying(pathname: string) {
+  return TEST_OR_STUDY_SCREENS.some((pattern) => pattern.test(pathname))
+}
+
 function AppContent() {
   const navigate = useNavigate()
   const { isLoggedIn, roles } = useAuthSession()
   // The admin area has its own frame, so the learner footer stays out of it.
   const { pathname } = useLocation()
   const inAdminArea = ['/admin', '/content-author', '/examiner', '/point-management'].some((base) => pathname === base || pathname.startsWith(`${base}/`))
+  const showOwl = !inAdminArea && !isTakingTestOrStudying(pathname) && !(isLoggedIn && !hasAnyRole(roles, ['CUSTOMER']))
 
   return (
     <>
@@ -226,14 +252,14 @@ function AppContent() {
       <Route path="/lessons/:lessonId" element={<LessonRedirect />} />
       <Route path="/mentors" element={<LearnerOrGuest><ExpertsDirectoryPage /></LearnerOrGuest>} />
       <Route path="/mentors/:mentorSlug" element={<LearnerOrGuest><ExaminerDetailPage /></LearnerOrGuest>} />
-      <Route path="/terms" element={<RouteStatusPage title="Điều khoản sử dụng" />} />
-      <Route path="/privacy" element={<RouteStatusPage title="Chính sách bảo mật" />} />
+      <Route path="/terms" element={<TermsOfUsePage />} />
+      <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/copyright" element={<RouteStatusPage title="Chính sách bản quyền" />} />
       <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {inAdminArea ? null : <SiteFooter />}
       {/* The owl reads hearts, quests and badges, which only a learner has: a staff account is refused them. */}
-      {inAdminArea || (isLoggedIn && !hasAnyRole(roles, ['CUSTOMER'])) ? null : <OwlMascot />}
+      {showOwl ? <OwlMascot /> : null}
     </>
   )
 }

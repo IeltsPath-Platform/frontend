@@ -11,6 +11,7 @@ import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShel
 import { partLabel } from './placementGroups'
 import { TASK_1_PARTS, WRITING_PARTS, countWords, joinWritingParts, questionItems, readWritingParts, writingMinWords } from './placementSkills'
 import { formatHoursMinutesSeconds, useSectionSeconds } from './sectionClock'
+import { shortHash } from './shortHash'
 
 const AUTOSAVE_PAUSE_MS = 3_000
 
@@ -20,7 +21,7 @@ const AUTOSAVE_PAUSE_MS = 3_000
  * handing the section in sends the joined essay for grading.
  */
 export function WritingSectionRunner(props: SectionRunnerProps) {
-  const { attemptId, group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, timeUp } = props
+  const { attemptId, group, answers, saveStates, setAnswer, saveAnswer, onOpenPart, onExit, onComplete, timeUp, completedSectionIds } = props
   const countdown = useExamClock()
   // Every task is one section with its own item; the learner moves between tasks from the bottom bar.
   const entries = group.sections.flatMap((section, sectionIndex) =>
@@ -31,7 +32,9 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const essays = entries.map(({ item }) => joinWritingParts(readWritingParts(answers[item.id])))
-  const emptyEssays = essays.filter((essay) => essay === '').length
+  // A part the server already closed keeps its text read-only and is never saved or sent again.
+  const isLocked = (sectionId: string) => completedSectionIds?.has(sectionId) ?? false
+  const emptyEssays = essays.filter((essay, index) => essay === '' && !isLocked(entries[index]!.section.id)).length
   const task = entries[taskIndex]
   const openPart = useEffectEvent(onOpenPart)
   const taskSectionId = task?.section.id
@@ -43,13 +46,14 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
   // A long paragraph can be typed without ever leaving its box, so the draft is also saved when the typing pauses.
   const draftItemId = task?.item.id
   const draft = draftItemId ? answers[draftItemId] : undefined
+  const draftLocked = task ? isLocked(task.section.id) : false
   const autosave = useEffectEvent((itemId: string) => { void saveAnswer(itemId, answers[itemId] ?? '') })
 
   useEffect(() => {
-    if (!draftItemId || finishing) return
+    if (!draftItemId || finishing || draftLocked) return
     const timer = window.setTimeout(() => autosave(draftItemId), AUTOSAVE_PAUSE_MS)
     return () => window.clearTimeout(timer)
-  }, [draftItemId, draft, finishing])
+  }, [draftItemId, draft, finishing, draftLocked])
 
   function changePart(itemId: string, index: number, value: string) {
     const parts = readWritingParts(answers[itemId])
@@ -60,21 +64,23 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
   async function finish() {
     setFinishing(true)
     setError(null)
-    const saved = await Promise.all(entries.map(({ item }) => saveAnswer(item.id, answers[item.id] ?? '')))
+    const open = entries.filter(({ section }) => !isLocked(section.id))
+    const saved = await Promise.all(open.map(({ item }) => saveAnswer(item.id, answers[item.id] ?? '')))
     if (saved.includes(false)) {
       setError('Chưa lưu được bài viết. Kiểm tra kết nối rồi nộp lại.')
       setFinishing(false)
       return
     }
     try {
-      for (const [index, { item }] of entries.entries()) {
-        if (!essays[index]) continue
+      for (const [index, { item, section }] of entries.entries()) {
+        if (!essays[index] || isLocked(section.id)) continue
         await learningApi.submitLearnerSubmission({
           attemptItemId: item.id,
           promptSnapshot: JSON.stringify({ stem: item.question?.prompt ?? '' }),
           skill: 'WRITING',
           textPayload: essays[index],
-          submissionKey: `placement-writing-${attemptId}-${item.id}`,
+          // The text is part of the key, so an essay edited after a failed hand-in is graded as it now reads.
+          submissionKey: `placement-writing-${attemptId}-${item.id}-${shortHash(essays[index])}`,
         })
       }
       await onComplete()
@@ -104,6 +110,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
   const words = countWords(essays[taskIndex])
   const minWords = writingMinWords([section.snapshot?.instructions, item.question?.prompt], data !== null)
   const isLast = taskIndex === entries.length - 1
+  const locked = isLocked(section.id)
 
   const footer = entries.length > 1 ? (
     <nav className="pl-qbar" aria-label="Chuyển giữa các task">
@@ -111,7 +118,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
         <button aria-current={index === taskIndex ? 'true' : undefined} className="pl-qbar__tab" key={entry.item.id}
           onClick={() => setTaskIndex(index)} type="button">
           <strong>{entry.label}</strong>
-          <span>{countWords(essays[index])} words</span>
+          <span>{countWords(essays[index])} từ</span>
         </button>
       ))}
     </nav>
@@ -133,7 +140,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
           <header className="pl-panel__head pl-panel__head--end">
             <span className="pl-writing__count" aria-live="polite">
               <PenLine aria-hidden="true" size={16} />
-              <span>Word count: <strong>{words}</strong>/{minWords}</span>
+              <span>Số từ: <strong>{words}</strong>/{minWords}</span>
             </span>
           </header>
           <div className="pl-panel__scroll">
@@ -142,8 +149,8 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
                 <span>{label}</span>
                 <Textarea
                   className="pl-writing__input"
-                  disabled={finishing}
-                  onBlur={() => void saveAnswer(item.id, answers[item.id] ?? '')}
+                  disabled={finishing || locked}
+                  onBlur={() => { if (!locked) void saveAnswer(item.id, answers[item.id] ?? '') }}
                   onChange={(event) => changePart(item.id, index, event.target.value)}
                   placeholder="Nhập phần viết của bạn ở đây"
                   rows={index === 0 || index === labels.length - 1 ? 3 : 5}

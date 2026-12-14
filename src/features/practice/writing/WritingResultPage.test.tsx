@@ -89,6 +89,17 @@ describe('the result of an essay graded by the AI', () => {
   })
   afterEach(() => { clearAccessToken(); vi.unstubAllGlobals() })
 
+  it('offers free examiner grading only when the server allows it', async () => {
+    show({ ...base, status: 'FAILED', failureCode: 'INVALID_GRADE', examinerFallbackAvailable: true })
+    expect(await screen.findByRole('button', { name: 'Gửi giáo viên chấm' })).toBeInTheDocument()
+  })
+
+  it('leads back to the Writing catalog from a graded practice essay', async () => {
+    show(task1)
+
+    expect(await screen.findByRole('link', { name: 'Về danh mục Writing' })).toHaveAttribute('href', '/practice-tests?skill=writing')
+  })
+
   it('lets the learner report the AI result of a Writing submission by its own id', async () => {
     show(task1)
 
@@ -203,6 +214,15 @@ describe('the result of an essay graded by the AI', () => {
     const changed = [...container.querySelectorAll('.wr-corrected ins')].map((node) => node.textContent)
     expect(changed).toEqual(['Sales fell to 15 in 2021.', 'Remove the opinion.'])
     expect(screen.getByLabelText('Bài viết đã đánh dấu')).toHaveTextContent(FELL)
+  })
+
+  it('opens the corrected essay from the result card', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const { container } = show(task1)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem bài đã sửa' }))
+
+    expect(container.querySelector('details.wr-corrected')).toHaveAttribute('open')
   })
 
   it('shows what a Task 2 essay answered of the question, its position, its conclusion and its outline', async () => {

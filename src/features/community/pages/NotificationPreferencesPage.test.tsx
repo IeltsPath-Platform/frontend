@@ -122,7 +122,7 @@ describe('NotificationPreferencesPage', () => {
     // It sits in the learner group: no group of its own and none called "Khác".
     expect(screen.getByRole('heading', { name: 'Học viên' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Khác' })).not.toBeInTheDocument()
-    expect(screen.getByText('Khi giám khảo trả lời báo cáo kết quả AI bạn đã gửi.')).toBeInTheDocument()
+    expect(screen.getByText('Khi giáo viên trả lời báo cáo kết quả AI bạn đã gửi.')).toBeInTheDocument()
     // Two community switches, the answer, and the learning-email switch.
     expect(screen.getAllByRole('switch')).toHaveLength(4)
 

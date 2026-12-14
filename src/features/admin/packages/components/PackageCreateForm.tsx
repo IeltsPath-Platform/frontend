@@ -1,3 +1,7 @@
+import { useContentList } from '../../course-drafts/lib/useContentList'
+import { courseSchema, topicSchema } from '../../courses/types'
+import { lessonSummarySchema } from '../../lessons/types'
+import { ContentSelect } from '../../course-drafts/components/ContentSelect'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { setExamQuarter } from '../api/examQuarterApi'
 import { ExamQuarterSelect } from './ExamQuarterSelect'
@@ -9,8 +13,6 @@ import { optionalText, requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
 import { fetchCodeSuggestion } from '../../code-settings/api/codeSettingsApi'
 import { useGeneratedCode } from '../../code-settings/lib/useGeneratedCode'
-import { fetchCourses } from '../../courses/api/courseApi'
-import { fetchLessons, fetchTopics } from '../../lessons/api/lessonApi'
 import { useAdminResource } from '../../lib/useAdminResource'
 import { createDraftVersion, createPackage, listPracticeSources } from '../api/packageApi'
 import { PACKAGE_TYPE_LABEL, packageError } from '../lib/packageLabels'
@@ -45,9 +47,9 @@ export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType,
   const [, setError] = useAdminError()
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  const courses = useAdminResource('package-create-courses', fetchCourses)
-  const topics = useAdminResource('package-create-topics', fetchTopics)
-  const lessons = useAdminResource(`package-create-lessons|${topicId}`, (signal) => topicId ? fetchLessons(topicId, signal) : Promise.resolve([]))
+  const courses = useContentList('courses', courseSchema, { ids: courseId }, { enabled: !!courseId, size: 1 })
+  const topics = useContentList('topics', topicSchema, { ids: topicId, courseId }, { enabled: !!topicId, size: 1 })
+  const lessons = useContentList('topics/' + topicId + '/lessons', lessonSummarySchema, { ids: lessonId }, { enabled: !!lessonId, size: 1 })
   const sources = useAdminResource('package-create-sources', listPracticeSources)
   // A review set stands on its own: it is a practice set that belongs to no lesson, so it asks for no course, topic or lesson.
   const reviewOnly = type === 'PRACTICE_SET' && standalone
@@ -143,17 +145,17 @@ export function PackageCreateForm({ onCreated, onCancel, initialType, fixedType,
       {needsCourse ? <>
         {courses.status === 'loading' ? <AdminLoading label="Đang tải khóa học…" /> : null}
         {courses.status === 'error' ? <AdminError message={courses.error!} onRetry={courses.reload} /> : null}
-        <AdminField label="Khóa học" {...form.field('courseId')} required><select className="adm-select" disabled={courses.status !== 'success'} value={courseId} onChange={(event) => { setCourseId(event.target.value); setTopicId(''); setLessonId('') }}><option value="">Chọn khóa học</option>{courses.data?.map((course) => <option key={course.id} value={course.id}>{course.code} · {course.name}</option>)}</select></AdminField>
+        <AdminField label="Khóa học" {...form.field('courseId')} required><ContentSelect resource="courses" label="Khóa học" value={courseId} onChange={(id) => { setCourseId(id); setTopicId(''); setLessonId('') }} filters={{}} disabled={false} emptyLabel="Chọn khóa học" /></AdminField>
       </> : null}
       {needsTopic ? <>
         {topics.status === 'loading' ? <AdminLoading label="Đang tải chủ đề…" /> : null}
         {topics.status === 'error' ? <AdminError message={topics.error!} onRetry={topics.reload} /> : null}
-        <AdminField label="Chủ đề" {...form.field('topicId')} required><select className="adm-select" disabled={!courseId || topics.status !== 'success'} value={topicId} onChange={(event) => { setTopicId(event.target.value); setLessonId('') }}><option value="">Chọn chủ đề</option>{availableTopics.map((topic) => <option key={topic.id} value={topic.id}>{topic.code} · {topic.name}</option>)}</select></AdminField>
+        <AdminField label="Chủ đề" {...form.field('topicId')} required><ContentSelect resource="topics" label="Chủ đề" value={topicId} onChange={(id) => { setTopicId(id); setLessonId('') }} filters={{ courseId }} disabled={!courseId} emptyLabel="Chọn chủ đề" /></AdminField>
       </> : null}
       {needsLesson ? <>
         {topicId && lessons.status === 'loading' ? <AdminLoading label="Đang tải bài học…" /> : null}
         {topicId && lessons.status === 'error' ? <AdminError message={lessons.error!} onRetry={lessons.reload} /> : null}
-        <AdminField label="Bài học" {...form.field('lessonId')} required><select className="adm-select" disabled={!topicId || lessons.status !== 'success'} value={lessonId} onChange={(event) => setLessonId(event.target.value)}><option value="">Chọn bài học</option>{lessons.data?.map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.code} · {lesson.title}</option>)}</select></AdminField>
+        <AdminField label="Bài học" {...form.field('lessonId')} required><ContentSelect resource={'topics/' + topicId + '/lessons'} label="Bài học" value={lessonId} onChange={(id) => { setLessonId(id) }} filters={{}} disabled={!topicId} emptyLabel="Chọn bài học" /></AdminField>
       </> : null}
       {type === 'PRACTICE_TEST' ? <>
         {sources.status === 'loading' ? <AdminLoading label="Đang tải nguồn đề…" /> : null}

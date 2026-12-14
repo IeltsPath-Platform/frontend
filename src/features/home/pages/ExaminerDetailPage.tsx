@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -6,22 +6,20 @@ import {
   Award,
   BookOpenCheck,
   CheckCircle2,
-  Clock,
   Compass,
   FileCheck2,
   GraduationCap,
   ShieldCheck,
-  Sparkles,
   Star,
   Trophy,
   Users,
 } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
-import {
-  fetchPublicExaminerDetail,
-  SEEDED_EXAMINERS,
-  type EnrichedExaminer,
-} from '../examinerPublicApi'
+import { StatusArt } from '@/components/StatusArt'
+import { Button } from '@/components/ui/button'
+import { useAuthSession } from '@/features/auth/authSession'
+import { ExaminerSignInPrompt } from '../components/ExaminerSignInPrompt'
+import { fetchPublicExaminerDetail, type EnrichedExaminer } from '../examinerPublicApi'
 import '../examiner-detail.css'
 
 const GRADING_STEPS = [
@@ -54,61 +52,84 @@ const SAMPLE_CRITERIA = [
   { name: 'Grammatical Range & Accuracy (GRA)', score: '8.0', percent: 89 },
 ] as const
 
-function findInitialExaminer(param: string | undefined): EnrichedExaminer {
-  if (!param) return SEEDED_EXAMINERS[0]
-  const clean = param.trim().toLowerCase()
+interface LoadedProfile {
+  key: string
+  examiner: EnrichedExaminer | null
+  allExaminers: readonly EnrichedExaminer[]
+  failed: boolean
+}
+
+function ExaminerPageShell({ children }: { children: ReactNode }) {
   return (
-    SEEDED_EXAMINERS.find(
-      (item) => item.id.toLowerCase() === clean || item.slug.toLowerCase() === clean,
-    ) ?? SEEDED_EXAMINERS[0]
+    <div className="exd-page">
+      <a className="skip-link" href="#exd-main">Chuyển đến nội dung chính</a>
+      <SiteNavbar />
+      <main id="exd-main" tabIndex={-1}>{children}</main>
+    </div>
   )
 }
 
 export function ExaminerDetailPage() {
   const { mentorSlug } = useParams<{ mentorSlug: string }>()
-  const currentKey = (mentorSlug ?? 'experts').trim().toLowerCase()
-  const [loadedResult, setLoadedResult] = useState<{
-    key: string
-    examiner: EnrichedExaminer
-    allExaminers: readonly EnrichedExaminer[]
-  } | null>(null)
+  const currentKey = (mentorSlug ?? '').trim().toLowerCase()
+  const { isLoggedIn } = useAuthSession()
+  const [attempt, setAttempt] = useState(0)
+  const requestKey = `${currentKey}:${attempt}`
+  const [loaded, setLoaded] = useState<LoadedProfile | null>(null)
 
   useEffect(() => {
+    if (!isLoggedIn) return
     const controller = new AbortController()
     fetchPublicExaminerDetail(currentKey, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) {
-          setLoadedResult({
-            key: currentKey,
-            examiner: result.examiner,
-            allExaminers: result.allExaminers,
-          })
-        }
+        if (!controller.signal.aborted) setLoaded({ key: requestKey, failed: false, ...result })
       })
       .catch(() => {
-        // Keep seeded fallback when backend is unreachable
+        if (!controller.signal.aborted) setLoaded({ key: requestKey, examiner: null, allExaminers: [], failed: true })
       })
     return () => controller.abort()
-  }, [currentKey])
+  }, [isLoggedIn, currentKey, requestKey])
 
-  const allExaminers = loadedResult?.allExaminers ?? SEEDED_EXAMINERS
-  const examiner =
-    loadedResult?.key === currentKey
-      ? loadedResult.examiner
-      : allExaminers.find(
-          (item) =>
-            item.id.toLowerCase() === currentKey || item.slug.toLowerCase() === currentKey,
-        ) ?? findInitialExaminer(mentorSlug)
+  if (!isLoggedIn) {
+    return (
+      <ExaminerPageShell>
+        <ExaminerSignInPrompt />
+      </ExaminerPageShell>
+    )
+  }
+  if (loaded?.key !== requestKey) {
+    return (
+      <ExaminerPageShell>
+        <p className="exd-shell exd-section" role="status">Đang tải hồ sơ chuyên gia…</p>
+      </ExaminerPageShell>
+    )
+  }
+  if (loaded.failed) {
+    return (
+      <ExaminerPageShell>
+        <StatusArt kind="error" message="Không tải được hồ sơ chuyên gia. Vui lòng thử lại." title="Chưa tải được hồ sơ">
+          <Button type="button" onClick={() => setAttempt((value) => value + 1)} className="home-orange-cta">Thử lại</Button>
+        </StatusArt>
+      </ExaminerPageShell>
+    )
+  }
+  if (!loaded.examiner) {
+    return (
+      <ExaminerPageShell>
+        <StatusArt kind="not-found" message="Chuyên gia này không tồn tại hoặc không còn hoạt động." title="Không tìm thấy chuyên gia">
+          <Button asChild className="home-orange-cta"><Link to="/mentors">Xem danh sách chuyên gia</Link></Button>
+        </StatusArt>
+      </ExaminerPageShell>
+    )
+  }
+  return <ExaminerProfile allExaminers={loaded.allExaminers} examiner={loaded.examiner} />
+}
 
-  const bandDisplay = examiner.ieltsBand != null ? examiner.ieltsBand.toFixed(1) : '8.5'
+function ExaminerProfile({ examiner, allExaminers }: { examiner: EnrichedExaminer; allExaminers: readonly EnrichedExaminer[] }) {
   const topCert = examiner.certificates[0]
 
   return (
-    <div className="exd-page">
-      <a className="skip-link" href="#exd-main">Chuyển đến nội dung chính</a>
-      <SiteNavbar />
-
-      <main id="exd-main" tabIndex={-1}>
+    <ExaminerPageShell>
         {/* Hero Showcase Landing Section */}
         <section className="exd-hero" aria-labelledby="exd-hero-title">
           <span className="exd-hero-orb exd-hero-orb--one" aria-hidden="true" />
@@ -175,22 +196,15 @@ export function ExaminerDetailPage() {
                   {examiner.experienceLabel}
                 </p>
 
-                <blockquote className="exd-hero-bio">
-                  {examiner.bio}
-                </blockquote>
-
-                <ul className="exd-specialties" aria-label="Chuyên môn giảng dạy">
-                  {examiner.specialties.map((spec) => (
-                    <li key={spec}>
-                      <Sparkles size={13} aria-hidden="true" />
-                      <span>{spec}</span>
-                    </li>
-                  ))}
-                </ul>
+                {examiner.bio ? (
+                  <blockquote className="exd-hero-bio">
+                    {examiner.bio}
+                  </blockquote>
+                ) : null}
 
                 <div className="exd-stats-strip" role="list" aria-label="Chỉ số chuyên gia">
                   <div className="exd-stat-box" role="listitem">
-                    <strong>IELTS {bandDisplay}</strong>
+                    <strong>{examiner.ieltsBand != null ? `IELTS ${examiner.ieltsBand.toFixed(1)}` : 'Chưa cập nhật'}</strong>
                     <span>Band điểm chứng nhận</span>
                   </div>
                   <div className="exd-stat-box" role="listitem">
@@ -198,11 +212,11 @@ export function ExaminerDetailPage() {
                     <span>Bằng cấp & Chứng nhận</span>
                   </div>
                   <div className="exd-stat-box" role="listitem">
-                    <strong>{examiner.stats.essaysGraded}</strong>
+                    <strong>Chưa có dữ liệu</strong>
                     <span>Bài luận đã chấm chữa</span>
                   </div>
                   <div className="exd-stat-box" role="listitem">
-                    <strong>{examiner.stats.studentSatisfaction}</strong>
+                    <strong>Chưa có dữ liệu</strong>
                     <span>Học viên đánh giá 5 sao</span>
                   </div>
                 </div>
@@ -222,15 +236,17 @@ export function ExaminerDetailPage() {
                   <span className="exd-portrait-halo" aria-hidden="true" />
                   <span className="exd-portrait-ring" aria-hidden="true" />
 
-                  <div className="exd-floating-badge exd-floating-badge--band">
-                    <span className="exd-floating-badge-icon" aria-hidden="true">
-                      <Trophy size={18} />
-                    </span>
-                    <div>
-                      <strong>{examiner.badgeLabel}</strong>
-                      <small>Chứng nhận Quốc tế</small>
+                  {examiner.ieltsBand != null ? (
+                    <div className="exd-floating-badge exd-floating-badge--band">
+                      <span className="exd-floating-badge-icon" aria-hidden="true">
+                        <Trophy size={18} />
+                      </span>
+                      <div>
+                        <strong>{examiner.badgeLabel}</strong>
+                        <small>Chứng nhận Quốc tế</small>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
 
                   <div className="exd-portrait-img-wrap">
                     <img
@@ -262,16 +278,6 @@ export function ExaminerDetailPage() {
                       </div>
                     </div>
                   ) : null}
-
-                  <div className="exd-floating-badge exd-floating-badge--speed">
-                    <span className="exd-floating-badge-icon exd-floating-badge-icon--blue" aria-hidden="true">
-                      <Clock size={17} />
-                    </span>
-                    <div>
-                      <strong>Phản hồi {examiner.stats.avgTurnaround}</strong>
-                      <small>Chấm kỹ 4 tiêu chí</small>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -358,10 +364,10 @@ export function ExaminerDetailPage() {
                   <div>
                     <strong>Phiếu Nhận Xét Chuyên Gia</strong>
                     <div style={{ fontSize: '.76rem', opacity: 0.8, marginTop: '.15rem' }}>
-                      Người chấm: {examiner.displayName}
+                      Ví dụ minh họa, không phải bài chấm thật
                     </div>
                   </div>
-                  <span className="exd-sample-band">Overall {bandDisplay} Standard</span>
+                  <span className="exd-sample-band">Overall 8.5 (ví dụ)</span>
                 </div>
 
                 <div className="exd-criteria-bars">
@@ -437,7 +443,7 @@ export function ExaminerDetailPage() {
                         <span className="exd-member-band">{member.badgeLabel}</span>
                       </div>
                     </div>
-                    <p className="exd-member-bio">{member.bio}</p>
+                    {member.bio ? <p className="exd-member-bio">{member.bio}</p> : null}
                     <span className="exd-member-cta">
                       {isCurrent ? 'Đang xem hồ sơ này' : 'Xem chi tiết hồ sơ'}
                       <ArrowRight size={15} aria-hidden="true" />
@@ -448,7 +454,6 @@ export function ExaminerDetailPage() {
             </div>
           </div>
         </section>
-      </main>
-    </div>
+    </ExaminerPageShell>
   )
 }

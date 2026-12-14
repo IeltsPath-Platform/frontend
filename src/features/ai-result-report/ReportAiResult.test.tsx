@@ -101,7 +101,7 @@ describe('ReportAiResult', () => {
     fireEvent.change(within(dialog).getByLabelText('Ghi chú'), { target: { value: '  Sai đề  ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Gửi báo cáo' }))
 
-    expect(await screen.findByText('Đã gửi báo cáo. Giám khảo sẽ xem xét.')).toBeInTheDocument()
+    expect(await screen.findByText('Đã gửi báo cáo. Giáo viên sẽ xem xét.')).toBeInTheDocument()
     const sent = calls.find((call) => call.method === 'POST')!
     expect(sent.path).toBe('/api/learning/ai-result-reports')
     expect(sent.body).toEqual({ subjectType: 'ASSESSMENT_ESSAY', subjectId: SUBJECT, reason: 'OTHER', note: 'Sai đề' })
@@ -128,7 +128,7 @@ describe('ReportAiResult', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Chờ xử lý')
     expect(screen.queryByRole('button', { name: 'Báo cáo kết quả AI' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Đã gửi báo cáo. Giám khảo sẽ xem xét.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Đã gửi báo cáo. Giáo viên sẽ xem xét.')).not.toBeInTheDocument()
   })
 
   it('tells a waiting report when the examiner will answer, under "Chờ xử lý", when the server sent a date', async () => {
@@ -137,7 +137,7 @@ describe('ReportAiResult', () => {
 
     const status = await screen.findByRole('status')
     expect(status).toHaveTextContent('Chờ xử lý')
-    expect(status).toHaveTextContent(/Giám khảo sẽ phản hồi trước \d{2}:\d{2}, \d{1,2}\/\d{1,2}\/2026/)
+    expect(status).toHaveTextContent(/Giáo viên sẽ phản hồi trước \d{2}:\d{2}, \d{1,2}\/\d{1,2}\/2026/)
   })
 
   it('shows no deadline line without a date, for an unreadable date, or once the report is answered', async () => {
@@ -284,7 +284,7 @@ describe('ReportAiResult', () => {
     await screen.findByText('Bạn đã gửi tối đa 5 báo cáo trong 24 giờ qua. Hãy thử lại sau.')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gửi báo cáo' }))
 
-    expect(await screen.findByText('Đã gửi báo cáo. Giám khảo sẽ xem xét.')).toBeInTheDocument()
+    expect(await screen.findByText('Đã gửi báo cáo. Giáo viên sẽ xem xét.')).toBeInTheDocument()
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2)
   })
 

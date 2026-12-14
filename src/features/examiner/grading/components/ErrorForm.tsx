@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { AdminField } from '@/features/admin/components/AdminField'
 import { requiredChoice, requiredText } from '@/lib/validation/fields'
 import { useFormErrors } from '@/lib/validation/useFormErrors'
-import { ERROR_CATEGORY_LABEL } from '@/features/admin/error-types/lib/errorTypeLabels'
 import type { ErrorType } from '@/features/admin/error-types/types'
+import { ErrorCatalogPicker } from './ErrorCatalogPicker'
 import { buildAnnotation, EXCERPT_MAX, SUGGESTION_MAX, type Range } from '../lib/annotations'
 import type { Annotation } from '../types'
 
@@ -23,28 +23,28 @@ export function ErrorForm({ essay, annotations, errorTypes, selection, onAdd }: 
   annotations: readonly Annotation[]
   errorTypes: readonly ErrorType[]
   selection: Range | null
-  onAdd: (annotation: Annotation) => void
+  onAdd: (annotation: Annotation, type: ErrorType) => void
 }) {
   const selected = selection ? essay.slice(selection.start, selection.end) : ''
   const [excerpt, setExcerpt] = useState(selected)
-  const [category, setCategory] = useState('')
   const [code, setCode] = useState('')
+  const [picked, setPicked] = useState<ErrorType | null>(null)
   const [suggestion, setSuggestion] = useState('')
   /** What the essay says against the quoted text (not found, already marked); it belongs under the excerpt. */
   const [excerptProblem, setExcerptProblem] = useState<string | null>(null)
   const form = useFormErrors(errorFormSchema, { excerpt, code, suggestion })
+  const codeErrorId = useId()
 
-  const categories = [...new Set(errorTypes.map((type) => type.category))]
-  const options = category ? errorTypes.filter((type) => type.category === category) : errorTypes
-  const chosen = errorTypes.find((type) => type.code === code)
+  const chosen = picked ?? errorTypes.find((type) => type.code === code)
 
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!form.validate()) return
+    if (!chosen) return
     const useSelection = selection !== null && excerpt === selected
     const result = buildAnnotation(essay, annotations, { excerpt, start: useSelection ? selection.start : null, errorCode: code, suggestion })
     if (!result.ok) { setExcerptProblem(result.message); return }
-    onAdd(result.annotation)
+    onAdd(result.annotation, chosen)
     setExcerpt('')
     setSuggestion('')
     setExcerptProblem(null)
@@ -56,21 +56,14 @@ export function ErrorForm({ essay, annotations, errorTypes, selection, onAdd }: 
       <AdminField label="Đoạn có lỗi (bôi đen trong bài, hoặc dán vào đây)" {...form.field('excerpt')} error={form.field('excerpt').error ?? excerptProblem ?? undefined}>
         <input className="adm-input" maxLength={EXCERPT_MAX} onChange={(event) => { setExcerpt(event.target.value); setExcerptProblem(null) }} value={excerpt} />
       </AdminField>
-      <div className="adm-eg-row">
-        <label className="adm-field">
-          <span>Nhóm lỗi</span>
-          <select className="adm-select" onChange={(event) => { setCategory(event.target.value); setCode('') }} value={category}>
-            <option value="">Tất cả nhóm</option>
-            {categories.map((value) => <option key={value} value={value}>{ERROR_CATEGORY_LABEL[value]}</option>)}
-          </select>
-        </label>
-        <AdminField label="Loại lỗi" {...form.field('code')}>
-          <select className="adm-select" onChange={(event) => setCode(event.target.value)} value={code}>
-            <option value="">Chọn loại lỗi</option>
-            {options.map((type) => <option key={type.code} value={type.code}>{type.name} · {type.code}</option>)}
-          </select>
-        </AdminField>
-      </div>
+      <fieldset className={`eg-errors__group adm-field${form.field('code').error ? ' is-invalid' : ''}`}
+        aria-invalid={form.field('code').error ? true : undefined} aria-required={form.field('code').required}
+        aria-describedby={form.field('code').error ? codeErrorId : undefined} tabIndex={-1} onBlur={form.field('code').onTouch}>
+        <legend>Loại lỗi{form.field('code').required ? <span aria-hidden="true" className="adm-required" /> : null}</legend>
+        <ErrorCatalogPicker skill="WRITING" selected={code ? [code] : []} onChoose={(type) => { setCode(type.code); setPicked(type) }} />
+        {chosen ? <p className="adm-muted">Đã chọn: {chosen.name} · {chosen.code}</p> : null}
+        {form.field('code').error ? <p className="adm-field__error" id={codeErrorId} role="alert">{form.field('code').error}</p> : null}
+      </fieldset>
       {chosen?.fixHint ? <p className="adm-muted">{chosen.fixHint}</p> : null}
       <AdminField label="Gợi ý sửa" {...form.field('suggestion')}>
         <input className="adm-input" maxLength={SUGGESTION_MAX} onChange={(event) => setSuggestion(event.target.value)} value={suggestion} />

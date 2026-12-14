@@ -102,6 +102,8 @@ function CourseFinalTestStop({ course, onChanged }: { course: CourseSummary; onC
         onChanged()
       } else if (error.code === 'TEST_UNAVAILABLE') {
         toast({ title: 'Chưa có đề thi cuối cho khóa này. Hãy quay lại sau.', tone: 'error' })
+      } else if (error.code === 'COURSE_TEST_PENDING') {
+        toast({ title: error.message, tone: 'error' })
       } else {
         toast({ title: `${error.message} Hãy thử lại.`, tone: 'error' })
       }

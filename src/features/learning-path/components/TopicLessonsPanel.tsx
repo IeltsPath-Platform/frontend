@@ -6,6 +6,7 @@ import { useToast } from '@/components/toast/toastContext'
 import { learningApi, toApiError } from '../api'
 import { totalLessonMinutes } from '../lib/lessonMinutes'
 import { reportApiError, usePendingReviews } from '../lib/reviewGate'
+import { nameReviews } from '../lib/reviewNames'
 import { useApiResource } from '../lib/useApiResource'
 import { lessonStatusMeta } from '../lib/statusMeta'
 import type { CourseUnlockTarget } from '~types/learningPath'
@@ -48,6 +49,16 @@ export function TopicLessonsPanel({ topicId }: { topicId: string }) {
   )
 }
 
+/**
+ * What unlocks a paid lesson of a topic: its own skill for Listening, Reading and Writing; the four-skill combo for a
+ * topic outside those skills (Grammar, Vocabulary...), which no single-skill unlock covers. Speaking is not sold yet.
+ */
+function unlockTargetOf(skill: string | null): CourseUnlockTarget | null {
+  const key = skill?.toUpperCase() ?? null
+  if (key === 'LISTENING' || key === 'READING' || key === 'WRITING') return key
+  return key === 'SPEAKING' ? null : 'COMBO'
+}
+
 /** The lessons and the topic test of one topic, once loaded. */
 export function TopicLessonsView({
   lessons: unsorted,
@@ -77,6 +88,7 @@ export function TopicLessonsView({
   // A lesson behind the paywall is not the one to continue with: opening it would only be refused.
   const nextId = lessons.find((lesson) => lesson.status === 'AVAILABLE' && !lesson.paywall)?.id ?? null
   const totalMinutes = totalLessonMinutes(lessons)
+  const target = unlockTargetOf(skill)
 
   return (
     <>
@@ -101,12 +113,19 @@ export function TopicLessonsView({
             isNext={lesson.id === nextId}
             key={lesson.id}
             lesson={lesson}
-            onUnlock={courseId && skill && ['LISTENING', 'READING', 'WRITING'].includes(skill) ? () => setUnlockTarget(skill as CourseUnlockTarget) : undefined}
+            onUnlock={courseId && target ? () => setUnlockTarget(target) : undefined}
           />
         ))}
       </ol>
 
-      <SummitTile lessons={lessons} onChanged={onChanged} test={finalTest} topicId={topicId} />
+      <SummitTile
+        courseId={courseId}
+        lessons={lessons}
+        onChanged={onChanged}
+        reviewCodes={pendingReviews.map((review) => review.knowledgePointCode)}
+        test={finalTest}
+        topicId={topicId}
+      />
       {courseId && unlockTarget ? <UnlockDialog courseId={courseId} target={unlockTarget} onClose={() => setUnlockTarget(null)} onChanged={onChanged} /> : null}
     </>
   )
@@ -212,15 +231,34 @@ function LessonTile({ lesson, isNext, review, index, onUnlock }: {
   )
 }
 
+/** Names of the points of this chặng that are still weak or waiting for a review. */
+async function loadWeakPoints(courseId: string, topicId: string, reviewCodes: string[]): Promise<string[]> {
+  try {
+    const tree = await learningApi.getLearnerTree(courseId)
+    return tree.knowledgePoints
+      .filter((point) => point.topic?.topicId === topicId || point.lessons?.some((lesson) => lesson.topicId === topicId))
+      // A review reference names its point by the first eight characters of the point id.
+      .filter((point) => point.tier === 'PRIORITY' || reviewCodes.includes(point.knowledgePointId.slice(0, 8)))
+      .map((point) => point.name)
+  } catch {
+    // Advice only: the test can still be taken when the tree does not load.
+    return []
+  }
+}
+
 /** The topic test, drawn as the summit the lessons climb to. When it is open, this tile starts it. */
 function SummitTile({
   test,
   topicId,
+  courseId,
+  reviewCodes,
   lessons,
   onChanged,
 }: {
   test: FinalTestSummary
   topicId: string
+  courseId: string | null
+  reviewCodes: string[]
   lessons: LessonSummary[]
   onChanged: () => void
 }) {
@@ -229,6 +267,9 @@ function SummitTile({
   const pendingReviews = usePendingReviews()
   const [starting, setStarting] = useState(false)
   const inFlight = useRef(false)
+  const adviseCourseId = test.testStatus === 'NONE' || test.testStatus === 'PASSED' ? null : courseId
+  const weakPoints = useApiResource(`topic-weak:${adviseCourseId ?? ''}:${topicId}:${reviewCodes.join(',')}`, async () =>
+    adviseCourseId ? loadWeakPoints(adviseCourseId, topicId, reviewCodes) : [])
   if (test.testStatus === 'NONE') return null
   const status = test.testStatus
 
@@ -256,7 +297,7 @@ function SummitTile({
         toast({ title: `Cần luyện thêm trước khi mở đề: ${names}. Mở bài học tương ứng và đạt phần Luyện tập.`, tone: 'error' })
         onChanged()
       } else if (error.code === 'REVIEW_REQUIRED') {
-        const first = error.details.reviews?.[0] ?? pendingReviews[0]
+        const [first] = await nameReviews((error.details.reviews ?? pendingReviews).slice(0, 1))
         toast({
           title: first
             ? `Cần làm bài ôn “${first.knowledgePointTitle}” trước khi làm bài kiểm tra.`
@@ -295,6 +336,9 @@ function SummitTile({
       <span className="lp-summit__text">
         <span className="lp-summit__title">Bài kiểm tra chặng</span>
         <span className="lp-summit__note">{text}</span>
+        {weakPoints.data?.length ? (
+          <span className="lp-summit__note">Hãy luyện thêm trước khi thi: {weakPoints.data.join(', ')}</span>
+        ) : null}
       </span>
       {status === 'AVAILABLE' ? (
         <span className="lp-summit__go">

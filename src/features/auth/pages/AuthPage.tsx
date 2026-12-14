@@ -124,6 +124,10 @@ export function AuthPage({
         })
         : await loginWithPassword(payload.email, payload.password)
       onOpenChange?.(false)
+      // Registration signs the learner straight in, so this is the only place that tells them about the mail.
+      if (currentMode === 'sign-up') {
+        toast({ title: `Đã tạo tài khoản. Hãy mở email ${payload.email} để xác nhận địa chỉ.`, tone: 'success' })
+      }
       const redirectTo = signInDestination(user.roles.map((role) => role.name), from)
       navigate(redirectTo, {
         replace: true,

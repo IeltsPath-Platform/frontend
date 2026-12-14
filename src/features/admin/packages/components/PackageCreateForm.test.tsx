@@ -1,19 +1,42 @@
+import { cursorPage } from '@/test/cursor-fixtures'
+import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PackageCreateForm } from './PackageCreateForm'
 
 const api = vi.hoisted(() => ({ createPackage: vi.fn(), createDraftVersion: vi.fn(), listPracticeSources: vi.fn() }))
-const courses = vi.hoisted(() => ({ fetchCourses: vi.fn() }))
-const lessons = vi.hoisted(() => ({ fetchTopics: vi.fn(), fetchLessons: vi.fn() }))
+const content = vi.hoisted(() => ({ searchContent: vi.fn() }))
 const codes = vi.hoisted(() => ({ fetchCodeSettings: vi.fn(), fetchCodeSuggestion: vi.fn() }))
 vi.mock('../api/packageApi', () => api)
 vi.mock('../../code-settings/api/codeSettingsApi', () => codes)
-vi.mock('../../courses/api/courseApi', () => courses)
-vi.mock('../../lessons/api/lessonApi', () => lessons)
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 const courseId = '11111111-1111-4111-8111-111111111111'
 const topicId = '22222222-2222-4222-8222-222222222222'
 const lessonId = '33333333-3333-4333-8333-333333333333'
 const packageId = '44444444-4444-4444-8444-444444444444'
+
+
+const course = { id: courseId, code: 'COURSE', name: 'Khóa đọc' }
+const topic = { id: topicId, courseId, code: 'TOPIC', name: 'Chủ đề đọc' }
+const lesson = { id: lessonId, code: 'LESSON', title: 'Bài học đọc' }
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.createPackage.mockReset().mockResolvedValue({ id: packageId })
+  api.createDraftVersion.mockReset().mockResolvedValue({ id: 'version' })
+  api.listPracticeSources.mockReset().mockResolvedValue([{ code: 'CAMBRIDGE', name: 'Cambridge' }])
+  content.searchContent.mockReset().mockImplementation(async (resource: string, _schema: unknown, filters: ContentFilters) => {
+    const rows = resource === 'courses' ? [course] : resource === 'topics' ? [topic] : resource === `topics/${topicId}/lessons` ? [lesson] : []
+    if (resource === 'topics' && !filters.ids) expect(filters.courseId).toBe(courseId)
+    return cursorPage(filters.ids ? rows.filter((row) => row.id === filters.ids) : rows)
+  })
+})
+async function choose(label: string, name: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  const choices = screen.getByRole('group', { name: label })
+  const option = await within(choices).findByRole('button', { name })
+  await act(async () => { fireEvent.click(option) })
+  expect(screen.getByRole('button', { name: label })).toHaveTextContent(name)
+}
 
 function titleAndCode() {
   fireEvent.change(screen.getByLabelText('Mã gói'), { target: { value: 'FINAL-READING' } })
@@ -29,21 +52,19 @@ describe('PackageCreateForm', () => {
     api.createPackage.mockResolvedValue({ id: packageId })
     api.createDraftVersion.mockResolvedValue({ id: 'version' })
     api.listPracticeSources.mockResolvedValue([{ code: 'CAMBRIDGE', name: 'Cambridge' }])
-    courses.fetchCourses.mockResolvedValue([{ id: courseId, code: 'COURSE', name: 'Khóa đọc' }])
-    lessons.fetchTopics.mockResolvedValue([{ id: topicId, courseId, code: 'TOPIC', name: 'Chủ đề đọc' }])
-    lessons.fetchLessons.mockResolvedValue([{ id: lessonId, code: 'LESSON', title: 'Bài học đọc' }])
+
   })
 
   it('creates a topic final test and then a draft version before opening the package', async () => {
     const onCreated = vi.fn()
     render(<PackageCreateForm initialType="TOPIC_TEST" onCreated={onCreated} onCancel={vi.fn()} />)
     titleAndCode()
-    await screen.findByRole('option', { name: 'COURSE · Khóa đọc' })
-    fireEvent.change(screen.getByLabelText('Khóa học'), { target: { value: courseId } })
-    fireEvent.change(screen.getByLabelText('Chủ đề'), { target: { value: topicId } })
+    await choose('Khóa học', 'COURSE · Khóa đọc')
+    await choose('Chủ đề', 'TOPIC · Chủ đề đọc')
     submit()
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(packageId))
     expect(api.createPackage).toHaveBeenCalledWith({ code: 'FINAL-READING', title: 'Đề ôn đọc', packageType: 'TOPIC_TEST', accessLevel: 'FREE', topicId, courseId: null, lessonId: null, sourceCode: null })
+    expect(content.searchContent).toHaveBeenCalledWith('topics', expect.anything(), expect.objectContaining({ ids: topicId }), null, expect.any(AbortSignal), 1)
     expect(api.createDraftVersion).toHaveBeenCalledWith(packageId, '{}')
     expect(api.createPackage.mock.invocationCallOrder[0]).toBeLessThan(api.createDraftVersion.mock.invocationCallOrder[0]!)
     expect(api.createDraftVersion.mock.invocationCallOrder[0]).toBeLessThan(onCreated.mock.invocationCallOrder[0]!)
@@ -87,11 +108,9 @@ describe('PackageCreateForm', () => {
     submit()
     expect((await screen.findAllByRole('alert')).map((alert) => alert.textContent)).toEqual(['Chọn khóa học.', 'Chọn chủ đề.', 'Chọn bài học.'])
     expect(api.createPackage).not.toHaveBeenCalled()
-    await screen.findByRole('option', { name: 'COURSE · Khóa đọc' })
-    fireEvent.change(screen.getByLabelText('Khóa học'), { target: { value: courseId } })
-    fireEvent.change(screen.getByLabelText('Chủ đề'), { target: { value: topicId } })
-    await screen.findByRole('option', { name: 'LESSON · Bài học đọc' })
-    fireEvent.change(screen.getByLabelText('Bài học'), { target: { value: lessonId } })
+    await choose('Khóa học', 'COURSE · Khóa đọc')
+    await choose('Chủ đề', 'TOPIC · Chủ đề đọc')
+    await choose('Bài học', 'LESSON · Bài học đọc')
     submit()
     await waitFor(() => expect(api.createPackage).toHaveBeenCalledWith(expect.objectContaining({ packageType: 'PRACTICE_SET', lessonId, courseId: null, topicId: null })))
   })
@@ -197,22 +216,19 @@ describe('PackageCreateForm code', () => {
     render(<PackageCreateForm initialType="TOPIC_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
     await waitFor(() => expect(screen.getByLabelText('Mã gói')).toHaveValue('COURSE_PS01'))
     expect(codes.fetchCodeSuggestion).toHaveBeenLastCalledWith({ kind: 'PACKAGE', packageType: 'TOPIC_TEST' }, expect.any(AbortSignal))
-    await screen.findByRole('option', { name: 'COURSE · Khóa đọc' })
-    fireEvent.change(screen.getByLabelText('Khóa học'), { target: { value: courseId } })
-    fireEvent.change(screen.getByLabelText('Chủ đề'), { target: { value: topicId } })
+    await choose('Khóa học', 'COURSE · Khóa đọc')
+    await choose('Chủ đề', 'TOPIC · Chủ đề đọc')
     await waitFor(() => expect(codes.fetchCodeSuggestion).toHaveBeenLastCalledWith({ kind: 'PACKAGE', packageType: 'TOPIC_TEST', topicId }, expect.any(AbortSignal)))
   })
 
   it('reads a course test by its course and a practice set by its lesson', async () => {
     render(<PackageCreateForm initialType="COURSE_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
-    await screen.findByRole('option', { name: 'COURSE · Khóa đọc' })
-    fireEvent.change(screen.getByLabelText('Khóa học'), { target: { value: courseId } })
+    await choose('Khóa học', 'COURSE · Khóa đọc')
     await waitFor(() => expect(codes.fetchCodeSuggestion).toHaveBeenLastCalledWith({ kind: 'PACKAGE', packageType: 'COURSE_TEST', courseId }, expect.any(AbortSignal)))
     fireEvent.change(screen.getByLabelText('Loại gói'), { target: { value: 'PRACTICE_SET' } })
-    fireEvent.change(screen.getByLabelText('Khóa học'), { target: { value: courseId } })
-    fireEvent.change(screen.getByLabelText('Chủ đề'), { target: { value: topicId } })
-    await screen.findByRole('option', { name: 'LESSON · Bài học đọc' })
-    fireEvent.change(screen.getByLabelText('Bài học'), { target: { value: lessonId } })
+    await choose('Khóa học', 'COURSE · Khóa đọc')
+    await choose('Chủ đề', 'TOPIC · Chủ đề đọc')
+    await choose('Bài học', 'LESSON · Bài học đọc')
     await waitFor(() => expect(codes.fetchCodeSuggestion).toHaveBeenLastCalledWith({ kind: 'PACKAGE', packageType: 'PRACTICE_SET', lessonId }, expect.any(AbortSignal)))
   })
 

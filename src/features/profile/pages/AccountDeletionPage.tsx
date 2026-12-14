@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { useAuthSession } from '@/features/auth/authSession'
 import { DeleteAccountDialog } from '../components/DeleteAccountSection'
-import { DELETION_CONSEQUENCES } from '../lib/accountDeletion'
+import { DELETION_CONSEQUENCES, RETAINED_AFTER_DELETION } from '../lib/accountDeletion'
 import '../profile.css'
 
 const cardClass = 'flex w-full max-w-2xl flex-col gap-4 rounded-3xl border border-[var(--classroom-border)] bg-white p-8 shadow-[var(--classroom-shadow)]'
@@ -39,6 +39,14 @@ export function AccountDeletionPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[var(--classroom-text-muted)]">
             {DELETION_CONSEQUENCES.map((item) => <li key={item}>{item}</li>)}
           </ul>
+
+          <h2 className="mt-7 text-lg font-bold">Dữ liệu được giữ lại sau khi xóa</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[var(--classroom-text-muted)]">
+            {RETAINED_AFTER_DELETION.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+          <p className="mt-3 text-[var(--classroom-text-muted)]">
+            Chi tiết xem tại <Link className="font-semibold text-[var(--classroom-primary)] underline" to="/privacy">Chính sách bảo mật</Link>.
+          </p>
 
           <h2 className="mt-7 text-lg font-bold">Cách xóa</h2>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-[var(--classroom-text-muted)]">

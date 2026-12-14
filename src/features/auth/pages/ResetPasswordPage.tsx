@@ -17,7 +17,6 @@ import {
   PASSWORD_LENGTH_HINT,
   PASSWORD_LENGTH_MESSAGE,
   PASSWORD_LENGTH_PLACEHOLDER,
-  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MISMATCH_MESSAGE,
   weakPasswordMessage,
@@ -216,7 +215,6 @@ export function ResetPasswordPage({ open = true, onOpenChange }: ResetPasswordPa
                           autoComplete="new-password"
                           required
                           minLength={PASSWORD_MIN_LENGTH}
-                          maxLength={PASSWORD_MAX_LENGTH}
                           placeholder={PASSWORD_LENGTH_PLACEHOLDER}
                           hint={PASSWORD_LENGTH_HINT}
                           error={errors.newPassword ?? passwordServerError ?? undefined}
@@ -231,7 +229,6 @@ export function ResetPasswordPage({ open = true, onOpenChange }: ResetPasswordPa
                           autoComplete="new-password"
                           required
                           minLength={PASSWORD_MIN_LENGTH}
-                          maxLength={PASSWORD_MAX_LENGTH}
                           placeholder="Nhập lại mật khẩu mới"
                           error={errors.confirmPassword}
                           disabled={submitting}

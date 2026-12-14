@@ -7,7 +7,8 @@ import type { WorkspaceFontSize } from '../reading/ReadingWorkspaceParts'
 import { WritingDictionaryPanel } from './WritingDictionaryPanel'
 import { WritingTaskPanel, WritingTopBar } from './WritingParts'
 import type { WritingTask } from './writingApi'
-import { boldRuns, countWords, essaySections, formatClock, joinSections, loadDraft, saveDraft } from './writingText'
+import { boldRuns, countWords, draftKeyFor, essaySections, formatClock, joinSections, loadDraft, saveDraft } from './writingText'
+import { useAuthSession } from '@/features/auth/authSession'
 import { useGradeFlow } from './useGradeFlow'
 import { StudyActivityTracker } from '@/features/study-time/StudyActivityTracker'
 import { usePracticeSession } from '@/features/study-time/usePracticeSession'
@@ -38,7 +39,8 @@ function sampleParts(sample: string, count: number) {
  */
 export function WritingPracticePage({ task }: { task: WritingTask }) {
   const practiceSessionId = usePracticeSession('WRITING', true)
-  const draftKey = `${task.sectionId}:practice`
+  const { userId } = useAuthSession()
+  const draftKey = draftKeyFor(userId, `${task.sectionId}:practice`)
   const sections = essaySections(task.task)
   const [texts, setTexts] = useState(() => restoreParts(loadDraft(draftKey)?.texts, sections.length))
   const text = joinSections(texts)
@@ -46,6 +48,7 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
   const [saved, setSaved] = useState(false)
   // While the model answer is shown the boxes hold it, read only; what the learner wrote is kept and comes back.
   const [showSample, setShowSample] = useState(false)
+  const [emptyWarned, setEmptyWarned] = useState(false)
   const [eyeComfort, setEyeComfort] = useState(false)
   const [fontSize, setFontSize] = useState<WorkspaceFontSize>('medium')
   // Where the two bars sit, in percent of the width: the task ends at the first, the answer at the second.
@@ -93,6 +96,10 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
 
   function finish() {
     if (showSample) return
+    if (words === 0) {
+      setEmptyWarned(true)
+      return
+    }
     saveDraft(draftKey, { texts, seconds })
     grade.start()
   }
@@ -124,7 +131,7 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
                 </label>
               )}
             </div>
-            <span aria-live="polite">Word count: {words}</span>
+            <span aria-live="polite">Số từ: {words} · {words < minWords ? `Còn ${minWords - words} từ` : 'Đạt yêu cầu'}</span>
           </header>
           <div className="ww-practice-parts" role="group" aria-label="Bài làm của bạn">
             {sections.map((section, index) => (
@@ -137,9 +144,11 @@ export function WritingPracticePage({ task }: { task: WritingTask }) {
             ))}
           </div>
           <footer className="ww-editor-foot">
-            <p className="ww-muted">Tối thiểu {minWords} từ</p>
+            {emptyWarned && words === 0
+              ? <p className="ww-error" role="alert">Bài viết đang trống.</p>
+              : <p className="ww-muted">Tối thiểu {minWords} từ</p>}
             <button type="button" className="ww-secondary" disabled={showSample} onClick={saveNow}>{saved ? 'Đã lưu nháp' : 'Lưu nháp'}</button>
-            <button type="button" className="ww-primary" disabled={words === 0 || grade.checking || showSample} onClick={finish}>{grade.checking ? 'Đang kiểm tra point…' : 'Hoàn thành'}</button>
+            <button type="button" className="ww-primary" disabled={grade.checking || showSample} onClick={finish}>{grade.checking ? 'Đang kiểm tra point…' : 'Hoàn thành'}</button>
           </footer>
         </section>
 

@@ -36,7 +36,7 @@ export function RocketEndScreen({ result, onReplay, onHome, ranking, ownUserId =
       <img className="rocket-end-owl" src={victory ? owlVictoryUrl : owlGameOverUrl} alt="" />
       <section className="rocket-end-panel" aria-labelledby="rocket-end-title">
         <h1 id="rocket-end-title" ref={heading} tabIndex={-1} className="rocket-end-title">
-          {victory ? 'HOÀN THÀNH!' : 'GAME OVER!'}
+          {victory ? 'HOÀN THÀNH!' : 'KẾT THÚC!'}
         </h1>
         <div className="rocket-card rocket-end-card">
           <h2>{victory ? 'Tuyệt vời!' : 'Bạn đã hết lượt!'}</h2>

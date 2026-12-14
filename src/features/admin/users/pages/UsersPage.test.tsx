@@ -5,16 +5,19 @@ import { MemoryRouter } from 'react-router-dom'
 import { UsersPage } from './UsersPage'
 import { HttpError } from '@/lib/httpClient'
 import type { User } from '../types'
+import { cursorPage } from '@/test/cursor-fixtures'
 
 const { api, auth, search } = vi.hoisted(() => ({
-  api: { listUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), listAuthEvents: vi.fn() },
+  api: { searchUsers: vi.fn(), getMyAccount: vi.fn(), createUser: vi.fn(), updateUserRoles: vi.fn(), updateUserStatus: vi.fn(), searchAuthEvents: vi.fn() },
   auth: vi.fn(),
   search: { query: '', setQuery: vi.fn() },
 }))
 vi.mock('../api/userAdminApi', () => api)
 const actor = { root: true }
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: auth }))
-vi.mock('../../adminSearch', () => ({ useAdminSearch: () => search }))
+vi.mock('../../adminSearch', () => ({ useAdminSearch: () => search, useDebouncedAdminSearch: () => search.query }))
+
+const PAGE_SIZE = 10
 
 function fixture(id: string, email: string, role = 'CUSTOMER', status = 'ACTIVE'): User {
   return {
@@ -30,13 +33,15 @@ function fixture(id: string, email: string, role = 'CUSTOMER', status = 'ACTIVE'
 }
 
 function renderUsers(users: User[] = [fixture('self-id', 'admin@example.com', 'ADMIN'), fixture('user-id', 'user@example.com')]) {
-  api.listUsers.mockImplementation(({ page, size, role, status, search: text }: { page: number; size: number; role?: string; status?: string; search?: string }) => {
+  api.searchUsers.mockImplementation(({ role, status, q }: { role?: string; status?: string; q?: string }, cursor: string | null) => {
     const filtered = users.filter((user) => (!role || user.roles.some((item) => item.name === role))
       && (!status || user.status === status)
-      && (!text || user.email.toLowerCase().includes(text.toLowerCase()) || user.fullName.toLowerCase().includes(text.toLowerCase())))
-    return Promise.resolve({ content: filtered.slice(page * size, (page + 1) * size), page, size, totalElements: filtered.length, totalPages: Math.ceil(filtered.length / size) })
+      && (!q || user.email.toLowerCase().includes(q.toLowerCase()) || user.fullName.toLowerCase().includes(q.toLowerCase())))
+    const start = Number(cursor ?? 0)
+    const end = start + PAGE_SIZE
+    return Promise.resolve(cursorPage(filtered.slice(start, end), { size: PAGE_SIZE, hasMore: end < filtered.length, nextCursor: end < filtered.length ? String(end) : null, totalElements: filtered.length }))
   })
-  auth.mockReturnValue({ userId: 'self-id', email: 'admin@example.com' })
+  auth.mockReturnValue({ userId: 'self-id', email: 'admin@example.com', roles: ['ADMIN'] })
   // The signed-in administrator is the root unless a test says otherwise: only the root changes roles.
   api.getMyAccount.mockResolvedValue({ ...fixture('self-id', 'admin@example.com'), rootAdmin: actor.root })
   return render(<MemoryRouter><UsersPage /></MemoryRouter>)
@@ -55,7 +60,7 @@ describe('UsersPage', () => {
     api.createUser.mockResolvedValue(fixture('new-user', 'new@example.com', 'CONTENT_AUTHOR'))
     api.updateUserRoles.mockResolvedValue(fixture('user-id', 'user@example.com'))
     api.updateUserStatus.mockResolvedValue(fixture('user-id', 'user@example.com'))
-    api.listAuthEvents.mockResolvedValue({ items: [], total: 0 })
+    api.searchAuthEvents.mockResolvedValue(cursorPage([]))
   })
 
   it('lists users and filters by search text, role, and status', async () => {
@@ -67,21 +72,24 @@ describe('UsersPage', () => {
     await userEvent.selectOptions(screen.getByLabelText('Trạng thái'), 'LOCKED')
     expect(screen.getByText('user0@example.com')).toBeInTheDocument()
     expect(screen.queryByText('user1@example.com')).not.toBeInTheDocument()
-    await waitFor(() => expect(api.listUsers).toHaveBeenLastCalledWith(
-      expect.objectContaining({ role: 'CONTENT_AUTHOR', status: 'LOCKED', search: 'user0@example.com' }),
+    await waitFor(() => expect(api.searchUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ role: 'CONTENT_AUTHOR', status: 'LOCKED', q: 'user0@example.com' }),
+      null,
       expect.any(AbortSignal),
     ))
   })
 
-  it('shows ten users a page and numbers them across pages', async () => {
+  it('loads users a page at a time and numbers them across pages', async () => {
     renderUsers(Array.from({ length: 26 }, (_, index) => fixture(`user-${index}`, `user${index}@example.com`)))
     expect(await screen.findByText('user9@example.com')).toBeInTheDocument()
     expect(screen.queryByText('user10@example.com')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Sau ›' }))
+    expect(screen.getByText('Đang hiện 10 / 26 người dùng')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tải thêm' }))
     const row = (await screen.findByText('user10@example.com')).closest('tr')!
     expect(row).toHaveTextContent(/^11/)
-    expect(screen.queryByText('user9@example.com')).not.toBeInTheDocument()
-    expect(screen.getByText('26 người dùng · Trang 2 / 3')).toBeInTheDocument()
+    expect(screen.getByText('user9@example.com')).toBeInTheDocument()
+    expect(api.searchUsers).toHaveBeenLastCalledWith(expect.any(Object), '10', expect.any(AbortSignal))
+    expect(screen.getByText('Đang hiện 20 / 26 người dùng')).toBeInTheDocument()
   })
 
   it('creates a user with the exact request body and one role at a time', async () => {
@@ -98,7 +106,7 @@ describe('UsersPage', () => {
     expect(within(roles).getByLabelText('Tác giả nội dung')).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
     await waitFor(() => expect(api.createUser).toHaveBeenCalledWith({ email: 'author@example.com', fullName: 'Nội dung viên', password: 'secret123', roles: ['ADMIN'] }))
-    expect(api.listUsers).toHaveBeenCalledTimes(2)
+    expect(api.searchUsers).toHaveBeenCalledTimes(2)
   })
 
   it.each([
@@ -148,10 +156,10 @@ describe('UsersPage', () => {
   })
 
   it('shows the account facts and its log with the administrator who acted', async () => {
-    api.listAuthEvents.mockResolvedValue({ total: 2, items: [
+    api.searchAuthEvents.mockResolvedValue(cursorPage([
       { id: 'e1', eventType: 'ACCOUNT_STATUS_CHANGED', detail: { reason: 'LOCKED', lockReason: 'SPAM', actorId: 'self-id' }, createdAt: '2026-10-02T10:00:00' },
       { id: 'e2', eventType: 'ROLE_CHANGED', detail: { reason: 'ADMIN', previousRole: 'CUSTOMER', role: 'SALES_STAFF', actorId: 'self-id' }, createdAt: '2026-10-01T10:00:00' },
-    ] })
+    ]))
     renderUsers()
     const row = (await screen.findByText('user@example.com')).closest('tr')!
     await chooseAction(row, 'user@example.com', 'Chi tiết')
@@ -162,7 +170,7 @@ describe('UsersPage', () => {
     expect(log).toHaveTextContent('admin@example.com')
     expect(modal).toHaveTextContent('Cách đăng nhập')
     expect(modal).toHaveTextContent('Chưa xác minh')
-    expect(api.listAuthEvents).toHaveBeenCalledWith('user-id', 0, 6, expect.any(AbortSignal))
+    expect(api.searchAuthEvents).toHaveBeenCalledWith('user-id', expect.objectContaining({ q: '' }), null, expect.any(AbortSignal))
   })
 
   it('shows a user in a centred modal with no way to edit from it', async () => {

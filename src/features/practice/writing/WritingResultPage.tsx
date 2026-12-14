@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ExaminerFallbackActions } from '../ExaminerFallbackActions'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { mapKnowledgeJudgments, mapStudyPoints } from '@/features/learning-path/api/learningAdapters'
@@ -82,6 +83,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   const navigate = useNavigate()
   const location = useLocation()
   const essayRef = useRef<HTMLElement>(null)
+  const correctedRef = useRef<HTMLDetailsElement>(null)
   const context = useMemo(() => (submissionId ? loadResultContext(submissionId) : null), [submissionId])
   const reporting: AiResultSubject | null = reportSubject ?? (submissionId ? { subjectType: 'WRITING_SUBMISSION', subjectId: submissionId } : null)
   const criteria = submission.criteria ?? []
@@ -102,6 +104,14 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   /** Picking a mark of the essay scrolls to its card in the list of mistakes and highlights both. */
   const pick = (number: number) => setActive((current) => ({ number, tick: (current?.tick ?? 0) + 1 }))
 
+  /** Opens the corrected text; an essay with nothing rewritten only has the marked one to show. */
+  function showCorrected() {
+    const corrected = correctedRef.current
+    if (corrected) corrected.open = true
+    const target = corrected ?? essayRef.current
+    target?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   /** Scrolls the marked essay to the first place the excerpt is written and lights that stretch up. */
   function showExcerpt(excerpt: string) {
     const segment = segmentAt(segments, essay, excerpt)
@@ -113,8 +123,8 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   return (
     <>
         <div className="wr-hero">
-          <section className="wr-band" aria-label="Band Score">
-            <p>Band Score:</p>
+          <section className="wr-band" aria-label="Điểm band">
+            <p>Điểm band:</p>
             <strong>{band.toFixed(1)}</strong>
             <small>Trung bình {criteria.length} tiêu chí, làm tròn theo quy tắc IELTS</small>
             {bands.length > 0 && <b>({bands.map((value) => value.toFixed(1)).join(' + ')}) / {bands.length} = {(bands.reduce((a, c) => a + c, 0) / bands.length).toFixed(2)} → {band.toFixed(1)}</b>}
@@ -134,8 +144,9 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
             <p className="wr-muted">Điểm từng tiêu chí do AI chấm (thang 0–9) theo band descriptor của IELTS.</p>
             {submission.summary && <p className="wr-summary">{submission.summary}</p>}
             <div className="wr-actions">
-              <button type="button" className="wr-primary" onClick={() => essayRef.current?.scrollIntoView({ behavior: 'smooth' })}>Xem bài đã sửa</button>
+              <button type="button" className="wr-primary" onClick={showCorrected}>Xem bài đã sửa</button>
               {submissionId && <button type="button" className="wr-secondary" onClick={() => void navigate(context?.retryPath ?? CATALOG_PATH)}>Viết lại bài</button>}
+              {submissionId && <Link className="wr-secondary" to={CATALOG_PATH}>Về danh mục Writing</Link>}
               {reporting && <ReportAiResult gradedAt={gradedAt} subjectType={reporting.subjectType} subjectId={reporting.subjectId} />}
               {context && <span className="wr-time">Thời gian: <b>{formatClock(context.seconds)}</b>{context.timeLimitSeconds ? ` / ${formatClock(context.timeLimitSeconds)}` : ''}</span>}
             </div>
@@ -192,7 +203,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
         </section>
 
         {corrections.length > 0 && <WritingFixList active={active} corrections={corrections} errorGroups={groups} />}
-        <CorrectedEssay essay={essay} corrections={corrections} />
+        <CorrectedEssay essay={essay} corrections={corrections} ref={correctedRef} />
 
         <WritingNextSteps
           backTo={`${location.pathname}${location.search}`}
@@ -228,21 +239,26 @@ function Graded({ submission, submissionId }: { submission: WritingSubmission; s
 
 /** The grade of a Writing essay: band, the four criteria, measures from the text and the essay marked up. */
 export function WritingResultPage() {
+  const navigate = useNavigate()
   const { submissionId = '' } = useParams()
   const resource = useApiResource(`writing-result:${submissionId}`, () => getWritingSubmission(submissionId))
-  const { data, reload } = resource
+  const { data, status, reload } = resource
+  // What was read last stays on screen when a later read fails, so a short outage does not end the wait.
+  const [read, setRead] = useState<{ id: string; submission: WritingSubmission } | null>(null)
+  if (data && data !== read?.submission) setRead({ id: submissionId, submission: data })
+  const submission = data ?? (read?.id === submissionId ? read.submission : null)
   // The server grades in the background: an essay opened before its grade is ready is read again until it is.
   useEffect(() => {
-    if (!data || !stillGrading(data)) return
+    if (!submission || !stillGrading(submission)) return
     const timer = window.setTimeout(reload, WRITING_GRADE_POLL_MS)
     return () => window.clearTimeout(timer)
-  }, [data, reload])
+  }, [submission, status, reload])
 
-  if (resource.status === 'loading') return <PageSkeleton label="Đang tải kết quả chấm bài…" variant="article" />
-  if (resource.status === 'error' && resource.error) return <ApiErrorState error={resource.error} onRetry={resource.reload} />
-  const submission = resource.data
-  if (!submission) return null
-  if (submission.status === 'AWAITING_EXAMINER') return <ExaminerResult submission={submission} submissionId={submissionId} />
+  if (!submission) {
+    if (status === 'loading') return <PageSkeleton label="Đang tải kết quả chấm bài…" variant="article" />
+    return resource.error ? <ApiErrorState error={resource.error} onRetry={reload} /> : null
+  }
+  if (submission.status === 'AWAITING_EXAMINER' && !submission.examinerFallbackAvailable) return <ExaminerResult submission={submission} submissionId={submissionId} onReload={reload} />
   if (stillGrading(submission)) {
     return (
       <main className="reading-practice-page">
@@ -276,6 +292,9 @@ export function WritingResultPage() {
           title="Bài viết chưa có điểm"
         >
           <Link className="home-orange-cta" to={CATALOG_PATH}>Về danh mục Writing</Link>
+          {submission.examinerFallbackAvailable && <ExaminerFallbackActions submissionId={submissionId} skill="WRITING"
+            onRetry={submission.status === 'FAILED' ? () => void navigate(loadResultContext(submissionId)?.retryPath ?? CATALOG_PATH) : undefined}
+            onSent={reload} />}
         </StatusArt>
       </main>
     )

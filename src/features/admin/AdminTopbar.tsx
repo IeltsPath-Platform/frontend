@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, GraduationCap, LogOut, Search, UserRound } from 'lucide-react'
+import { ChevronDown, GraduationCap, LogOut, UserRound } from 'lucide-react'
 import brandLogo from '@/assets/brand-logo-white.webp'
 import { logoutSession, useAuthSession } from '@/features/auth/authSession'
 import { hasAnyRole } from '@/features/auth/staffRoles'
 import { NotificationBell } from '@/features/community/components/NotificationBell'
-import { useAdminSearch } from './adminSearch'
+import { AdminNavigationSearch } from '@/features/admin/components/AdminNavigationSearch'
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -80,7 +80,6 @@ function AccountMenu() {
 }
 
 export function AdminTopbar() {
-  const { query, setQuery } = useAdminSearch()
   const { pathname } = useLocation()
   const isAuthorArea = pathname === '/content-author' || pathname.startsWith('/content-author/')
   const isExaminerArea = pathname === '/examiner' || pathname.startsWith('/examiner/')
@@ -95,16 +94,7 @@ export function AdminTopbar() {
         <span aria-hidden="true" className="adm-brand__divider" />
         <span className="adm-brand__label">{isAuthorArea ? 'BIÊN SOẠN' : isExaminerArea ? 'CHẤM BÀI' : 'QUẢN TRỊ'}</span>
       </Link>
-      <label className="adm-search">
-        <Search aria-hidden="true" size={16} />
-        <span className="adm-sr-only">Tìm trong trang này</span>
-        <input
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Tìm trong trang này"
-          type="search"
-          value={query}
-        />
-      </label>
+      <AdminNavigationSearch />
       <div className="adm-topbar__tools">
         <NotificationBell enabled={isExaminer} />
         <AccountMenu />

@@ -1,51 +1,82 @@
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '@/lib/httpClient'
+import { cursorPage } from '@/test/cursor-fixtures'
+import { AdminSearchContext } from '../../adminSearch'
 import { ErrorTypesPage } from './ErrorTypesPage'
 
-const { api, graph, codes } = vi.hoisted(() => ({
-  api: { fetchErrorTypes: vi.fn(), createErrorType: vi.fn(), updateErrorType: vi.fn() },
-  graph: { fetchKnowledgeTree: vi.fn() },
+const { api, content, codes } = vi.hoisted(() => ({
+  api: { createErrorType: vi.fn(), updateErrorType: vi.fn() },
+  content: { searchContent: vi.fn() },
   codes: { fetchCodeSettings: vi.fn(), fetchCodeSuggestion: vi.fn() },
 }))
 vi.mock('../api/errorTypeApi', () => api)
-vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 vi.mock('../../code-settings/api/codeSettingsApi', () => codes)
-const spelling = { id: 'e1', code: 'SPELLING', name: 'Sai chính tả', category: 'SPELLING_NUMBER', severity: 1, knowledgePointId: 'kp1', fixHint: 'Đọc lại từng từ.', status: 'ACTIVE', reviewStatus: 'DRAFT' }
+const spelling = { id: 'e1', code: 'SPELLING', name: 'Sai chính tả', category: 'SPELLING_NUMBER', severity: 1, knowledgePointId: 'kp1', knowledgePointName: 'Chính tả', fixHint: 'Đọc lại từng từ.', status: 'ACTIVE', reviewStatus: 'DRAFT' }
 const grammar = { ...spelling, id: 'e2', code: 'TENSE', name: 'Sai thì', category: 'GRAMMAR', severity: 2, knowledgePointId: null, reviewStatus: 'APPROVED' }
+
+const knowledgePoint = { id: 'kp1', code: 'SPELLING_KP', name: 'Chính tả', kind: 'STRATEGY', status: 'ACTIVE' }
+
+function renderPage(query = '') {
+  return render(
+    <MemoryRouter>
+      <AdminSearchContext.Provider value={{ query, setQuery: vi.fn() }}>
+        <ErrorTypesPage />
+      </AdminSearchContext.Provider>
+    </MemoryRouter>,
+  )
+}
+
+/** The filters the page last sent to the error type search. */
+function lastErrorTypeFilters() {
+  const calls = content.searchContent.mock.calls.filter(([resource]) => resource === 'error-types')
+  return calls.at(-1)?.[2]
+}
 
 describe('ErrorTypesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.fetchErrorTypes.mockResolvedValue([spelling, grammar])
+    content.searchContent.mockImplementation(async (resource: string) => (
+      resource === 'error-types' ? cursorPage([spelling, grammar]) : cursorPage([knowledgePoint])))
     api.createErrorType.mockResolvedValue(spelling)
     api.updateErrorType.mockResolvedValue(spelling)
-    graph.fetchKnowledgeTree.mockResolvedValue({ nodes: [{ id: 'kp1', code: 'SPELLING_KP', name: 'Chính tả', kind: 'STRATEGY', status: 'ACTIVE' }], edges: [] })
     codes.fetchCodeSettings.mockResolvedValue([{ kind: 'ERROR_TYPE', applied: false, pattern: '{NAME}', startNumber: 1, editable: true }])
     codes.fetchCodeSuggestion.mockResolvedValue({ code: '', applied: false, editable: true })
   })
   it('shows the spelling and number category, severity and linked knowledge point name', async () => {
-    render(<ErrorTypesPage />)
+    renderPage()
     const row = (await screen.findByText('SPELLING')).closest('tr')!
     expect(row).toHaveTextContent('Chính tả & số')
     expect(row).toHaveTextContent('1 · Nhẹ')
-    await waitFor(() => expect(row).toHaveTextContent('Chính tả'))
+    expect(within(row).getAllByRole('cell')[5]).toHaveTextContent('Chính tả')
   })
-  it('filters by category, review state and text without reloading the API', async () => {
-    render(<ErrorTypesPage />)
+  it('sends the category, review state and topbar text to the server as filters', async () => {
+    renderPage('chính tả')
     await screen.findByText('SPELLING')
+    await waitFor(() => expect(lastErrorTypeFilters()).toEqual({ q: 'chính tả', category: '', reviewStatus: '' }))
+    expect(content.searchContent).toHaveBeenCalledWith('error-types', expect.anything(), expect.anything(), null, expect.any(AbortSignal), undefined)
+
     fireEvent.change(screen.getByLabelText('Lọc nhóm lỗi'), { target: { value: 'GRAMMAR' } })
-    expect(screen.queryByText('SPELLING')).not.toBeInTheDocument()
-    expect(screen.getByText('TENSE')).toBeInTheDocument()
+    await waitFor(() => expect(lastErrorTypeFilters()).toEqual({ q: 'chính tả', category: 'GRAMMAR', reviewStatus: '' }))
     fireEvent.change(screen.getByLabelText('Lọc trạng thái duyệt'), { target: { value: 'DRAFT' } })
-    expect(screen.getByText('Không có mã lỗi khớp bộ lọc')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Lọc nhóm lỗi'), { target: { value: '' } })
-    fireEvent.change(screen.getByLabelText('Tìm mã hoặc tên'), { target: { value: 'chính tả' } })
-    expect(screen.getByText('SPELLING')).toBeInTheDocument()
-    expect(api.fetchErrorTypes).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(lastErrorTypeFilters()).toEqual({ q: 'chính tả', category: 'GRAMMAR', reviewStatus: 'DRAFT' }))
+  })
+  it('says so when the server returns no error types', async () => {
+    content.searchContent.mockResolvedValue(cursorPage([]))
+    renderPage()
+    expect(await screen.findByText('Chưa có mã lỗi')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+  it('says no error type matches when a filter or the search text returns nothing', async () => {
+    content.searchContent.mockResolvedValue(cursorPage([]))
+    renderPage('không có gì')
+    expect(await screen.findByText('Không có mã lỗi khớp bộ lọc')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa có mã lỗi')).not.toBeInTheDocument()
   })
   it('creates an error type with one selected knowledge point', async () => {
-    render(<ErrorTypesPage />)
+    renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Tạo mã lỗi' }))
     const form = screen.getByRole('form', { name: 'Tạo mã lỗi' })
     fireEvent.change(within(form).getByLabelText('Mã lỗi'), { target: { value: 'NEW_ERROR' } })
@@ -61,8 +92,9 @@ describe('ErrorTypesPage', () => {
     await waitFor(() => expect(api.createErrorType).toHaveBeenCalledWith({ code: 'NEW_ERROR', name: 'Lỗi mới', category: 'GRAMMAR', severity: 1, knowledgePointId: 'kp1', fixHint: 'Kiểm tra cấu trúc câu.' }))
   })
   it('keeps the code locked and omits it from update requests', async () => {
-    render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Sửa SPELLING' }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sửa SPELLING' }))
     const form = screen.getByRole('form', { name: 'Sửa mã lỗi' })
     expect(within(form).getByLabelText('Mã lỗi')).toBeDisabled()
     fireEvent.change(within(form).getByLabelText('Tên mã lỗi'), { target: { value: 'Lỗi viết từ' } })
@@ -70,18 +102,20 @@ describe('ErrorTypesPage', () => {
     await waitFor(() => expect(api.updateErrorType).toHaveBeenCalledWith('e1', { name: 'Lỗi viết từ', category: 'SPELLING_NUMBER', severity: 1, knowledgePointId: 'kp1', fixHint: spelling.fixHint, status: 'ACTIVE', reviewStatus: 'DRAFT' }))
   })
   it('approves with all current editable fields', async () => {
-    render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Duyệt SPELLING' }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duyệt SPELLING' }))
     await waitFor(() => expect(api.updateErrorType).toHaveBeenCalledWith('e1', { name: spelling.name, category: spelling.category, severity: 1, knowledgePointId: 'kp1', fixHint: spelling.fixHint, status: 'ACTIVE', reviewStatus: 'APPROVED' }))
   })
   it('deactivates without changing review status or the knowledge point', async () => {
-    render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Ngừng dùng SPELLING' }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ngừng dùng SPELLING' }))
     await waitFor(() => expect(api.updateErrorType).toHaveBeenCalledWith('e1', expect.objectContaining({ status: 'INACTIVE', reviewStatus: 'DRAFT', knowledgePointId: 'kp1' })))
   })
   it('translates the actual duplicate-code response', async () => {
     api.createErrorType.mockRejectedValue(new HttpError(400, "ErrorType with code 'SPELLING' already exists"))
-    render(<ErrorTypesPage />)
+    renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Tạo mã lỗi' }))
     const form = screen.getByRole('form', { name: 'Tạo mã lỗi' })
     fireEvent.change(within(form).getByLabelText('Mã lỗi'), { target: { value: 'SPELLING' } })
@@ -91,7 +125,7 @@ describe('ErrorTypesPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Mã lỗi này đã tồn tại. Hãy chọn mã khác.')
   })
   it('rejects invalid codes before sending a request', async () => {
-    render(<ErrorTypesPage />)
+    renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Tạo mã lỗi' }))
     const form = screen.getByRole('form', { name: 'Tạo mã lỗi' })
     fireEvent.change(within(form).getByLabelText('Mã lỗi'), { target: { value: 'lower_case' } })
@@ -113,7 +147,7 @@ describe('ErrorTypesPage', () => {
 
     it('fills the code from the name and sends it', async () => {
       generate(true)
-      render(<ErrorTypesPage />)
+      renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Tạo mã lỗi' }))
       const form = screen.getByRole('form', { name: 'Tạo mã lỗi' })
       await fillAndSubmit(form)
@@ -123,7 +157,7 @@ describe('ErrorTypesPage', () => {
 
     it('locks the field and leaves the code to the server when it is not editable', async () => {
       generate(false)
-      render(<ErrorTypesPage />)
+      renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Tạo mã lỗi' }))
       const form = screen.getByRole('form', { name: 'Tạo mã lỗi' })
       await fillAndSubmit(form)
@@ -134,7 +168,7 @@ describe('ErrorTypesPage', () => {
 
     it('does not ask for a typed code, but still needs a name', async () => {
       generate(true)
-      render(<ErrorTypesPage />)
+      renderPage()
       fireEvent.click(screen.getByRole('button', { name: 'Tạo mã lỗi' }))
       const form = screen.getByRole('form', { name: 'Tạo mã lỗi' })
       fireEvent.submit(form)
@@ -145,19 +179,21 @@ describe('ErrorTypesPage', () => {
       expect(api.createErrorType).not.toHaveBeenCalled()
     })
   })
-  it('opens create and edit in a side drawer and closes it with Hủy', async () => {
-    render(<ErrorTypesPage />)
+  it('opens create and edit in a side drawer and closes it from the form', async () => {
+    renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo mã lỗi' }))
     const drawer = screen.getByRole('dialog', { name: 'Tạo mã lỗi' })
     expect(drawer).toHaveClass('adm-drawer')
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Hủy' }))
+    fireEvent.click(within(screen.getByRole('form', { name: 'Tạo mã lỗi' })).getByRole('button', { name: 'Đóng' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa SPELLING' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sửa SPELLING' }))
     expect(screen.getByRole('dialog', { name: 'Sửa mã lỗi' })).toHaveClass('adm-drawer')
   })
   it('shows a row in a centred modal and moves to the edit drawer from it', async () => {
-    render(<ErrorTypesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Chi tiết SPELLING' }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hành động của SPELLING' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chi tiết SPELLING' }))
     const modal = screen.getByRole('dialog', { name: 'Sai chính tả' })
     expect(modal).toHaveClass('adm-modal')
     expect(modal).toHaveTextContent('Đọc lại từng từ.')

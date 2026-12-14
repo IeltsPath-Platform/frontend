@@ -30,6 +30,7 @@ export interface SpeakingSubmissionRecording {
 }
 
 export interface SpeakingSubmission {
+  examinerFallbackAvailable?: boolean
   id: string
   packageVersionId: string
   scope: 'FULL' | 'PART'

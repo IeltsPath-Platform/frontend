@@ -114,13 +114,16 @@ export function initialLaneKey(lanes: SkillLane[], requestedSkill: string | null
   ).key
 }
 
-/** Whether the learner still has something to buy for this skill: a price is set and no unlock or Premium covers it. */
+/**
+ * Whether the learner still has something to buy for this skill: a price is set and no unlock covers it. Premium does not
+ * open a course's paid lessons (the server's paywall ignores it), so a Premium learner is offered the unlock like anyone.
+ */
 export function canUnlockSkill(course: CourseSummary | null, key: LaneKey): key is LearningSkill {
-  if (!course || key === OTHER_LANE || course.premium || course.comboUnlocked) return false
+  if (!course || key === OTHER_LANE || course.comboUnlocked) return false
   if (course.unlockedSkills?.includes(key)) return false
   return course.skillUnlockPoints?.[key] != null
 }
 
 export function canUnlockCombo(course: CourseSummary | null) {
-  return Boolean(course && !course.premium && !course.comboUnlocked && course.comboPayablePoints != null)
+  return Boolean(course && !course.comboUnlocked && course.comboPayablePoints != null)
 }

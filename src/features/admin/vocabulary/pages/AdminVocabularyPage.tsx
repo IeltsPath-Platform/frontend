@@ -1,8 +1,14 @@
-import { useEffect, useState, useCallback } from 'react'
-import { useForm, type FieldValues, type Resolver } from 'react-hook-form'
+import { useDebouncedAdminSearch } from '../../adminSearch'
+import { useCursorList } from '../../lib/useCursorList'
+import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
+import { AdminError } from '../../components/AdminState'
+import { useState } from 'react'
+import { TopicSearchPicker } from '../components/TopicSearchPicker'
+import { VocabularySetWords } from '../components/VocabularySetWords'
+import { adminVocabularyApi, type AdminSet } from '../adminVocabularyApi'
+import { useForm, useWatch, type FieldValues, type Resolver } from 'react-hook-form'
 import {
   BookOpen,
-  Search,
   Plus,
   Edit2,
   Trash2,
@@ -18,9 +24,7 @@ import { useToast } from '@/components/toast/toastContext'
 import { uploadAdminImage } from '@/features/admin/media/api/mediaUploadApi'
 import {
   notebookApi,
-  type VocabularyCatalogItem,
   type VocabularyTopic,
-  type VocabularySetSummary,
   type VocabularyItemDetail,
   type AdminItemPayload,
   type AdminSensePayload,
@@ -40,6 +44,17 @@ import type { ZodType } from 'zod'
 import { createZodResolver } from '@/lib/zodResolver'
 
 type AdminVocabTab = 'ITEMS' | 'TOPICS' | 'SETS'
+
+const PART_OF_SPEECH_OPTIONS = [
+  { value: 'NOUN', label: 'Danh từ (NOUN)' },
+  { value: 'VERB', label: 'Động từ (VERB)' },
+  { value: 'ADJECTIVE', label: 'Tính từ (ADJECTIVE)' },
+  { value: 'ADVERB', label: 'Trạng từ (ADVERB)' },
+  { value: 'PREPOSITION', label: 'Giới từ (PREPOSITION)' },
+  { value: 'CONJUNCTION', label: 'Liên từ (CONJUNCTION)' },
+  { value: 'IDIOM', label: 'Thành ngữ (IDIOM)' },
+  { value: 'PHRASAL_VERB', label: 'Cụm động từ (PHRASAL_VERB)' },
+] as const
 
 /** The form's own payload type is looser than what its schema produces, so the resolver is typed by the form. */
 function resolverFor<T extends FieldValues>(schema: ZodType): Resolver<T> {
@@ -63,12 +78,45 @@ export function AdminVocabularyPage() {
   // --------------------------------------------------------------------------
   // Tab 1: Items & Senses
   // --------------------------------------------------------------------------
-  const [itemSearchQuery, setItemSearchQuery] = useState('')
-  const [catalogItems, setCatalogItems] = useState<VocabularyCatalogItem[]>([])
-  const [loadingItems, setLoadingItems] = useState(false)
+  const keyword = useDebouncedAdminSearch()
+  const [status, setStatus] = useState('')
+  const [cefr, setCefr] = useState('')
+  const [lang, setLang] = useState('all')
+  const [filterTopic, setFilterTopic] = useState('')
+  const catalogKey = `admin-vocabulary:${tab}:${keyword}:${status}:${cefr}:${lang}:${filterTopic}`
+  const catalog = useCursorList(catalogKey, (cursor, signal) => adminVocabularyApi.items({ q: keyword, status: status || undefined, cefr: cefr || undefined, lang, topicId: filterTopic || undefined }, cursor, signal))
+  const catalogItems = catalog.items
+  const loadingItems = catalog.status === 'loading'
   const [selectedItemDetail, setSelectedItemDetail] = useState<VocabularyItemDetail | null>(null)
   const [loadingItemDetail, setLoadingItemDetail] = useState(false)
   const [editingSenseId, setEditingSenseId] = useState<string | null>(null)
+
+  // Create word modal
+  const [isCreateWordModalOpen, setIsCreateWordModalOpen] = useState(false)
+  const [creatingWord, setCreatingWord] = useState(false)
+  const [newWordForm, setNewWordForm] = useState({
+    lemma: '',
+    ipaUk: '',
+    ipaUs: '',
+    partOfSpeech: 'NOUN',
+    vietnameseMeaning: '',
+    englishDefinition: '',
+    exampleSentence: '',
+    cefrLevel: 'B1',
+    topicId: '',
+  })
+
+  // Add sense modal
+  const [isAddSenseModalOpen, setIsAddSenseModalOpen] = useState(false)
+  const [addingSense, setAddingSense] = useState(false)
+  const [newSenseForm, setNewSenseForm] = useState({
+    partOfSpeech: 'NOUN',
+    vietnameseMeaning: '',
+    englishDefinition: '',
+    exampleSentence: '',
+    cefrLevel: 'B1',
+    topicId: '',
+  })
 
   // Item form
   const itemForm = useForm<AdminItemPayload>({
@@ -96,42 +144,12 @@ export function AdminVocabularyPage() {
       exampleTranslation: '',
     },
   })
-
-  // Search catalog items
-  const handleSearchItems = useCallback((q: string) => {
-    setLoadingItems(true)
-    notebookApi
-      .getCatalogVocabulary({ q: q.trim(), size: 25 })
-      .then((data) => {
-        setCatalogItems(data.items || [])
-      })
-      .catch(() => {
-        toast({ title: 'Lỗi', description: 'Không thể tìm kiếm từ vựng.', tone: 'error' })
-      })
-      .finally(() => {
-        setLoadingItems(false)
-      })
-  }, [toast])
-
-  useEffect(() => {
-    if (tab === 'ITEMS' && catalogItems.length === 0) {
-      let active = true
-      notebookApi
-        .getCatalogVocabulary({ q: '', size: 25 })
-        .then((data) => {
-          if (active) setCatalogItems(data.items || [])
-        })
-        .catch(() => {})
-      return () => {
-        active = false
-      }
-    }
-  }, [tab, catalogItems.length])
+  const senseTopicId = useWatch({ control: senseForm.control, name: 'topicId' })
 
   const handleSelectItem = (id: string) => {
     setLoadingItemDetail(true)
-    notebookApi
-      .getVocabularyItem(id)
+    adminVocabularyApi
+      .item(id)
       .then((detail) => {
         setSelectedItemDetail(detail)
         itemForm.reset({
@@ -188,11 +206,102 @@ export function AdminVocabularyPage() {
     }
   }
 
+  const handleOpenCreateWord = () => {
+    setNewWordForm({
+      lemma: '',
+      ipaUk: '',
+      ipaUs: '',
+      partOfSpeech: 'NOUN',
+      vietnameseMeaning: '',
+      englishDefinition: '',
+      exampleSentence: '',
+      cefrLevel: 'B1',
+      topicId: '',
+    })
+    setIsCreateWordModalOpen(true)
+  }
+
+  const handleCreateWord = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newWordForm.lemma.trim() || !newWordForm.vietnameseMeaning.trim() || !newWordForm.exampleSentence.trim()) {
+      toast({ title: 'Thiếu thông tin', description: 'Vui lòng nhập từ gốc, nghĩa tiếng Việt và câu ví dụ.', tone: 'error' })
+      return
+    }
+    setCreatingWord(true)
+    try {
+      const created = await notebookApi.createAdminVocabularyItem({
+        lemma: newWordForm.lemma.trim(),
+        ipa: newWordForm.ipaUs.trim() || newWordForm.ipaUk.trim() || null,
+        ipaUk: newWordForm.ipaUk.trim() || null,
+        ipaUs: newWordForm.ipaUs.trim() || null,
+      })
+      await notebookApi.addAdminVocabularySense(created.id, {
+        partOfSpeech: newWordForm.partOfSpeech,
+        vietnameseMeaning: newWordForm.vietnameseMeaning.trim(),
+        englishDefinition: newWordForm.englishDefinition.trim() || null,
+        exampleSentence: newWordForm.exampleSentence.trim(),
+        sortOrder: 0,
+        cefrLevel: newWordForm.cefrLevel || null,
+        topicId: newWordForm.topicId || null,
+      })
+      toast({ title: 'Thành công', description: `Đã tạo từ "${created.lemma}".`, tone: 'success' })
+      setIsCreateWordModalOpen(false)
+      catalog.refresh()
+      handleSelectItem(created.id)
+    } catch {
+      toast({ title: 'Lỗi', description: 'Không thể tạo từ mới. Kiểm tra từ đã tồn tại hay chưa.', tone: 'error' })
+    } finally {
+      setCreatingWord(false)
+    }
+  }
+
+  const handleOpenAddSense = () => {
+    setNewSenseForm({
+      partOfSpeech: 'NOUN',
+      vietnameseMeaning: '',
+      englishDefinition: '',
+      exampleSentence: '',
+      cefrLevel: 'B1',
+      topicId: '',
+    })
+    setIsAddSenseModalOpen(true)
+  }
+
+  const handleAddSense = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedItemDetail) return
+    if (!newSenseForm.vietnameseMeaning.trim() || !newSenseForm.exampleSentence.trim()) {
+      toast({ title: 'Thiếu thông tin', description: 'Vui lòng nhập nghĩa tiếng Việt và câu ví dụ.', tone: 'error' })
+      return
+    }
+    setAddingSense(true)
+    try {
+      await notebookApi.addAdminVocabularySense(selectedItemDetail.id, {
+        partOfSpeech: newSenseForm.partOfSpeech,
+        vietnameseMeaning: newSenseForm.vietnameseMeaning.trim(),
+        englishDefinition: newSenseForm.englishDefinition.trim() || null,
+        exampleSentence: newSenseForm.exampleSentence.trim(),
+        sortOrder: selectedItemDetail.senses.length,
+        cefrLevel: newSenseForm.cefrLevel || null,
+        topicId: newSenseForm.topicId || null,
+      })
+      toast({ title: 'Thành công', description: 'Đã thêm nét nghĩa mới.', tone: 'success' })
+      setIsAddSenseModalOpen(false)
+      handleSelectItem(selectedItemDetail.id)
+      catalog.refresh()
+    } catch {
+      toast({ title: 'Lỗi', description: 'Không thể thêm nét nghĩa.', tone: 'error' })
+    } finally {
+      setAddingSense(false)
+    }
+  }
+
   // --------------------------------------------------------------------------
   // Tab 2: Topics CRUD
   // --------------------------------------------------------------------------
-  const [topics, setTopics] = useState<VocabularyTopic[]>([])
-  const [loadingTopics, setLoadingTopics] = useState(false)
+  const topicList = useCursorList(`admin-vocabulary-topics:${tab}:${keyword}:${status}`, (cursor, signal) => adminVocabularyApi.topics({ q: keyword, status: status || undefined }, cursor, signal))
+  const topics = topicList.items
+  const loadingTopics = topicList.status === 'loading'
   const [isTopicModalOpen, setIsTopicModalOpen] = useState(false)
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null)
   const [topicCoverPreview, setTopicCoverPreview] = useState<string | null>(null)
@@ -210,29 +319,7 @@ export function AdminVocabularyPage() {
     },
   })
 
-  const loadTopics = useCallback(() => {
-    setLoadingTopics(true)
-    notebookApi
-      .getAdminTopics()
-      .then((data) => setTopics(data || []))
-      .catch(() => toast({ title: 'Lỗi', description: 'Không thể tải danh sách chủ đề.', tone: 'error' }))
-      .finally(() => setLoadingTopics(false))
-  }, [toast])
-
-  useEffect(() => {
-    if (tab === 'TOPICS') {
-      let active = true
-      notebookApi
-        .getAdminTopics()
-        .then((data) => {
-          if (active) setTopics(data || [])
-        })
-        .catch(() => {})
-      return () => {
-        active = false
-      }
-    }
-  }, [tab])
+  const loadTopics = topicList.refresh
 
   const handleOpenCreateTopic = () => {
     setEditingTopicId(null)
@@ -306,17 +393,16 @@ export function AdminVocabularyPage() {
   // --------------------------------------------------------------------------
   // Tab 3: Sets CRUD & Reordering
   // --------------------------------------------------------------------------
-  const [sets, setSets] = useState<VocabularySetSummary[]>([])
-  const [loadingSets, setLoadingSets] = useState(false)
+  const setList = useCursorList(`admin-vocabulary-sets:${tab}:${keyword}:${status}:${cefr}:${filterTopic}`, (cursor, signal) => adminVocabularyApi.sets({ q: keyword, status: status || undefined, cefr: cefr || undefined, topicId: filterTopic || undefined }, cursor, signal))
+  const sets = setList.items
+  const loadingSets = setList.status === 'loading'
   const [isSetModalOpen, setIsSetModalOpen] = useState(false)
   const [editingSetId, setEditingSetId] = useState<string | null>(null)
   const [setCoverPreview, setSetCoverPreview] = useState<string | null>(null)
   const [uploadingSetCover, setUploadingSetCover] = useState(false)
 
-  // Reordering modal
+  // Reordering & managing set items modal
   const [reorderSetId, setReorderSetId] = useState<string | null>(null)
-  const [reorderItems, setReorderItems] = useState<VocabularyCatalogItem[]>([])
-  const [loadingReorder, setLoadingReorder] = useState(false)
 
   const setForm = useForm<AdminSetPayload>({
     resolver: resolverFor<AdminSetPayload>(adminSetSchema),
@@ -331,30 +417,9 @@ export function AdminVocabularyPage() {
       status: 'ACTIVE',
     },
   })
+  const [setKind, setTopicId] = useWatch({ control: setForm.control, name: ['kind', 'topicId'] })
 
-  const loadSets = useCallback(() => {
-    setLoadingSets(true)
-    notebookApi
-      .getAdminSets()
-      .then((data) => setSets(data || []))
-      .catch(() => toast({ title: 'Lỗi', description: 'Không thể tải danh sách bộ từ.', tone: 'error' }))
-      .finally(() => setLoadingSets(false))
-  }, [toast])
-
-  useEffect(() => {
-    if (tab === 'SETS') {
-      let active = true
-      notebookApi
-        .getAdminSets()
-        .then((data) => {
-          if (active) setSets(data || [])
-        })
-        .catch(() => {})
-      return () => {
-        active = false
-      }
-    }
-  }, [tab])
+  const loadSets = setList.refresh
 
   const handleOpenCreateSet = () => {
     setEditingSetId(null)
@@ -372,14 +437,14 @@ export function AdminVocabularyPage() {
     setIsSetModalOpen(true)
   }
 
-  const handleOpenEditSet = (s: VocabularySetSummary) => {
+  const handleOpenEditSet = (s: AdminSet) => {
     setEditingSetId(s.id)
     setForm.reset({
       title: s.title,
       description: s.description || '',
       kind: s.kind,
       cefrLevel: s.cefrLevel || '',
-      topicId: '',
+      topicId: s.topicId || '',
       coverKey: s.coverKey,
       sortOrder: s.sortOrder,
       status: s.status,
@@ -429,43 +494,7 @@ export function AdminVocabularyPage() {
     }
   }
 
-  // Open Reordering modal
-  const handleOpenReorder = (setId: string) => {
-    setReorderSetId(setId)
-    setLoadingReorder(true)
-    notebookApi
-      .getSetWords(setId, { size: 100 })
-      .then((data) => {
-        setReorderItems(data.items || [])
-      })
-      .catch(() => {
-        toast({ title: 'Lỗi', description: 'Không thể tải từ trong bộ.', tone: 'error' })
-      })
-      .finally(() => {
-        setLoadingReorder(false)
-      })
-  }
-
-  // Move item up / down in reorder list
-  const handleMoveItem = (fromIdx: number, toIdx: number) => {
-    if (toIdx < 0 || toIdx >= reorderItems.length) return
-    const next = [...reorderItems]
-    const item = next.splice(fromIdx, 1)[0]
-    next.splice(toIdx, 0, item)
-    setReorderItems(next)
-  }
-
-  const handleSaveReorder = async () => {
-    if (!reorderSetId) return
-    try {
-      const senseIds = reorderItems.flatMap((i) => i.senses.map((s) => s.id))
-      await notebookApi.updateAdminSetItems(reorderSetId, senseIds)
-      toast({ title: 'Thành công', description: 'Đã lưu thứ tự từ vựng trong bộ.', tone: 'success' })
-      setReorderSetId(null)
-    } catch {
-      toast({ title: 'Lỗi', description: 'Không thể cập nhật thứ tự từ vựng.', tone: 'error' })
-    }
-  }
+  const handleOpenReorder = (setId: string) => setReorderSetId(setId)
 
   return (
     <AdminPage
@@ -539,48 +568,27 @@ export function AdminVocabularyPage() {
           </button>
         </div>
 
+        <div className="adm-filters">
+          <select className="adm-select" aria-label="Trạng thái từ vựng" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Mọi trạng thái</option><option value="ACTIVE">Đang dùng</option><option value="INACTIVE">Ngừng dùng</option></select>
+          {tab !== 'TOPICS' ? <><select className="adm-select" aria-label="Trình độ CEFR" value={cefr} onChange={(event) => setCefr(event.target.value)}><option value="">Mọi trình độ</option>{['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((level) => <option key={level}>{level}</option>)}</select><TopicSearchPicker value={filterTopic} onChange={setFilterTopic} /></> : null}
+          {tab === 'ITEMS' ? <select className="adm-select" aria-label="Ngôn ngữ tìm kiếm" value={lang} onChange={(event) => setLang(event.target.value)}><option value="all">Từ và nghĩa</option><option value="en">Từ tiếng Anh</option><option value="vi">Nghĩa tiếng Việt</option></select> : null}
+        </div>
         {/* ---------------- TAB 1: ITEMS & SENSES ---------------- */}
         {tab === 'ITEMS' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(400px, 2fr)', gap: '1.5rem', alignItems: 'start' }}>
             {/* Left Column: Item Search & Selection */}
             <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '1rem', padding: '1.25rem' }}>
-              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                <input
-                  type="text"
-                  placeholder="Tìm từ (VD: abandon, policy)..."
-                  value={itemSearchQuery}
-                  onChange={(e) => setItemSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSearchItems(itemSearchQuery)
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '0.5rem',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.875rem',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => handleSearchItems(itemSearchQuery)}
-                  style={{
-                    background: '#2563eb',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '0.5rem',
-                    padding: '0.5rem 0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Search size={16} />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.5rem' }}>
+                <button type="button" className="adm-btn adm-btn--primary" onClick={handleOpenCreateWord} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <Plus size={14} /> Tạo từ mới
                 </button>
               </div>
-
+              <InfiniteCount items={catalogItems.length} total={catalog.total} noun="từ" />
+              {catalog.status === 'error' ? <AdminError message={catalog.error!} onRetry={catalog.reload} /> : null}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '560px', overflowY: 'auto' }}>
                 {loadingItems ? (
                   <p style={{ textAlign: 'center', color: '#64748b', fontSize: '0.85rem' }}>Đang tìm kiếm…</p>
-                ) : catalogItems.length === 0 ? (
+                ) : catalog.status === 'error' ? null : catalogItems.length === 0 ? (
                   <p style={{ textAlign: 'center', color: '#64748b', fontSize: '0.85rem' }}>Không tìm thấy từ nào.</p>
                 ) : (
                   catalogItems.map((item) => (
@@ -610,6 +618,7 @@ export function AdminVocabularyPage() {
                     </div>
                   ))
                 )}
+                <InfiniteSentinel hasMore={catalog.hasMore} itemCount={catalogItems.length} loadingMore={catalog.loadingMore} moreError={catalog.moreError} noun="từ" onReachEnd={catalog.loadMore} onRetry={catalog.retryMore} resetKey={catalogKey} />
               </div>
             </div>
 
@@ -658,7 +667,7 @@ export function AdminVocabularyPage() {
 
                     <div>
                       <label htmlFor="item-audio-uk" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
-                        Audio UK URL
+                        Đường dẫn âm thanh UK
                       </label>
                       <input
                         id="item-audio-uk"
@@ -671,7 +680,7 @@ export function AdminVocabularyPage() {
 
                     <div>
                       <label htmlFor="item-audio-us" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
-                        Audio US URL
+                        Đường dẫn âm thanh US
                       </label>
                       <input
                         id="item-audio-us"
@@ -730,9 +739,30 @@ export function AdminVocabularyPage() {
 
                   {/* Senses Editor */}
                   <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
-                    <h4 style={{ margin: '0 0 0.75rem', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
-                      Các nét nghĩa (Senses)
-                    </h4>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                        Các nét nghĩa (Senses)
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={handleOpenAddSense}
+                        style={{
+                          background: '#2563eb',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '0.45rem',
+                          padding: '0.35rem 0.75rem',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.3rem',
+                        }}
+                      >
+                        <Plus size={14} /> Thêm nét nghĩa
+                      </button>
+                    </div>
 
                     {selectedItemDetail.senses.map((s) => (
                       <div
@@ -785,8 +815,9 @@ export function AdminVocabularyPage() {
 
                         {editingSenseId === s.id && (
                           <form onSubmit={senseForm.handleSubmit(handleSaveSense)} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginTop: '0.75rem' }}>
+                            <TopicSearchPicker value={senseTopicId || ''} onChange={(id) => senseForm.setValue('topicId', id, { shouldDirty: true })} />
                             <div>
-                              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>CEFR Level</label>
+                              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Cấp độ CEFR</label>
                               <select
                                 {...senseForm.register('cefrLevel')}
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
@@ -797,6 +828,21 @@ export function AdminVocabularyPage() {
                                 <option value="B2">B2</option>
                                 <option value="C1">C1</option>
                                 <option value="C2">C2</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Chủ đề (Topic)</label>
+                              <select
+                                {...senseForm.register('topicId')}
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                              >
+                                <option value="">— Không chọn —</option>
+                                {topics.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.nameVi || t.name}
+                                  </option>
+                                ))}
                               </select>
                             </div>
 
@@ -870,7 +916,7 @@ export function AdminVocabularyPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                  Danh sách chủ đề từ vựng ({topics.length})
+                  Danh sách chủ đề từ vựng ({topicList.total ?? '…'})
                 </h3>
               </div>
               <button
@@ -893,6 +939,8 @@ export function AdminVocabularyPage() {
               </button>
             </div>
 
+            {topicList.status === 'error' ? <AdminError message={topicList.error ?? 'Không tải được chủ đề.'} onRetry={topicList.reload} /> : null}
+            <InfiniteCount items={topics.length} total={topicList.total} noun="chủ đề" />
             {loadingTopics ? (
               <Loading label="Đang tải chủ đề…" />
             ) : (
@@ -902,12 +950,13 @@ export function AdminVocabularyPage() {
                     <th style={{ padding: '0.75rem 0.5rem' }}>Thứ tự</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Tên tiếng Việt</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Tên tiếng Anh</th>
-                    <th style={{ padding: '0.75rem 0.5rem' }}>Slug</th>
+                    <th style={{ padding: '0.75rem 0.5rem' }}>Mã đường dẫn</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Số từ</th>
                     <th style={{ padding: '0.75rem 0.5rem', textAlign: 'right' }}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
+                  {!topics.length ? <tr><td colSpan={6}>Không có chủ đề khớp từ khóa.</td></tr> : null}
                   {topics.map((t) => (
                     <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '0.75rem 0.5rem', fontWeight: 700, color: '#64748b' }}>{t.sortOrder}</td>
@@ -944,6 +993,7 @@ export function AdminVocabularyPage() {
                 </tbody>
               </table>
             )}
+            <InfiniteSentinel hasMore={topicList.hasMore} itemCount={topics.length} loadingMore={topicList.loadingMore} moreError={topicList.moreError} noun="chủ đề" onReachEnd={topicList.loadMore} onRetry={topicList.retryMore} resetKey={keyword} />
           </div>
         )}
 
@@ -953,7 +1003,7 @@ export function AdminVocabularyPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                  Danh sách bộ từ vựng ({sets.length})
+                  Danh sách bộ từ vựng ({setList.total ?? '…'})
                 </h3>
               </div>
               <button
@@ -976,6 +1026,8 @@ export function AdminVocabularyPage() {
               </button>
             </div>
 
+            {setList.status === 'error' ? <AdminError message={setList.error ?? 'Không tải được bộ từ.'} onRetry={setList.reload} /> : null}
+            <InfiniteCount items={sets.length} total={setList.total} noun="bộ từ" />
             {loadingSets ? (
               <Loading label="Đang tải bộ từ…" />
             ) : (
@@ -991,6 +1043,7 @@ export function AdminVocabularyPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {!sets.length ? <tr><td colSpan={6}>Không có bộ từ khớp từ khóa.</td></tr> : null}
                   {sets.map((s) => (
                     <tr key={s.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ padding: '0.75rem 0.5rem', fontWeight: 800, color: '#0f172a' }}>{s.title}</td>
@@ -1000,7 +1053,7 @@ export function AdminVocabularyPage() {
                         </span>
                       </td>
                       <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600 }}>{formatBandRange(s.bandRange) || s.cefrLevel || '—'}</td>
-                      <td style={{ padding: '0.75rem 0.5rem' }}>{s.wordCount} từ</td>
+                      <td style={{ padding: '0.75rem 0.5rem' }}>{s.wordCount ?? 0} từ</td>
                       <td style={{ padding: '0.75rem 0.5rem' }}>
                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: s.status === 'ACTIVE' ? '#16a34a' : '#94a3b8' }}>
                           {s.status}
@@ -1039,6 +1092,7 @@ export function AdminVocabularyPage() {
                 </tbody>
               </table>
             )}
+            <InfiniteSentinel hasMore={setList.hasMore} itemCount={sets.length} loadingMore={setList.loadingMore} moreError={setList.moreError} noun="bộ từ" onReachEnd={setList.loadMore} onRetry={setList.retryMore} resetKey={keyword} />
           </div>
         )}
       </div>
@@ -1068,7 +1122,7 @@ export function AdminVocabularyPage() {
 <FieldError error={topicForm.formState.errors.name} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Slug (URL identifier)<Required /></label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Mã đường dẫn (slug)<Required /></label>
                 <input type="text" {...topicForm.register('slug')} placeholder="VD: environment" style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }} />
 <FieldError error={topicForm.formState.errors.slug} />
               </div>
@@ -1111,6 +1165,7 @@ export function AdminVocabularyPage() {
             </div>
 
             <form onSubmit={setForm.handleSubmit(handleSaveSet)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {setKind === 'TOPIC' ? <TopicSearchPicker value={setTopicId || ''} onChange={(id) => setForm.setValue('topicId', id, { shouldDirty: true })} /> : null}
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Tiêu đề bộ từ<Required /></label>
                 <input type="text" {...setForm.register('title')} placeholder="VD: Từ vựng Band 6.5 - 7.5" style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }} />
@@ -1136,7 +1191,7 @@ export function AdminVocabularyPage() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>CEFR Level</label>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Cấp độ CEFR</label>
                   <select {...setForm.register('cefrLevel')} style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}>
                     <option value="A1">A1</option>
                     <option value="A2">A2</option>
@@ -1170,79 +1225,262 @@ export function AdminVocabularyPage() {
       {reorderSetId && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
           <div style={{ background: 'white', borderRadius: '1rem', width: '90%', maxWidth: '560px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', padding: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
-                Sắp xếp thứ tự từ vựng trong bộ
+                Quản lý từ trong bộ
               </h3>
               <button type="button" onClick={() => setReorderSetId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                 <X size={18} />
               </button>
             </div>
 
-            <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: '#64748b' }}>
-              Dùng các nút lên / xuống để thay đổi vị trí từ trong lộ trình học của bộ từ này.
-            </p>
+            <VocabularySetWords setId={reorderSetId} onMembershipChanged={loadSets} />
 
-            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.4rem', paddingRight: '0.5rem' }}>
-              {loadingReorder ? (
-                <Loading label="Đang tải danh sách từ…" />
-              ) : reorderItems.length === 0 ? (
-                <p style={{ textAlign: 'center', color: '#64748b' }}>Bộ từ này chưa có từ vựng nào.</p>
-              ) : (
-                reorderItems.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.6rem 0.85rem',
-                      background: '#f8fafc',
-                      borderRadius: '0.5rem',
-                      border: '1px solid #e2e8f0',
-                    }}
+          </div>
+        </div>
+      )}
+
+      {/* Create Word Modal */}
+      {isCreateWordModalOpen && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
+          <div style={{ background: 'white', borderRadius: '1rem', width: '90%', maxWidth: '540px', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Tạo từ vựng mới</h3>
+              <button type="button" onClick={() => setIsCreateWordModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateWord} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div>
+                <label htmlFor="new-word-lemma" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Từ gốc (Lemma)<Required /></label>
+                <input
+                  id="new-word-lemma"
+                  type="text"
+                  value={newWordForm.lemma}
+                  onChange={(e) => setNewWordForm((f) => ({ ...f, lemma: e.target.value }))}
+                  placeholder="VD: resilient"
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label htmlFor="new-word-ipa-uk" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Phiên âm UK</label>
+                  <input
+                    id="new-word-ipa-uk"
+                    type="text"
+                    value={newWordForm.ipaUk}
+                    onChange={(e) => setNewWordForm((f) => ({ ...f, ipaUk: e.target.value }))}
+                    placeholder="/rɪˈzɪl.jənt/"
+                    style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-word-ipa-us" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Phiên âm US</label>
+                  <input
+                    id="new-word-ipa-us"
+                    type="text"
+                    value={newWordForm.ipaUs}
+                    onChange={(e) => setNewWordForm((f) => ({ ...f, ipaUs: e.target.value }))}
+                    placeholder="/rɪˈzɪl.jənt/"
+                    style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label htmlFor="new-word-pos" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Từ loại<Required /></label>
+                  <select
+                    id="new-word-pos"
+                    value={newWordForm.partOfSpeech}
+                    onChange={(e) => setNewWordForm((f) => ({ ...f, partOfSpeech: e.target.value }))}
+                    style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontWeight: 800, color: '#64748b', fontSize: '0.8rem', width: '24px' }}>
-                        #{idx + 1}
-                      </span>
-                      <span style={{ fontWeight: 800, color: '#0f172a' }}>{item.lemma}</span>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        ({item.senses[0]?.vietnameseMeaning || item.senses[0]?.englishDefinition || ''})
-                      </span>
-                    </div>
+                    {PART_OF_SPEECH_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="new-word-cefr" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Cấp độ CEFR</label>
+                  <select
+                    id="new-word-cefr"
+                    value={newWordForm.cefrLevel}
+                    onChange={(e) => setNewWordForm((f) => ({ ...f, cefrLevel: e.target.value }))}
+                    style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                  >
+                    <option value="">— Không chọn —</option>
+                    <option value="A1">A1</option>
+                    <option value="A2">A2</option>
+                    <option value="B1">B1</option>
+                    <option value="B2">B2</option>
+                    <option value="C1">C1</option>
+                    <option value="C2">C2</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label htmlFor="new-word-topic" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Chủ đề</label>
+                <select
+                  id="new-word-topic"
+                  value={newWordForm.topicId}
+                  onChange={(e) => setNewWordForm((f) => ({ ...f, topicId: e.target.value }))}
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                >
+                  <option value="">— Không chọn —</option>
+                  {topics.map((t) => (
+                    <option key={t.id} value={t.id}>{t.nameVi || t.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="new-word-meaning-vi" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Nghĩa tiếng Việt<Required /></label>
+                <input
+                  id="new-word-meaning-vi"
+                  type="text"
+                  value={newWordForm.vietnameseMeaning}
+                  onChange={(e) => setNewWordForm((f) => ({ ...f, vietnameseMeaning: e.target.value }))}
+                  placeholder="VD: kiên cường, bền bỉ"
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div>
+                <label htmlFor="new-word-def-en" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Định nghĩa tiếng Anh</label>
+                <input
+                  id="new-word-def-en"
+                  type="text"
+                  value={newWordForm.englishDefinition}
+                  onChange={(e) => setNewWordForm((f) => ({ ...f, englishDefinition: e.target.value }))}
+                  placeholder="VD: able to recover quickly from difficulties"
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div>
+                <label htmlFor="new-word-example" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Câu ví dụ<Required /></label>
+                <textarea
+                  id="new-word-example"
+                  rows={2}
+                  value={newWordForm.exampleSentence}
+                  onChange={(e) => setNewWordForm((f) => ({ ...f, exampleSentence: e.target.value }))}
+                  placeholder="VD: Communities must build resilient infrastructure."
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <button type="button" onClick={() => setIsCreateWordModalOpen(false)} style={{ padding: '0.5rem 1rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer' }}>
+                  Hủy
+                </button>
+                <button type="submit" disabled={creatingWord} style={{ padding: '0.5rem 1.25rem', borderRadius: '0.4rem', border: 'none', background: '#2563eb', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
+                  {creatingWord ? 'Đang tạo...' : 'Tạo từ'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
-                    <div style={{ display: 'flex', gap: '0.3rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveItem(idx, idx - 1)}
-                        disabled={idx === 0}
-                        style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: 'white', cursor: idx === 0 ? 'not-allowed' : 'pointer' }}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveItem(idx, idx + 1)}
-                        disabled={idx === reorderItems.length - 1}
-                        style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: 'white', cursor: idx === reorderItems.length - 1 ? 'not-allowed' : 'pointer' }}
-                      >
-                        ↓
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
+      {/* Add Sense Modal */}
+      {isAddSenseModalOpen && selectedItemDetail && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
+          <div style={{ background: 'white', borderRadius: '1rem', width: '90%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
+                Thêm nét nghĩa cho "{selectedItemDetail.lemma}"
+              </h3>
+              <button type="button" onClick={() => setIsAddSenseModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
-              <button type="button" onClick={() => setReorderSetId(null)} style={{ padding: '0.5rem 1rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer' }}>
-                Hủy
-              </button>
-              <button type="button" onClick={handleSaveReorder} style={{ padding: '0.5rem 1.25rem', borderRadius: '0.4rem', border: 'none', background: '#2563eb', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
-                Lưu thứ tự
-              </button>
-            </div>
+            <form onSubmit={handleAddSense} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label htmlFor="add-sense-pos" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Từ loại<Required /></label>
+                  <select
+                    id="add-sense-pos"
+                    value={newSenseForm.partOfSpeech}
+                    onChange={(e) => setNewSenseForm((f) => ({ ...f, partOfSpeech: e.target.value }))}
+                    style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                  >
+                    {PART_OF_SPEECH_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="add-sense-cefr" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Cấp độ CEFR</label>
+                  <select
+                    id="add-sense-cefr"
+                    value={newSenseForm.cefrLevel}
+                    onChange={(e) => setNewSenseForm((f) => ({ ...f, cefrLevel: e.target.value }))}
+                    style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                  >
+                    <option value="">— Không chọn —</option>
+                    <option value="A1">A1</option>
+                    <option value="A2">A2</option>
+                    <option value="B1">B1</option>
+                    <option value="B2">B2</option>
+                    <option value="C1">C1</option>
+                    <option value="C2">C2</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label htmlFor="add-sense-topic" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Chủ đề</label>
+                <select
+                  id="add-sense-topic"
+                  value={newSenseForm.topicId}
+                  onChange={(e) => setNewSenseForm((f) => ({ ...f, topicId: e.target.value }))}
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                >
+                  <option value="">— Không chọn —</option>
+                  {topics.map((t) => (
+                    <option key={t.id} value={t.id}>{t.nameVi || t.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="add-sense-meaning-vi" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Nghĩa tiếng Việt<Required /></label>
+                <input
+                  id="add-sense-meaning-vi"
+                  type="text"
+                  value={newSenseForm.vietnameseMeaning}
+                  onChange={(e) => setNewSenseForm((f) => ({ ...f, vietnameseMeaning: e.target.value }))}
+                  placeholder="VD: có khả năng đàn hồi"
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div>
+                <label htmlFor="add-sense-def-en" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Định nghĩa tiếng Anh</label>
+                <input
+                  id="add-sense-def-en"
+                  type="text"
+                  value={newSenseForm.englishDefinition}
+                  onChange={(e) => setNewSenseForm((f) => ({ ...f, englishDefinition: e.target.value }))}
+                  placeholder="VD: able to return to its original shape"
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div>
+                <label htmlFor="add-sense-example" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Câu ví dụ<Required /></label>
+                <textarea
+                  id="add-sense-example"
+                  rows={2}
+                  value={newSenseForm.exampleSentence}
+                  onChange={(e) => setNewSenseForm((f) => ({ ...f, exampleSentence: e.target.value }))}
+                  placeholder="VD: This material is highly resilient."
+                  style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <button type="button" onClick={() => setIsAddSenseModalOpen(false)} style={{ padding: '0.5rem 1rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer' }}>
+                  Hủy
+                </button>
+                <button type="submit" disabled={addingSense} style={{ padding: '0.5rem 1.25rem', borderRadius: '0.4rem', border: 'none', background: '#2563eb', color: 'white', fontWeight: 700, cursor: 'pointer' }}>
+                  {addingSense ? 'Đang thêm...' : 'Thêm nghĩa'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

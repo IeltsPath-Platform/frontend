@@ -15,14 +15,14 @@ describe('SecurityActivitySection', () => {
 
   it('shows each event with its Vietnamese name, address and device', async () => {
     listSecurityEventsMock.mockResolvedValue([
-      { id: 'e1', eventType: 'PASSWORD_CHANGED', ipAddress: '203.0.113.x', userAgent: 'Chrome on Windows', createdAt: null },
+      { id: 'e1', eventType: 'PASSWORD_CHANGED', ipAddress: '203.0.113.x', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36', createdAt: null },
       { id: 'e2', eventType: 'GOOGLE_UNLINKED', ipAddress: null, userAgent: null, createdAt: null },
     ])
 
     render(<SecurityActivitySection />)
 
     expect(await screen.findByText('Đổi mật khẩu')).toBeInTheDocument()
-    expect(screen.getByText('203.0.113.x · Chrome on Windows')).toBeInTheDocument()
+    expect(screen.getByText('203.0.113.x · Chrome · Windows')).toBeInTheDocument()
     expect(screen.getByText('Hủy liên kết Google')).toBeInTheDocument()
   })
 

@@ -1,7 +1,6 @@
 .adm-error-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
 .adm-error-fields .adm-input, .adm-error-fields .adm-select, .adm-error-fields .adm-textarea { font-size: 1rem; }
-.adm-error-form { max-width: 860px; }
-.adm-error-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.adm-error-actions .adm-btn { min-height: 44px; }
-.adm-error-form .qb-kp { min-width: 0; }
-.adm-error-form .qb-kp__list { overflow-wrap: anywhere; }
+.adm-error-form { width: 100%; min-width: 0; }
+.adm-error-row { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
+.adm-error-row > .adm-field { min-width: 0; }
+@media (min-width: 640px) { .adm-error-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

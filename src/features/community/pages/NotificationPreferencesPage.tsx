@@ -25,7 +25,7 @@ const labels: Record<string, { title: string; description: string; icon: LucideI
 }
 
 /** The answer to a report of an AI result: its type is matched by name, since it is not one of the versioned event names. */
-const AI_RESULT_REPORT_LABEL = { title: 'Phản hồi báo cáo kết quả AI', description: 'Khi giám khảo trả lời báo cáo kết quả AI bạn đã gửi.', icon: Bell, tone: 'green' }
+const AI_RESULT_REPORT_LABEL = { title: 'Phản hồi báo cáo kết quả AI', description: 'Khi giáo viên trả lời báo cáo kết quả AI bạn đã gửi.', icon: Bell, tone: 'green' }
 const labelOf = (eventType: string) => labels[eventType] ?? (isAiResultReportResolved(eventType) ? AI_RESULT_REPORT_LABEL : { title: eventType, description: '', icon: Bell, tone: 'blue' })
 
 /** Community has no comments any more; an older server may still list these switches, so they are never shown. */

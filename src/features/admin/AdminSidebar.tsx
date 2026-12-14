@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import type { AdminMenuItem, MenuEntry, MenuGroupEntry } from './adminMenu'
+import { useOpenGradingJobCount } from '../examiner/grading/lib/openJobCount'
 import { useOpenAiReportCount } from './work-queue/lib/openReportCount'
 
 /** Lets the pointer travel from the icon to the flyout without the flyout closing on the way. */
@@ -25,11 +26,15 @@ function flyoutPosition(trigger: HTMLElement): CSSProperties {
 
 function SidebarLink({ item }: { item: AdminMenuItem }) {
   const { path, label, icon: Icon } = item
-  const count = useOpenAiReportCount(item.count === 'openAiReports')
+  const reports = useOpenAiReportCount(item.count === 'openAiReports')
+  const writing = useOpenGradingJobCount('WRITING', item.count === 'openWritingJobs')
+  const speaking = useOpenGradingJobCount('SPEAKING', item.count === 'openSpeakingJobs')
+  const count = item.count === 'openAiReports' ? reports : item.count === 'openWritingJobs' ? writing : speaking
+  const what = item.count === 'openAiReports' ? 'báo cáo kết quả AI đang chờ' : 'bài đang chờ chấm'
   const shown = count && count > 0 ? (count > 99 ? '99+' : String(count)) : null
   return (
     <NavLink
-      aria-label={shown ? `${label}, ${count} báo cáo kết quả AI đang chờ` : undefined}
+      aria-label={shown ? `${label}, ${count} ${what}` : undefined}
       className={({ isActive }) => `adm-nav${isActive ? ' is-active' : ''}`}
       end={path === '/examiner' || path === '/content-author'}
       to={path}

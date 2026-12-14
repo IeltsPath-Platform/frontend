@@ -24,13 +24,13 @@ export function PremiumPlansDialog({ open, onClose, onChoose }: {
       <DialogContent className="sres-plans">
         <DialogHeader>
           <DialogTitle className="sres-plans__title"><Crown aria-hidden="true" /> Gói Premium</DialogTitle>
-          <DialogDescription>Luyện các đề Premium, chấm AI không tốn Point và nhờ giáo viên chấm không giới hạn lượt.</DialogDescription>
+          <DialogDescription>Luyện các đề Premium, chấm AI không tốn Point và nhờ giáo viên chấm theo hạn mức mỗi ngày.</DialogDescription>
         </DialogHeader>
 
         <p className="sres-plans__why"><GraduationCap aria-hidden="true" /> Giáo viên chấm cho nhận xét chi tiết và chính xác hơn điểm AI, kèm góp ý riêng cho bài của bạn.</p>
 
         <ul className="sres-plans__benefits">
-          <li><Check size={18} aria-hidden="true" /><span>Nhờ giáo viên chấm Writing/Speaking không giới hạn lượt</span></li>
+          <li><Check size={18} aria-hidden="true" /><span>Nhờ giáo viên chấm Writing/Speaking theo hạn mức lượt mỗi ngày</span></li>
           <li><Check size={18} aria-hidden="true" /><span>Luyện các đề có dấu Premium ở cả bốn kỹ năng</span></li>
           <li><Check size={18} aria-hidden="true" /><span>AI chấm Writing và Speaking không tốn Point, thêm lượt chấm mỗi ngày</span></li>
           <li><Check size={18} aria-hidden="true" /><span>Báo cáo phân tích tiến độ học tập nâng cao</span></li>
@@ -47,7 +47,7 @@ export function PremiumPlansDialog({ open, onClose, onChoose }: {
                 {product.featured && <em>Phổ biến nhất</em>}
               </span>
               <span className="sres-plans__option-days">{product.premiumDays} ngày Premium</span>
-              <span className="sres-plans__option-credits"><strong>{product.humanGradingCredits}</strong> lượt chấm giáo viên</span>
+              <span className="sres-plans__option-credits"><strong>{product.humanGradingCredits}</strong> lượt chấm giáo viên mỗi ngày</span>
             </label>
           ))}
         </div>
@@ -55,7 +55,7 @@ export function PremiumPlansDialog({ open, onClose, onChoose }: {
         <Button type="button" className="sres-plans__cta" aria-label={`Kích hoạt bằng Mã Key — ${chosen.name}`} onClick={() => onChoose(chosen)}>
           <KeyRound aria-hidden="true" /> Kích hoạt bằng Mã Key
         </Button>
-        <p className="sres-plans__note">Lượt chấm giáo viên thuộc chu kỳ Premium đang hoạt động; khi gói hết hạn, lượt chưa dùng sẽ bị hủy. Không cần thanh toán trực tiếp tại đây: nhập Activation Key được cấp.</p>
+        <p className="sres-plans__note">Lượt chấm giáo viên được cấp mới mỗi ngày trong thời gian Premium; lượt chưa dùng của ngày trước không cộng dồn. Không cần thanh toán trực tiếp tại đây: nhập Activation Key được cấp.</p>
       </DialogContent>
     </Dialog>
   )

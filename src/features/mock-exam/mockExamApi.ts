@@ -100,6 +100,7 @@ export interface MockExaminerOption {
   /** Why the skill cannot be asked for; null when it can, or already was. */
   blocked: 'NOT_GRADED' | 'EXPIRED' | 'TOO_SHORT' | null
   cancellable: boolean
+  systemSent?: boolean
   /** A cancelled review's credit is still being returned; absent on older servers. */
   refundPending?: boolean
   reviews: MockExaminerReview[]

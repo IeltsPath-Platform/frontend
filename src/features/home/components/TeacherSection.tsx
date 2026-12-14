@@ -3,6 +3,7 @@ import { ArrowRight, Award, BookOpenCheck, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AutoScrollRow } from '@/components/auto-scroll-row/AutoScrollRow'
 import { Button } from '@/components/ui/button'
+import { useAuthSession } from '@/features/auth/authSession'
 import {
   fetchPublicExaminers,
   SEEDED_EXAMINERS,
@@ -10,9 +11,12 @@ import {
 } from '../examinerPublicApi'
 
 export function TeacherSection() {
-  const [examiners, setExaminers] = useState<readonly EnrichedExaminer[]>(SEEDED_EXAMINERS)
+  const { isLoggedIn } = useAuthSession()
+  const [loadedExaminers, setExaminers] = useState<readonly EnrichedExaminer[] | null>(null)
+  const examiners = (isLoggedIn ? loadedExaminers : null) ?? SEEDED_EXAMINERS
 
   useEffect(() => {
+    if (!isLoggedIn) return
     const controller = new AbortController()
     fetchPublicExaminers(controller.signal)
       .then((loaded) => {
@@ -24,7 +28,7 @@ export function TeacherSection() {
         // Keep seeded examiners when backend is offline
       })
     return () => controller.abort()
-  }, [])
+  }, [isLoggedIn])
 
   return (
     <section id="home-mentors" className="home-teachers home-section" aria-labelledby="home-mentors-title">
@@ -72,7 +76,7 @@ export function TeacherSection() {
                 </h3>
                 <p>{teacher.experienceLabel}</p>
               </div>
-              <p className="home-teacher-description">{teacher.bio}</p>
+              {teacher.bio ? <p className="home-teacher-description">{teacher.bio}</p> : null}
               {teacher.certificates.length > 0 ? (
                 <ul className="home-teacher-certs" aria-label={`Chứng chỉ của ${teacher.displayName}`}>
                   {teacher.certificates.slice(0, 2).map((cert) => (

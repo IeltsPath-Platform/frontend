@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gameApi } from '../api/gameApi'
 import type { GameEvent, GameRoom } from '../types/game'
+import { HttpError } from '@/lib/httpClient'
 import { GameRoomPage } from './GameRoomPage'
 
 const socket = vi.hoisted(() => ({ emit: (() => undefined) as (event: GameEvent) => void }))
@@ -10,7 +11,13 @@ const socket = vi.hoisted(() => ({ emit: (() => undefined) as (event: GameEvent)
 vi.mock('../api/gameApi', () => ({ gameApi: { room: vi.fn() } }))
 vi.mock('@/lib/httpClient', () => ({
   apiRequest: vi.fn().mockResolvedValue({ id: 'host' }),
-  HttpError: class extends Error {},
+  HttpError: class extends Error {
+    status: number
+    constructor(status: number, message = '') {
+      super(message)
+      this.status = status
+    }
+  },
 }))
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: () => ({ email: 'host@example.com' }) }))
 vi.mock('@/components/toast/toastContext', () => ({ useToast: () => ({ toast: vi.fn() }) }))
@@ -58,7 +65,9 @@ function renderLobby() {
 }
 
 describe('GameRoomPage', () => {
-  beforeEach(() => vi.mocked(gameApi.room).mockReset())
+  beforeEach(() => {
+    vi.mocked(gameApi.room).mockReset()
+  })
 
   it('shows Rocket settings and moves into the Rocket match when it starts', async () => {
     vi.mocked(gameApi.room).mockResolvedValue(
@@ -96,5 +105,43 @@ describe('GameRoomPage', () => {
     expect(screen.getByText('10 từ')).toBeInTheDocument()
     socket.emit({ type: 'MATCH_STARTED', match: { matchId: 'match-9' } as GameEvent['match'] })
     expect(await screen.findByRole('heading', { name: 'Trận Wordly' })).toBeInTheDocument()
+  })
+
+  describe('when the host removes this player', () => {
+    const kicked = 'Bạn đã bị chủ phòng mời ra khỏi phòng'
+    const wordly = () =>
+      room('WORDLY', {
+        initialLives: 4,
+        timeEnabled: true,
+        wordTimeLimitSeconds: 180,
+        playMode: 'FINITE',
+        wordLimit: 10,
+      })
+    const gone = () => new (HttpError as unknown as new (status: number) => Error)(404)
+
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+    afterEach(() => vi.useRealTimers())
+
+    it('keeps the kick notice instead of saying the room was closed', async () => {
+      vi.mocked(gameApi.room).mockResolvedValueOnce(wordly()).mockImplementation(() => Promise.reject(gone()))
+      renderLobby()
+      await screen.findByText('WORDLY · NHIỀU NGƯỜI')
+      act(() => socket.emit({ type: 'PLAYER_KICKED', message: kicked } as GameEvent))
+      expect(await screen.findByText(kicked)).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(6000))
+      expect(screen.getByText(kicked)).toBeInTheDocument()
+      expect(screen.queryByText(/đã đóng phòng/)).not.toBeInTheDocument()
+      expect(gameApi.room).toHaveBeenCalledTimes(1)
+    })
+
+    it('replaces a guess from a failed refresh with the kick notice', async () => {
+      vi.mocked(gameApi.room).mockResolvedValueOnce(wordly()).mockImplementation(() => Promise.reject(gone()))
+      renderLobby()
+      await screen.findByText('WORDLY · NHIỀU NGƯỜI')
+      await act(() => vi.advanceTimersByTimeAsync(3000))
+      await screen.findByText(/đã đóng phòng/)
+      act(() => socket.emit({ type: 'PLAYER_KICKED', message: kicked } as GameEvent))
+      expect(await screen.findByText(kicked)).toBeInTheDocument()
+    })
   })
 })

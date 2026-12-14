@@ -51,7 +51,7 @@ describe('lecture text in the lesson summary', () => {
   it('counts the lecture text blocks with the summary on the tab, and has no tab of its own', async () => {
     renderLesson()
     const nav = screen.getByRole('navigation', { name: 'Nội dung bài học' })
-    expect(await within(nav).findByRole('link', { name: 'Lesson Summary 3' })).toHaveAttribute('aria-current', 'page')
+    expect(await within(nav).findByRole('link', { name: 'Tóm tắt bài học 3' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).queryByRole('link', { name: /Lý thuyết/ })).not.toBeInTheDocument()
   })
 
@@ -72,6 +72,6 @@ describe('lecture text in the lesson summary', () => {
   it('leaves the summary as it was for a lesson with no lecture text', async () => {
     renderLesson('/learn/lessons/lesson-1?view=summary', { ...lesson, blocks: [exercise] })
     expect(await screen.findByRole('heading', { name: 'Ghi nhớ nhanh' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Lesson Summary 1' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Tóm tắt bài học 1' })).toBeInTheDocument()
   })
 })

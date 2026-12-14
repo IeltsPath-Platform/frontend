@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Pause, Play, Volume2, VolumeX, EllipsisVertical, Volume1 } from 'lucide-react'
 import type { MediaAudio } from '~types/learningPath'
+import { useExpiringAudio } from '../lib/useExpiringAudio'
 
 const SPEEDS = [0.75, 1, 1.25, 1.5] as const
 
@@ -11,8 +12,12 @@ function clock(seconds: number) {
 }
 
 /** Listening audio in the exam top bar: play/pause, elapsed / total time, a seek bar, volume and playback speed. */
-export function ExamAudioPlayer({ audio }: { audio: Pick<MediaAudio, 'mediaUrl' | 'durationSeconds'> }) {
+export function ExamAudioPlayer({ audio, refreshAudioUrl }: {
+  audio: Pick<MediaAudio, 'mediaUrl' | 'durationSeconds'>
+  refreshAudioUrl?: () => Promise<string | null>
+}) {
   const ref = useRef<HTMLAudioElement>(null)
+  const expiring = useExpiringAudio(ref, audio.mediaUrl, refreshAudioUrl)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(audio.durationSeconds ?? 0)
@@ -20,7 +25,7 @@ export function ExamAudioPlayer({ audio }: { audio: Pick<MediaAudio, 'mediaUrl' 
   const [muted, setMuted] = useState(false)
   const [speed, setSpeed] = useState<number>(1)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [playRefused, setPlayRefused] = useState(false)
 
   useEffect(() => {
     const element = ref.current
@@ -35,16 +40,15 @@ export function ExamAudioPlayer({ audio }: { audio: Pick<MediaAudio, 'mediaUrl' 
       ['play', () => setPlaying(true)],
       ['pause', () => setPlaying(false)],
       ['ended', () => setPlaying(false)],
-      ['error', () => setFailed(true)],
     ]
     handlers.forEach(([name, handler]) => element.addEventListener(name, handler))
     return () => handlers.forEach(([name, handler]) => element.removeEventListener(name, handler))
-  }, [audio.mediaUrl])
+  }, [expiring.url])
 
   function toggle() {
     const element = ref.current
     if (!element) return
-    if (element.paused) element.play().catch(() => setFailed(true))
+    if (element.paused) element.play().catch(() => setPlayRefused(true))
     else element.pause()
   }
 
@@ -83,7 +87,7 @@ export function ExamAudioPlayer({ audio }: { audio: Pick<MediaAudio, 'mediaUrl' 
 
   return (
     <div className="pl-audio" role="group" aria-label="Trình phát bài nghe">
-      <span className="pl-audio__tag"><Volume2 aria-hidden="true" size={14} />Audio player</span>
+      <span className="pl-audio__tag"><Volume2 aria-hidden="true" size={14} />Trình phát âm thanh</span>
       <div className="pl-audio__bar">
         <button aria-label={playing ? 'Tạm dừng' : 'Phát'} className="pl-audio__play" onClick={toggle} type="button">
           {playing ? <Pause aria-hidden="true" size={16} fill="currentColor" /> : <Play aria-hidden="true" size={16} fill="currentColor" />}
@@ -114,8 +118,9 @@ export function ExamAudioPlayer({ audio }: { audio: Pick<MediaAudio, 'mediaUrl' 
           ) : null}
         </div>
       </div>
-      {failed ? <span className="pl-audio__error" role="alert">Chưa tải được audio</span> : null}
-      <audio preload="metadata" ref={ref} src={audio.mediaUrl} />
+      {expiring.failed || playRefused ? <span className="pl-audio__error" role="alert">Chưa tải được audio</span> : null}
+      <audio onError={expiring.onError} onLoadedMetadata={() => { setPlayRefused(false); expiring.onLoadedMetadata() }}
+        preload="metadata" ref={ref} src={expiring.url} />
     </div>
   )
 }

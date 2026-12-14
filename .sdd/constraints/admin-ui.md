@@ -36,10 +36,10 @@ Token nằm ở [`src/features/admin/admin.css`](../../src/features/admin/admin.
 
 ## 3. Bảng
 
-- Ngoại lệ theo yêu cầu chủ dự án (2026-12-08): danh sách người dùng, nhật ký tài khoản và hàng đợi lỗi **phân trang** bằng `components/AdminPager.tsx`, không cuộn vô hạn.
+- Quyết định chủ dự án ngày 2026-12-11 thay ngoại lệ ngày 2026-12-08: danh sách người dùng, nhật ký tài khoản và hàng đợi lỗi cũng chuyển sang tìm kiếm API và cuộn tải thêm. Trong lúc chuyển giao, không đổi hợp đồng endpoint cũ chỉ để thay giao diện phân trang.
 - Quyết định dùng cuộn vô hạn cho danh sách lớn được lưu tại [`global/admin-ui-infinite-scroll.md`](../global/admin-ui-infinite-scroll.md).
-- Danh sách lớn lấy từng trang ở máy chủ và tự tải tiếp gần cuối bằng `useInfiniteList` cùng `InfiniteSentinel`. `InfiniteCount` dính ở đầu danh sách, đầu bảng dính trong vùng cuộn, và STT tiếp tục qua các lần tải.
-- Khi tải thêm lỗi, giữ các dòng đã có và hiện nút “Thử lại” ngay ở cuối danh sách; thông báo dùng `role="status"`, không dùng toast. Danh sách ngắn cố định và cây dữ liệu giữ cách tải hiện có.
+- Danh sách động và bộ chọn lấy từng lô từ máy chủ bằng `useCursorList` cùng `InfiniteSentinel`; API trả `content`, `size` (giới hạn yêu cầu), `hasMore`, `nextCursor`, `totalElements` (có thể null). Search/filter/sort/count thực hiện ở server trước phân trang; null không phải 0, không dùng số dòng đã tải làm tổng. Query đổi theo từ khóa/filter/sort hoặc tài khoản/vai trò phải bắt đầu lại. `useInfiniteList` chỉ phục vụ màn cũ trong lúc chuyển giao. `InfiniteCount` dính ở đầu danh sách, đầu bảng dính trong vùng cuộn, và STT tiếp tục qua các lần tải. Sentinel theo đúng vùng/hướng cuộn, có nút tải thêm dùng bàn phím; không tự tải hết chỉ vì sentinel luôn nằm trong viewport.
+- Khi tải thêm lỗi, giữ các dòng đã có và hiện nút “Thử lại” ngay ở cuối danh sách; thông báo dùng `role="status"`, không dùng toast. INVALID_CURSOR/CURSOR_EXPIRED hoặc cursor lặp lại thì thử lại từ lô đầu; lỗi mạng thường thử lại cùng lô. Enum/cấu hình cố định không cần phân trang. Cây có tìm kiếm API và ngữ cảnh quan hệ, tải nhánh có giới hạn; không suy ra quan hệ không tồn tại chỉ vì node chưa được tải. Metadata giám sát chỉ hiện theo kết quả thành công của danh sách đúng tài khoản/vai trò; owner không đọc được giữ partial/null count.
 - Dùng `.adm-table` trong `.adm-table-wrap`. **Mọi bảng có cột STT đầu tiên** (`th.adm-stt` / `td.adm-stt`); danh sách cuộn vô hạn tiếp tục số thứ tự qua các trang dữ liệu.
 - Hành động theo dòng nằm ở cột **"Hành động"** với nút "…" (`AdminRowMenu`): không viền, hiệu ứng rê và bấm, menu cố định trên mọi lớp. Nút chỉ-icon trong ô (xem 👁, gỡ ✕) giữ kiểu nhạt, rê mới có nền.
 - Bảng rỗng vẫn hiện đầu bảng và một dòng "Chưa … nào." (`.adm-kp-table__empty`).

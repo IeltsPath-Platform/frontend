@@ -22,7 +22,7 @@ export function SkillCompletionChart({ skills }: { skills: SkillCompletion[] }) 
   </div>
 }
 
-const SOURCE_LABELS: Record<string, string> = { AUTO: 'Chấm tự động', AI: 'AI chấm', HUMAN: 'Giám khảo chấm' }
+const SOURCE_LABELS: Record<string, string> = { AUTO: 'Chấm tự động', AI: 'AI chấm', HUMAN: 'Giáo viên chấm' }
 const shortDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
 const fullDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
 const bandText = (band: number) => band.toFixed(1)

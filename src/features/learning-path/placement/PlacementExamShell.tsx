@@ -26,6 +26,8 @@ export interface SectionRunnerProps {
    * be reopened afterwards; finishing the last skill submits the whole test.
    */
   onComplete: () => Promise<void>
+  /** Parts the server already closed: their answers must not be saved or sent again, and their inputs stay disabled. */
+  completedSectionIds?: ReadonlySet<string>
   /** The skill's time ran out (mock exam): hand in what is there without asking. */
   timeUp?: boolean
 }

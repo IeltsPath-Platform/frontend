@@ -16,6 +16,7 @@ import type { AttemptItemResponse } from '~types/learningPath'
 import { ExamNotice } from './ExamNotice'
 import { useCountdown, warningFor, warningText } from './mockClock'
 import { getMockAttempt, getMockAttemptResponses, loadMockExamState, type MockExamState } from './mockExamApi'
+import '@/features/learning-path/learning-path.css'
 import '@/features/learning-path/placement/placement.css'
 import './mock-exam.css'
 
@@ -124,9 +125,12 @@ function MockExamRunner({ attemptId, initial, responses }: { attemptId: string; 
     <ExamClockContext.Provider value={remaining === null ? null : { title: 'Thi thử IELTS', remainingSeconds: remaining }}>
       <StudyActivityTracker sourceId={attemptId} sourceType="ASSESSMENT" />
       {message ? <ExamNotice key={timeUp ? 'over' : warning ?? 'none'} message={message} persistent={timeUp} urgent={timeUp || warning === 'five'} /> : null}
-      {active.skill === 'WRITING' ? <WritingSectionRunner key={active.id} {...runnerProps} /> : null}
-      {active.skill === 'SPEAKING' ? <SpeakingSectionRunner key={active.id} {...runnerProps} /> : null}
-      {active.skill !== 'WRITING' && active.skill !== 'SPEAKING' ? <ObjectiveSectionRunner key={active.id} {...runnerProps} /> : null}
+      {/* The exam room takes its colours from these two roots, as on the placement page; without them its buttons have none. */}
+      <div className="lp-root pl-page">
+        {active.skill === 'WRITING' ? <WritingSectionRunner key={active.id} {...runnerProps} /> : null}
+        {active.skill === 'SPEAKING' ? <SpeakingSectionRunner key={active.id} {...runnerProps} /> : null}
+        {active.skill !== 'WRITING' && active.skill !== 'SPEAKING' ? <ObjectiveSectionRunner key={active.id} {...runnerProps} /> : null}
+      </div>
     </ExamClockContext.Provider>
   )
 }

@@ -339,6 +339,7 @@ button.pl-qnav__num { cursor: pointer; }
 .pl-report-card__big { margin: 0; font-size: 3rem; font-weight: 900; line-height: 1; }
 .pl-report-card__big--current { color: var(--pl-blue); }
 .pl-report-card__big--target { color: var(--lp-accent); }
+.pl-report-card__big--pending { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
 .pl-report-card__skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .pl-report-card__skills--target { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pl-report-card__skills li { display: grid; justify-items: center; gap: .3rem; padding: .65rem .4rem; border: 1px solid var(--lp-line); border-radius: 10px; text-align: center; }
@@ -480,3 +481,7 @@ button.pl-qnav__num { cursor: pointer; }
   .pl-pool-card { min-height: 13rem; padding: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .pl-pool-card { transition: none; } }
+
+/* Examiner's Speaking answers on the placement report: the practice result's recording cards under a heading. */
+.pl-sx-notes { display: grid; gap: .6rem; }
+.pl-sx-notes .sx-answers { margin: 0; }

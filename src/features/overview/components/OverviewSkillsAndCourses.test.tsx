@@ -69,10 +69,17 @@ describe('OverviewSkillsAndCourses', () => {
     expect(within(skillBlock()).queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('ignores points with too little evidence when averaging a skill', async () => {
+  it('averages a skill over every point with evidence, tier settled or not', async () => {
     const data = report(bands, [point('LISTENING', 7, 0.9, 5), point('LISTENING', 7, 0.1, 1, 'INSUFFICIENT'), point('READING', 7, 0.5)])
     renderBlocks({ report: data })
-    expect(within(within(skillBlock()).getByText('Listening').closest('li')!).getByText('90%')).toBeVisible()
+    expect(within(within(skillBlock()).getByText('Listening').closest('li')!).getByText('77%')).toBeVisible()
+  })
+
+  it('says so when no point of the course has evidence yet', () => {
+    const data = report(bands, [point('LISTENING', 7, 0.2, 0, 'INSUFFICIENT'), point('READING', 7, 0, 0)])
+    renderBlocks({ report: data })
+    expect(within(skillBlock()).getByText('Chưa có kỹ năng nào được đánh giá trong khóa này.')).toBeVisible()
+    expect(within(skillBlock()).queryByRole('list')).not.toBeInTheDocument()
   })
 
   it('has no overall band choice', () => {

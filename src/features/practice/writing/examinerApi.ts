@@ -104,12 +104,14 @@ export type ChecklistMark = z.infer<typeof checklistMarkSchema>
  */
 export const humanReviewSchema = z.object({
   reviewSubmissionId: z.guid(),
+  systemSent: z.boolean().optional(),
   examinerId: z.guid().nullish(),
   status: z.enum(['PENDING', 'DONE', 'CANCELLED']),
   band: z.number().nullish(),
   criteria: z.array(z.object({ criterion: z.string(), band: z.number(), comment: z.string().nullish() })).nullish(),
   /** Short writing only: the examiner's verdict on each item of the prompt's checklist. */
   checklist: z.array(checklistMarkSchema).nullish(),
+  taskPoints: z.array(z.object({ code: z.guid(), judgment: z.enum(['PASS', 'FAIL']), criterion: z.string() })).max(4).nullish(),
   errorCodes: z.array(z.string()).nullish(),
   feedback: z.string().nullish(),
   annotations: z.array(annotationSchema).nullish(),

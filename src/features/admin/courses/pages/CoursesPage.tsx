@@ -1,90 +1,103 @@
 import { useEffect, useId, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Pencil, Plus } from 'lucide-react'
+import { z } from 'zod'
+import { useAdminSearch, useDebouncedAdminSearch } from '../../adminSearch'
 import { AdminDrawer } from '../../components/AdminLayer'
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState'
-import { useAdminResource } from '../../lib/useAdminResource'
-import { fetchLesson, fetchTopics } from '../../lessons/api/lessonApi'
+import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
 import { AdminPage } from '../../pages/AdminPage'
-import { fetchCourses } from '../api/courseApi'
-import { CourseForm } from '../components/CourseForm'
-import { CourseTabs, UNASSIGNED_TAB } from '../components/CourseTabs'
-import { TopicTree } from '../components/TopicTree'
-import type { Course } from '../types'
-import type { TopicOption } from '../../lessons/types'
-import '../courses.css'
 import { useAdminError } from '../../lib/useAdminError'
+import { fetchLesson } from '../../lessons/api/lessonApi'
+import { useContentList } from '../../course-drafts/lib/useContentList'
+import { searchContent } from '../../course-drafts/api/contentSearchApi'
+import { ContentListFooter } from '../../course-drafts/components/ContentListFooter'
+import { courseSchema, topicSchema } from '../types'
+import { CourseTabs, UNASSIGNED_TAB } from '../components/CourseTabs'
+import { CourseForm } from '../components/CourseForm'
+import { TopicTree } from '../components/TopicTree'
+import '../courses.css'
+
+const curriculumSchema = z.object({ id: z.string(), code: z.string(), name: z.string(), kind: z.string(), courseId: z.string().nullable(), topicId: z.string().nullable(), breadcrumb: z.array(z.object({ id: z.string(), code: z.string(), name: z.string(), kind: z.string() })) })
 
 export function CoursesPage() {
-  const courses = useAdminResource('author-courses', fetchCourses)
-  const topics = useAdminResource('author-course-topics', fetchTopics)
+  const { setQuery } = useAdminSearch()
+  const q = useDebouncedAdminSearch()
+  const [params, setParams] = useSearchParams()
   const panelId = useId()
   const [selection, setSelection] = useState('')
-  /** The course just created: it becomes the selected tab once the reloaded list holds it. */
-  const [created, setCreated] = useState('')
-  const [editing, setEditing] = useState(false)
+  const [parent, setParent] = useState<{ id: string; name: string } | null>(null)
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [addingTopic, setAddingTopic] = useState(false)
+  const [openTopicId, setOpenTopicId] = useState<string | undefined>()
   const [, setActionError] = useAdminError()
-  const [shownCourses, setShownCourses] = useState<Course[] | null>(null)
-  const [shownTopics, setShownTopics] = useState<TopicOption[] | null>(null)
-  const [deepLinkTopic, setDeepLinkTopic] = useState<string | null>(null)
-  const [params, setParams] = useSearchParams()
-  const lessonQuery = params.get('lesson')
-  if (courses.status === 'success' && courses.data !== shownCourses) setShownCourses(courses.data)
-  if (topics.status === 'success' && topics.data !== shownTopics) setShownTopics(topics.data)
-  const currentCourses = courses.status === 'success' ? courses.data : shownCourses
-  const currentTopics = topics.status === 'success' ? topics.data : shownTopics
+  const courses = useContentList('courses', courseSchema)
+  const selectedCourse = useContentList('courses', courseSchema, { ids: selection }, { enabled: !!selection && selection !== UNASSIGNED_TAB, size: 1 })
+  const allCourses = [...new Map([...courses.items, ...selectedCourse.items].map((row) => [row.id, row])).values()]
+  const selectedId = selection || courses.items[0]?.id || UNASSIGNED_TAB
+  const course = allCourses.find((row) => row.id === selectedId)
+  const topics = useContentList('topics', topicSchema, { courseId: selectedId, parentId: parent?.id ?? 'root' })
+  const unassigned = useContentList('topics', topicSchema, { courseId: UNASSIGNED_TAB }, { size: 1 })
+  const linkedTopic = useContentList('topics', topicSchema, { ids: openTopicId }, { enabled: !!openTopicId, size: 1 })
+  const branchTopics = [...new Map([...topics.items, ...linkedTopic.items.filter((topic) =>
+    (topic.courseId ?? UNASSIGNED_TAB) === selectedId && (topic.parentTopicId ?? null) === (parent?.id ?? null))].map((topic) => [topic.id, topic])).values()]
+  const matches = useContentList('curriculum', curriculumSchema, { q }, { enabled: !!q })
+  const lessonId = params.get('lesson')
   useEffect(() => {
-    if (!lessonQuery || topics.status !== 'success' || deepLinkTopic) return
-    let active = true
-    void fetchLesson(lessonQuery).then((lesson) => {
-      if (!active) return
-      const topic = topics.data?.find((item) => item.id === lesson.topicId)
-      if (!topic) { setActionError('Không tìm thấy chủ đề của bài học.'); return }
+    if (!lessonId) return
+    const controller = new AbortController()
+    void fetchLesson(lessonId, controller.signal).then(async (lesson) => {
+      if (!lesson.topicId) return
+      const result = await searchContent('topics', topicSchema, { ids: lesson.topicId }, null, controller.signal, 1)
+      const topic = result.content[0]
+      if (!topic || controller.signal.aborted) return
       setSelection(topic.courseId ?? UNASSIGNED_TAB)
-      setDeepLinkTopic(topic.id)
-    }).catch(() => { if (active) setActionError('Không tìm thấy bài học cần mở.') })
-    return () => { active = false }
-  }, [deepLinkTopic, lessonQuery, setActionError, topics.data, topics.status])
-  if (created && currentCourses?.some((item) => item.id === created)) { setSelection(created); setCreated('') }
-  const selectedId = selection || currentCourses?.[0]?.id || UNASSIGNED_TAB
-  const course = currentCourses?.find((item) => item.id === selectedId)
-  const rows = (currentTopics ?? []).filter((item) => selectedId === UNASSIGNED_TAB ? !item.courseId : item.courseId === selectedId)
-  function select(id: string) { setSelection(id); setEditing(false); setAddingTopic(false); setActionError(null) }
-  return <AdminPage title="Khóa học & chủ đề" subtitle="Quản lý khóa theo band, tổ chức chủ đề và mở danh sách bài học của từng chủ đề." plain actions={<button className="adm-btn adm-btn--primary" type="button" onClick={() => setCreating(true)}>Tạo khóa học</button>}>
-    {creating ? <AdminDrawer title="Tạo khóa học" onClose={() => setCreating(false)}>
-      {(close) => <CourseForm existing={currentCourses ?? []} onCancel={close} onSaved={(saved) => { setCreated(saved.id); courses.reload(); close() }} />}
-    </AdminDrawer> : null}
-    {courses.status === 'loading' ? <AdminLoading label="Đang tải khóa học…" /> : null}
-    {courses.status === 'error' ? <AdminError message={courses.error!} onRetry={courses.reload} /> : null}
-    {currentCourses ? <>
-      {currentCourses.length === 0 ? <AdminEmpty title="Chưa có khóa học">Tạo khóa học đầu tiên hoặc gán các chủ đề hiện có.</AdminEmpty> : null}
-      <section aria-label="Khóa học" className="adm-block">
-        <CourseTabs courses={currentCourses} topics={currentTopics ?? []} selectedId={selectedId} onSelect={select} panelId={panelId} />
-        <header className="adm-course-head">
-          <div>
-            <h2>{course?.name ?? 'Chủ đề chưa gán khóa'}</h2>
-            <p className="adm-muted">
-              {course
-                ? <><code>{course.code}</code> · Band {course.bandLevel.toFixed(1)} · <span className={`adm-badge ${course.status === 'ACTIVE' ? 'adm-badge--ok' : 'adm-badge--muted'}`}>{course.status === 'ACTIVE' ? 'Đang dùng' : 'Ngừng dùng'}</span>{course.free ? <> · <span className="adm-badge adm-badge--ok">Miễn phí</span></> : null} · {rows.length} chủ đề</>
-                : 'Các chủ đề này chưa thuộc khóa nào. Sửa chủ đề để gán vào một khóa.'}
-            </p>
-          </div>
-          <div className="adm-course-head__actions">
-            {course ? <button className="adm-btn" type="button" onClick={() => setEditing(true)}><Pencil aria-hidden="true" size={16} /> Sửa khóa học</button> : null}
-            <button className="adm-btn adm-btn--primary" disabled={topics.status !== 'success' || addingTopic} type="button" onClick={() => setAddingTopic(true)}><Plus aria-hidden="true" size={16} /> Thêm chủ đề</button>
-          </div>
-        </header>
+      setParent(topic.parentTopicId ? { id: topic.parentTopicId, name: 'Chủ đề cha' } : null)
+      setOpenTopicId(topic.id)
+    }).catch(() => { if (!controller.signal.aborted) setActionError('Không tìm thấy bài học cần mở.') })
+    return () => controller.abort()
+  }, [lessonId, setActionError])
+  function openResult(row: z.infer<typeof curriculumSchema>) {
+    setSelection(row.courseId ?? UNASSIGNED_TAB); setQuery('')
+    const ancestors = row.breadcrumb.filter((item) => item.kind === 'TOPIC')
+    const topic = row.kind === 'TOPIC' ? ancestors.at(-2) : ancestors.at(-1)
+    setParent(topic ? { id: topic.id, name: topic.name } : null)
+    if (row.kind === 'TOPIC') setOpenTopicId(row.id)
+    if (row.kind === 'LESSON') setParams((previous) => { const next = new URLSearchParams(previous); next.set('lesson', row.id); return next })
+  }
+  const reload = () => { courses.reload(); selectedCourse.reload(); topics.reload(); matches.reload(); unassigned.reload(); linkedTopic.reload() }
+  return <AdminPage plain title="Khóa học & chủ đề" actions={<button className="adm-btn adm-btn--primary" onClick={() => setCreating(true)}>Tạo khóa học</button>}>
+    {creating ? <AdminDrawer title="Tạo khóa học" onClose={() => setCreating(false)}>{(close) => <CourseForm existing={allCourses} onCancel={close} onSaved={(saved) => { setSelection(saved.id); reload(); close() }} />}</AdminDrawer> : null}
+    {q ? <section className="adm-block">
+      {matches.status === 'loading' ? <AdminLoading /> : null}
+      {matches.status === 'error' ? <AdminError message={matches.error!} onRetry={matches.reload} /> : null}
+      {matches.status === 'success' && matches.items.length === 0 ? <AdminEmpty title="Không có khóa học, chủ đề hoặc bài học phù hợp" /> : null}
+      <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th className="adm-stt">STT</th><th>Mã / tên</th><th>Vị trí</th><th>Hành động</th></tr></thead><tbody>
+        {matches.items.map((row,index) => <tr key={row.id}><td>{index+1}</td><td>{row.code} · {row.name}</td><td>{row.breadcrumb.map((item) => item.name).join(' / ')}</td><td><button className="adm-btn" onClick={() => openResult(row)}>Mở</button></td></tr>)}
+      </tbody></table></div><ContentListFooter list={matches} noun="kết quả" />
+    </section> : <>
+      {courses.status === 'loading' ? <AdminLoading /> : null}
+      {courses.status === 'error' ? <AdminError message={courses.error!} onRetry={courses.reload} /> : null}
+      {unassigned.status === 'error' ? <AdminError message={unassigned.error!} onRetry={unassigned.reload} /> : null}
+      <section className="adm-block"><CourseTabs courses={allCourses} topics={[]} unassignedCount={unassigned.total} selectedId={selectedId} onSelect={(id) => { setSelection(id); setParent(null); setOpenTopicId(undefined); setEditing(false) }} panelId={panelId}
+        pagination={<InfiniteSentinel axis="horizontal" hasMore={courses.hasMore} itemCount={courses.items.length} loadingMore={courses.loadingMore} moreError={courses.moreError} noun="khóa học" onReachEnd={courses.loadMore} onRetry={courses.retryMore} />} />
+        <InfiniteCount items={courses.items.length} total={courses.total} noun="khóa học" />
+        <div className="adm-course-head"><h2>{course?.name ?? 'Chủ đề chưa gán khóa'}</h2><div className="adm-course-head__actions">
+          {course ? <button className="adm-btn" onClick={() => setEditing(true)}>Sửa khóa học</button> : null}
+          <button className="adm-btn adm-btn--primary" onClick={() => setAddingTopic(true)}>Thêm chủ đề</button>
+        </div></div>
       </section>
-      <div aria-labelledby={`course-tab-${selectedId}`} className="adm-course-panel" id={panelId} role="tabpanel">
-        {editing && course ? <AdminDrawer title="Sửa khóa học" description={course.code} onClose={() => setEditing(false)}>
-          {(close) => <CourseForm key={course.id} course={course} existing={currentCourses ?? []} onCancel={close} onSaved={() => { courses.reload(); close() }} onDeleted={() => { setSelection(''); courses.reload(); close() }} />}
-        </AdminDrawer> : null}
-        {topics.status === 'loading' ? <AdminLoading label="Đang tải chủ đề…" /> : null}
+      <div id={panelId} role="tabpanel" aria-labelledby={`course-tab-${selectedId}`}>
+        {parent ? <div><button className="adm-btn" onClick={() => setParent(null)}>Về cấp đầu</button><span>{parent.name}</span></div> : null}
+        {topics.status === 'loading' ? <AdminLoading /> : null}
         {topics.status === 'error' ? <AdminError message={topics.error!} onRetry={topics.reload} /> : null}
-        {currentTopics ? <TopicTree key={selectedId} topics={rows} allTopics={currentTopics} courses={currentCourses} courseId={selectedId === UNASSIGNED_TAB ? null : selectedId} onSaved={topics.reload} onError={setActionError} loading={topics.status !== 'success'} creating={addingTopic} onCreateClosed={() => setAddingTopic(false)} openLessonId={deepLinkTopic ? lessonQuery ?? undefined : undefined} openTopicId={deepLinkTopic ?? undefined} onDeepLinkClose={() => { setDeepLinkTopic(null); setParams((previous) => { const next = new URLSearchParams(previous); next.delete('lesson'); return next }) }} /> : null}
+        <TopicTree topics={branchTopics} allTopics={branchTopics} courses={allCourses} courseId={selectedId === UNASSIGNED_TAB ? null : selectedId}
+          searching={topics.hasMore} onOpenBranch={(topic) => setParent({ id: topic.id, name: topic.name })}
+          onSaved={reload} onError={setActionError} loading={topics.status !== 'success'} creating={addingTopic} onCreateClosed={() => setAddingTopic(false)}
+          openTopicId={openTopicId} openLessonId={lessonId ?? undefined} onDeepLinkClose={() => { setOpenTopicId(undefined); setParams((previous) => { const next = new URLSearchParams(previous); next.delete('lesson'); return next }) }} />
+        <ContentListFooter list={topics} noun="chủ đề" />
       </div>
-    </> : null}
+    </>}
+    {editing && course ? <AdminDrawer title="Sửa khóa học" onClose={() => setEditing(false)}>{(close) => <CourseForm course={course} existing={allCourses} onCancel={close} onSaved={() => { reload(); close() }} onDeleted={() => { setSelection(''); reload(); close() }} />}</AdminDrawer> : null}
   </AdminPage>
 }

@@ -1,26 +1,36 @@
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cursorPage } from '@/test/cursor-fixtures'
 import { AdminVocabularyPage } from './AdminVocabularyPage'
 
 const { api, media } = vi.hoisted(() => ({
   api: {
     getCatalogVocabulary: vi.fn(),
     getVocabularyItem: vi.fn(),
+    createAdminVocabularyItem: vi.fn(),
+    addAdminVocabularySense: vi.fn(),
     updateAdminItem: vi.fn(),
+    updateAdminSense: vi.fn(),
     getAdminTopics: vi.fn(),
     createAdminTopic: vi.fn(),
     updateAdminTopic: vi.fn(),
     deleteAdminTopic: vi.fn(),
-    getAdminSets: vi.fn(),
     createAdminSet: vi.fn(),
     updateAdminSet: vi.fn(),
     deleteAdminSet: vi.fn(),
+    getSetWords: vi.fn(),
+    updateAdminSetItems: vi.fn(),
   },
   media: { uploadAdminImage: vi.fn() },
 }))
 
+const { search } = vi.hoisted(() => ({
+  search: { items: vi.fn(), topics: vi.fn(), sets: vi.fn(), item: vi.fn(), topicsByIds: vi.fn(), words: vi.fn(), reorderVisible: vi.fn() },
+}))
+
 vi.mock('@/features/vocabulary/api/notebookApi', () => ({ notebookApi: api }))
+vi.mock('../adminVocabularyApi', () => ({ adminVocabularyApi: search }))
 vi.mock('@/features/admin/media/api/mediaUploadApi', () => media)
 
 function show() {
@@ -30,9 +40,10 @@ function show() {
 describe('AdminVocabularyPage catalog covers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.getCatalogVocabulary.mockResolvedValue({ items: [] })
-    api.getAdminTopics.mockResolvedValue([])
-    api.getAdminSets.mockResolvedValue([])
+    search.items.mockResolvedValue(cursorPage([]))
+    search.topics.mockResolvedValue(cursorPage([]))
+    search.sets.mockResolvedValue(cursorPage([]))
+    search.topicsByIds.mockResolvedValue([])
     api.createAdminTopic.mockResolvedValue({})
     api.createAdminSet.mockResolvedValue({})
     media.uploadAdminImage.mockResolvedValue({
@@ -88,17 +99,16 @@ describe('AdminVocabularyPage catalog covers', () => {
 describe('AdminVocabularyPage item form', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.getCatalogVocabulary.mockResolvedValue({ items: [] })
-    api.getAdminTopics.mockResolvedValue([])
-    api.getAdminSets.mockResolvedValue([])
+    search.items.mockResolvedValue(cursorPage([]))
+    search.topics.mockResolvedValue(cursorPage([]))
+    search.sets.mockResolvedValue(cursorPage([]))
+    search.topicsByIds.mockResolvedValue([])
     api.updateAdminItem.mockResolvedValue({})
   })
 
   it('preserves exact UK and US values when saving a word with both pronunciations', async () => {
-    api.getCatalogVocabulary.mockResolvedValue({
-      items: [{ id: 'word-1', lemma: 'resilience', senses: [] }],
-    })
-    api.getVocabularyItem.mockResolvedValue({
+    search.items.mockResolvedValue(cursorPage([{ id: 'word-1', lemma: 'resilience', senses: [] }]))
+    search.item.mockResolvedValue({
       id: 'word-1',
       lemma: 'resilience',
       ipaUk: '/rɪˈzɪl.jəns/',
@@ -120,8 +130,8 @@ describe('AdminVocabularyPage item form', () => {
     const form = (await screen.findByRole('button', { name: /Lưu thông tin từ/i })).closest('form')!
     const ukIpaInput = within(form).getByLabelText(/Phiên âm UK/i) as HTMLInputElement
     const usIpaInput = within(form).getByLabelText(/Phiên âm US/i) as HTMLInputElement
-    const ukAudioInput = within(form).getByLabelText(/Audio UK URL/i) as HTMLInputElement
-    const usAudioInput = within(form).getByLabelText(/Audio US URL/i) as HTMLInputElement
+    const ukAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh UK/i) as HTMLInputElement
+    const usAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh US/i) as HTMLInputElement
 
     expect(ukIpaInput.value).toBe('/rɪˈzɪl.jəns/')
     expect(usIpaInput.value).toBe('/rɪˈzɪl.jəns/')
@@ -144,10 +154,8 @@ describe('AdminVocabularyPage item form', () => {
   })
 
   it('keeps UK fields empty and preserves US fields when word only has US pronunciation', async () => {
-    api.getCatalogVocabulary.mockResolvedValue({
-      items: [{ id: 'word-2', lemma: 'apartment', senses: [] }],
-    })
-    api.getVocabularyItem.mockResolvedValue({
+    search.items.mockResolvedValue(cursorPage([{ id: 'word-2', lemma: 'apartment', senses: [] }]))
+    search.item.mockResolvedValue({
       id: 'word-2',
       lemma: 'apartment',
       ipaUk: null,
@@ -169,8 +177,8 @@ describe('AdminVocabularyPage item form', () => {
     const form = (await screen.findByRole('button', { name: /Lưu thông tin từ/i })).closest('form')!
     const ukIpaInput = within(form).getByLabelText(/Phiên âm UK/i) as HTMLInputElement
     const usIpaInput = within(form).getByLabelText(/Phiên âm US/i) as HTMLInputElement
-    const ukAudioInput = within(form).getByLabelText(/Audio UK URL/i) as HTMLInputElement
-    const usAudioInput = within(form).getByLabelText(/Audio US URL/i) as HTMLInputElement
+    const ukAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh UK/i) as HTMLInputElement
+    const usAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh US/i) as HTMLInputElement
 
     // UK fields are empty; US fields are populated with US values
     expect(ukIpaInput.value).toBe('')
@@ -192,4 +200,60 @@ describe('AdminVocabularyPage item form', () => {
       ),
     )
   })
+
+  it('creates a new vocabulary word with first sense, CEFR and topic, and adds a second sense', async () => {
+    search.topics.mockResolvedValue(cursorPage([
+      { id: 'topic-1', slug: 'environment', name: 'Environment', nameVi: 'Môi trường', coverKey: null, coverUrl: null, sortOrder: 0, wordCount: 5, status: 'ACTIVE' },
+    ]))
+    api.createAdminVocabularyItem.mockResolvedValue({ id: 'word-new', lemma: 'sustainable', senses: [] })
+    api.addAdminVocabularySense.mockResolvedValue({ id: 'word-new', lemma: 'sustainable', senses: [{ id: 'sense-1' }] })
+    // The page opens the created word through the admin lookup.
+    search.item.mockResolvedValue({
+      id: 'word-new',
+      lemma: 'sustainable',
+      senses: [
+        { id: 'sense-1', vietnameseMeaning: 'bền vững', englishDefinition: 'able to continue', exampleSentence: 'Sustainable energy.', cefrLevel: 'B2', topicId: 'topic-1' },
+      ],
+    })
+
+    show()
+
+    fireEvent.click(screen.getByRole('button', { name: /Tạo từ mới/i }))
+    await screen.findByRole('option', { name: 'Môi trường' })
+    fireEvent.change(screen.getByLabelText(/Từ gốc/i), { target: { value: 'sustainable' } })
+    fireEvent.change(screen.getByLabelText(/Nghĩa tiếng Việt/i), { target: { value: 'bền vững' } })
+    fireEvent.change(screen.getByLabelText(/Câu ví dụ/i), { target: { value: 'Sustainable energy is vital.' } })
+    fireEvent.change(screen.getByLabelText(/Cấp độ CEFR/i), { target: { value: 'B2' } })
+    // The page also has a topic filter; pick the select of the create form, the one listing the topic.
+    const topicSelect = screen.getByRole('option', { name: 'Môi trường' }).closest('select')!
+    fireEvent.change(topicSelect, { target: { value: 'topic-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo từ' }))
+
+    await waitFor(() => expect(api.createAdminVocabularyItem).toHaveBeenCalledWith(expect.objectContaining({ lemma: 'sustainable' })))
+    await waitFor(() => expect(api.addAdminVocabularySense).toHaveBeenCalledWith(
+      'word-new',
+      expect.objectContaining({
+        vietnameseMeaning: 'bền vững',
+        exampleSentence: 'Sustainable energy is vital.',
+        cefrLevel: 'B2',
+        topicId: 'topic-1',
+      }),
+    ))
+
+    const addSenseBtn = await screen.findByRole('button', { name: /Thêm nét nghĩa/i })
+    fireEvent.click(addSenseBtn)
+    fireEvent.change(screen.getByLabelText(/Nghĩa tiếng Việt/i), { target: { value: 'có thể duy trì lâu dài' } })
+    fireEvent.change(screen.getByLabelText(/Câu ví dụ/i), { target: { value: 'A sustainable policy.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm nghĩa' }))
+
+    await waitFor(() => expect(api.addAdminVocabularySense).toHaveBeenCalledWith(
+      'word-new',
+      expect.objectContaining({
+        vietnameseMeaning: 'có thể duy trì lâu dài',
+        exampleSentence: 'A sustainable policy.',
+        sortOrder: 1,
+      }),
+    ))
+  })
+
 })

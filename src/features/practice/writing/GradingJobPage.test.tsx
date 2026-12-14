@@ -48,7 +48,7 @@ describe('the page a late-examiner notice opens', () => {
   })
 
   it('shows the deadline of a job that still has time, with no notice', async () => {
-    server([job({ state: 'WAITING', canChoose: false })])
+    server([job({ state: 'WAITING', canChoose: false, claimedAt: '2026-10-21T02:00:00Z' })])
     show()
 
     const state = await screen.findByRole('region', { name: 'Trạng thái chấm bài' })
@@ -57,12 +57,28 @@ describe('the page a late-examiner notice opens', () => {
     expect(screen.queryByRole('region', { name: 'Giáo viên chưa chấm bài' })).not.toBeInTheDocument()
   })
 
+  it('does not say the chosen teacher is grading before they have taken the essay', async () => {
+    server([job({ state: 'WAITING', canChoose: false, claimedAt: null })])
+    show()
+
+    const state = await screen.findByRole('region', { name: 'Trạng thái chấm bài' })
+    expect(state).toHaveTextContent('Đang chờ giáo viên nhận bài.')
+    expect(state).not.toHaveTextContent('đang chấm bài của bạn')
+  })
+
   it('says so when the job is finished', async () => {
     server([job({ state: 'COMPLETED', canChoose: false })])
     show()
 
-    expect(await screen.findByRole('region', { name: 'Trạng thái chấm bài' })).toHaveTextContent('Giáo viên đã chấm xong bài này.')
+    expect(await screen.findByRole('region', { name: 'Trạng thái chấm bài' })).toHaveTextContent('Mở lại bài thi để xem điểm và nhận xét.')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Giáo viên đã chấm xong bài')
+  })
+
+  it('shows a system review without offering an examiner choice or cancellation', async () => {
+    server([job({ source: 'TEST', state: 'IN_POOL', examinerId: null, canChoose: false, canCancel: false, deadline: null })])
+    show()
+    expect(await screen.findByRole('region', { name: 'Trạng thái chấm bài' })).toHaveTextContent('Đang chờ giáo viên nhận chấm. Bạn không cần làm gì thêm.')
+    expect(screen.queryByRole('button', { name: /chọn|đổi|hủy|Tiếp tục chờ/i })).not.toBeInTheDocument()
   })
 
   describe('a late essay whose examiner can no longer be changed', () => {
@@ -74,24 +90,25 @@ describe('the page a late-examiner notice opens', () => {
       server(() => current, undefined, () => { current = [late({ state: 'CANCELLED', canCancel: false })]; return json({ status: 'CANCELLED' }) })
       show()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu và nhận lại lượt' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu' }))
       const dialog = await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })
       expect(posts).not.toContain(`/api/learning/examiner-reviews/${reviewId}/cancel`)
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy và nhận lại lượt' }))
+      expect(dialog).toHaveTextContent('Bạn được cộng lại một lượt bù, dùng đến hết gói Premium.')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy yêu cầu' }))
 
       await waitFor(() => expect(posts).toContain(`/api/learning/examiner-reviews/${reviewId}/cancel`))
       expect(await screen.findByRole('heading', { level: 1, name: 'Đã hủy yêu cầu chấm bài' })).toBeInTheDocument()
       const state = await screen.findByRole('region', { name: 'Trạng thái chấm bài' })
-      expect(state).toHaveTextContent('Lượt giáo viên chấm đã được hoàn lại')
+      expect(state).toHaveTextContent('Bạn được cộng lại một lượt bù')
       expect(within(state).getByRole('link', { name: 'Về danh sách bài giáo viên chấm' })).toHaveAttribute('href', '/writing-reviews')
-      expect(screen.queryByRole('button', { name: 'Hủy yêu cầu và nhận lại lượt' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Hủy yêu cầu' })).not.toBeInTheDocument()
     })
 
     it('keeps the request when the learner changes their mind', async () => {
       server([late()])
       show()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu và nhận lại lượt' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu' }))
       const dialog = await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })
       fireEvent.click(within(dialog).getByRole('button', { name: 'Giữ yêu cầu' }))
 
@@ -103,10 +120,10 @@ describe('the page a late-examiner notice opens', () => {
       server([late()], undefined, () => json({ message: 'x', code: 'HUMAN_REVIEW_UNAVAILABLE' }, 503))
       show()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu và nhận lại lượt' }))
-      fireEvent.click(within(await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })).getByRole('button', { name: 'Hủy và nhận lại lượt' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Hủy yêu cầu' }))
+      fireEvent.click(within(await screen.findByRole('dialog', { name: /Hủy yêu cầu chấm bài/ })).getByRole('button', { name: 'Hủy yêu cầu' }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('hãy bấm hủy lại để nhận lại lượt')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Hãy bấm hủy lại')
     })
 
     it('offers nothing to cancel while an examiner change is left or the job is not late', async () => {
@@ -114,7 +131,7 @@ describe('the page a late-examiner notice opens', () => {
       show()
 
       await screen.findByRole('region', { name: 'Giáo viên chưa chấm bài' })
-      expect(screen.queryByRole('button', { name: 'Hủy yêu cầu và nhận lại lượt' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Hủy yêu cầu' })).not.toBeInTheDocument()
     })
   })
 

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { RequireRole } from '@/features/auth/AuthGuards'
 import { useAuthSession } from '@/features/auth/authSession'
-import { hasAnyRole, signInDestination, STAFF_ROLES, type StaffArea } from '@/features/auth/staffRoles'
+import { signInDestination, STAFF_ROLES, type StaffArea } from '@/features/auth/staffRoles'
 import { rolesFor } from './adminMenu'
 import { AdminLayout } from './AdminLayout'
 import { AdminForbiddenPage } from './pages/AdminForbiddenPage'
@@ -19,15 +19,12 @@ import { CoursesPage } from './courses/pages/CoursesPage'
 import { RubricsPage } from './rubrics/pages/RubricsPage'
 import { ErrorTypesPage } from './error-types/pages/ErrorTypesPage'
 import { PackagesPage } from './packages/pages/PackagesPage'
-import { PackageEditorPage } from './packages/pages/PackageEditorPage'
 import { PracticeLibraryPage } from './packages/pages/PracticeLibraryPage'
 import { PlacementTestsPage } from './packages/pages/PlacementTestsPage'
 import { MockTestsPage } from './packages/pages/MockTestsPage'
 import { WritingReviewSetsPage } from './packages/pages/WritingReviewSetsPage'
 import { AiDraftsPage } from './ai-drafts/pages/AiDraftsPage'
 import { AiDraftDetailPage } from './ai-drafts/pages/AiDraftDetailPage'
-import { CourseImportPage } from './course-import/pages/CourseImportPage'
-import { CourseImportDraftPage } from './course-import/pages/CourseImportDraftPage'
 import { WorkQueuePage } from './work-queue/pages/WorkQueuePage'
 import { ExaminerReviewPage } from './examiner-review/pages/ExaminerReviewPage'
 import { ReviewEssayPage } from './examiner-review/pages/ReviewEssayPage'
@@ -53,6 +50,14 @@ function AdminHome() {
   return <Navigate replace to={destination === '/admin' ? '/admin/system' : destination} />
 }
 
+/** A package is edited in the drawer over the catalog, so its own address opens that drawer. */
+function PackageDrawerRedirect() {
+  const { packageId = '' } = useParams()
+  const query = new URLSearchParams(useLocation().search)
+  query.set('package', packageId)
+  return <Navigate replace to={`/content-author/packages?${query}`} />
+}
+
 function LegacyContentRedirect() {
   const { pathname, search, hash } = useLocation()
   const destination = pathname.replace(/^\/admin(?=\/|$)/, '/content-author').replace(/^\/content-author\/content\/?$/, '/content-author')
@@ -67,13 +72,6 @@ function LegacyExaminerRedirect() {
   return <Navigate replace to={`${destination}${search}${hash}`} />
 }
 
-function LegacyKnowledgeGraph() {
-  const { roles } = useAuthSession()
-  const { search, hash } = useLocation()
-  const area = hasAnyRole(roles, ['CONTENT_AUTHOR']) ? 'content-author' : 'examiner'
-  return <Navigate replace to={`/${area}/knowledge-graph${search}${hash}`} />
-}
-
 export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
   const isAuthorArea = area === 'content-author'
   const isExaminerArea = area === 'examiner'
@@ -84,7 +82,6 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
         <Route element={isAuthorArea ? <OverviewPage /> : isExaminerArea ? <ExaminerDashboardPage /> : <AdminHome />} index />
         {isExaminerArea ? <>
           <Route element={<ExaminerProfilePage />} path="profile" />
-          <Route element={<KnowledgeGraphPage />} path="knowledge-graph" />
           <Route element={<WritingQueuePage />} path="grading/writing" />
           <Route element={<WritingGradingPage />} path="grading/writing/:jobId" />
           <Route element={<GradedReviewPage />} path="grading/writing/:jobId/review" />
@@ -104,15 +101,13 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           </Route>
           <Route element={<Outlet />} path="packages">
             <Route element={<PackagesPage />} index />
-            <Route element={<PackageEditorPage />} path=":packageId" />
+            <Route element={<PackageDrawerRedirect />} path=":packageId" />
           </Route>
           <Route element={<PracticeLibraryPage />} path="practice-tests" />
           <Route element={<WritingReviewSetsPage />} path="writing-review-sets" />
           <Route element={<PlacementTestsPage />} path="placement-tests" />
           <Route element={<MockTestsPage />} path="mock-tests" />
           <Route element={<AdminVocabularyPage />} path="vocabulary" />
-          <Route element={<CourseImportPage />} path="course-import" />
-          <Route element={<CourseImportDraftPage />} path="course-import/:draftId" />
           <Route element={<Outlet />} path="examiner-review">
             <Route element={<ExaminerReviewPage />} index />
             <Route element={<ReviewEssayPage />} path=":jobId" />
@@ -132,7 +127,7 @@ export function AdminRoutes({ area = 'admin' }: { area?: StaffArea }) {
           <Route element={<Guard path="/examiner"><LegacyExaminerRedirect /></Guard>} path="grading/*" />
           <Route element={<Guard path="/admin/vocabulary"><LegacyContentRedirect /></Guard>} path="vocabulary" />
           <Route element={<Guard path="/admin/content"><LegacyContentRedirect /></Guard>} path="content" />
-          <Route element={<Guard path="/admin/knowledge-graph"><LegacyKnowledgeGraph /></Guard>} path="knowledge-graph" />
+          <Route element={<Guard path="/admin/knowledge-graph"><LegacyContentRedirect /></Guard>} path="knowledge-graph" />
           <Route element={<Guard path="/admin/content"><Navigate replace to="/content-author/courses" /></Guard>} path="lessons/*" />
           <Route element={<Guard path="/admin/questions"><LegacyContentRedirect /></Guard>} path="questions/*" />
         </>}

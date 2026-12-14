@@ -18,7 +18,7 @@ function answerOf(payload: string): string | null {
 /**
  * Keeps the answers of one attempt and saves each item through the revisioned `PUT .../response`.
  * Saves of one item run in order, an unchanged value is not sent again, and a failed save is reported
- * per item so the caller can retry it when submitting.
+ * per item so the caller can retry it when submitting. A revision conflict (409) reloads the revision and retries once.
  *
  * `saved` are the responses the server already holds (GET .../responses); a resumed attempt starts from them and
  * sends their revisions, so its next save does not conflict.
@@ -53,6 +53,20 @@ export function useAttemptAnswers(
     return () => { mounted.current = false }
   }, [])
 
+  async function send(itemId: string, value: string) {
+    const expected = revisions.current[itemId] ?? 0
+    try {
+      return await saveResponse(attemptId, itemId, value, expected)
+    } catch (reason) {
+      if (toApiError(reason).status !== 409) throw reason
+      // Another tab or device may have saved this question in between: send once more on top of its revision.
+      const rows = await learningApi.listAttemptResponses(attemptId).catch(() => [])
+      const current = rows.find((row) => row.attemptItemId === itemId)
+      if (!current || current.revision === expected) throw reason
+      return saveResponse(attemptId, itemId, value, current.revision)
+    }
+  }
+
   function saveAnswer(itemId: string, rawValue: string): Promise<boolean> {
     const value = rawValue.trim()
     const run = async () => {
@@ -60,7 +74,7 @@ export function useAttemptAnswers(
       if ((savedValues.current[itemId] ?? '') === value) return true
       if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saving' }))
       try {
-        const response = await saveResponse(attemptId, itemId, value, revisions.current[itemId] ?? 0)
+        const response = await send(itemId, value)
         revisions.current[itemId] = response.revision
         savedValues.current[itemId] = value
         if (mounted.current) setSaveStates((current) => ({ ...current, [itemId]: 'saved' }))

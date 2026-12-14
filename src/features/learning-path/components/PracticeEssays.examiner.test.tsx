@@ -103,7 +103,7 @@ describe('a Practice essay of a course lesson: who grades it', () => {
     await chooseTeacher()
     await userEvent.click(screen.getByRole('button', { name: /Gửi cho Examiner 1/ }))
 
-    expect(await screen.findByText('Gói Premium của bạn đã hết lượt giáo viên chấm, hoặc đã hết hạn.')).toBeInTheDocument()
+    expect(await screen.findByText('Hôm nay bạn đã dùng hết lượt giáo viên chấm, hoặc gói Premium đã hết hạn. Lượt mới có lại vào ngày mai.')).toBeInTheDocument()
     expect(screen.queryByText('Đã gửi giáo viên chấm')).not.toBeInTheDocument()
     // The dialog stays open for another try; the essay behind it is still editable.
     expect(screen.getByRole('textbox', { name: 'Introduction', hidden: true })).not.toHaveAttribute('readonly')

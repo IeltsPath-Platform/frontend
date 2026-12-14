@@ -8,10 +8,10 @@ import { PackagePreview } from './PackagePreview'
  * A package seen as a learner would take it, opened from the catalog row. The version shown is the one the editor opens
  * on: the draft if there is one, else the published one, else the newest.
  */
-export function PackagePreviewDialog({ packageId, title, onClose }: { packageId: string; title: string; onClose: () => void }) {
+export function PackagePreviewDialog({ packageId, title, onClose, published = false }: { packageId: string; title: string; onClose: () => void; published?: boolean }) {
   const detail = useAdminResource(`package-preview-dialog:${packageId}`, (signal) => getPackage(packageId, signal))
   const pkg = detail.data
-  const version = pkg?.versions.find((item) => item.status === 'DRAFT')
+  const version = published ? pkg?.versions.find((item) => item.id === pkg.currentPublishedVersionId) : pkg?.versions.find((item) => item.status === 'DRAFT')
     ?? pkg?.versions.find((item) => item.id === pkg.currentPublishedVersionId)
     ?? pkg?.versions.at(-1)
 

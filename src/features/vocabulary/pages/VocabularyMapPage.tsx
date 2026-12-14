@@ -3,9 +3,23 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { notebookApi, type VocabularyMapResponse, type LearningReportResponse } from '../api/notebookApi'
-import { bandToCefr } from '../lib/understanding'
+import { currentCefrFromReport } from '../lib/understanding'
 import '../vocabulary.css'
 import '../vocabulary-notebook.css'
+
+const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
+
+/** The next target is always the level above the current one; suggestedBand names a level to review, which may be lower. */
+function resolveNextTarget(currentBand: string | null | undefined): {
+  band: string | null
+  isHighest: boolean
+} {
+  if (!currentBand) return { band: null, isHighest: false }
+  const idx = CEFR_ORDER.indexOf(currentBand as (typeof CEFR_ORDER)[number])
+  if (idx === -1) return { band: null, isHighest: false }
+  if (idx === CEFR_ORDER.length - 1) return { band: null, isHighest: true }
+  return { band: CEFR_ORDER[idx + 1], isHighest: false }
+}
 
 export function VocabularyMapPage() {
   const [mapData, setMapData] = useState<VocabularyMapResponse | null>(null)
@@ -20,8 +34,7 @@ export function VocabularyMapPage() {
       .getLearningReport(controller.signal)
       .then((rep) => {
         setReport(rep)
-        const cefr = bandToCefr(rep.estimatedBand)
-        return notebookApi.getVocabularyMap(cefr, controller.signal)
+        return notebookApi.getVocabularyMap(currentCefrFromReport(rep), controller.signal)
       })
       .catch(() => notebookApi.getVocabularyMap(undefined, controller.signal))
       .then((data) => {
@@ -42,7 +55,7 @@ export function VocabularyMapPage() {
 
   const bands = mapData?.bands || []
   const currentBand = mapData?.currentBand
-  const suggestedBand = mapData?.suggestedBand
+  const nextTarget = resolveNextTarget(currentBand)
 
   return (
     <div className="dictionary-page">
@@ -72,7 +85,7 @@ export function VocabularyMapPage() {
                 textTransform: 'uppercase',
               }}
             >
-              VOCABULARY MATRIX
+              MA TRẬN TỪ VỰNG
             </span>
             {report?.estimatedBand && (
               <span
@@ -154,7 +167,15 @@ export function VocabularyMapPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#16a34a' }} />
-                  <span style={{ fontWeight: 600, color: '#334155' }}>Đã học</span>
+                  <span style={{ fontWeight: 600, color: '#334155' }}>Đã thuộc vững</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#2563eb' }} />
+                  <span style={{ fontWeight: 600, color: '#334155' }}>Đang ghi nhớ</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#ea580c' }} />
+                  <span style={{ fontWeight: 600, color: '#334155' }}>Cần ôn lại</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: '#e2e8f0' }} />
@@ -162,20 +183,40 @@ export function VocabularyMapPage() {
                 </div>
               </div>
 
-              {currentBand && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-                  <span style={{ color: '#64748b' }}>Trình độ hiện tại:</span>
-                  <span
-                    style={{
-                      background: '#1e40af',
-                      color: 'white',
-                      fontWeight: 800,
-                      padding: '0.2rem 0.6rem',
-                      borderRadius: '999px',
-                    }}
-                  >
-                    CEFR {currentBand}
-                  </span>
+              {(currentBand || nextTarget.band || nextTarget.isHighest) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', fontSize: '0.85rem' }}>
+                  {currentBand && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ color: '#64748b' }}>Trình độ hiện tại:</span>
+                      <span
+                        style={{
+                          background: '#1e40af',
+                          color: 'white',
+                          fontWeight: 800,
+                          padding: '0.2rem 0.6rem',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        CEFR {currentBand}
+                      </span>
+                    </div>
+                  )}
+                  {(nextTarget.band || nextTarget.isHighest) && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ color: '#64748b' }}>Mục tiêu tiếp theo:</span>
+                      <span
+                        style={{
+                          background: nextTarget.isHighest ? '#15803d' : '#ea580c',
+                          color: 'white',
+                          fontWeight: 800,
+                          padding: '0.2rem 0.6rem',
+                          borderRadius: '999px',
+                        }}
+                      >
+                        {nextTarget.isHighest ? 'Đã ở cấp cao nhất' : `CEFR ${nextTarget.band}`}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -184,10 +225,10 @@ export function VocabularyMapPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
               {bands.map((b) => {
                 const isCurrent = currentBand === b.cefr || currentBand === b.band
-                const isSuggested = suggestedBand === b.cefr || suggestedBand === b.band
+                const isSuggested = nextTarget.band != null && (nextTarget.band === b.cefr || nextTarget.band === b.band)
 
                 const total = Math.max(1, b.total)
-                const percentLearned = Math.round((b.learned / total) * 100)
+                const percentMastered = Math.round((b.learned / total) * 100)
 
                 return (
                   <div
@@ -270,11 +311,11 @@ export function VocabularyMapPage() {
                         )}
                       </div>
 
-                      {/* "Đang học" and "Cần ôn" are subsets of learned words, so they are not extra segments. */}
+                      {/* Stacked Progress Bar */}
                       <div style={{ margin: '1rem 0 0.5rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
-                          <span style={{ color: '#475569', fontWeight: 600 }}>Độ phủ: {b.learned} / {b.total}</span>
-                          <span style={{ fontWeight: 800, color: '#2563eb' }}>{percentLearned}% đã học</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>Độ phủ: {b.learned + b.learning + b.needsReview} / {b.total}</span>
+                          <span style={{ fontWeight: 800, color: '#2563eb' }}>{percentMastered}% đã thuộc</span>
                         </div>
 
                         <div
@@ -287,6 +328,8 @@ export function VocabularyMapPage() {
                           }}
                         >
                           <div style={{ width: `${(b.learned / total) * 100}%`, background: '#16a34a' }} />
+                          <div style={{ width: `${(b.learning / total) * 100}%`, background: '#2563eb' }} />
+                          <div style={{ width: `${(b.needsReview / total) * 100}%`, background: '#ea580c' }} />
                           <div style={{ width: `${(b.notLearned / total) * 100}%`, background: '#e2e8f0' }} />
                         </div>
                       </div>
@@ -305,7 +348,7 @@ export function VocabularyMapPage() {
                           <span style={{ display: 'block', fontSize: '0.95rem', fontWeight: 800, color: '#166534' }}>
                             {b.learned}
                           </span>
-                          <span style={{ fontSize: '0.65rem', color: '#15803d', fontWeight: 600 }}>Đã học</span>
+                          <span style={{ fontSize: '0.65rem', color: '#15803d', fontWeight: 600 }}>Đã thuộc</span>
                         </div>
 
                         <div style={{ background: '#eff6ff', padding: '0.5rem 0.25rem', borderRadius: '0.5rem' }}>

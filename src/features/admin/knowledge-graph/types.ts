@@ -20,6 +20,11 @@ export const treeNodeSchema = z.object({
   canDo: z.string().nullish(),
   scopeIn: z.string().nullish(),
   scopeOut: z.string().nullish(),
+  courseName: z.string().nullish(),
+  relationCount: z.number().optional(),
+  missingMetadata: z.boolean().optional(),
+  levelViolation: z.boolean().optional(),
+  lessonCount: z.number().optional(),
 })
 
 /** An edge points from the prerequisite (`from`) to the point that depends on it (`to`). */

@@ -20,7 +20,7 @@ export function isAiResultReportResolved(eventType: string): boolean {
   return eventType.replace(/[^A-Za-z]/g, '').toUpperCase().includes('AIRESULTREPORTRESOLVED')
 }
 
-const AI_RESULT_REPORT_RESOLVED_TEXT = 'Giám khảo đã phản hồi báo cáo kết quả AI của bạn.'
+const AI_RESULT_REPORT_RESOLVED_TEXT = 'Giáo viên đã phản hồi báo cáo kết quả AI của bạn.'
 
 type ReportNotificationData = Partial<Pick<Notification, 'title' | 'body' | 'data' | 'subjectType' | 'subjectId' | 'attemptId'>>
 
@@ -76,7 +76,16 @@ export function describeNotification(
     return { text: 'Gói Premium của bạn sắp hết hạn hoặc đã hết hạn. Xem thông tin gói.', to: '/overview' }
   }
   if (item.eventType === RESULT_READY) {
-    return { text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/overview?tab=detailed-stats' }
+    const kind = item.data?.subjectType ?? item.subjectType
+    const attemptId = item.data?.attemptId ?? item.attemptId
+    // A placement test is announced once every skill is graded; it and a mock exam each open their own report.
+    if (kind === 'PLACEMENT' && attemptId) {
+      return { text: 'Kết quả bài test đầu vào của bạn đã đủ 4 kỹ năng. Xem band và khóa học gợi ý.', to: `/learn/placement/results/${attemptId}` }
+    }
+    const text = 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.'
+    if (kind === 'MOCK' && attemptId) return { text, to: `/mock-exams/attempts/${attemptId}/result` }
+    // A notice stored before it carried its test: the mock list of the submission history.
+    return { text, to: '/submission-history?tab=mock' }
   }
   if (item.eventType === VOCABULARY_REVIEW_DUE) {
     return { text: 'Bạn có từ vựng đến hạn ôn tập. Ôn ngay để nhớ lâu hơn.', to: '/vocabulary/notebook/review' }
@@ -85,10 +94,14 @@ export function describeNotification(
     return { text: 'Giáo viên chưa chấm bài của bạn. Bạn có thể chờ tiếp hoặc đổi giáo viên', to: `/grading-jobs/${item.gradingJobId}` }
   }
   if (item.eventType === GRADING_CANCELLED && item.gradingJobId) {
-    return { text: 'Yêu cầu chấm bài đã tự hủy vì giáo viên không chấm kịp. Lượt chấm đã được hoàn lại cho bạn', to: `/grading-jobs/${item.gradingJobId}` }
+    return { text: 'Yêu cầu chấm bài đã tự hủy vì chưa có giáo viên chấm xong. Point (nếu có) đã được hoàn lại; lượt giáo viên chấm (nếu đã dùng) được cộng lại thành lượt bù.', to: `/grading-jobs/${item.gradingJobId}` }
   }
   if (item.eventType === GRADING_COMPLETED) {
-    return { text: 'Giáo viên đã chấm xong bài của bạn. Xem nhận xét và các lỗi cần sửa', to: EXAMINER_REVIEWS_PATH }
+    // The job page knows what was graded and sends the learner to that result or history list.
+    return {
+      text: 'Giáo viên đã chấm xong bài của bạn. Xem nhận xét và các lỗi cần sửa',
+      to: item.gradingJobId ? `/grading-jobs/${item.gradingJobId}?from=notice` : EXAMINER_REVIEWS_PATH,
+    }
   }
   if (item.eventType === GRADING_REQUESTED) {
     return { text: 'Có bài mới chờ bạn chấm (hạn 48 giờ)', to: examinerQueue(item.gradingJobId) }

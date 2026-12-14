@@ -6,6 +6,7 @@ import { NotFoundArt } from '@/components/NotFoundArt'
 import { StatusArt } from '@/components/StatusArt'
 import { Button } from '@/components/ui/button'
 import type { ApiError } from '../api/apiError'
+import { useNamedReviews } from '../lib/reviewNames'
 import { topicPagePath } from '../lib/routes'
 
 /** The loading look of the app lives in `@/components/loading`; these two keep the names the learning pages already use. */
@@ -115,6 +116,7 @@ export function ApiErrorState({ error, onRetry }: { error: ApiError; onRetry: ()
   const redirect = lockRedirect(error)
   const redirectTo = redirect?.to
   const redirectNotice = redirect?.notice
+  const [review] = useNamedReviews(error.details.reviews?.slice(0, 1) ?? [])
 
   useEffect(() => {
     if (redirectTo && redirectNotice) {
@@ -124,8 +126,17 @@ export function ApiErrorState({ error, onRetry }: { error: ApiError; onRetry: ()
 
   if (redirect) return <LoadingState label="Đang chuyển về màn hợp lệ…" />
   if (error.code === 'NOT_FOUND') return <NotFoundState />
+  // Trying again cannot open paid content; the skill is unlocked from the course.
+  if (error.code === 'PAYWALL') {
+    return (
+      <StatusArt headingId="lp-paywall" kind="locked" message={error.message} page title="Bài học này đang khóa">
+        <Button asChild className="lp-btn lp-btn--accent lp-btn--cta">
+          <Link to="/learn">Đến khóa học để mở khóa</Link>
+        </Button>
+      </StatusArt>
+    )
+  }
   if (error.code === 'REVIEW_REQUIRED') {
-    const review = error.details.reviews?.[0]
     const topicPath = error.details.topicId ? topicPagePath(error.details.topicId) : '/learn'
     return (
       <StatusArt

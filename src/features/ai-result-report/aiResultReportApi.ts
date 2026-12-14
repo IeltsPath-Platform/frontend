@@ -139,7 +139,7 @@ export function aiResultReportOutcome(
   return {
     headline: accepted?.headline ?? AI_RESULT_STATUS_LABEL[report.status],
     effect: accepted?.effect ?? null,
-    due: dueAt ? `Giám khảo sẽ phản hồi trước ${dueAt}` : null,
+    due: dueAt ? `Giáo viên sẽ phản hồi trước ${dueAt}` : null,
   }
 }
 

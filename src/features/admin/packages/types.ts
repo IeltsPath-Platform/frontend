@@ -107,7 +107,7 @@ export const audioRequestSchema = z.object({
 })
 export const AUDIO_MAX_BYTES = 25 * 1024 * 1024
 export const AUDIO_CONTENT_TYPES = ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg'] as const
-export const audioUploadSchema = z.object({ mediaReference: z.string(), mediaUrl: z.string(), contentType: z.enum(AUDIO_CONTENT_TYPES), sizeBytes: z.int().positive().max(AUDIO_MAX_BYTES) })
+export const audioUploadSchema = z.object({ mediaReference: z.string(), mediaUrl: z.string().nullable(), contentType: z.enum(AUDIO_CONTENT_TYPES), sizeBytes: z.int().positive().max(AUDIO_MAX_BYTES) })
 export const publicationScheduleSchema = z.object({ packageId: z.guid(), versionId: z.guid(), publishAt: z.iso.datetime().nullable(), lastPublishError: z.string().nullable() })
 export const practiceSourceSchema = z.object({ code: z.string(), name: z.string() })
 export const packagePreviewSchema = z.object({

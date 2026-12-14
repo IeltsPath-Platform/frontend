@@ -94,7 +94,7 @@ describe('a lesson with a writing block', () => {
 
     expect((await screen.findAllByText('Cần viết bài')).length).toBeGreaterThan(0)
     expect(screen.getByText(/để hoàn thành bài và mở bài tiếp theo/)).toBeInTheDocument()
-    expect(screen.getByText(/bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giám khảo/)).toBeInTheDocument()
+    expect(screen.getByText(/bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giáo viên/)).toBeInTheDocument()
     expect((await screen.findAllByRole('link', { name: 'Viết bài' })).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Hoàn thành bài' })).not.toBeInTheDocument()
   })

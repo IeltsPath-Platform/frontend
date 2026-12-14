@@ -42,7 +42,7 @@ describe('ListeningExamAudio', () => {
   it('reports when the recording starts and when it ends', () => {
     const { audio, onStarted, onEnded } = renderAudio()
 
-    fireEvent.play(audio!)
+    fireEvent.playing(audio!)
     expect(screen.getByText('Đang phát bài nghe')).toBeInTheDocument()
     expect(onStarted).toHaveBeenCalledTimes(1)
 

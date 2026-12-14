@@ -6,9 +6,10 @@ import { SpeakingResultDetail } from '@/features/practice/speaking/SpeakingSubmi
 import type { SpeakingResultView } from '@/features/practice/speaking/speakingResultView'
 import type { WritingSubmission } from '@/features/practice/writing/writingApi'
 import { WritingResultDetail } from '@/features/practice/writing/WritingResultPage'
-import type { PlacementReportEssay, PlacementReportQuestion, PlacementSkill } from '~types/learningPath'
+import type { PlacementResult, PlacementReportEssay, PlacementReportQuestion, PlacementSkill } from '~types/learningPath'
 import { CRITERION_NAMES, SPEAKING_REVIEW } from './placementReport'
 import { SKILL_META } from './placementSkills'
+import { PlacementExaminerSpeaking, PlacementExaminerWriting } from './PlacementExaminerDetail'
 
 /** A collapsible skill block: icon, name and band pill in the header. */
 function ReportPanel({ skill, title, band, children }: { skill: PlacementSkill; title: string; band: number | null; children: ReactNode }) {
@@ -26,8 +27,8 @@ function ReportPanel({ skill, title, band, children }: { skill: PlacementSkill; 
   )
 }
 
-export function NotGradedReport({ skill }: { skill: PlacementSkill }) {
-  return <p className="pl-report-not-graded"><Info aria-hidden="true" size={16} />{SKILL_META[skill].label}: Chưa chấm. Kỹ năng này chưa có band trong kết quả.</p>
+export function NotGradedReport({ skill, pendingExaminer = false }: { skill: PlacementSkill; pendingExaminer?: boolean }) {
+  return <p className="pl-report-not-graded"><Info aria-hidden="true" size={16} />{SKILL_META[skill].label}: {pendingExaminer ? 'Đang chờ giáo viên chấm.' : 'Chưa chấm. Kỹ năng này chưa có band trong kết quả.'}</p>
 }
 
 /** One part of a Listening / Reading test as the report shows it; question numbers restart in every part. */
@@ -95,13 +96,15 @@ export interface ReportTask {
 }
 
 /** Writing: the skill's band in the header, then each task with its own band and the examiner's feedback. */
-export function WritingReport({ band, tasks, partial = false }: { band: number | null; tasks: ReportTask[]; partial?: boolean }) {
+export function WritingReport({ band, tasks, partial = false, pendingExaminer = false }: { band: number | null; tasks: ReportTask[]; partial?: boolean; pendingExaminer?: boolean }) {
   // A detailed result is long and marks up its essay, so only one task is on screen at a time.
   const [open, setOpen] = useState(0)
-  const detailed = tasks.some((task) => task.detail)
+  // An essay the examiner marked up is as long as a detailed AI result.
+  const detailed = tasks.some((task) => task.detail || examinerMarks(task.essay))
   const shown = detailed && tasks.length > 1 ? tasks.slice(open, open + 1) : tasks
   return (
     <ReportPanel band={band} skill="WRITING" title="Writing">
+      {pendingExaminer ? <NotGradedReport pendingExaminer skill="WRITING" /> : null}
       {detailed && tasks.length > 1 ? (
         <div className="pl-report-tasks" role="group" aria-label="Chọn task">
           {tasks.map((task, index) => (
@@ -114,7 +117,8 @@ export function WritingReport({ band, tasks, partial = false }: { band: number |
       {shown.map(({ title, essay, detail, reportItemId, gradedAt }) => (
         <section key={title}>
           <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
-          {detail ? (
+          {examinerMarks(essay) ? <PlacementExaminerWriting essay={essay} marks={examinerMarks(essay)!} />
+            : detail && essay.gradedBy !== 'EXAMINER' ? (
             <div className="wr-page wr-embedded"><div className="wr-main">
               <WritingResultDetail
                 gradedAt={gradedAt}
@@ -122,22 +126,27 @@ export function WritingReport({ band, tasks, partial = false }: { band: number |
                 submission={detail}
               />
             </div></div>
-          ) : <EssayBody essay={essay} partial={partial} />}
+          ) : <EssayBody essay={essay} partial={partial} pendingExaminer={pendingExaminer} />}
         </section>
       ))}
     </ReportPanel>
   )
 }
 
+/** The examiner's marks of an essay they graded, when the essay text came with them. */
+function examinerMarks(essay: PlacementReportEssay) {
+  return essay.gradedBy === 'EXAMINER' && essay.examiner?.essayText ? essay.examiner : null
+}
+
 /** `partial` is the result's flag: a submitted essay without a band then failed to grade, it is not still being graded. */
-function EssayBody({ essay, partial }: { essay: PlacementReportEssay; partial: boolean }) {
+function EssayBody({ essay, partial, pendingExaminer }: { essay: PlacementReportEssay; partial: boolean; pendingExaminer: boolean }) {
   const feedback = essay.feedback
   return (
     <>
       {!essay.submitted ? (
         <p className="pl-report-summary">Bạn đã nộp phần này mà chưa viết bài nên phần này được tính 0 điểm.</p>
       ) : essay.band === null ? (
-        <p className="pl-report-summary">{partial
+        <p className="pl-report-summary">{pendingExaminer ? 'Bài viết đang chờ giáo viên chấm.' : partial
           ? 'Hệ thống chưa chấm được bài viết này nên bài không được tính vào band.'
           : 'Bài viết đang được chấm, nhận xét sẽ có trong ít phút nữa.'}</p>
       ) : !feedback ? (
@@ -157,7 +166,7 @@ function EssayBody({ essay, partial }: { essay: PlacementReportEssay; partial: b
                 {feedback.criteria.map((criterion) => (
                   <tr key={criterion.code}>
                     <th scope="row">
-                      {CRITERION_NAMES[criterion.code] ?? criterion.code}
+                      {criterion.code === 'taskResponse' && essay.task === 'TASK_1' ? CRITERION_NAMES.TA : CRITERION_NAMES[criterion.code] ?? criterion.code}
                       {criterion.band !== null ? <span className="pl-report-band">{criterion.band.toFixed(1)}</span> : null}
                     </th>
                     <td className="pl-report-comment">{criterion.comment ?? 'Không có nhận xét cho tiêu chí này.'}</td>
@@ -167,25 +176,26 @@ function EssayBody({ essay, partial }: { essay: PlacementReportEssay; partial: b
             </table>
           </div>
           {feedback.focus.length > 0 ? <StudyList items={feedback.focus} /> : null}
-          <AiReferenceNote compact />
         </>
       )}
+      {essay.submitted && essay.band !== null && essay.gradedBy !== 'EXAMINER' ? <AiReferenceNote compact /> : null}
     </>
   )
 }
 
 /** Speaking: the same detail as a practice result when Learning kept it, else the comments or general guidance. */
-export function SpeakingReport({ band, feedback, detail, reportAttemptId, gradedAt }: { band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; feedback?: { summary: string | null; criteria: { code: string; band: number | null; comment: string | null }[] } | null }) {
+export function SpeakingReport({ attemptId, resultKind, band, feedback, detail, reportAttemptId, gradedAt, pendingExaminer = false }: { attemptId?: string; resultKind?: 'placement-result' | 'mock-result'; band: number | null; detail?: SpeakingResultView | null; reportAttemptId?: string; gradedAt?: string | null; pendingExaminer?: boolean; feedback?: PlacementResult['speakingFeedback'] }) {
   return (
     <ReportPanel band={band} skill="SPEAKING" title="Speaking">
-      {detail ? (
+      {pendingExaminer ? <NotGradedReport pendingExaminer skill="SPEAKING" /> : detail && feedback?.gradedBy !== 'EXAMINER' ? (
         <>
           <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={detail} /></div></div>
           {reportAttemptId ? <div className="sres-report"><ReportAiResult gradedAt={gradedAt} subjectId={reportAttemptId} subjectType="PLACEMENT_SPEAKING" /></div> : null}
         </>
       ) : feedback ? (
         <>
-          {feedback.summary ? <><h4 className="pl-report-label">Nhận xét từ bài nói</h4><p className="pl-report-summary">{feedback.summary}</p></> : null}
+          {feedback.gradedBy === 'EXAMINER' ? <PlacementExaminerSpeaking attemptId={attemptId} feedback={feedback} resultKind={resultKind} />
+            : feedback.summary ? <><h4 className="pl-report-label">Nhận xét từ bài nói</h4><p className="pl-report-summary">{feedback.summary}</p></> : null}
           <div className="pl-report-table-wrap">
             <table className="pl-report-table">
               <thead><tr><th scope="col">Tiêu chí</th><th scope="col">Band</th><th scope="col">Nhận xét</th></tr></thead>
@@ -196,7 +206,7 @@ export function SpeakingReport({ band, feedback, detail, reportAttemptId, graded
               </tr>)}</tbody>
             </table>
           </div>
-          <AiReferenceNote compact />
+          {band !== null && feedback.gradedBy !== 'EXAMINER' ? <AiReferenceNote compact /> : null}
         </>
       ) : (
         <>

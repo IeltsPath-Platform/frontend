@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ErrorType } from '@/features/admin/error-types/types'
+import { useToast } from '@/components/toast/toastContext'
 import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminError } from '@/features/admin/lib/useAdminError'
 import { completeShortGrading, saveGradingDraft } from '../api/examinerGradingApi'
 import {
   allJudged, restoreShortDraft, shortCompletionBody, shortDraftPayload,
@@ -31,10 +33,11 @@ export function ShortGradingForm({ jobId, essay, items, draft, errorTypes }: {
   const [judgments, setJudgments] = useState<Judgments>(initial.judgments)
   const [feedback, setFeedback] = useState(initial.feedback)
   const [annotations, setAnnotations] = useState(initial.annotations)
-  const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null)
   const [busy, setBusy] = useState<'save' | 'complete' | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const [, setError] = useAdminError()
+  const { toast } = useToast()
   const navigate = useNavigate()
 
   const ready = allJudged(items, judgments)
@@ -45,7 +48,7 @@ export function ShortGradingForm({ jobId, essay, items, draft, errorTypes }: {
     setError(null)
     try {
       await saveGradingDraft(jobId, shortDraftPayload(items, judgments, feedback, annotations))
-      setSavedAt(new Date().toISOString())
+      toast({ title: 'Thành công', description: 'Đã lưu nháp.', tone: 'success' })
     } catch (reason) {
       setError(adminErrorMessage(reason))
     } finally {
@@ -57,15 +60,17 @@ export function ShortGradingForm({ jobId, essay, items, draft, errorTypes }: {
     if (busy) return
     const body = shortCompletionBody(items, judgments, feedback, annotations)
     if (!body.ok) {
-      setError(body.message)
+      setValidationError(body.message)
       setConfirming(false)
       return
     }
     setBusy('complete')
+    setValidationError(null)
     setError(null)
     try {
       await completeShortGrading(jobId, body.body)
-      navigate(QUEUE, { state: { completed: true } })
+      toast({ title: 'Thành công', description: 'Đã hoàn tất chấm bài. Bài vừa chấm nằm ở tab "Đã chấm".', tone: 'success' })
+      navigate(QUEUE)
     } catch (reason) {
       // The server's own words (for instance that every item must be judged once) are in Vietnamese, and the judgments stay as they are.
       setError(adminErrorMessage(reason))
@@ -94,20 +99,19 @@ export function ShortGradingForm({ jobId, essay, items, draft, errorTypes }: {
       <GradingActionBar
         busy={busy}
         confirming={confirming}
-        error={error}
         onAskConfirm={() => setConfirming(true)}
         onBack={() => setConfirming(false)}
         onConfirm={() => void complete()}
         onSave={() => void saveDraft()}
-        ready={ready}
-        savedAt={savedAt} />
+        ready={ready} />
+      {validationError && <p className="adm-field__error" role="alert">{validationError}</p>}
     </>
   )
 
   return (
     <SplitPane
       left={<EssayMarkingPane annotations={annotations} errorTypes={errorTypes} essay={essay} onChange={setAnnotations} />}
-      right={<div aria-label="Chấm điểm" className="eg-scoring" role="region">{scoringPane}</div>}
+      right={<div aria-label="Chấm điểm" className="eg-scoring" role="region" onChangeCapture={() => setValidationError(null)}>{scoringPane}</div>}
       storageKey="examiner-grading-split" />
   )
 }

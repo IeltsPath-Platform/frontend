@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
-import { useAdminResource } from '@/features/admin/lib/useAdminResource'
+import { useCursorList } from '@/features/admin/lib/useCursorList'
+import { useAdminSearch, useDebouncedAdminSearch } from '@/features/admin/adminSearch'
 import { HttpError } from '@/lib/httpClient'
-import { loadProducts, managerApi } from '../api/pointApi'
+import { searchProducts, managerApi } from '../api/pointApi'
 import { IssuedKeyDialog, type IssuedCode } from '../sale/IssuedKeyDialog'
 import { productGrant } from '../shared/product-text'
-import { AsyncBlock } from '../shared/AsyncBlock'
+import { CursorListState } from '../shared/CursorListState'
 
 /**
  * The manager hands out one key from the shared pool, for a student who has no sale to ask. Same rules as a sale: one key per
  * press, and a press whose answer was lost is retried with the same request key.
  */
 export function IssueDirectPage() {
-  const products = useAdminResource('point-products', (signal) => loadProducts(signal))
+  const { query, setQuery, submitQuery } = useAdminSearch()
+  const q = useDebouncedAdminSearch()
+  const products = useCursorList(`direct-products:${q}`, (cursor, signal) => searchProducts({ q }, cursor, signal))
   const [issued, setIssued] = useState<IssuedCode | null>(null)
   const notifyError = useAdminErrorToast()
   const inFlight = useRef(false)
@@ -45,7 +48,10 @@ export function IssueDirectPage() {
         </div>
       </section>
 
-      <AsyncBlock resource={products} label="Đang tải sản phẩm">
+      <div className="pm-filterbar"><label className="adm-field"><span>Tìm sản phẩm</span>
+        <input className="adm-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submitQuery?.() }} placeholder="Mã hoặc tên sản phẩm" />
+      </label></div>
+      <CursorListState list={products} label="Đang tải sản phẩm" noun="sản phẩm" resetKey={q}>
         {(list) => (
           <section aria-label="Phát key trực tiếp" className="adm-card">
             <div className="pm-packs">
@@ -63,7 +69,7 @@ export function IssueDirectPage() {
             </div>
           </section>
         )}
-      </AsyncBlock>
+      </CursorListState>
 
       <IssuedKeyDialog issued={issued} onClose={() => setIssued(null)} />
     </>

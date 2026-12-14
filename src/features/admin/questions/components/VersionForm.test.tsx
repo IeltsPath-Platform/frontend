@@ -1,20 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@/test/render'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cursorPage } from '@/test/cursor-fixtures'
+import type { ContentFilters } from '../../course-drafts/api/contentSearchApi'
 import { initialFormState, type VersionFormState } from '../lib/versionForm'
 import type { VersionRequest } from '../types'
 import { VersionForm } from './VersionForm'
 
-const { graph } = vi.hoisted(() => ({ graph: { fetchKnowledgeTree: vi.fn() } }))
-vi.mock('../../knowledge-graph/api/knowledgeGraphApi', () => graph)
+const { content } = vi.hoisted(() => ({ content: { searchContent: vi.fn() } }))
+vi.mock('../../course-drafts/api/contentSearchApi', () => content)
 
-const TREE = {
-  nodes: [
-    { id: 'kp1', code: 'W11_OVERVIEW', name: 'Overview', kind: 'STRATEGY', status: 'ACTIVE' },
-    { id: 'kp2', code: 'W12_COMPARE', name: 'Compare', kind: 'STRATEGY', status: 'ACTIVE' },
-    { id: 'kp3', code: 'W99_OTHER', name: 'Other', kind: 'STRATEGY', status: 'ACTIVE' },
-  ],
-  edges: [],
-}
+const NODES = [
+  { id: 'kp1', code: 'W11_OVERVIEW', name: 'Overview', kind: 'STRATEGY', status: 'ACTIVE' },
+  { id: 'kp2', code: 'W12_COMPARE', name: 'Compare', kind: 'STRATEGY', status: 'ACTIVE' },
+  { id: 'kp3', code: 'W99_OTHER', name: 'Other', kind: 'STRATEGY', status: 'ACTIVE' },
+]
 
 function renderForm(props: { initialState?: VersionFormState; onSubmit?: (body: VersionRequest) => Promise<void> } = {}) {
   const onSubmit = props.onSubmit ?? vi.fn().mockResolvedValue(undefined)
@@ -44,7 +43,12 @@ function shortState(overrides: Partial<VersionFormState> = {}): VersionFormState
 describe('VersionForm short writing', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    graph.fetchKnowledgeTree.mockResolvedValue(TREE)
+    // The linked points are looked up by id; the picker's own list searches every point.
+    content.searchContent.mockReset().mockImplementation(async (resource: string, _schema: unknown, filters: ContentFilters) => {
+      expect(resource).toBe('knowledge-points')
+      const ids = filters.ids === undefined ? null : [filters.ids].flat()
+      return cursorPage(ids ? NODES.filter((node) => ids.includes(node.id)) : NODES)
+    })
   })
 
   it('offers the short writing fields instead of the band, with a default word range', () => {

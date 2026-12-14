@@ -15,6 +15,8 @@ const subscriptionSchema = z.object({
   humanGradingCreditsTotal: count,
   humanGradingCreditsUsed: count,
   remainingCredits: count,
+  // Absent until the backend that keeps bonus credits is deployed.
+  humanGradingBonusCredits: count.default(0),
   createdAt: timestamp,
   updatedAt: timestamp,
 })

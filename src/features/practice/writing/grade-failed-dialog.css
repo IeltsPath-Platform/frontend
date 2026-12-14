@@ -1,0 +1,58 @@
+/* Popup over the editor when the AI could not grade an essay: one message, then the choices stacked. */
+.gf-dialog {
+  --gf-ink: var(--classroom-text, #202633);
+  --gf-muted: #55607a;
+  --gf-line: var(--classroom-border, #e3e7ef);
+  --gf-primary: var(--classroom-primary, #123ab5);
+  --gf-warn: #b45309;
+  --gf-warn-soft: #fff6e5;
+  width: calc(100% - 2rem);
+  max-width: 28rem;
+  justify-items: center;
+  gap: 1rem;
+  padding: 2rem 1.8rem 1.4rem;
+  border-color: var(--gf-line);
+  border-radius: 1.25rem;
+  text-align: center;
+}
+
+.gf-dialog__mark {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border: 1px solid color-mix(in srgb, var(--gf-warn) 22%, #ffffff);
+  border-radius: 50%;
+  background: var(--gf-warn-soft);
+  color: var(--gf-warn);
+}
+
+.gf-dialog__copy { display: grid; gap: 0.45rem; justify-items: center; }
+.gf-dialog__title { color: var(--gf-ink); font-size: 1.4rem; font-weight: 800; line-height: 1.25; }
+.gf-dialog__description { max-width: 23rem; color: var(--gf-muted); font-size: 0.95rem; line-height: 1.6; }
+
+.gf-dialog__actions { display: grid; gap: 0.6rem; width: 100%; }
+.gf-dialog__actions .ww-primary,
+.gf-dialog__actions .ww-secondary { width: 100%; max-width: none; min-height: 2.9rem; border-radius: 0.7rem; font-size: 0.95rem; font-weight: 700; }
+.gf-dialog__actions .ww-primary { border-color: var(--gf-primary); background: var(--gf-primary); }
+.gf-dialog__actions .ww-primary:disabled,
+.gf-dialog__actions .ww-secondary:disabled { cursor: wait; opacity: 0.65; }
+
+.gf-dialog__note { margin: -0.15rem 0 0; color: var(--gf-muted); font-size: 0.8rem; line-height: 1.4; }
+
+.gf-dialog__later {
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--gf-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.gf-dialog__later:hover:not(:disabled) { background: #f1f4f9; color: var(--gf-ink); }
+.gf-dialog__later:disabled { cursor: wait; opacity: 0.6; }
+
+@media (max-width: 520px) {
+  .gf-dialog { padding: 1.7rem 1.2rem 1.2rem; }
+}

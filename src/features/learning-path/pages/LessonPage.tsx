@@ -36,6 +36,7 @@ import { LessonDocuments } from '../components/resources/LessonDocuments'
 import { LessonSlides } from '../components/resources/LessonSlides'
 import { LessonSummary } from '../components/resources/LessonSummary'
 import { reportApiError, setPendingReviews, usePendingReviews } from '../lib/reviewGate'
+import { useNamedReviews } from '../lib/reviewNames'
 import { useApiResource } from '../lib/useApiResource'
 import { useSyncPendingReviews } from '../lib/useSyncPendingReviews'
 
@@ -49,7 +50,7 @@ interface TabEntry {
 
 const TABS: readonly TabEntry[] = [
   { tab: 'slides', label: 'Slide bài giảng', icon: MonitorPlay, count: (r) => r.slides.length },
-  { tab: 'summary', label: 'Lesson Summary', icon: BookOpenText, count: (r, theoryCount) => theoryCount + (r.summaryMarkdown?.trim() ? 1 : 0) },
+  { tab: 'summary', label: 'Tóm tắt bài học', icon: BookOpenText, count: (r, theoryCount) => theoryCount + (r.summaryMarkdown?.trim() ? 1 : 0) },
   { tab: 'documents', label: 'Tài liệu bài khoá', icon: FolderOpen, count: (r) => r.slides.length + r.documents.length },
 ]
 
@@ -98,8 +99,8 @@ function stateCopy(state: LessonState, review: ReviewRef | undefined, hasNext: b
     case 'writing':
       return {
         label: 'Cần viết bài',
-        hint: 'Viết và nộp bài (AI chấm hoặc giám khảo chấm) để hoàn thành bài và mở bài tiếp theo. '
-          + 'Nếu bài gửi giám khảo bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giám khảo.',
+        hint: 'Viết và nộp bài (AI chấm hoặc giáo viên chấm) để hoàn thành bài và mở bài tiếp theo. '
+          + 'Nếu bài gửi giáo viên bị huỷ hoặc hết hạn, hãy viết lại với AI hoặc gửi lại giáo viên.',
         tone: 'warning',
         icon: PencilLine,
       }
@@ -132,7 +133,7 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
   const [completing, setCompleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const completeInFlight = useRef(false)
-  const pendingReviews = usePendingReviews()
+  const pendingReviews = useNamedReviews(usePendingReviews())
   const activeReview = pendingReviews[0]
 
   const resources = useApiResource(`lesson-resources:${lesson.id}`, () => learningApi.getLessonResources(lesson.id))

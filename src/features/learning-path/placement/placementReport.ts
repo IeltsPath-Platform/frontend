@@ -18,6 +18,11 @@ export const CRITERION_NAMES: Record<string, string> = {
   CC: 'Coherence & Cohesion',
   LR: 'Lexical Resource',
   GRA: 'Grammatical Range & Accuracy',
+  // The codes an examiner's Writing review uses; on Task 1 the report names taskResponse Task Achievement.
+  taskResponse: 'Task Response',
+  coherence: 'Coherence & Cohesion',
+  lexical: 'Lexical Resource',
+  grammar: 'Grammatical Range & Accuracy',
 }
 
 /** Whole days from today to the exam date, or null when none was picked or it has passed. */

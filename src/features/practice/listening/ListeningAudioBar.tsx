@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Gauge, Pause, Play, RotateCcw, RotateCw, Volume2 } from 'lucide-react'
 import { formatDuration } from '../lib/time'
+import { useExpiringAudio } from '@/features/learning-path/lib/useExpiringAudio'
 
 const RATES = [0.75, 1, 1.25, 1.5] as const
 
@@ -12,14 +13,21 @@ const RATES = [0.75, 1, 1.25, 1.5] as const
  * `inline` is one row (the review screen); `dock` is the practice layout, a bar along the bottom of the screen: the progress
  * line across, then the time and volume, the transport buttons in the middle and the speed on the right.
  */
-export function ListeningAudioBar({ src, durationHint, layout = 'inline' }: { src: string; durationHint: number | null; layout?: 'inline' | 'dock' }) {
+export function ListeningAudioBar({ src, durationHint, layout = 'inline', refreshAudioUrl }: {
+  src: string
+  durationHint: number | null
+  layout?: 'inline' | 'dock'
+  refreshAudioUrl?: () => Promise<string | null>
+}) {
   const audioRef = useRef<HTMLAudioElement>(null)
+  const expiring = useExpiringAudio(audioRef, src, refreshAudioUrl)
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState(durationHint ?? 0)
   const [volume, setVolume] = useState(0.8)
   const [rate, setRate] = useState<(typeof RATES)[number]>(1)
-  const [failed, setFailed] = useState(false)
+  const [playRefused, setPlayRefused] = useState(false)
+  const failed = expiring.failed || playRefused
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume
@@ -32,7 +40,7 @@ export function ListeningAudioBar({ src, durationHint, layout = 'inline' }: { sr
   function toggle() {
     const audio = audioRef.current
     if (!audio) return
-    if (audio.paused) void audio.play().catch(() => setFailed(true))
+    if (audio.paused) void audio.play().catch(() => setPlayRefused(true))
     else audio.pause()
   }
 
@@ -47,19 +55,24 @@ export function ListeningAudioBar({ src, durationHint, layout = 'inline' }: { sr
   const audioElement = (
     <audio
       ref={audioRef}
-      src={src}
+      src={expiring.url}
       preload="metadata"
-      onLoadedMetadata={(event) => { if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration) }}
+      onLoadedMetadata={(event) => {
+        if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration)
+        setPlayRefused(false)
+        expiring.onLoadedMetadata()
+      }}
       onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
-      onPlay={() => setPlaying(true)}
+      onPlay={() => { setPlaying(true); setPlayRefused(false) }}
       onPause={() => setPlaying(false)}
       onEnded={() => setPlaying(false)}
-      onError={() => setFailed(true)}
+      onError={expiring.onError}
     />
   )
   const back = <button type="button" className="lw-audio-step" onClick={() => seek(current - 5)} aria-label="Tua lại 5 giây"><RotateCcw size={16} aria-hidden="true" /><span>5</span></button>
   const play = (
-    <button type="button" className="lw-audio-play" onClick={toggle} disabled={failed} aria-label={playing ? 'Tạm dừng' : 'Phát bài nghe'}>
+    // One refused start may pass, so only a recording that cannot be loaded closes the button.
+    <button type="button" className="lw-audio-play" onClick={toggle} disabled={expiring.failed} aria-label={playing ? 'Tạm dừng' : 'Phát bài nghe'}>
       {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
     </button>
   )

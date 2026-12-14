@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { BookOpen, Headphones, Mic, PenTool, type LucideIcon } from 'lucide-react'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { HISTORY_LABEL, HISTORY_PATH } from '@/features/learning-path/lib/resultOrigin'
 import { HistoryPane } from './HistoryPane'
 import {
-  createCourseLoader, createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadKnowledgeHistory, loadPlacementHistory,
+  createCourseLoader, createFreeLoader, loadAiResultReportHistory, loadBankHistory, loadKnowledgeHistory, loadMockHistory, loadPlacementHistory,
   type CourseGroup, type HistoryFilter,
 } from './historyLoaders'
 import './submission-history.css'
 
 
-export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement' | 'ai-reports'
+export type HistoryTab = 'course' | 'practice' | 'knowledge' | 'placement' | 'mock' | 'ai-reports'
 export type PracticeSkillKey = 'listening' | 'reading' | 'writing' | 'speaking'
 
 const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
@@ -19,6 +20,7 @@ const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'practice', label: 'Luyện tập 4 kỹ năng' },
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
   { key: 'placement', label: 'Thi đầu vào' },
+  { key: 'mock', label: 'Thi thử' },
   { key: 'ai-reports', label: 'Báo cáo kết quả AI' },
 ]
 const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
@@ -28,10 +30,12 @@ const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [
   { key: 'speaking', label: 'Speaking' },
 ]
 
-const COURSE_GROUPS: ReadonlyArray<{ key: CourseGroup; param: string; label: string; empty: { title: string; description: string } }> = [
+const SKILL_ICONS: Record<PracticeSkillKey, LucideIcon> = { listening: Headphones, reading: BookOpen, writing: PenTool, speaking: Mic }
+
+const COURSE_GROUPS:ReadonlyArray<{ key: CourseGroup; param: string; label: string; empty: { title: string; description: string } }> = [
   { key: 'ALL', param: 'all', label: 'Tất cả',
     empty: { title: 'Bạn chưa nộp bài nào trong khóa học', description: 'Practice, bài nói, bài viết và bài thi bạn làm trong khóa học sẽ hiện ở đây.' } },
-  { key: 'PRACTICE', param: 'practice', label: 'Practice',
+  { key: 'PRACTICE', param: 'practice', label: 'Luyện tập',
     empty: { title: 'Bạn chưa làm Practice nào', description: 'Bộ Practice trắc nghiệm của từng kỹ năng sau bài học sẽ hiện ở đây.' } },
   { key: 'LESSON', param: 'lesson', label: 'Bài nói và viết trong bài học',
     empty: { title: 'Bạn chưa nộp bài nói hay bài viết nào trong bài học', description: 'Bài ghi âm Speaking và bài Writing bạn nộp ngay trong bài học sẽ hiện ở đây.' } },
@@ -116,22 +120,40 @@ function PracticeHistory({ skill, filter, onSkill, onFilter }: {
 }) {
   const shown: HistoryFilter = hasTeacher(skill) ? filter : 'ALL'
   return (
-    <>
-      <div className="sh-skills" role="group" aria-label="Chọn kỹ năng">
-        {SKILLS.map((item) => (
-          <button aria-pressed={skill === item.key} className="sh-skill" key={item.key} onClick={() => onSkill(item.key)} type="button">{item.label}</button>
-        ))}
+    <div className="sh-layout">
+      <aside className="sh-side">
+        <nav aria-label="Chọn kỹ năng">
+          <h2 className="sh-side__label">Kỹ năng</h2>
+          <ul className="sh-side__skills">
+            {SKILLS.map((item) => {
+              const Icon = SKILL_ICONS[item.key]
+              const active = skill === item.key
+              return (
+                <li className="sh-side__item" key={item.key}>
+                  <button aria-pressed={active} className="sh-side__skill" onClick={() => onSkill(item.key)} type="button">
+                    <Icon aria-hidden="true" size={18} />
+                    <span>{item.label}</span>
+                  </button>
+                  {active && hasTeacher(item.key) ? (
+                    <div aria-label="Lọc theo trạng thái chấm" className="sh-side__options" role="group">
+                      {FILTERS.map((option) => (
+                        <button aria-pressed={shown === option.key} className="sh-side__option" key={option.key} onClick={() => onFilter(option.key)} type="button">
+                          <i aria-hidden="true" />
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      </aside>
+      <div className="sh-layout__list">
+        <PracticeList filter={shown} key={`${skill}:${shown}`} skill={skill} />
       </div>
-      {hasTeacher(skill) ? (
-        <div className="sh-filters" role="group" aria-label="Lọc theo trạng thái chấm">
-          <span className="sh-filters__label">Trạng thái</span>
-          {FILTERS.map((item) => (
-            <button aria-pressed={shown === item.key} className="sh-filter" key={item.key} onClick={() => onFilter(item.key)} type="button">{item.label}</button>
-          ))}
-        </div>
-      ) : null}
-      <PracticeList filter={shown} key={`${skill}:${shown}`} skill={skill} />
-    </>
+    </div>
   )
 }
 
@@ -209,6 +231,20 @@ export function SubmissionHistoryPage({ defaultTab = 'course', defaultSkill = 'r
                 description: 'Các báo cáo bạn gửi từ màn hình kết quả chấm sẽ hiện ở đây.',
                 actionLabel: 'Đến danh mục luyện tập',
                 to: '/practice-tests?skill=writing',
+              }}
+            />
+          )}
+          {tab === 'mock' && (
+            <HistoryPane
+              key="mock"
+              paneKey="mock"
+              label="Các lần thi thử"
+              load={loadMockHistory}
+              empty={{
+                title: 'Bạn chưa làm bài thi thử nào',
+                description: 'Các lần thi thử IELTS bạn đã nộp sẽ hiện ở đây.',
+                actionLabel: 'Đến danh sách đề thi thử',
+                to: '/mock-exams',
               }}
             />
           )}
