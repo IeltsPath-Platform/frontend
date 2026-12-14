@@ -12,6 +12,7 @@ import { PronunciationBreakdown } from './PronunciationBreakdown'
 import { commentBlocks, splitComment, type CommentBlock } from './speakingCommentBlocks'
 import { parseWeakness, type WeaknessToken } from './speakingWeakness'
 import { SpeakingExaminerResult } from './SpeakingExaminerResult'
+import { MyRecordings } from './MyRecordings'
 import { Button } from '@/components/ui/button'
 import { SpeakingWaitingPanel } from './SpeakingWaitingPanel'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
@@ -363,6 +364,7 @@ export function SpeakingResultScreen({ submissionId, justSent = false, onRetryAn
       {error && <Notice tone="stop" icon={<AlertTriangle size={20} />} title="Có lỗi xảy ra"><p>{error}</p>
         <button type="button" onClick={retry}>Tải lại</button></Notice>}
       {view && <SpeakingResultDetail view={view} />}
+      {view && submission && <MyRecordings submission={submission} hint="Nghe lại từng câu để đối chiếu với nhận xét. Bản ghi được lưu trong thời gian có hạn." />}
       {view && <div className="sres-report"><ReportAiResult gradedAt={submission?.createdAt} subjectType="SPEAKING_SUBMISSION" subjectId={submissionId} /></div>}
       <Link className="sres-back" to={CATALOG_PATH}>← Về danh mục Speaking</Link>
     </main>
