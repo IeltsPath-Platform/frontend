@@ -119,13 +119,13 @@ describe('WordDetailPage', () => {
     expect(screen.getByText('Psychology')).toBeInTheDocument()
 
     // Tab buttons with counts
-    expect(screen.getByRole('button', { name: /Collocations/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Kết hợp từ/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Từ đồng \/ Trái nghĩa/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Lỗi thường gặp/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Ví dụ/i })).toBeInTheDocument()
 
     // Switch tab to collocations
-    await userEvent.click(screen.getByRole('button', { name: /Collocations/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Kết hợp từ/i }))
     expect(screen.getByText('build resilience')).toBeInTheDocument()
   })
 
@@ -223,7 +223,7 @@ describe('WordDetailPage', () => {
     expect(screen.getAllByText('B1').length).toBeGreaterThan(0)
     expect(screen.getByText('Môi trường')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /Collocations/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Kết hợp từ/i }))
     expect(screen.getByText('climate change')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Từ đồng \/ Trái nghĩa/i }))

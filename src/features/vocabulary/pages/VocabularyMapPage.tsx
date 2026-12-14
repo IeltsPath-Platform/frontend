@@ -85,7 +85,7 @@ export function VocabularyMapPage() {
                 textTransform: 'uppercase',
               }}
             >
-              VOCABULARY MATRIX
+              MA TRẬN TỪ VỰNG
             </span>
             {report?.estimatedBand && (
               <span

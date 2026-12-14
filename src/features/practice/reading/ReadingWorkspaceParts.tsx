@@ -56,7 +56,7 @@ export function ReadingTopBar({ seconds, timed, showClock = true, exitTo, eyeCom
 export type ReadingTool = 'highlight' | 'note' | 'lookup'
 
 const TOOLS: Array<{ tool: ReadingTool; label: string; key: string; icon: typeof Highlighter }> = [
-  { tool: 'highlight', label: 'Highlight', key: 'H', icon: Highlighter },
+  { tool: 'highlight', label: 'Tô sáng', key: 'H', icon: Highlighter },
   { tool: 'note', label: 'Ghi chú', key: 'N', icon: Quote },
   { tool: 'lookup', label: 'Tra từ vựng', key: 'T', icon: Languages },
 ]

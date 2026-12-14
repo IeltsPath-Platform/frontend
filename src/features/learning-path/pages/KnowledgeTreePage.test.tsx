@@ -121,11 +121,11 @@ describe('KnowledgeTreePage chart', () => {
     await chart()
     await user.click(screen.getByRole('button', { name: 'Reading' }))
     const diagram = await chart()
-    expect(box(diagram, /Nắm ý chính/)).toHaveTextContent('Free')
-    expect(box(diagram, /Đọc chi tiết/)).not.toHaveTextContent('Free')
-    expect(within(panel()).queryByText('Free')).not.toBeInTheDocument()
+    expect(box(diagram, /Nắm ý chính/)).toHaveTextContent('Miễn phí')
+    expect(box(diagram, /Đọc chi tiết/)).not.toHaveTextContent('Miễn phí')
+    expect(within(panel()).queryByText('Miễn phí')).not.toBeInTheDocument()
     fireEvent.click(box(diagram, /Nắm ý chính/))
-    expect(within(panel()).getByText('Free')).toBeInTheDocument()
+    expect(within(panel()).getByText('Miễn phí')).toBeInTheDocument()
   })
 
   it('opens on the point a blocking review holds the learner back on, without the review in its panel', async () => {
@@ -685,8 +685,8 @@ describe('KnowledgeTreePage on a narrow screen', () => {
     await chart()
     const free = screen.getByRole('heading', { name: 'Nắm ý chính' }).closest('li') as HTMLElement
     const paid = screen.getByRole('heading', { name: 'Đọc chi tiết' }).closest('li') as HTMLElement
-    expect(within(free).getByText('Free')).toBeInTheDocument()
-    expect(within(paid).queryByText('Free')).not.toBeInTheDocument()
+    expect(within(free).getByText('Miễn phí')).toBeInTheDocument()
+    expect(within(paid).queryByText('Miễn phí')).not.toBeInTheDocument()
   })
 
   it('shows a blocking review on its row with the way into it, without opening the row', async () => {

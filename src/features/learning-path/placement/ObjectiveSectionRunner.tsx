@@ -191,7 +191,7 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
       footer={footer}
       footerClassName="pl-exam__foot--qbar"
       group={group}
-      instructions={part.section.snapshot?.instructions || `${isListening ? 'Listen and answer' : 'Read the text and answer'} questions ${range}`}
+      instructions={part.section.snapshot?.instructions || `${isListening ? 'Nghe và trả lời' : 'Đọc bài và trả lời'} câu ${range}`}
       onExit={onExit}
       partLabel={part.label}
       toolbar={isListening && audio ? <ExamAudioPlayer audio={audio} key={part.section.id}

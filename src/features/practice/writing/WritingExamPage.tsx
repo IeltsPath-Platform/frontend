@@ -118,7 +118,7 @@ export function WritingExamPage({ task }: { task: WritingTask }) {
 
         <section className="ww-exam-answer" aria-label="Bài viết của bạn">
           <textarea value={text} readOnly={timeUp} aria-label="Bài viết của bạn" spellCheck={false} onChange={(event) => changeText(event.target.value)} />
-          <p className="ww-exam-words" aria-live="polite">Words: {words}</p>
+          <p className="ww-exam-words" aria-live="polite">Số từ: {words}</p>
           {timeUp && <p className="ww-exam-timeup" role="status">Hết giờ. Bài viết đã được khóa.</p>}
           {cannotSend && (
             <p className="ww-exam-timeup">

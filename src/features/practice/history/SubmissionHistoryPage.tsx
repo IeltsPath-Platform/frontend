@@ -35,7 +35,7 @@ const SKILL_ICONS: Record<PracticeSkillKey, LucideIcon> = { listening: Headphone
 const COURSE_GROUPS:ReadonlyArray<{ key: CourseGroup; param: string; label: string; empty: { title: string; description: string } }> = [
   { key: 'ALL', param: 'all', label: 'Tất cả',
     empty: { title: 'Bạn chưa nộp bài nào trong khóa học', description: 'Practice, bài nói, bài viết và bài thi bạn làm trong khóa học sẽ hiện ở đây.' } },
-  { key: 'PRACTICE', param: 'practice', label: 'Practice',
+  { key: 'PRACTICE', param: 'practice', label: 'Luyện tập',
     empty: { title: 'Bạn chưa làm Practice nào', description: 'Bộ Practice trắc nghiệm của từng kỹ năng sau bài học sẽ hiện ở đây.' } },
   { key: 'LESSON', param: 'lesson', label: 'Bài nói và viết trong bài học',
     empty: { title: 'Bạn chưa nộp bài nói hay bài viết nào trong bài học', description: 'Bài ghi âm Speaking và bài Writing bạn nộp ngay trong bài học sẽ hiện ở đây.' } },

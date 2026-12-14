@@ -57,7 +57,7 @@ function pointSchema(autoApplied: boolean, hasSuggestionContext: boolean) {
     kind: requiredChoice('loại'),
     skill: autoApplied ? requiredChoice('kỹ năng') : z.string().optional(),
     learningType: requiredChoice('kiểu học'),
-    canDo: z.string({ error: 'Can-do không được để trống.' }).trim().min(1, 'Can-do không được để trống.'),
+    canDo: z.string({ error: 'Khả năng đạt được không được để trống.' }).trim().min(1, 'Khả năng đạt được không được để trống.'),
   })
 }
 
@@ -151,7 +151,7 @@ function Form({ point, loaded, onSaved, onClose }: {
       <ChoiceChips error={errors.field('kind').error} label="Loại" onChange={set('kind')} options={KIND_OPTIONS} required value={form.kind} />
       <ChoiceChips error={errors.field('learningType').error} label="Kiểu học" onChange={set('learningType')} options={LEARNING_TYPE_OPTIONS} required value={form.learningType} />
       <ChoiceChips clearable label="Cấp CEFR" onChange={set('cefrLevel')} options={CEFR_OPTIONS} value={form.cefrLevel} />
-      <AdminField label="Can-do" {...errors.field('canDo')}>
+      <AdminField label="Khả năng đạt được" {...errors.field('canDo')}>
         <textarea className="adm-textarea kg-textarea" {...text('canDo')} />
       </AdminField>
       <label className="adm-field">

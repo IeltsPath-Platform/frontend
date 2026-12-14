@@ -22,7 +22,7 @@ function openAudio() { fireEvent.click(screen.getByRole('button', { name: /^(Th�
 const createElement = document.createElement.bind(document)
 let probe: HTMLAudioElement | undefined
 function chooseFile() {
-  fireEvent.change(screen.getByLabelText('File audio'), { target: { files: [new File(['audio'], 'demo.mp3', { type: 'audio/mpeg' })] } })
+  fireEvent.change(screen.getByLabelText('Tệp âm thanh'), { target: { files: [new File(['audio'], 'demo.mp3', { type: 'audio/mpeg' })] } })
 }
 function readLength(seconds: number) {
   Object.defineProperty(probe, 'duration', { value: seconds, configurable: true })
@@ -58,7 +58,7 @@ describe('SectionContentEditor', () => {
     const { rerender } = show({ section: { ...section, skill: 'LISTENING', passage: null, audio } })
     expect(screen.getByLabelText('Nghe audio của Reading 1')).toBeInTheDocument()
     expect(screen.getByText('Caller: Hello.')).toBeInTheDocument()
-    expect(screen.queryByLabelText('File audio')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Tệp âm thanh')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sửa audio' })).toBeInTheDocument()
     rerender(<SectionContentEditor packageId="package" versionId="version" section={{ ...section, skill: 'LISTENING', passage: null, audio }} disabled onSaved={vi.fn()} onMutate={mutate} />)
     expect(screen.queryByRole('button', { name: 'Sửa audio' })).not.toBeInTheDocument()
@@ -93,7 +93,7 @@ describe('SectionContentEditor', () => {
     openAudio()
     const file = new File(['audio'], 'big.mp3', { type: 'audio/mpeg' })
     Object.defineProperty(file, 'size', { value: 25 * 1024 * 1024 + 1 })
-    fireEvent.change(screen.getByLabelText('File audio'), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Tệp âm thanh'), { target: { files: [file] } })
     expect(await screen.findByRole('alert')).toHaveTextContent('File lớn hơn 25 MiB')
     expect(screen.getByRole('button', { name: 'Lưu audio' })).toBeDisabled()
     expect(api.uploadAudio).not.toHaveBeenCalled()

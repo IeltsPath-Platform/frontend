@@ -173,7 +173,7 @@ export function QuestionChooser({ value, onChange, known, purpose = 'LEARNING', 
                   </span>
                 </span>
               </label>
-              {includeOwnershipPreview && (question.knowledgePoints?.length ?? 0) > 0 ? <div aria-label="Knowledge point" className="ls-questions__knowledge-points">
+              {includeOwnershipPreview && (question.knowledgePoints?.length ?? 0) > 0 ? <div aria-label="Điểm kiến thức" className="ls-questions__knowledge-points">
                 {question.knowledgePoints?.map((point) => <span className="adm-badge" key={point.code} title={point.name}>{point.code}</span>)}
                 {question.knowledgePointTotal ? <span className="adm-muted">+{question.knowledgePointTotal - (question.knowledgePoints?.length ?? 0)}</span> : null}
               </div> : null}

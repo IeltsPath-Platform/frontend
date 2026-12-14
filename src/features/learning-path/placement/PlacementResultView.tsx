@@ -129,7 +129,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
 
       <section className="pl-report__scores" aria-label="Band hiện tại và mục tiêu">
         <div className="pl-report-card">
-          <h2>Estimated overall band score</h2>
+          <h2>Band tổng ước tính</h2>
           {awaitingExaminer
             ? <p className="pl-report-card__big pl-report-card__big--current pl-report-card__big--pending">Chưa đủ dữ liệu</p>
             : <p className="pl-report-card__big pl-report-card__big--current">{result.overallBand !== null ? overall.toFixed(1) : '–'}</p>}
@@ -157,7 +157,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
         </div>
         <ChevronsRight aria-hidden="true" className="pl-report__arrow" size={28} />
         <div className="pl-report-card">
-          <h2>Target band</h2>
+          <h2>Band mục tiêu</h2>
           <p className="pl-report-card__big pl-report-card__big--target">{goal ? goal.targetBand.toFixed(1) : '–'}</p>
           <ul className="pl-report-card__skills pl-report-card__skills--target">
             <li><span>Số ngày còn lại</span><strong>{days !== null ? `${days} ngày` : 'Chưa chọn'}</strong></li>

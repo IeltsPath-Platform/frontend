@@ -229,7 +229,7 @@ export function VocabularyPage() {
       <div className="dict">
         <section className="dict-hero" aria-labelledby="dict-title">
           <div className="dict-hero__copy">
-            <p className="dict-eyebrow"><Sparkles size={14} aria-hidden="true" />IELTS SPACE DICTIONARY</p>
+            <p className="dict-eyebrow"><Sparkles size={14} aria-hidden="true" />TỪ ĐIỂN IELTS SPACE</p>
             <h1 id="dict-title">Từ điển học theo chủ đề</h1>
             <p className="dict-hero__lead">
               Tra từ Anh – Việt và Việt – Anh, nghe phát âm, lưu vào Sổ tay để ôn ngắt quãng hoặc đưa thẳng vào bộ Flashcard.

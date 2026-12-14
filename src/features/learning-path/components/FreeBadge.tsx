@@ -8,7 +8,7 @@ import styles from './FreeBadge.module.css'
 export function FreeBadge() {
   return (
     <span className={styles.badge} title="Học thử miễn phí: điểm này được dạy trong các bài học miễn phí của khóa">
-      Free
+      Miễn phí
       <span className="lp-sr-only"> (học thử miễn phí)</span>
     </span>
   )

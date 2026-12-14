@@ -130,8 +130,8 @@ describe('AdminVocabularyPage item form', () => {
     const form = (await screen.findByRole('button', { name: /Lưu thông tin từ/i })).closest('form')!
     const ukIpaInput = within(form).getByLabelText(/Phiên âm UK/i) as HTMLInputElement
     const usIpaInput = within(form).getByLabelText(/Phiên âm US/i) as HTMLInputElement
-    const ukAudioInput = within(form).getByLabelText(/Audio UK URL/i) as HTMLInputElement
-    const usAudioInput = within(form).getByLabelText(/Audio US URL/i) as HTMLInputElement
+    const ukAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh UK/i) as HTMLInputElement
+    const usAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh US/i) as HTMLInputElement
 
     expect(ukIpaInput.value).toBe('/rɪˈzɪl.jəns/')
     expect(usIpaInput.value).toBe('/rɪˈzɪl.jəns/')
@@ -177,8 +177,8 @@ describe('AdminVocabularyPage item form', () => {
     const form = (await screen.findByRole('button', { name: /Lưu thông tin từ/i })).closest('form')!
     const ukIpaInput = within(form).getByLabelText(/Phiên âm UK/i) as HTMLInputElement
     const usIpaInput = within(form).getByLabelText(/Phiên âm US/i) as HTMLInputElement
-    const ukAudioInput = within(form).getByLabelText(/Audio UK URL/i) as HTMLInputElement
-    const usAudioInput = within(form).getByLabelText(/Audio US URL/i) as HTMLInputElement
+    const ukAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh UK/i) as HTMLInputElement
+    const usAudioInput = within(form).getByLabelText(/Đường dẫn âm thanh US/i) as HTMLInputElement
 
     // UK fields are empty; US fields are populated with US values
     expect(ukIpaInput.value).toBe('')
@@ -223,7 +223,7 @@ describe('AdminVocabularyPage item form', () => {
     fireEvent.change(screen.getByLabelText(/Từ gốc/i), { target: { value: 'sustainable' } })
     fireEvent.change(screen.getByLabelText(/Nghĩa tiếng Việt/i), { target: { value: 'bền vững' } })
     fireEvent.change(screen.getByLabelText(/Câu ví dụ/i), { target: { value: 'Sustainable energy is vital.' } })
-    fireEvent.change(screen.getByLabelText(/CEFR Level/i), { target: { value: 'B2' } })
+    fireEvent.change(screen.getByLabelText(/Cấp độ CEFR/i), { target: { value: 'B2' } })
     // The page also has a topic filter; pick the select of the create form, the one listing the topic.
     const topicSelect = screen.getByRole('option', { name: 'Môi trường' }).closest('select')!
     fireEvent.change(topicSelect, { target: { value: 'topic-1' } })

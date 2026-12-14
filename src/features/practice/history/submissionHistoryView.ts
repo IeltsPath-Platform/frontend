@@ -209,7 +209,7 @@ export function practiceRow(item: ReadingHistoryItem, titles: ReadonlyMap<string
   const title = titles.get(titleKey(item)) ?? `Bài ${skill}${partNo ? ` · ${partWord} ${partNo}` : ''}`
   return {
     key: `ATTEMPT:${item.attemptId}`, tone: 'done', mark: percentMark(item.percent),
-    meta: `${skill} · ${partNo ? `${partWord} ${partNo}` : 'Full test'}`, title,
+    meta: `${skill} · ${partNo ? `${partWord} ${partNo}` : 'Cả đề'}`, title,
     facts: [`Nộp ${dateText(item.submittedAt)}`], status: 'Đã nộp',
     href: `/practice/${item.skill.toLowerCase()}/attempts/${item.attemptId}/result`, openLabel: 'Xem kết quả',
   }

@@ -97,7 +97,7 @@ export function CurrentLevelCard({ summary, report, loading, currentCefr }: Curr
               </span>
             </div>
             <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
-              {currentCefr ? `CEFR ${currentCefr}` : 'Chưa xác định'} • IELTS Pathway
+              {currentCefr ? `CEFR ${currentCefr}` : 'Chưa xác định'} • Lộ trình IELTS
             </h3>
           </div>
         </div>

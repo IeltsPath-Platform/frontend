@@ -102,7 +102,7 @@ const memberNavigation: readonly NavItem[] = [
     to: '/home',
     label: 'Trang chủ',
     children: [
-      { to: '/overview', label: 'Dashboard' },
+      { to: '/overview', label: 'Tổng quan' },
       { to: '/submission-history', label: 'Lịch sử nộp bài' },
       { to: '/learn', label: 'Khóa học của tôi' },
     ],

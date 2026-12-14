@@ -71,7 +71,7 @@ export function ServicesPage() {
         <div className="adm-table-wrap">
           <table className="adm-table">
             <caption className="adm-sr-only">Trạng thái dịch vụ và các instance</caption>
-            <thead><tr><th className="adm-stt" scope="col">STT</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col">Instance</th><th scope="col">Phản hồi nhanh nhất</th><th scope="col">URI instance</th></tr></thead>
+            <thead><tr><th className="adm-stt" scope="col">STT</th><th scope="col">Dịch vụ</th><th scope="col">Trạng thái</th><th scope="col">Số bản chạy</th><th scope="col">Phản hồi nhanh nhất</th><th scope="col">URI instance</th></tr></thead>
             <tbody>{list.items.map((service, index) => (
               <tr key={service.serviceId}>
                 <td className="adm-stt">{index + 1}</td>

@@ -48,7 +48,7 @@ function Entry({ entry }: { entry: PointEntry }) {
 function Balance() {
   const wallet = useApiResource('points:balance', () => accessApi.getMyPoints())
   if (!wallet.data) return null
-  return <p className="ph-balance">Số dư hiện tại <strong>{number.format(wallet.data.balance)} Points</strong></p>
+  return <p className="ph-balance">Số dư hiện tại <strong>{number.format(wallet.data.balance)} point</strong></p>
 }
 
 function Filters({ filter, onChange }: { filter: PointHistoryFilter; onChange: (filter: PointHistoryFilter) => void }) {

@@ -87,7 +87,7 @@ export function ExamAudioPlayer({ audio, refreshAudioUrl }: {
 
   return (
     <div className="pl-audio" role="group" aria-label="Trình phát bài nghe">
-      <span className="pl-audio__tag"><Volume2 aria-hidden="true" size={14} />Audio player</span>
+      <span className="pl-audio__tag"><Volume2 aria-hidden="true" size={14} />Trình phát âm thanh</span>
       <div className="pl-audio__bar">
         <button aria-label={playing ? 'Tạm dừng' : 'Phát'} className="pl-audio__play" onClick={toggle} type="button">
           {playing ? <Pause aria-hidden="true" size={16} fill="currentColor" /> : <Play aria-hidden="true" size={16} fill="currentColor" />}

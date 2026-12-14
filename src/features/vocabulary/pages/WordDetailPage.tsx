@@ -318,7 +318,7 @@ function WordDetailContent() {
   return (
     <div className="vocab-container">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: '#64748b', marginBottom: '1.5rem' }}>
+      <nav aria-label="Đường dẫn trang" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: '#64748b', marginBottom: '1.5rem' }}>
         <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>Trang chủ</Link>
         <ChevronRight size={14} />
         <Link to="/vocabulary" style={{ color: 'inherit', textDecoration: 'none' }}>Từ điển</Link>
@@ -477,7 +477,7 @@ function WordDetailContent() {
           >
             {[
               { key: 'definitions' as TabKey, label: 'Định nghĩa', icon: BookOpen, count: definitionsCount },
-              { key: 'collocations' as TabKey, label: 'Collocations', icon: ListTree, count: collocationsCount },
+              { key: 'collocations' as TabKey, label: 'Kết hợp từ', icon: ListTree, count: collocationsCount },
               { key: 'thesaurus' as TabKey, label: 'Từ đồng / Trái nghĩa', icon: Scale, count: thesaurusCount },
               { key: 'commonMistakes' as TabKey, label: 'Lỗi thường gặp', icon: AlertTriangle, count: commonMistakesCount },
               { key: 'examples' as TabKey, label: 'Ví dụ', icon: Quote, count: examplesCount },
@@ -833,19 +833,19 @@ function WordDetailContent() {
             <div style={{ display: 'grid', gap: '0.75rem', fontSize: '0.9rem' }}>
               {item.frequencyRank != null && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
-                  <span style={{ color: '#64748b' }}>Frequency (COCA)</span>
+                  <span style={{ color: '#64748b' }}>Tần suất (COCA)</span>
                   <span style={{ fontWeight: 700, color: '#0f172a' }}>#{item.frequencyRank}</span>
                 </div>
               )}
               {resolvedCefrLevel != null && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
-                  <span style={{ color: '#64748b' }}>CEFR Level</span>
+                  <span style={{ color: '#64748b' }}>Cấp độ CEFR</span>
                   <span style={{ fontWeight: 700, color: '#1d4ed8' }}>{resolvedCefrLevel}</span>
                 </div>
               )}
               {item.academicWordList != null && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
-                  <span style={{ color: '#64748b' }}>Academic Word List</span>
+                  <span style={{ color: '#64748b' }}>Danh sách từ học thuật</span>
                   <span style={{ fontWeight: 700, color: '#0f172a' }}>{item.academicWordList ? 'Có' : 'Không'}</span>
                 </div>
               )}

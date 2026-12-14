@@ -611,14 +611,14 @@ export const notebookApi = {
       await apiRequest<{ id: string }>(`/api/learning-support/notes/${noteId}`, {
         method: 'PUT',
         auth: true,
-        body: { title: 'Vocabulary Note', body: text, status: 'ACTIVE' },
+        body: { title: 'Ghi chú từ vựng', body: text, status: 'ACTIVE' },
       })
       return noteId
     }
     const created = await apiRequest<{ id: string }>('/api/learning-support/notes', {
       method: 'POST',
       auth: true,
-      body: { title: 'Vocabulary Note', body: text, sourceType: 'VOCABULARY_SENSE', sourceReferenceId: senseId },
+      body: { title: 'Ghi chú từ vựng', body: text, sourceType: 'VOCABULARY_SENSE', sourceReferenceId: senseId },
     })
     return created.id
   },

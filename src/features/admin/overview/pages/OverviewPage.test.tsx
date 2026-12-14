@@ -62,7 +62,7 @@ describe('OverviewPage', () => {
     expect(within(attention).getByText('KP chưa có câu hỏi đã xuất bản').closest('a')).toHaveTextContent('12')
     expect(within(attention).getByText('Phiên bản câu hỏi chờ xuất bản').closest('a')).toHaveAttribute('href', '/content-author/questions?status=DRAFT')
     // No KP without CEFR or can-do, and no level violation: those two rows are not shown at all.
-    expect(within(attention).queryByText('KP thiếu CEFR hoặc can-do')).not.toBeInTheDocument()
+    expect(within(attention).queryByText('KP thiếu CEFR hoặc khả năng đạt được')).not.toBeInTheDocument()
     expect(within(attention).queryByText('Cạnh tiên quyết sai cấp độ')).not.toBeInTheDocument()
   })
 

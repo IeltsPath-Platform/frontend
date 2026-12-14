@@ -50,7 +50,7 @@ describe('WritingExamPage', () => {
 
     fireEvent.change(screen.getByLabelText('Bài viết của bạn', { selector: 'textarea' }), { target: { value: 'One two three' } })
 
-    expect(screen.getByText('Words: 3')).toBeInTheDocument()
+    expect(screen.getByText('Số từ: 3')).toBeInTheDocument()
   })
 
   it('finishes from the tick at the end of the footer', () => {
