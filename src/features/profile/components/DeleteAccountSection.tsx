@@ -11,6 +11,7 @@ import { HttpError } from '@/lib/httpClient'
 import { profileApi, type ReauthRequest } from '../api/profileApi'
 import { errorMessage } from '../lib/errorMessage'
 import { DELETE_CONFIRM_WORD, DELETION_CONSEQUENCES } from '../lib/accountDeletion'
+import { ProfileModal } from './ProfileModal'
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Mật khẩu hiện tại không được để trống.'),
@@ -84,7 +85,7 @@ export function DeleteAccountDialog({ hasPassword, onCancel }: DeleteAccountDial
   const { errors } = form.formState
 
   return (
-    <div className="profile-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-account-modal-title">
+    <ProfileModal labelledBy="delete-account-modal-title" onClose={onCancel} busy={busy}>
       <div className="profile-confirm-card">
         <h3 id="delete-account-modal-title" className="profile-confirm-title">
           <AlertTriangle size={18} className="profile-danger-icon" aria-hidden="true" /> Xóa vĩnh viễn tài khoản?
@@ -153,6 +154,6 @@ export function DeleteAccountDialog({ hasPassword, onCancel }: DeleteAccountDial
           </>
         )}
       </div>
-    </div>
+    </ProfileModal>
   )
 }

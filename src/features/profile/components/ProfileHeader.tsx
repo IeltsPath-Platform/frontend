@@ -3,6 +3,7 @@ import { Camera, Trash2, Calendar, ShieldCheck, Loader2 } from 'lucide-react'
 import type { LearnerProfile, UserResponse } from '../api/profileApi'
 import { validateAvatarFile, AvatarUploadError } from '../api/profileApi'
 import { AvatarCropDialog } from './AvatarCropDialog'
+import { ProfileModal } from './ProfileModal'
 import { Button } from '@/components/ui/button'
 
 interface ProfileHeaderProps {
@@ -260,11 +261,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
       {/* Delete Avatar Confirmation Modal */}
       {showDeleteConfirm && (
-        <div
-          className="profile-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-avatar-title"
+        <ProfileModal
+          labelledBy="delete-avatar-title"
+          onClose={() => setShowDeleteConfirm(false)}
+          busy={isUploadingAvatar}
         >
           <div className="profile-confirm-card">
             <h3 id="delete-avatar-title" className="profile-confirm-title">
@@ -292,7 +292,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               </Button>
             </div>
           </div>
-        </div>
+        </ProfileModal>
       )}
     </section>
   )

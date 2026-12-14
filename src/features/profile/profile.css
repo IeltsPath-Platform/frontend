@@ -494,7 +494,17 @@
 
 .profile-input {
   height: 42px;
-  padding: 0.5rem 0.85rem 0.5rem 2.4rem;
+  padding: 0.5rem 0.85rem;
+}
+
+/* Room for the leading icon only when the input actually has one. */
+.profile-input-icon + .profile-input {
+  padding-left: 2.4rem;
+}
+
+/* Keep typed text clear of the show/hide password button on the right. */
+.profile-input:has(+ .profile-toggle-pass-btn) {
+  padding-right: 2.6rem;
 }
 
 .profile-select {
@@ -1080,6 +1090,14 @@
 
 /* ================= MODALS & CROP DIALOG ================= */
 .profile-modal-backdrop {
+  /* Portaled to document.body (outside .overview-page-root), so mirror the overview tokens here. */
+  --overview-surface: var(--classroom-surface, #ffffff);
+  --overview-canvas: var(--classroom-canvas, #f8f9fc);
+  --overview-text: var(--classroom-text, #202633);
+  --overview-muted: var(--color-text-muted, #4b5563);
+  --overview-primary: var(--classroom-primary, #123ab5);
+  --overview-soft: var(--classroom-soft, #eef3ff);
+  --overview-border: var(--classroom-border, #e3e7ef);
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.7);

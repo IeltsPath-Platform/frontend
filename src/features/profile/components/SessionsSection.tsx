@@ -6,6 +6,7 @@ import type { ProfileSession } from '../api/profileApi'
 import { useSessions } from '../hooks/useSessions'
 import { errorMessage } from '../lib/errorMessage'
 import { formatTime } from '../lib/formatTime'
+import { ProfileModal } from './ProfileModal'
 
 interface SessionsSectionProps {
   onShowToast: (message: string, tone?: 'success' | 'error' | 'info') => void
@@ -106,7 +107,7 @@ export function SessionsSection({ onShowToast }: SessionsSectionProps) {
       )}
 
       {confirmingOthers && (
-        <div className="profile-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sessions-confirm-title">
+        <ProfileModal labelledBy="sessions-confirm-title" onClose={() => setConfirmingOthers(false)} busy={busy}>
           <div className="profile-confirm-card">
             <h3 id="sessions-confirm-title" className="profile-confirm-title">Đăng xuất {others.length} thiết bị khác?</h3>
             <p className="profile-confirm-desc">
@@ -119,7 +120,7 @@ export function SessionsSection({ onShowToast }: SessionsSectionProps) {
               </Button>
             </div>
           </div>
-        </div>
+        </ProfileModal>
       )}
     </section>
   )

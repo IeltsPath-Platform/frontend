@@ -8,6 +8,7 @@ import { createZodResolver } from '@/lib/zodResolver'
 import { HttpError } from '@/lib/httpClient'
 import { profileApi, type ReauthRequest } from '../api/profileApi'
 import { errorMessage } from '../lib/errorMessage'
+import { ProfileModal } from './ProfileModal'
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Mật khẩu hiện tại không được để trống.'),
@@ -60,7 +61,7 @@ export function ReauthUnlinkDialog({ provider, hasPassword, onConfirmed, onCance
   const { errors } = form.formState
 
   return (
-    <div className="profile-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="unlink-modal-title">
+    <ProfileModal labelledBy="unlink-modal-title" onClose={onCancel} busy={busy}>
       <div className="profile-confirm-card">
         <h3 id="unlink-modal-title" className="profile-confirm-title">
           Hủy liên kết tài khoản {provider}?
@@ -114,6 +115,6 @@ export function ReauthUnlinkDialog({ provider, hasPassword, onConfirmed, onCance
           </>
         )}
       </div>
-    </div>
+    </ProfileModal>
   )
 }
