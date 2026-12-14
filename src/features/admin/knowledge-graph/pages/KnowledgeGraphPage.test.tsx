@@ -347,7 +347,7 @@ describe('KnowledgeGraphPage', () => {
 
     fireEvent.click(within(drawer).getByRole('button', { name: 'Lưu' }))
     expect((await within(drawer).findAllByRole('alert')).map((alert) => alert.textContent)).toEqual([
-      'Mã không được để trống.', 'Tên không được để trống.', 'Chọn chủ đề.', 'Chọn loại.', 'Chọn kiểu học.', 'Can-do không được để trống.',
+      'Mã không được để trống.', 'Tên không được để trống.', 'Chọn chủ đề.', 'Chọn loại.', 'Chọn kiểu học.', 'Khả năng đạt được không được để trống.',
     ])
     expect(within(drawer).getByLabelText('Mã')).toHaveFocus()
     expect(points.createKnowledgePoint).not.toHaveBeenCalled()
@@ -356,9 +356,9 @@ describe('KnowledgeGraphPage', () => {
     fireEvent.change(within(drawer).getByLabelText('Tên'), { target: { value: 'New one' } })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Chủ đề' }))
     fireEvent.click(await within(drawer).findByRole('button', { name: 'READING_1 · Reading basics' }))
-    fireEvent.click(within(drawer).getByRole('radio', { name: 'Strategy' }))
-    fireEvent.click(within(drawer).getByRole('radio', { name: 'Procedure' }))
-    fireEvent.change(within(drawer).getByLabelText('Can-do'), { target: { value: 'Do a thing.' } })
+    fireEvent.click(within(drawer).getByRole('radio', { name: 'Chiến lược' }))
+    fireEvent.click(within(drawer).getByRole('radio', { name: 'Quy trình' }))
+    fireEvent.change(within(drawer).getByLabelText('Khả năng đạt được'), { target: { value: 'Do a thing.' } })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Lưu' }))
     expect(await screen.findByText(/Mã phải có dạng/)).toBeInTheDocument()
 

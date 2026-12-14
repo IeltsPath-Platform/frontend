@@ -80,7 +80,7 @@ function PointTopbar({ area }: { area: PointArea }) {
       <Link aria-label="Trang chủ" className="adm-brand" to={area === 'manager' ? `${MANAGER_BASE}/overview` : `${SALE_BASE}/issue`}>
         <img alt="The English Space" className="adm-brand__logo" height={74} src={brandLogo} width={175} />
         <span aria-hidden="true" className="adm-brand__divider" />
-        <span className="adm-brand__label">{area === 'manager' ? 'SALES MANAGER' : 'SALE'}</span>
+        <span className="adm-brand__label">{area === 'manager' ? 'QUẢN LÝ BÁN HÀNG' : 'BÁN HÀNG'}</span>
       </Link>
       <AdminNavigationSearch />
       <div className="adm-topbar__tools">

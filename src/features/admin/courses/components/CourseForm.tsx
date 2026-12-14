@@ -191,7 +191,7 @@ export function CourseForm({ course, existing = NO_COURSES, onSaved, onDeleted, 
         <AdminSwitch checked={free} onChange={setFree}>Khóa học miễn phí cho mọi người</AdminSwitch>
         {free ? <p className="adm-muted">Khóa miễn phí không có giá mở khóa: học viên học được mọi bài mà không cần mua hay Premium.</p> : null}
         {!free ? <fieldset className="adm-author-fields adm-course-form__prices">
-          <legend>Giá mở khóa kỹ năng (Points)</legend>
+          <legend>Giá mở khóa kỹ năng (point)</legend>
           {PRICE_FIELDS.map(({ skill, name: field }) => <AdminField key={skill} label={SKILL_LABEL[skill]} {...form.field(field)}><input className="adm-input" type="number" min={1} step={1} inputMode="numeric" value={skillPrices[skill] ?? ''} onChange={(event) => setSkillPrices((current) => ({ ...current, [skill]: event.target.value }))} /></AdminField>)}
           <AdminField label="Gói kết hợp" {...form.field('combo')}><input className="adm-input" type="number" min={1} step={1} inputMode="numeric" value={comboPrice} onChange={(event) => setComboPrice(event.target.value)} /></AdminField>
           <p className="adm-muted adm-course-form__prices-note">Để trống thì kỹ năng đó không bán riêng. Gói kết hợp không thấp hơn giá cao nhất và không cao hơn tổng các giá.</p>

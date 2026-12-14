@@ -240,7 +240,7 @@ function ListeningRunner({ attemptId, attempt, sections, saved, clockOffset }: {
       <div className="rw-exam-banner lw-exam-banner">
         <div>
           <strong>{partLabel}</strong>
-          {sectionNumbers.length > 0 && <p>Listen and answer questions {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>}
+          {sectionNumbers.length > 0 && <p>Nghe và trả lời câu {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>}
         </div>
         {audio
           ? (

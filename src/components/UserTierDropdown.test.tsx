@@ -34,7 +34,7 @@ describe('UserTierDropdown', () => {
     renderDropdown({ email: 'an@example.test', points: 1250 })
     expect(screen.getByRole('heading', { name: 'Xin chào, An!' })).toBeInTheDocument()
     expect(screen.getByText('an@example.test')).toBeInTheDocument()
-    expect(screen.getAllByText(/1\.250 Points/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/1\.250 point/).length).toBeGreaterThan(0)
   })
 
   it('shows the avatar photo in the trigger and the menu, and falls back to initials when it fails to load', () => {

@@ -235,7 +235,7 @@ export function SpeakingSectionRunner(props: SectionRunnerProps) {
   const footer = (
     <>
       <nav className="pl-qnav" aria-label="Tiến độ phần Speaking">
-        <span className="pl-qnav__chip" data-answered={phase.kind !== 'guide'}>Intro</span>
+        <span className="pl-qnav__chip" data-answered={phase.kind !== 'guide'}>Mở đầu</span>
         {parts.map((part) => (
           <div className="pl-qnav__part" key={part.section.id}>
             <span className="pl-qnav__label">{part.label}</span>

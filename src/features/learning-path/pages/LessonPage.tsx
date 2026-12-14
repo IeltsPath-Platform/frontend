@@ -50,7 +50,7 @@ interface TabEntry {
 
 const TABS: readonly TabEntry[] = [
   { tab: 'slides', label: 'Slide bài giảng', icon: MonitorPlay, count: (r) => r.slides.length },
-  { tab: 'summary', label: 'Lesson Summary', icon: BookOpenText, count: (r, theoryCount) => theoryCount + (r.summaryMarkdown?.trim() ? 1 : 0) },
+  { tab: 'summary', label: 'Tóm tắt bài học', icon: BookOpenText, count: (r, theoryCount) => theoryCount + (r.summaryMarkdown?.trim() ? 1 : 0) },
   { tab: 'documents', label: 'Tài liệu bài khoá', icon: FolderOpen, count: (r) => r.slides.length + r.documents.length },
 ]
 

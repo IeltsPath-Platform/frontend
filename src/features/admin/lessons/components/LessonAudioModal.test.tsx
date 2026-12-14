@@ -21,7 +21,7 @@ function open(knowledgePointIds = ['kp1', 'kp2']) {
   return { onSaved, view }
 }
 const choose = (file: File) => fireEvent.change(screen.getByLabelText('Tệp âm thanh'), { target: { files: [file] } })
-const type = (text: string) => fireEvent.change(screen.getByLabelText('Transcript'), { target: { value: text } })
+const type = (text: string) => fireEvent.change(screen.getByLabelText('Lời thoại'), { target: { value: text } })
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Thêm đoạn nghe' }))
 
 describe('LessonAudioModal', () => {

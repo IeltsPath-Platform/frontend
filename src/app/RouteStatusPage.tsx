@@ -15,7 +15,7 @@ export function RouteStatusPage({ title }: RouteStatusPageProps) {
         <h1 id="route-status-heading" className="mt-2 text-3xl font-extrabold">{title}</h1>
         <p className="mt-3 text-[var(--classroom-text-muted)]">Trang này đã có đường dẫn riêng nhưng nội dung vẫn đang được hoàn thiện.</p>
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--classroom-primary)] px-5 font-bold text-white" to="/overview"><BookOpenCheck aria-hidden="true" size={18} />Về Overview</Link>
+          <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--classroom-primary)] px-5 font-bold text-white" to="/overview"><BookOpenCheck aria-hidden="true" size={18} />Về Tổng quan</Link>
           <Link className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--classroom-border)] px-5 font-bold text-[var(--classroom-primary)]" to="/classroom">Đến lớp học</Link>
         </div>
       </section>
@@ -29,7 +29,7 @@ export function NotFoundPage() {
   return (
     <main className="page-backdrop flex min-h-dvh items-center justify-center p-6 text-[var(--classroom-text)]">
       <NotFoundArt title="Không tìm thấy trang" message={<>Không có màn hình nào cho <span className="break-all">{location.pathname}</span>.</>}>
-        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--classroom-primary)] px-5 font-bold text-white" to="/overview">Về Overview</Link>
+        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--classroom-primary)] px-5 font-bold text-white" to="/overview">Về Tổng quan</Link>
       </NotFoundArt>
     </main>
   )

@@ -69,7 +69,7 @@ export function OverviewHeroBanner({ username, band, bandSourceLabel, journeySta
           </section>
         </div>
         <section className="overview-journey" aria-label="Hành trình IELTS">
-          <span className="overview-journey-label">IELTS JOURNEY</span>
+          <span className="overview-journey-label">HÀNH TRÌNH IELTS</span>
           <div className="overview-journey-track">
             <span><small>Bắt đầu</small><strong>{formatBand(journeyStart)}</strong></span>
             <span className="overview-journey-current"><small>Hiện tại</small><strong>{formatBand(band.current)}</strong></span>

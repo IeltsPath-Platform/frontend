@@ -118,7 +118,7 @@ export function WritingSectionRunner(props: SectionRunnerProps) {
         <button aria-current={index === taskIndex ? 'true' : undefined} className="pl-qbar__tab" key={entry.item.id}
           onClick={() => setTaskIndex(index)} type="button">
           <strong>{entry.label}</strong>
-          <span>{countWords(essays[index])} words</span>
+          <span>{countWords(essays[index])} từ</span>
         </button>
       ))}
     </nav>

@@ -127,9 +127,9 @@ describe('the page "Lịch sử nộp bài"', () => {
     await screen.findByText(/Practice · /)
 
     const groups = within(screen.getByRole('group', { name: 'Loại bài trong khóa học' }))
-    expect(groups.getAllByRole('button').map((button) => button.textContent)).toEqual(['Tất cả', 'Practice', 'Bài nói và viết trong bài học', 'Bài thi'])
+    expect(groups.getAllByRole('button').map((button) => button.textContent)).toEqual(['Tất cả', 'Luyện tập', 'Bài nói và viết trong bài học', 'Bài thi'])
 
-    fireEvent.click(groups.getByRole('button', { name: 'Practice' }))
+    fireEvent.click(groups.getByRole('button', { name: 'Luyện tập' }))
     expect(await screen.findByText(/Practice · /)).toBeInTheDocument()
     expect(lines()).toHaveLength(1)
 

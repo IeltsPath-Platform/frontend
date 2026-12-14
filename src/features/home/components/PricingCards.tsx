@@ -63,7 +63,7 @@ export function PricingCards({
             </div>
           )}
           {accessStatus === 'ready' && !hasPremium && (
-            <div><span className="home-current-badge">Đang sử dụng</span><strong>FREE</strong></div>
+            <div><span className="home-current-badge">Đang sử dụng</span><strong>MIỄN PHÍ</strong></div>
           )}
         </div>
       )}
@@ -78,7 +78,7 @@ export function PricingCards({
           <header className="home-combined-card-heading">
             <span className="home-combined-icon"><Crown aria-hidden="true" /></span>
             <div>
-              <span className="home-plan-tag">PREMIUM ACCESS</span>
+              <span className="home-plan-tag">GÓI PREMIUM</span>
               <h3 id="home-premium-title">Gói Premium</h3>
               <p>Luyện đề Premium, chấm Writing/Speaking bằng AI không tốn Point và nhờ giáo viên chấm theo hạn mức mỗi ngày.</p>
             </div>
@@ -131,7 +131,7 @@ export function PricingCards({
           <header className="home-combined-card-heading">
             <span className="home-combined-icon"><Wallet aria-hidden="true" /></span>
             <div>
-              <span className="home-plan-tag">AI GRADING POINTS</span>
+              <span className="home-plan-tag">POINT CHẤM AI</span>
               <h3 id="home-point-title">Thẻ nạp Point</h3>
               <p>Nạp điểm vào Ví Point để dùng AI chấm tự động, độc lập với FREE hoặc Premium.</p>
             </div>
@@ -159,7 +159,7 @@ export function PricingCards({
                     <code>{product.code}</code>
                   </div>
                 </div>
-                <p><strong>+{product.points} Points</strong><span>Cộng vào Ví Point</span></p>
+                <p><strong>+{product.points} point</strong><span>Cộng vào Ví Point</span></p>
               </label>
             ))}
           </div>

@@ -14,7 +14,7 @@ describe('ListeningToolRail', () => {
   it('offers Highlight and Ghi chú, and no bookmark', () => {
     renderRail()
 
-    expect(screen.getByRole('button', { name: /Highlight/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Tô sáng/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Ghi chú/ })).toBeInTheDocument()
     expect(screen.queryByText(/Đánh dấu/)).not.toBeInTheDocument()
   })
@@ -22,7 +22,7 @@ describe('ListeningToolRail', () => {
   it('runs the tool that was pressed', async () => {
     const { onHighlight, onNotes } = renderRail()
 
-    await userEvent.click(screen.getByRole('button', { name: /Highlight/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Tô sáng/ }))
     await userEvent.click(screen.getByRole('button', { name: /Ghi chú/ }))
 
     expect(onHighlight).toHaveBeenCalledTimes(1)

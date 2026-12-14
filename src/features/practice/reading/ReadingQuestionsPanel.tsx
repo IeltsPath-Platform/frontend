@@ -95,7 +95,7 @@ export function ReadingQuestionsPanel({ section, numberByItem, answers, disabled
           <div className="rw-group">
             {groups.length === 0 && (
               <h2 className="rw-group-title">
-                Questions {numberByItem.get(ungrouped[0]!.id)} - {numberByItem.get(ungrouped[ungrouped.length - 1]!.id)}
+                Câu {numberByItem.get(ungrouped[0]!.id)} - {numberByItem.get(ungrouped[ungrouped.length - 1]!.id)}
               </h2>
             )}
             {ungrouped.map(renderItem)}

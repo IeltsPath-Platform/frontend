@@ -327,7 +327,7 @@ export function CommunityPage() {
             <p>Cùng luyện tập và tiến bộ với cộng đồng IELTSPath.</p>
           </section>
 
-          <nav aria-label="Community">
+          <nav aria-label="Cộng đồng">
             <Link className={!userId ? 'selected' : ''} to="/community">
               <Users size={18} /> Bảng tin
             </Link>
@@ -408,7 +408,7 @@ export function CommunityPage() {
 
           <header className="community-heading">
             <div>
-              <p className="community-eyebrow">IELTSPATH COMMUNITY</p>
+              <p className="community-eyebrow">CỘNG ĐỒNG IELTSPATH</p>
               <h1>
                 {postId
                   ? 'Thành tích được chia sẻ'

@@ -100,7 +100,7 @@ export function KeyActivationDialog({ product, isLoggedIn, client, onClose, onAc
           <div className="space-y-5 text-center" role="status">
             {result.productType === 'POINTS' ? (
               <div className="space-y-1">
-                <p className="text-3xl font-bold text-primary">+{result.pointsGranted.toLocaleString('vi-VN')} Points</p>
+                <p className="text-3xl font-bold text-primary">+{result.pointsGranted.toLocaleString('vi-VN')} point</p>
                 <p className="text-sm text-muted-foreground">Đã cộng vào ví. Points không hết hạn.</p>
               </div>
             ) : (

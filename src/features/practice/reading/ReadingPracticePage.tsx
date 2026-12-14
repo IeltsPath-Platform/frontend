@@ -231,7 +231,7 @@ function ReadingRunner({ attemptId, attempt, sections, saved, clockOffset }: {
     {timed && !finishing && sectionNumbers.length > 0 && (
       <div className="rw-exam-banner">
         <strong>{partLabel}</strong>
-        <p>Read the text and answer questions {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>
+        <p>Đọc bài và trả lời câu {sectionNumbers[0]}–{sectionNumbers[sectionNumbers.length - 1]}.</p>
       </div>
     )}
 

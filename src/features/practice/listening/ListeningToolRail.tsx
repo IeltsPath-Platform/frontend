@@ -18,7 +18,7 @@ export function ListeningToolRail({ hasSelection, hint, notesCount, onHighlight,
       {/* mousedown is cancelled so pressing the button never drops the text selection */}
       <button type="button" className="rw-tool" onMouseDown={(event) => event.preventDefault()} onClick={onHighlight} aria-keyshortcuts="H">
         <Highlighter size={16} aria-hidden="true" />
-        <span>Highlight</span>
+        <span>Tô sáng</span>
         <small>Phím (H)</small>
       </button>
       <button type="button" className="rw-tool" onMouseDown={(event) => event.preventDefault()} onClick={onNotes} aria-keyshortcuts="N">

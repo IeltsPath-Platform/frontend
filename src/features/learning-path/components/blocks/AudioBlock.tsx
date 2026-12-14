@@ -38,7 +38,7 @@ export function AudioBlock({ audio, title = 'Bài nghe', refreshAudioUrl }: Audi
       {expiring.failed ? <p className="lp-error" role="alert">Không tải được bài nghe. Kiểm tra mạng rồi tải lại trang.</p> : null}
       {audio.transcript ? (
         <details className="lp-audio__transcript">
-          <summary>Transcript</summary>
+          <summary>Lời thoại</summary>
           <p>{audio.transcript}</p>
         </details>
       ) : null}

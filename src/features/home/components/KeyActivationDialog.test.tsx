@@ -33,7 +33,7 @@ describe('KeyActivationDialog', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Kích hoạt' }))
     expect(activateKey).toHaveBeenCalledWith('IP-ABCD-2345-WXYZ', expect.any(String))
-    expect(await screen.findByText('+50 Points')).toBeInTheDocument()
+    expect(await screen.findByText('+50 point')).toBeInTheDocument()
   })
 
   it('takes a typed prefix as the fixed one', async () => {

@@ -70,7 +70,7 @@ export function PracticeSpeaking({ attemptId, title, recorded, onFinish, finishe
     <section className="lp-rec" aria-label="Bài nói của bộ luyện tập">
       {recorded.map((item) => (
         <article className="lp-rec__item" key={item.id}>
-          <p className="lp-rec__tag">Question</p>
+          <p className="lp-rec__tag">Câu hỏi</p>
           <h2 className="lp-rec__prompt">{item.prompt}</h2>
           {submissionId ? null : (
             <SpeakingRecorder

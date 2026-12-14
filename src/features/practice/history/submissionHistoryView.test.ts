@@ -141,7 +141,7 @@ describe('a line of the free practice history', () => {
 
     const listening = practiceRow({ ...attempt, skill: 'LISTENING', scope: 'FULL', partNos: [] }, new Map())
     expect(listening.title).toBe('Bài Listening')
-    expect(listening.meta).toBe('Listening · Full test')
+    expect(listening.meta).toBe('Listening · Cả đề')
     expect(listening.href).toBe(`/practice/listening/attempts/${id(8)}/result`)
   })
 })

@@ -31,7 +31,7 @@ export function LeaguePanel({ league }: { league: League }) {
       {league.joined ? (
         <>
           <p className="lp-hint">
-            Top {league.promoteTop} lên hạng. Nhóm có từ {league.demoteFrom} người trở lên thì thứ hạng từ {league.demoteFrom}{' '}
+            {league.promoteTop} người đứng đầu lên hạng. Nhóm có từ {league.demoteFrom} người trở lên thì thứ hạng từ {league.demoteFrom}{' '}
             trở xuống bị xuống hạng; nhóm nhỏ hơn không ai xuống hạng.
           </p>
           <table className="lp-league__table">

@@ -667,7 +667,7 @@ export function AdminVocabularyPage() {
 
                     <div>
                       <label htmlFor="item-audio-uk" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
-                        Audio UK URL
+                        Đường dẫn âm thanh UK
                       </label>
                       <input
                         id="item-audio-uk"
@@ -680,7 +680,7 @@ export function AdminVocabularyPage() {
 
                     <div>
                       <label htmlFor="item-audio-us" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
-                        Audio US URL
+                        Đường dẫn âm thanh US
                       </label>
                       <input
                         id="item-audio-us"
@@ -817,7 +817,7 @@ export function AdminVocabularyPage() {
                           <form onSubmit={senseForm.handleSubmit(handleSaveSense)} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginTop: '0.75rem' }}>
                             <TopicSearchPicker value={senseTopicId || ''} onChange={(id) => senseForm.setValue('topicId', id, { shouldDirty: true })} />
                             <div>
-                              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>CEFR Level</label>
+                              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Cấp độ CEFR</label>
                               <select
                                 {...senseForm.register('cefrLevel')}
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
@@ -950,7 +950,7 @@ export function AdminVocabularyPage() {
                     <th style={{ padding: '0.75rem 0.5rem' }}>Thứ tự</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Tên tiếng Việt</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Tên tiếng Anh</th>
-                    <th style={{ padding: '0.75rem 0.5rem' }}>Slug</th>
+                    <th style={{ padding: '0.75rem 0.5rem' }}>Mã đường dẫn</th>
                     <th style={{ padding: '0.75rem 0.5rem' }}>Số từ</th>
                     <th style={{ padding: '0.75rem 0.5rem', textAlign: 'right' }}>Thao tác</th>
                   </tr>
@@ -1122,7 +1122,7 @@ export function AdminVocabularyPage() {
 <FieldError error={topicForm.formState.errors.name} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Slug (URL identifier)<Required /></label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Mã đường dẫn (slug)<Required /></label>
                 <input type="text" {...topicForm.register('slug')} placeholder="VD: environment" style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }} />
 <FieldError error={topicForm.formState.errors.slug} />
               </div>
@@ -1191,7 +1191,7 @@ export function AdminVocabularyPage() {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>CEFR Level</label>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Cấp độ CEFR</label>
                   <select {...setForm.register('cefrLevel')} style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}>
                     <option value="A1">A1</option>
                     <option value="A2">A2</option>
@@ -1302,7 +1302,7 @@ export function AdminVocabularyPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="new-word-cefr" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>CEFR Level</label>
+                  <label htmlFor="new-word-cefr" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Cấp độ CEFR</label>
                   <select
                     id="new-word-cefr"
                     value={newWordForm.cefrLevel}
@@ -1408,7 +1408,7 @@ export function AdminVocabularyPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="add-sense-cefr" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>CEFR Level</label>
+                  <label htmlFor="add-sense-cefr" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Cấp độ CEFR</label>
                   <select
                     id="add-sense-cefr"
                     value={newSenseForm.cefrLevel}

@@ -69,7 +69,7 @@ export function LessonAudioModal({ lesson, onClose, onSaved }: { lesson: LessonE
       <AdminField label="Tệp âm thanh" {...form.field('file')} error={fileProblem ?? form.field('file').error}>
         <input accept=".mp3,.wav,.ogg" className="adm-input" disabled={busy} type="file" onChange={(event) => choose(event.target.files?.[0] ?? null)} />
       </AdminField>
-      <AdminField label="Transcript" {...form.field('transcript')}>
+      <AdminField label="Lời thoại" {...form.field('transcript')}>
         <textarea className="adm-textarea" rows={12} value={transcript} onChange={(event) => setTranscript(event.target.value)} />
       </AdminField>
       <LessonPointChecks disabled={busy} lesson={lesson} onChange={setPoints} value={points} />

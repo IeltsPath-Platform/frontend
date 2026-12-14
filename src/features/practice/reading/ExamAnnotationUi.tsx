@@ -29,7 +29,7 @@ export function ExamSelectionPopup({ popup, onNote, onOpenNote, onHighlight, onC
       ) : (
         <>
           <button type="button" onClick={onNote}><Quote size={20} aria-hidden="true" /><span>Ghi chú</span></button>
-          <button type="button" onClick={onHighlight}><Highlighter size={20} aria-hidden="true" /><span>Highlight</span></button>
+          <button type="button" onClick={onHighlight}><Highlighter size={20} aria-hidden="true" /><span>Tô sáng</span></button>
         </>
       )}
     </div>

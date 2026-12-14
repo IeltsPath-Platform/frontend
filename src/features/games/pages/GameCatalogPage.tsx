@@ -153,11 +153,11 @@ export function GameCatalogPage() {
         <Sparkle className="game-catalog-deco is-star-gold" aria-hidden="true" />
         <Send className="game-catalog-deco is-plane" aria-hidden="true" />
         <p className="game-catalog-motto" aria-hidden="true">
-          Learn
+          Học
           <br />
-          Play
+          Chơi
           <br />
-          Grow
+          Tiến bộ
         </p>
       </header>
       {error ? (

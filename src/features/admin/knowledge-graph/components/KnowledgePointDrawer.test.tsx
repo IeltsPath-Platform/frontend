@@ -22,9 +22,9 @@ async function fillRequiredFields() {
   fireEvent.change(await screen.findByLabelText('Tên'), { target: { value: 'Read short texts' } })
   fireEvent.click(screen.getByRole('button', { name: 'Chủ đề' }))
   fireEvent.click(await screen.findByRole('button', { name: 'READING_1 · Reading' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Grammar' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Concept' }))
-  fireEvent.change(screen.getByLabelText('Can-do'), { target: { value: 'Read short texts accurately.' } })
+  fireEvent.click(screen.getByRole('radio', { name: 'Ngữ pháp' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Khái niệm' }))
+  fireEvent.change(screen.getByLabelText('Khả năng đạt được'), { target: { value: 'Read short texts accurately.' } })
 }
 
 describe('KnowledgePointDrawer generated codes', () => {
@@ -42,7 +42,7 @@ describe('KnowledgePointDrawer generated codes', () => {
     const code = await screen.findByLabelText('Mã')
     const level = await screen.findByRole('group', { name: /Mức band/ })
     expect(code.compareDocumentPosition(level) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Grammar' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Ngữ pháp' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Reading' }))
     fireEvent.click(screen.getByRole('radio', { name: '5.5' }))
     fireEvent.change(screen.getByLabelText('Tên'), { target: { value: 'Read texts' } })
@@ -72,7 +72,7 @@ describe('KnowledgePointDrawer generated codes', () => {
   it('locks code, sends no code field, and includes the selected code level', async () => {
     renderDrawer()
     await screen.findByLabelText('Mã')
-    fireEvent.click(screen.getByRole('radio', { name: 'Grammar' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Ngữ pháp' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Reading' }))
     fireEvent.click(screen.getByRole('radio', { name: '5.5' }))
     fireEvent.change(await screen.findByLabelText('Tên'), { target: { value: 'Read short texts' } })
@@ -89,7 +89,7 @@ describe('KnowledgePointDrawer generated codes', () => {
     settings.fetchCodeSuggestion.mockResolvedValue({ code: 'BAD-CODE', applied: true, editable: true })
     renderDrawer()
     await screen.findByLabelText('Mã')
-    fireEvent.click(screen.getByRole('radio', { name: 'Grammar' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Ngữ pháp' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Reading' }))
     fireEvent.click(screen.getByRole('radio', { name: '5.5' }))
     fireEvent.change(await screen.findByLabelText('Tên'), { target: { value: 'Read short texts' } })

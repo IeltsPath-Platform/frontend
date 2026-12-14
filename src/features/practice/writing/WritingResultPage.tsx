@@ -123,8 +123,8 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   return (
     <>
         <div className="wr-hero">
-          <section className="wr-band" aria-label="Band Score">
-            <p>Band Score:</p>
+          <section className="wr-band" aria-label="Điểm band">
+            <p>Điểm band:</p>
             <strong>{band.toFixed(1)}</strong>
             <small>Trung bình {criteria.length} tiêu chí, làm tròn theo quy tắc IELTS</small>
             {bands.length > 0 && <b>({bands.map((value) => value.toFixed(1)).join(' + ')}) / {bands.length} = {(bands.reduce((a, c) => a + c, 0) / bands.length).toFixed(2)} → {band.toFixed(1)}</b>}

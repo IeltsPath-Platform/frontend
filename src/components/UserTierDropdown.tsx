@@ -106,7 +106,7 @@ export function UserTierDropdown({
         }
       }}
     >
-      <summary className={styles.trigger} aria-label={`Mở menu tài khoản của ${safeUserName}, ${isPremium ? 'Premium' : `${formattedPoints} Points`}`}>
+      <summary className={styles.trigger} aria-label={`Mở menu tài khoản của ${safeUserName}, ${isPremium ? 'Premium' : `${formattedPoints} point`}`}>
         <span className={styles.avatarTierWrap} aria-hidden="true">
           {isPremium && <>
             <span className={styles.premiumHaloRing} />
@@ -118,7 +118,7 @@ export function UserTierDropdown({
         </span>
         <span className={styles.triggerCopy}>
           <strong>{safeUserName}</strong>
-          <span className={styles.tierStatus}>{isPremium ? 'Premium' : `${formattedPoints} Points`}</span>
+          <span className={styles.tierStatus}>{isPremium ? 'Premium' : `${formattedPoints} point`}</span>
         </span>
         <span className={styles.chevron} aria-hidden="true" />
       </summary>
@@ -132,8 +132,8 @@ export function UserTierDropdown({
             {email && <p className={styles.heroEmail}>{email}</p>}
           </div>
           <div className={styles.heroChips}>
-            <span className={styles.pointsChip}><Coins aria-hidden="true" size={13} />{formattedPoints} Points</span>
-            <span className={styles.tierBadge}>{isPremium ? 'PREMIUM' : 'FREE'}</span>
+            <span className={styles.pointsChip}><Coins aria-hidden="true" size={13} />{formattedPoints} point</span>
+            <span className={styles.tierBadge}>{isPremium ? 'PREMIUM' : 'MIỄN PHÍ'}</span>
           </div>
         </header>
 

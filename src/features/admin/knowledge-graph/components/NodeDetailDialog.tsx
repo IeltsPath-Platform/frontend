@@ -65,17 +65,17 @@ export function NodeDetailDialog(props: NodeDetailDialogProps) {
         <span className="adm-badge">{node.kind}</span>
         {isolated ? <span className="adm-badge adm-badge--warn">Chưa nối vào đồ thị</span> : null}
         {node.levelViolation ? <span className="adm-badge adm-badge--danger">Tiên quyết vượt cấp</span> : null}
-        {missingMetadata ? <span className="adm-badge adm-badge--danger">Thiếu CEFR hoặc can-do</span> : null}
+        {missingMetadata ? <span className="adm-badge adm-badge--danger">Thiếu CEFR hoặc khả năng đạt được</span> : null}
       </div>
 
       <dl className="kg-panel__facts">
-        <dt>Can-do</dt>
+        <dt>Khả năng đạt được</dt>
         <dd>{node.canDo || <span className="adm-muted">Chưa có.</span>}</dd>
         <dt>Trong phạm vi</dt>
         <dd>{node.scopeIn || <span className="adm-muted">Chưa có.</span>}</dd>
         <dt>Ngoài phạm vi</dt>
         <dd>{node.scopeOut || <span className="adm-muted">Chưa có.</span>}</dd>
-        <dt>Course</dt>
+        <dt>Khóa học</dt>
         <dd>{courseLabel ?? <span className="adm-muted">Không thuộc course nào.</span>}</dd>
         <dt>Bài học</dt>
         <dd>{lessonCount > 0 ? `${lessonCount} bài học liên kết` : <span className="adm-muted">Chưa gắn bài học.</span>}</dd>

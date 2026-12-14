@@ -5,8 +5,8 @@ export function ExamFinishBar({ onNext }: { onNext: () => void }) {
   return (
     <div className="rw-finish-bar">
       <div className="rw-finish-bar-inner">
-        <p>Click next to continue</p>
-        <button type="button" className="rw-finish-next" onClick={onNext}><Send size={18} aria-hidden="true" /> Next</button>
+        <p>Bấm Tiếp để tiếp tục</p>
+        <button type="button" className="rw-finish-next" onClick={onNext}><Send size={18} aria-hidden="true" /> Tiếp</button>
       </div>
     </div>
   )

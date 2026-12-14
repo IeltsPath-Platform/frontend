@@ -69,7 +69,7 @@ export function FlashcardDialog({ text, testId, card, onClose, onSaved }: Flashc
               onSaved()
               onClose()
             } catch (cause) {
-              if (imageFile || card?.image?.startsWith('data:')) setImageError(cause instanceof Error ? cause.message : 'Image upload failed. The card was not saved.')
+              if (imageFile || card?.image?.startsWith('data:')) setImageError(cause instanceof Error ? cause.message : 'Tải ảnh lên không thành công. Thẻ chưa được lưu.')
               else setError('Không lưu được thẻ. Những thẻ đã lưu vẫn được giữ nguyên.')
             } finally { setReading(false) }
           })()

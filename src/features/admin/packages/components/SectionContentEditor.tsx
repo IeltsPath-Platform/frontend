@@ -120,7 +120,7 @@ export function SectionContentEditor({ packageId, versionId, section, disabled, 
     </form>
   const audioFormElement = <form aria-label={`Audio của ${section.title}`} noValidate onSubmit={saveAudio}>
       <fieldset className="adm-package-fields" disabled={locked}>
-        <AdminField label="File audio" error={fileError ?? audioForm.field('reference').error}><input className="adm-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,.mp3,.m4a,.wav,.ogg" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} /></AdminField>
+        <AdminField label="Tệp âm thanh" error={fileError ?? audioForm.field('reference').error}><input className="adm-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,.mp3,.m4a,.wav,.ogg" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} /></AdminField>
         <AdminField label="Thời lượng audio (giây)" {...audioForm.field('duration')} required><input className="adm-input" type="number" min={1} max={7200} step={1} value={duration} onChange={(event) => { manualDuration.current = true; setDuration(event.target.value) }} /></AdminField>
         <label className="adm-field"><span>Transcript (tùy chọn)</span><textarea className="adm-textarea" value={transcript} onChange={(event) => setTranscript(event.target.value)} /></label>
         <div className="adm-package-actions"><button className="adm-btn" type="submit" disabled={!!fileError}>{pending ? 'Đang lưu…' : 'Lưu audio'}</button><button className="adm-btn adm-btn--danger" type="button" disabled={!section.audio} onClick={() => void (async () => {
@@ -140,9 +140,9 @@ export function SectionContentEditor({ packageId, versionId, section, disabled, 
   return <div className="adm-package-content">
     {confirmDialog}
     {showAudio ? <div className="adm-pe-media">
-      <h4>Audio</h4>
+      <h4>Âm thanh</h4>
       {currentAudio ? <audio controls preload="metadata" src={currentAudio} aria-label={`Nghe audio của ${section.title}`} /> : section.audio ? <p className="adm-muted">Audio chưa có địa chỉ phát hợp lệ. Kiểm tra cấu hình media trước khi xuất bản.</p> : <p className="adm-muted">Phần chưa có audio.</p>}
-      {section.audio?.transcript ? <details><summary>Transcript</summary><p className="adm-pe-media__text">{section.audio.transcript}</p></details> : null}
+      {section.audio?.transcript ? <details><summary>Lời thoại</summary><p className="adm-pe-media__text">{section.audio.transcript}</p></details> : null}
       {!disabled ? <button className="adm-btn adm-btn--small" type="button" onClick={() => setEditing('audio')}>{section.audio ? 'Sửa audio' : 'Thêm audio'}</button> : null}
     </div> : null}
     {showPassage ? <div className="adm-pe-media">
