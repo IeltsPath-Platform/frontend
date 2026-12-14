@@ -51,7 +51,7 @@ export function AccountDeletionPage() {
           <h2 className="mt-7 text-lg font-bold">Cách xóa</h2>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-[var(--classroom-text-muted)]">
             <li>Đăng nhập bằng tài khoản muốn xóa.</li>
-            <li>Bấm "Xóa tài khoản", nhập chữ XÓA để xác nhận.</li>
+            <li>Bấm "Xóa tài khoản" và đọc kỹ những dữ liệu sẽ bị xóa.</li>
             <li>Nhập mật khẩu hiện tại, hoặc xác thực bằng Google nếu bạn chỉ đăng nhập bằng Google.</li>
           </ol>
 

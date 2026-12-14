@@ -33,18 +33,15 @@ describe('DeleteAccountDialog', () => {
     navigateMock.mockReset()
   })
 
-  it('keeps the delete button disabled until the confirmation word is typed', () => {
+  it('asks only for the current password, with no confirmation word', () => {
     renderDialog()
-    const submit = screen.getByRole('button', { name: 'Xóa vĩnh viễn' })
-    expect(submit).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'xóa' } })
-    expect(submit).toBeEnabled()
+    expect(screen.queryByLabelText(/để xác nhận/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Xóa vĩnh viễn' })).toBeEnabled()
   })
 
   it('deletes with the current password, clears the session and leaves the signed-in area', async () => {
     deleteAccountMock.mockResolvedValue(undefined)
     renderDialog()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/), { target: { value: 'current-pass' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
 
@@ -56,7 +53,6 @@ describe('DeleteAccountDialog', () => {
   it('shows a wrong password under its field and keeps the session', async () => {
     deleteAccountMock.mockRejectedValue(new HttpError(400, 'Mật khẩu hiện tại không chính xác.', {}, 'INVALID_CURRENT_PASSWORD'))
     renderDialog()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/), { target: { value: 'wrong' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
 
@@ -67,8 +63,6 @@ describe('DeleteAccountDialog', () => {
   it('deletes a Google-only account with a Google ID token', async () => {
     deleteAccountMock.mockResolvedValue(undefined)
     renderDialog(false)
-    expect(screen.getByRole('button', { name: 'Google mock' })).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Google mock' }))
 
     await waitFor(() => expect(deleteAccountMock).toHaveBeenCalledWith({ googleIdToken: 'id-token' }))
@@ -95,7 +89,6 @@ describe('DeleteAccountDialog', () => {
     const onCancel = vi.fn()
     render(<MemoryRouter><DeleteAccountDialog hasPassword onCancel={onCancel} /></MemoryRouter>)
 
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/), { target: { value: 'current-pass' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
 
