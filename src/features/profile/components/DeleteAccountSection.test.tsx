@@ -20,7 +20,7 @@ vi.mock('@/features/auth/components/GoogleSignInButton', () => ({
   ),
 }))
 
-import { DeleteAccountDialog } from './DeleteAccountSection'
+import { DeleteAccountDialog, DeleteAccountSection } from './DeleteAccountSection'
 
 function renderDialog(hasPassword = true) {
   return render(<MemoryRouter><DeleteAccountDialog hasPassword={hasPassword} onCancel={vi.fn()} /></MemoryRouter>)
@@ -33,18 +33,15 @@ describe('DeleteAccountDialog', () => {
     navigateMock.mockReset()
   })
 
-  it('keeps the delete button disabled until the confirmation word is typed', () => {
+  it('asks only for the current password, with no confirmation word', () => {
     renderDialog()
-    const submit = screen.getByRole('button', { name: 'Xóa vĩnh viễn' })
-    expect(submit).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'xóa' } })
-    expect(submit).toBeEnabled()
+    expect(screen.queryByLabelText(/để xác nhận/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Xóa vĩnh viễn' })).toBeEnabled()
   })
 
   it('deletes with the current password, clears the session and leaves the signed-in area', async () => {
     deleteAccountMock.mockResolvedValue(undefined)
     renderDialog()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/), { target: { value: 'current-pass' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
 
@@ -56,7 +53,6 @@ describe('DeleteAccountDialog', () => {
   it('shows a wrong password under its field and keeps the session', async () => {
     deleteAccountMock.mockRejectedValue(new HttpError(400, 'Mật khẩu hiện tại không chính xác.', {}, 'INVALID_CURRENT_PASSWORD'))
     renderDialog()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/), { target: { value: 'wrong' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
 
@@ -67,11 +63,40 @@ describe('DeleteAccountDialog', () => {
   it('deletes a Google-only account with a Google ID token', async () => {
     deleteAccountMock.mockResolvedValue(undefined)
     renderDialog(false)
-    expect(screen.getByRole('button', { name: 'Google mock' })).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/để xác nhận/), { target: { value: 'XÓA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Google mock' }))
 
     await waitFor(() => expect(deleteAccountMock).toHaveBeenCalledWith({ googleIdToken: 'id-token' }))
     expect(navigateMock).toHaveBeenCalledWith('/account/deleted', { replace: true })
+  })
+
+  it('portals the dialog to document.body outside the section card and closes on Escape', () => {
+    const { container } = render(<MemoryRouter><DeleteAccountSection hasPassword /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.parentElement).toBe(document.body)
+    expect(container.querySelector('.profile-section-card')?.contains(dialog)).toBe(false)
+    expect(document.body.style.overflow).toBe('hidden')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('ignores Escape while deletion is in flight', async () => {
+    let resolveDelete!: () => void
+    deleteAccountMock.mockReturnValue(new Promise<void>((resolve) => { resolveDelete = resolve }))
+    const onCancel = vi.fn()
+    render(<MemoryRouter><DeleteAccountDialog hasPassword onCancel={onCancel} /></MemoryRouter>)
+
+    fireEvent.change(screen.getByLabelText(/Mật khẩu hiện tại/), { target: { value: 'current-pass' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Đang xóa…' })).toBeDisabled())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onCancel).not.toHaveBeenCalled()
+
+    resolveDelete()
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/account/deleted', { replace: true }))
   })
 })
