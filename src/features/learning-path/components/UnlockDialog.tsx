@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { reloadSessionPoints } from '@/features/auth/authSession'
 import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
 import { POINT_PRODUCTS } from '@/features/home/pricingData'
 import { useWritingWallet } from '@/features/practice/writing/useWritingWallet'
@@ -78,7 +79,7 @@ export function UnlockDialog({ courseId, target, onClose, onChanged }: {
         requestKey.current = null
         setMessage(error.message)
       }
-    } finally { inFlight.current = false; setBusy(false); void wallet.check() }
+    } finally { inFlight.current = false; setBusy(false); void wallet.check(); void reloadSessionPoints() }
   }
 
   return <>

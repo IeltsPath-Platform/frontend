@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, Radio } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { useSpokenPrompt } from '../hooks/useSpokenPrompt'
 import { SpeakingQuestionCard } from '../speaking/SpeakingQuestionCard'
@@ -86,7 +87,10 @@ export function SpeakingPage({ task, onExit, onFinish, nextPartPath = null, init
             </div>
           </>
         ) : (
-          <section className="sq-card"><h1 className="sq-title">Phần này chưa có câu hỏi</h1></section>
+          <section className="sq-card">
+            <h1 className="sq-title">Phần này chưa có câu hỏi</h1>
+            {nextPartPath && <Link className="sq-next-part" to={nextPartPath}>Sang phần tiếp theo</Link>}
+          </section>
         )}
       </main>
     </div>
