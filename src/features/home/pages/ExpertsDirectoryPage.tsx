@@ -104,6 +104,22 @@ function parseExperienceYears(examiner: EnrichedExaminer): number {
   return match ? Number.parseInt(match[1], 10) : 0
 }
 
+function byBand(a: EnrichedExaminer, b: EnrichedExaminer): number {
+  return (b.ieltsBand ?? 0) - (a.ieltsBand ?? 0) || parseExperienceYears(b) - parseExperienceYears(a)
+}
+
+function byExperience(a: EnrichedExaminer, b: EnrichedExaminer): number {
+  return parseExperienceYears(b) - parseExperienceYears(a) || (b.ieltsBand ?? 0) - (a.ieltsBand ?? 0)
+}
+
+/** Names are compared without a leading title, so "Mr", "Ms" or "ThS" does not decide the order. */
+function byName(a: EnrichedExaminer, b: EnrichedExaminer): number {
+  const bare = (name: string) => name.replace(/^(mr|mrs|ms|ths|ts)\.?\s+/i, '')
+  return bare(a.displayName).localeCompare(bare(b.displayName), 'vi')
+}
+
+const SORTERS = { band: byBand, experience: byExperience, name: byName } satisfies Record<SortOption, unknown>
+
 function matchesSkillFilter(examiner: EnrichedExaminer, skill: SkillFilter): boolean {
   if (skill === 'ALL') return true
   const needle = skill.toLowerCase()
@@ -161,19 +177,7 @@ export function ExpertsDirectoryPage() {
       return true
     })
 
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'band') {
-        const bandDiff = (b.ieltsBand ?? 0) - (a.ieltsBand ?? 0)
-        if (bandDiff !== 0) return bandDiff
-        return parseExperienceYears(b) - parseExperienceYears(a)
-      }
-      if (sortBy === 'experience') {
-        const expDiff = parseExperienceYears(b) - parseExperienceYears(a)
-        if (expDiff !== 0) return expDiff
-        return (b.ieltsBand ?? 0) - (a.ieltsBand ?? 0)
-      }
-      return a.displayName.localeCompare(b.displayName, 'vi')
-    })
+    return filtered.sort(SORTERS[sortBy])
   }, [examiners, searchQuery, selectedSkill, onlyAccepting, sortBy])
 
   // Ensure dynamically rendered cards after loading/filtering are revealed if IntersectionObserver is unavailable or already in view
@@ -194,9 +198,8 @@ export function ExpertsDirectoryPage() {
     return { totalExperts, highestBand, totalCerts, acceptingCount }
   }, [examiners])
 
-  const isFiltering = searchQuery.trim() !== '' || selectedSkill !== 'ALL' || onlyAccepting
-  const showFeatured = !isLoading && filteredExaminers.length > 0 && !(isFiltering && filteredExaminers.length === 1)
-  const featuredExaminer = showFeatured ? filteredExaminers[0] : null
+  // The spotlight sits above the filter bar and ignores it, so the list is the first thing a sort or filter changes.
+  const featuredExaminer = examiners.length > 1 ? [...examiners].sort(byBand)[0] : null
   const heroPortraits = examiners.slice(0, 4)
 
   function handleResetFilters() {
@@ -323,80 +326,7 @@ export function ExpertsDirectoryPage() {
           </div>
         </section>
 
-        {/* 2. Sticky Filter Bar */}
-        {hasExaminers ? (
-        <section className="exp-filter-bar" aria-labelledby="exp-filter-title">
-          <div className="exd-shell exp-filter-inner">
-            <h2 id="exp-filter-title" className="sr-only">
-              Bộ lọc và tìm kiếm chuyên gia
-            </h2>
-
-            <div className="exp-filter-top">
-              <div className="exp-search-wrap">
-                <Search size={16} className="exp-search-icon" aria-hidden="true" />
-                <input
-                  type="search"
-                  className="exp-search-input"
-                  placeholder="Tìm chuyên gia theo tên..."
-                  aria-label="Tìm theo tên chuyên gia"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                />
-              </div>
-
-              <div className="exp-skill-chips" role="group" aria-label="Lọc theo kỹ năng">
-                {SKILL_CHIPS.map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    className="exp-skill-chip"
-                    aria-pressed={selectedSkill === chip.id}
-                    onClick={() => setSelectedSkill(chip.id)}
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="exp-filter-bottom">
-              <div className="exp-filter-controls">
-                <label className="exp-switch-label" htmlFor="exp-accepting-switch">
-                  <Switch
-                    id="exp-accepting-switch"
-                    checked={onlyAccepting}
-                    onCheckedChange={setOnlyAccepting}
-                    aria-label="Chỉ hiện chuyên gia đang nhận bài"
-                  />
-                  <span>Chỉ hiện chuyên gia đang nhận bài</span>
-                </label>
-
-                <div className="exp-sort-group">
-                  <label htmlFor="exp-sort-select">Sắp xếp:</label>
-                  <select
-                    id="exp-sort-select"
-                    className="exp-sort-select"
-                    value={sortBy}
-                    onChange={(event) => setSortBy(event.target.value as SortOption)}
-                  >
-                    <option value="band">Band cao nhất</option>
-                    <option value="experience">Nhiều kinh nghiệm nhất</option>
-                    <option value="name">Tên A–Z</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="exp-filter-meta" aria-live="polite">
-                <span className="exp-count-text">
-                  Đang hiện <strong>{filteredExaminers.length}</strong> chuyên gia
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-        ) : null}
-
-        {/* 3. Featured Expert Section */}
+        {/* 2. Featured Expert Section */}
         {featuredExaminer ? (
           <section className="exp-featured-section" aria-labelledby="exp-featured-title">
             <div className="exd-shell">
@@ -470,6 +400,79 @@ export function ExpertsDirectoryPage() {
               </article>
             </div>
           </section>
+        ) : null}
+
+        {/* 3. Sticky Filter Bar */}
+        {hasExaminers ? (
+        <section className="exp-filter-bar" aria-labelledby="exp-filter-title">
+          <div className="exd-shell exp-filter-inner">
+            <h2 id="exp-filter-title" className="sr-only">
+              Bộ lọc và tìm kiếm chuyên gia
+            </h2>
+
+            <div className="exp-filter-top">
+              <div className="exp-search-wrap">
+                <Search size={16} className="exp-search-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  className="exp-search-input"
+                  placeholder="Tìm chuyên gia theo tên..."
+                  aria-label="Tìm theo tên chuyên gia"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                />
+              </div>
+
+              <div className="exp-skill-chips" role="group" aria-label="Lọc theo kỹ năng">
+                {SKILL_CHIPS.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className="exp-skill-chip"
+                    aria-pressed={selectedSkill === chip.id}
+                    onClick={() => setSelectedSkill(chip.id)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="exp-filter-bottom">
+              <div className="exp-filter-controls">
+                <label className="exp-switch-label" htmlFor="exp-accepting-switch">
+                  <Switch
+                    id="exp-accepting-switch"
+                    checked={onlyAccepting}
+                    onCheckedChange={setOnlyAccepting}
+                    aria-label="Chỉ hiện chuyên gia đang nhận bài"
+                  />
+                  <span>Chỉ hiện chuyên gia đang nhận bài</span>
+                </label>
+
+                <div className="exp-sort-group">
+                  <label htmlFor="exp-sort-select">Sắp xếp:</label>
+                  <select
+                    id="exp-sort-select"
+                    className="exp-sort-select"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value as SortOption)}
+                  >
+                    <option value="band">Band cao nhất</option>
+                    <option value="experience">Nhiều kinh nghiệm nhất</option>
+                    <option value="name">Tên A–Z</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="exp-filter-meta" aria-live="polite">
+                <span className="exp-count-text">
+                  Đang hiện <strong>{filteredExaminers.length}</strong> chuyên gia
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
         ) : null}
 
         {/* 4. Experts Directory Grid */}

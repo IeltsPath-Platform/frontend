@@ -81,7 +81,7 @@ describe('ExpertsDirectoryPage (/mentors)', () => {
     expect(secondCardLink).toHaveAttribute('href', `/mentors/${MOCK_API_EXAMINERS[1].id}`)
   })
 
-  it('filters examiners by skill chip and hides the featured block when only 1 result remains', async () => {
+  it('filters examiners by skill chip and leaves the featured block above the filter bar alone', async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValueOnce(jsonResponse(MOCK_API_EXAMINERS))
 
@@ -104,8 +104,51 @@ describe('ExpertsDirectoryPage (/mentors)', () => {
     expect(within(list).getByText('GIẢNG VIÊN YẾN CHI')).toBeInTheDocument()
     expect(within(list).queryByText('THẠC SĨ LINH PHƯƠNG')).not.toBeInTheDocument()
 
-    // Featured block hides when filtering leaves only 1 result
-    expect(screen.queryByTestId('featured-examiner-card')).not.toBeInTheDocument()
+    const featured = screen.getByTestId('featured-examiner-card')
+    expect(featured).toHaveTextContent('THẠC SĨ LINH PHƯƠNG')
+    expect(featured.compareDocumentPosition(speakingChip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps every examiner in the list for each sort option and reorders them', async () => {
+    const user = userEvent.setup()
+    const examiner = (id: number, displayName: string, ieltsBand: number, bio: string) => (
+      { id: `00000000-0000-0000-0000-00000000000${id}`, displayName, ieltsBand, bio, certificates: [], acceptingSubmissions: true })
+    fetchMock.mockResolvedValueOnce(jsonResponse([
+      examiner(1, 'Mr Minh Quân', 7.5, '12 năm kinh nghiệm'),
+      examiner(2, 'Ms Lan Phương', 8, '10 năm kinh nghiệm'),
+      examiner(3, 'Mai Thu Trang', 8.5, 'Hơn 3 năm kinh nghiệm'),
+    ]))
+
+    render(
+      <MemoryRouter initialEntries={['/mentors']}>
+        <ExpertsDirectoryPage />
+      </MemoryRouter>,
+    )
+
+    const list = await screen.findByRole('list', { name: 'Danh sách chuyên gia' })
+    const names = () => within(list).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    const sort = screen.getByRole('combobox', { name: 'Sắp xếp:' })
+
+    expect(names()).toEqual(['Mai Thu Trang', 'Ms Lan Phương', 'Mr Minh Quân'])
+    await user.selectOptions(sort, 'experience')
+    expect(names()).toEqual(['Mr Minh Quân', 'Ms Lan Phương', 'Mai Thu Trang'])
+    await user.selectOptions(sort, 'name')
+    expect(names()).toEqual(['Ms Lan Phương', 'Mai Thu Trang', 'Mr Minh Quân'])
+    expect(screen.getByTestId('featured-examiner-card')).toHaveTextContent('Mai Thu Trang')
+  })
+
+  it('shows initials, never another examiner, when there is no photo', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([{ ...MOCK_API_EXAMINERS[0], avatarUrl: null }]))
+
+    render(
+      <MemoryRouter initialEntries={['/mentors']}>
+        <ExpertsDirectoryPage />
+      </MemoryRouter>,
+    )
+
+    const list = await screen.findByRole('list', { name: 'Danh sách chuyên gia' })
+    const portrait = within(list).getByRole('img', { name: 'THẠC SĨ LINH PHƯƠNG' }) as HTMLImageElement
+    expect(decodeURIComponent(portrait.src)).toContain('>LP</text>')
   })
 
   it('filters examiners using the "Chỉ hiện chuyên gia đang nhận bài" switch', async () => {
