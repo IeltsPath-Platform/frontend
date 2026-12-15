@@ -12,7 +12,7 @@ export function SiteFooter() {
         <section className="site-footer-contact" aria-labelledby="site-footer-contact-title">
           <div className="site-footer-brand">
             <SiteLogo alt="The IELTS Space" loading="lazy" />
-            <span aria-hidden="true" />
+            <span aria-hidden="true" className="site-footer-divider" />
             <strong id="site-footer-title">THE IELTS SPACE - KHÔNG GIAN HỌC TẬP TÍCH HỢP THẾ HỆ MỚI</strong>
           </div>
           <h2 id="site-footer-contact-title">THÔNG TIN LIÊN HỆ</h2>

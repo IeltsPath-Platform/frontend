@@ -3,10 +3,11 @@
   position: fixed;
   z-index: 40;
   inset-block-end: .5rem;
-  inset-inline-end: .75rem;
+  /* Bottom left: the right edge holds the page actions (filters, retry, card tools) the owl used to cover. */
+  inset-inline-start: .75rem;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: .35rem;
   pointer-events: none;
   user-select: none;
@@ -37,7 +38,7 @@
   align-items: flex-start;
   gap: .4rem;
   inline-size: min(17rem, calc(100vw - 1.5rem));
-  margin-inline-end: .25rem;
+  margin-inline-start: .25rem;
   padding: .7rem .5rem .7rem .85rem;
   border: 1px solid color-mix(in srgb, var(--classroom-primary, #123ab5) 22%, #dfe5f2);
   border-radius: 1rem;
@@ -52,7 +53,7 @@
   content: '';
   position: absolute;
   inset-block-end: -.45rem;
-  inset-inline-end: 2.4rem;
+  inset-inline-start: 2.4rem;
   inline-size: .8rem;
   block-size: .8rem;
   border-inline-end: 1px solid color-mix(in srgb, var(--classroom-primary, #123ab5) 22%, #dfe5f2);
@@ -163,4 +164,9 @@
 
 @media print {
   .root { display: none; }
+}
+
+/* Phones and tablets: a smaller owl, so the buttons along the left edge (period filters, skill tiles) keep their centre clear. */
+@media (max-width: 48rem) {
+  .owl { inline-size: 3.25rem; }
 }
