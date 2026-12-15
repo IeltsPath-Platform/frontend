@@ -62,15 +62,15 @@ describe('Supabase avatar URL resolver & Public Examiner Pages', () => {
 
   it('resolves Buckets/avatars/... and relative keys into Supabase public bucket URLs', () => {
     expect(
-      resolveSupabaseAvatarUrl('Buckets/avatars/images/00000000-0000-0000-0000-000000000003/linh-phuong.png'),
+      resolveSupabaseAvatarUrl('Buckets/avatars/images/00000000-0000-0000-0000-000000000003/linh-phuong.png', ''),
     ).toBe(`${SUPABASE_AVATARS_BUCKET_URL}/images/00000000-0000-0000-0000-000000000003/linh-phuong.png`)
 
     expect(
-      resolveSupabaseAvatarUrl('avatars/images/u1/avatar.webp'),
+      resolveSupabaseAvatarUrl('avatars/images/u1/avatar.webp', ''),
     ).toBe(`${SUPABASE_AVATARS_BUCKET_URL}/images/u1/avatar.webp`)
 
     expect(
-      resolveSupabaseAvatarUrl('https://kndrsdqzbzsaiuuruqno.supabase.co/storage/v1/object/public/avatars/images/u1/a.png'),
+      resolveSupabaseAvatarUrl('https://kndrsdqzbzsaiuuruqno.supabase.co/storage/v1/object/public/avatars/images/u1/a.png', ''),
     ).toBe('https://kndrsdqzbzsaiuuruqno.supabase.co/storage/v1/object/public/avatars/images/u1/a.png')
   })
 
