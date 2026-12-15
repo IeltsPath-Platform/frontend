@@ -815,7 +815,7 @@ export function AdminVocabularyPage() {
 
                         {editingSenseId === s.id && (
                           <form onSubmit={senseForm.handleSubmit(handleSaveSense)} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', marginTop: '0.75rem' }}>
-                            <TopicSearchPicker value={senseTopicId || ''} onChange={(id) => senseForm.setValue('topicId', id, { shouldDirty: true })} />
+                            <TopicSearchPicker emptyLabel="Chưa chọn chủ đề" value={senseTopicId || ''} onChange={(id) => senseForm.setValue('topicId', id, { shouldDirty: true })} />
                             <div>
                               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}>Cấp độ CEFR</label>
                               <select
@@ -1165,7 +1165,7 @@ export function AdminVocabularyPage() {
             </div>
 
             <form onSubmit={setForm.handleSubmit(handleSaveSet)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {setKind === 'TOPIC' ? <TopicSearchPicker value={setTopicId || ''} onChange={(id) => setForm.setValue('topicId', id, { shouldDirty: true })} /> : null}
+              {setKind === 'TOPIC' ? <TopicSearchPicker emptyLabel="Chưa chọn chủ đề" value={setTopicId || ''} onChange={(id) => setForm.setValue('topicId', id, { shouldDirty: true })} /> : null}
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.2rem' }}>Tiêu đề bộ từ<Required /></label>
                 <input type="text" {...setForm.register('title')} placeholder="VD: Từ vựng Band 6.5 - 7.5" style={{ width: '100%', padding: '0.45rem', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }} />

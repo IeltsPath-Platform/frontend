@@ -32,8 +32,8 @@ describe('detailed statistics charts', () => {
     expect(container.querySelector('.band-tip-change')?.textContent).toBe('+1.0 so với lần trước')
     expect(screen.getByText('Lần thi 3/3 · 01/11/2026')).toBeInTheDocument()
     expect(screen.getByText('Tăng 1.0 so với lần trước')).toBeInTheDocument()
-    // The grader also appears in the screen-reader table, so check the tooltip line itself.
-    expect(container.querySelector('.band-tip-date')?.textContent).toBe('01/11/2026 · AI chấm')
+    expect(container.querySelector('[aria-live="polite"]')?.textContent).toContain('AI chấm')
+    expect(screen.getAllByRole('cell', { name: 'AI chấm' })).toHaveLength(3)
     fireEvent.pointerLeave(container.querySelector('svg')!)
     expect(container.querySelector('.band-tip')).not.toBeInTheDocument()
     expect(container.querySelector('.band-active-guide')).not.toBeInTheDocument()

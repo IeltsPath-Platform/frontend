@@ -209,7 +209,7 @@ function NotebookReviewContent() {
         <p style={{ color: '#64748b', marginBottom: '1.5rem' }}>{error}</p>
         <button
           type="button"
-          onClick={() => setReloadKey((k) => k + 1)}
+          onClick={() => { setError(null); setIsLoading(true); setReloadKey((k) => k + 1) }}
           style={{
             padding: '0.65rem 1.5rem',
             borderRadius: '0.75rem',

@@ -61,15 +61,33 @@ export function TopicListPage() {
       {topics && topics.length > 0 ? (
         <CourseSkillBoard
           course={courseSummary}
-          finish={courseSummary && courseSummary.testStatus !== 'NONE' ? (
-            <CourseFinalTestStop course={courseSummary} onChanged={reload} />
-          ) : null}
+          finish={courseSummary ? courseSummary.testStatus !== 'NONE'
+            ? <CourseFinalTestStop course={courseSummary} onChanged={reload} />
+            : <CourseFinalTestMissing /> : null}
           onUnlocked={reload}
           practiceTests={practiceTests}
           topics={topics}
         />
       ) : null}
     </div>
+  )
+}
+
+/** The course has no published final test: say so instead of leaving the end of the course out. */
+function CourseFinalTestMissing() {
+  return (
+    <li className="lp-stop lp-stop--finish lp-finish--locked">
+      <span className="lp-stop__node" aria-hidden="true"><Flag size={16} /></span>
+      <section className="lp-finish" aria-labelledby="lp-course-final-title">
+        <div className="lp-finish__head">
+          <div className="lp-finish__text">
+            <p className="lp-stop__kicker">Về đích</p>
+            <h3 id="lp-course-final-title" className="lp-stop__title">Bài thi cuối khóa</h3>
+            <p className="lp-finish__meta">Chưa có đề thi cuối cho khóa này.</p>
+          </div>
+        </div>
+      </section>
+    </li>
   )
 }
 

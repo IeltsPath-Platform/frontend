@@ -270,7 +270,18 @@ function SummitTile({
   const adviseCourseId = test.testStatus === 'NONE' || test.testStatus === 'PASSED' ? null : courseId
   const weakPoints = useApiResource(`topic-weak:${adviseCourseId ?? ''}:${topicId}:${reviewCodes.join(',')}`, async () =>
     adviseCourseId ? loadWeakPoints(adviseCourseId, topicId, reviewCodes) : [])
-  if (test.testStatus === 'NONE') return null
+  // No published topic test: the chặng is passed on its lessons alone, so say there is none.
+  if (test.testStatus === 'NONE') {
+    return (
+      <div className="lp-summit lp-summit--locked">
+        <span className="lp-summit__icon" aria-hidden="true"><Flag size={18} /></span>
+        <span className="lp-summit__text">
+          <span className="lp-summit__title">Bài kiểm tra chặng</span>
+          <span className="lp-summit__note">Chặng này chưa có bài kiểm tra.</span>
+        </span>
+      </div>
+    )
+  }
   const status = test.testStatus
 
   async function startTest() {

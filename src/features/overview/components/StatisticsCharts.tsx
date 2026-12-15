@@ -174,6 +174,6 @@ export function BandHistoryChart({ points, targetBand = null, baseline = null, p
       {hasPending && <li><svg width="26" height="10" aria-hidden="true"><rect x="9.5" y="1.5" width="7" height="7" rx="3.5" className="statistics-actual is-pending" /></svg>Đang chấm lại</li>}
       {axis.lo > 0 && <li className="band-axis-note">Trục band hiển thị từ {bandText(axis.lo)} đến {bandText(axis.hi)}</li>}
     </ul>
-    <table className="sr-only"><caption>Kết quả band của từng lần thi</caption><thead><tr><th>Ngày nộp</th><th>Band</th><th>Nguồn</th><th>Phiên bản</th></tr></thead><tbody>{sorted.map((p) => <tr key={p.attemptId}><td>{p.submittedAt.slice(0, 10)}</td><td>{p.band.toFixed(1)}</td><td>{p.gradingSource} · {p.scoringVersion}</td><td>{p.resultVersion}{p.pendingRegrade ? ' · đang chấm lại' : ''}</td></tr>)}</tbody></table>
+    <table className="sr-only"><caption>Kết quả band của từng lần thi</caption><thead><tr><th>Ngày nộp</th><th>Band</th><th>Nguồn</th><th>Phiên bản</th></tr></thead><tbody>{sorted.map((p) => <tr key={p.attemptId}><td>{p.submittedAt.slice(0, 10)}</td><td>{p.band.toFixed(1)}</td><td>{SOURCE_LABELS[p.gradingSource] ?? p.gradingSource}</td><td>{p.resultVersion}{p.pendingRegrade ? ' · đang chấm lại' : ''}</td></tr>)}</tbody></table>
   </div>
 }

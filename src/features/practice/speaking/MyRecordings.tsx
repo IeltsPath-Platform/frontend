@@ -87,16 +87,16 @@ export function RecordingAnswer({ label, question, durationMs, notes, comment, f
 }
 
 /** The learner's own recordings of the answers they sent, to listen again next to the teacher's notes on them. */
-export function MyRecordings({ submission, detail }: { submission: SpeakingSubmission; detail?: SpeakingDetail | null }) {
+export function MyRecordings({ submission, detail, hint }: { submission: SpeakingSubmission; detail?: SpeakingDetail | null; hint?: string }) {
   const stored = submission.recordings.map((recording, index) => ({ recording, index })).filter((item) => item.recording.uploaded)
   if (stored.length === 0) return null
   return (
     <section className="sx-card" aria-label="Bài nói của bạn">
       <h3>Bài nói của bạn</h3>
       <p className="sx-note">
-        {detail?.notes?.length
+        {hint ?? (detail?.notes?.length
           ? 'Các chấm màu trên thanh bản ghi là chỗ giáo viên góp ý: bấm vào để nghe lại đúng đoạn đó.'
-          : 'Nghe lại từng câu để đối chiếu với nhận xét của giáo viên. Bản ghi được lưu trong thời gian có hạn.'}
+          : 'Nghe lại từng câu để đối chiếu với nhận xét của giáo viên. Bản ghi được lưu trong thời gian có hạn.')}
       </p>
       <ol className="sx-answers">
         {stored.map(({ recording, index }) => {
