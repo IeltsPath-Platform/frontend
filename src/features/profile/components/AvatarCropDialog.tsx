@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react'
 import Cropper, { type Area, type Point } from 'react-easy-crop'
 import { ZoomIn, ZoomOut, Loader2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ProfileModal } from './ProfileModal'
 
 interface AvatarCropDialogProps {
   open: boolean
@@ -117,12 +118,7 @@ export const AvatarCropDialog: React.FC<AvatarCropDialogProps> = ({
   if (!open || !imageSrc) return null
 
   return (
-    <div
-      className="profile-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="crop-modal-title"
-    >
+    <ProfileModal labelledBy="crop-modal-title" onClose={onClose} busy={isUploading}>
       <div className="profile-crop-card">
         <div className="profile-crop-header">
           <h3 id="crop-modal-title" className="profile-crop-title">
@@ -205,7 +201,7 @@ export const AvatarCropDialog: React.FC<AvatarCropDialogProps> = ({
           </Button>
         </div>
       </div>
-    </div>
+    </ProfileModal>
   )
 }
 

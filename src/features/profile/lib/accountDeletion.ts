@@ -1,6 +1,3 @@
-/** The word the user types to show the deletion is deliberate. */
-export const DELETE_CONFIRM_WORD = 'XÓA'
-
 /** What happens to the learner's data; mirrors the account deletion policy agreed for the backend. */
 export const DELETION_CONSEQUENCES = [
   'Bạn bị đăng xuất khỏi mọi thiết bị và không thể đăng nhập lại bằng tài khoản này.',
