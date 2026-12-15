@@ -64,7 +64,7 @@
 .row:hover { background: color-mix(in srgb, var(--lp-soft) 60%, transparent); }
 .tierMark { display: grid; inline-size: 1.75rem; block-size: 1.75rem; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--tone) 14%, var(--lp-surface)); color: var(--tone); }
 .point[data-group='MAINTAIN'] .tierMark { background: var(--lp-success); color: var(--lp-surface); }
-.rowMain { display: grid; gap: .25rem; min-inline-size: 0; }
+.rowMain { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; min-inline-size: 0; }
 .name { margin: 0; font-family: var(--lp-display); font-size: .9rem; font-weight: 650; line-height: 1.35; }
 /* The whole row is the target: the button stretches over it, and the practise button sits above. */
 .toggle { padding: 0; border: 0; background: none; color: var(--lp-ink); font: inherit; text-align: start; cursor: pointer; }
@@ -121,6 +121,9 @@
   .branches { padding-inline-start: .75rem; }
   .branch::before { inset-inline-start: -.75rem; inline-size: .75rem; }
   .row { gap: .6rem; padding-inline-end: .55rem; }
+  /* On a phone the practise button goes under the text, so it never covers the code or the attempt count. */
+  .row { grid-template-columns: auto minmax(0, 1fr); }
+  .action { grid-column: 2; justify-self: start; }
   .detail, .failure { padding-inline-start: 2.95rem; }
 }
 @media (prefers-reduced-motion: reduce) {

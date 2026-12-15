@@ -43,13 +43,14 @@
   margin-bottom: 1.5rem;
 }
 
-.site-footer-brand img {
+.site-footer-brand > img {
   display: block;
   width: 7rem;
   height: auto;
 }
 
-.site-footer-brand > span {
+/* Only the divider: the fallback logo is a span too, and must keep its own size. */
+.site-footer-divider {
   width: 1px;
   height: 2.5rem;
   background: rgb(255 255 255 / 55%);
@@ -266,7 +267,7 @@
 
 @media (max-width: 480px) {
   .site-footer-brand { grid-template-columns: auto 1px minmax(0, 1fr); }
-  .site-footer-brand img { width: 5.5rem; }
+  .site-footer-brand > img { width: 5.5rem; }
   .site-footer-brand strong { font-size: .68rem; }
   .site-footer-consultation span { display: none; }
   .site-footer-consultation { width: 3.2rem; justify-content: center; padding: 0; border-radius: 50%; }

@@ -1105,7 +1105,8 @@
 }
 .lp-tile__link {
   display: grid;
-  grid-template-rows: minmax(0, 11fr) minmax(0, 9fr);
+  /* The text takes the height it needs and the picture the rest, so the action at the bottom is never cut off. */
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   overflow: hidden;
   border: 1px solid var(--lp-line);

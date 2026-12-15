@@ -80,6 +80,11 @@
   font-weight: 800;
 }
 
+/* The fixed logo widths are for the image; the text fallback takes the room it needs, so the buttons after it never overlap it. */
+.brand-logo-fallback.site-brand-logo {
+  width: auto;
+}
+
 .site-nav-links {
   display: flex;
   align-items: center;
@@ -410,6 +415,7 @@
 
 @media (max-width: 25rem) {
   .site-brand-logo { width: 84px; }
+  .brand-logo-fallback.site-brand-logo { font-size: .9rem; gap: .3rem; }
   .site-nav-actions { gap: .2rem; }
   .site-login-btn, .site-register-btn { font-size: .74rem; padding-inline: .55rem; }
 }
