@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { AnswerMap, Question } from '~types/learningPath'
 import type { TestItem } from '../lib/attemptSnapshot'
+import { wordLimitFor } from './placementInstructions'
 import type { SaveState } from '../lib/useAttemptAnswers'
 
 type GroupKind = 'tfng' | 'ynng' | 'choice' | 'gap'
@@ -53,8 +54,12 @@ function groupItems(items: TestItem[]): QuestionGroup[] {
 const listLetters = (letters: string[]) =>
   letters.length > 1 ? `${letters.slice(0, -1).join(', ')} or ${letters.at(-1)}` : letters.join('')
 
-function instruction(group: QuestionGroup) {
-  if (group.kind === 'gap') return 'Complete the sentences below. Write your answer in each gap.'
+function instruction(group: QuestionGroup, partInstructions: string) {
+  if (group.kind === 'gap') {
+    // The word limit is stated once for the part; show the one that covers this group next to its questions.
+    const limit = wordLimitFor(partInstructions, group.entries[0].item.question?.number)
+    return `Complete the sentences below. ${limit ?? 'Write your answer in each gap.'}`
+  }
   if (group.kind === 'choice') {
     const letters = group.entries[0].item.question?.options?.map((option) => option.value) ?? []
     // Matching Headings keys its list i–viii, so there is no letter to pick.
@@ -66,6 +71,8 @@ function instruction(group: QuestionGroup) {
 
 interface ExamQuestionListProps {
   items: TestItem[]
+  /** The part's instructions, searched for the word limit of gap-filling groups. */
+  instructions?: string
   answers: AnswerMap
   saveStates: Record<string, SaveState>
   current: number
@@ -79,7 +86,7 @@ interface ExamQuestionListProps {
 
 /** Questions grouped like the computer-based test: "Questions 1–6", the task instruction, then plain answer rows. */
 export function ExamQuestionList(props: ExamQuestionListProps) {
-  const { items, answers, saveStates, current, flagged, disabled, onFocusItem, onChange, onBlur, onToggleFlag } = props
+  const { items, instructions = '', answers, saveStates, current, flagged, disabled, onFocusItem, onChange, onBlur, onToggleFlag } = props
 
   return (
     <div className="pl-qlist">
@@ -90,7 +97,7 @@ export function ExamQuestionList(props: ExamQuestionListProps) {
         return (
           <section className="pl-qgroup" key={group.entries[0].item.id}>
             <h3 className="pl-qgroup__title">{first === last ? `Question ${first}` : `Questions ${first}–${last}`}</h3>
-            <p className="pl-qgroup__intro">{instruction(group)}</p>
+            <p className="pl-qgroup__intro">{instruction(group, instructions)}</p>
             {legend ? (
               <dl className="pl-qgroup__legend">
                 {legend.rows.map(([term, meaning]) => (

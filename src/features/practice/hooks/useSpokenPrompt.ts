@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 const STORAGE_KEY = 'practice.speaking.autoRead'
 /** A short pause before the first word: the page has settled, and a cancel just before a speak is not dropped. */
 const START_DELAY_MS = 300
-const RATE = 0.9
+/** Natural speed: the browser voice already sounds slow and flat, and a lower rate made it drag. */
+const RATE = 1
 
 export interface SpokenPrompt {
   /** False in a browser without speech synthesis; the controls are hidden then. */
