@@ -106,6 +106,8 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
   const { result } = resource.data
   const { courses, options, bandApplied } = coursePath
   const recommendedBand = courses.find((course) => course.recommended)?.bandLevel ?? null
+  // The courses are sorted from the lowest band up.
+  const lowestCourse = courses[0]
   // A skill still with the examiner leaves the overall band without enough data: no band, feasibility or course path yet.
   const awaitingExaminer = (result.pendingExaminerSkills?.length ?? 0) > 0
   const overall = result.overallBand ?? 0
@@ -266,6 +268,13 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
       {!past && !awaitingExaminer && (courses.length > 0 || (result.overallBand !== null && !bandApplied)) ? (
         <section className="pl-report__block" aria-labelledby="pl-report-courses">
           <h2 className="pl-report__heading" id="pl-report-courses">Lộ trình khóa học</h2>
+          {lowestCourse && result.overallBand !== null && result.overallBand < lowestCourse.bandLevel ? (
+            <p className="pl-report__partial" role="status">
+              {result.overallBand === 0
+                ? `Bài test chưa ghi nhận câu trả lời đúng nào nên chưa đủ dữ liệu để ước lượng trình độ. Bạn có thể bắt đầu từ khóa ${lowestCourse.title}, hoặc làm lại bài test khi sẵn sàng.`
+                : `Band hiện tại (${result.overallBand.toFixed(1)}) thấp hơn khóa thấp nhất của hệ thống (Band ${lowestCourse.bandLevel.toFixed(1)}). Hãy bắt đầu từ khóa ${lowestCourse.title} để xây nền tảng.`}
+            </p>
+          ) : null}
           <ul className="pl-courses">
             {courses.map((course) => (
               <li className="pl-course" data-recommended={course.recommended} key={course.id}>

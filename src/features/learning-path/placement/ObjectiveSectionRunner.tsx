@@ -11,6 +11,7 @@ import { ExamQuestionList } from './ExamQuestionList'
 import { PlacementExamShell, type SectionRunnerProps } from './PlacementExamShell'
 import { ResizableSplit } from './ResizableSplit'
 import { partLabel, partTopic } from './placementGroups'
+import { renumberInstructions } from './placementInstructions'
 import { SKILL_META, questionItems } from './placementSkills'
 
 interface Part {
@@ -130,9 +131,12 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
   const hasPassage = !isListening && Boolean(passage && passage.paragraphs.length > 0)
   const audio = part.section.snapshot?.audio
   const skillLabel = SKILL_META[group.skill].label
+  // The instructions keep the numbering of the test they came from; show them against the numbers on screen.
+  const partInstructions = renumberInstructions(part.section.snapshot?.instructions ?? '', numbers[0])
 
   const questions = (
     <ExamQuestionList
+      instructions={partInstructions}
       answers={answers}
       current={current - part.start}
       disabled={finishing || part.items.some((item) => lockedItemIds.has(item.id))}
@@ -191,7 +195,7 @@ export function ObjectiveSectionRunner(props: SectionRunnerProps) {
       footer={footer}
       footerClassName="pl-exam__foot--qbar"
       group={group}
-      instructions={part.section.snapshot?.instructions || `${isListening ? 'Nghe và trả lời' : 'Đọc bài và trả lời'} câu ${range}`}
+      instructions={partInstructions || `${isListening ? 'Nghe và trả lời' : 'Đọc bài và trả lời'} câu ${range}`}
       onExit={onExit}
       partLabel={part.label}
       toolbar={isListening && audio ? <ExamAudioPlayer audio={audio} key={part.section.id}
