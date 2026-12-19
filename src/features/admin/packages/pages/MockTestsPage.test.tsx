@@ -90,6 +90,6 @@ describe('MockTestsPage', () => {
     const form = await screen.findByRole('form', { name: 'Tạo gói câu hỏi' })
 
     expect(within(form).getByRole('combobox', { name: 'Loại gói' })).toBeDisabled()
-    expect(within(form).getByRole('option', { name: 'Thi thử' })).toBeInTheDocument()
+    expect(within(form).getByRole('option', { name: 'Thi thử IELTS' })).toBeInTheDocument()
   })
 })
