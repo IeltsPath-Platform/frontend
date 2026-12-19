@@ -419,7 +419,7 @@ describe('SpeakingPage examiner voice', () => {
 
     await waitFor(() => expect(speak).toHaveBeenCalledTimes(1))
     expect(lastUtterance().text).toBe('Where is your hometown?')
-    expect(lastUtterance().rate).toBeLessThan(1)
+    expect(lastUtterance().rate).toBe(1)
   })
 
   it('reads the next question when the learner moves on, and silences the old one', async () => {

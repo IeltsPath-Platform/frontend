@@ -1009,6 +1009,7 @@
   position: relative;
   display: grid;
   height: 17rem;
+  grid-template-rows: 100%;
   place-items: end center;
   overflow: hidden;
 }

@@ -74,7 +74,7 @@ describe('PackageCreateForm', () => {
     render(<PackageCreateForm initialType="COURSE_TEST" onCreated={vi.fn()} onCancel={vi.fn()} />)
     const types = within(screen.getByLabelText('Loại gói')).getAllByRole('option')
     expect(types).toHaveLength(3)
-    expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Thi thử' })).not.toBeInTheDocument()
+    expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Thi thử IELTS' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Bài học' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Đề luyện tập' })).not.toBeInTheDocument()
     expect(within(screen.getByLabelText('Loại gói')).queryByRole('option', { name: 'Kiểm tra đầu vào' })).not.toBeInTheDocument()

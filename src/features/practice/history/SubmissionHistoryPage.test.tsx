@@ -107,7 +107,7 @@ describe('the page "Lịch sử nộp bài"', () => {
     show()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lịch sử nộp bài' })).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Thi đầu vào', 'Thi thử', 'Báo cáo kết quả AI'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Trong khóa học', 'Luyện tập 4 kỹ năng', 'Luyện theo kiến thức', 'Thi đầu vào', 'Thi thử IELTS', 'Báo cáo kết quả AI'])
     expect(screen.getByRole('tab', { name: 'Trong khóa học' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Question 2')).toBeInTheDocument()
     const rows = lines()

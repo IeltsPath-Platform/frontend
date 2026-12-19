@@ -237,6 +237,20 @@ export function submitAttempt(state: MockState, attemptId: string, now: string):
   return toAttemptDto(attempt)
 }
 
+export function getCourseTestFeedback(state: MockState, attemptId: string) {
+  const attempt = requireAttempt(state, attemptId)
+  if (!attempt.courseId || !attempt.result) throw new ApiError(404, 'NOT_FOUND', 'Chưa tìm thấy kết quả thi cuối khóa.')
+  const counts = new Map<string, number>()
+  for (const question of packageQuestions(requirePackage(attempt.packageCode))) {
+    const answer = attempt.responses[itemIdOf(attemptId, question)]?.answer
+    const trap = typeof answer === 'string' ? question.traps?.[answer] : null
+    if (trap) counts.set(trap.code, (counts.get(trap.code) ?? 0) + 1)
+  }
+  const codes = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)! || a.localeCompare(b)).slice(0, 5)
+  const review = state.reviews.find((r) => r.status === 'PENDING' && r.errorTrap && codes.includes(r.errorTrap.code))
+  return { courseId: attempt.courseId, topErrorCodes: codes, reviewId: review?.id ?? null }
+}
+
 export function getAttemptResult(state: MockState, attemptId: string): AttemptResult {
   const attempt = requireAttempt(state, attemptId)
   if (!attempt.result) throw new ApiError(422, 'VALIDATION_FAILED', 'Lượt làm bài chưa được nộp.')

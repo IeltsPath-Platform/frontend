@@ -368,6 +368,7 @@
   width: 100%;
   height: 100%;
   display: grid;
+  grid-template-rows: 100%;
   place-items: end center;
   overflow: hidden;
   border-radius: 0 0 1.65rem 1.65rem;

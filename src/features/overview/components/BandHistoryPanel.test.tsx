@@ -84,7 +84,7 @@ describe('BandHistoryPanel', () => {
     screen.getByRole('combobox', { name: 'Loại bài thi' }).focus()
     await user.keyboard('{Enter}')
     expect(screen.queryByRole('option', { name: 'Đầu vào' })).not.toBeInTheDocument()
-    screen.getByRole('option', { name: 'Thi thử' }).focus()
+    screen.getByRole('option', { name: 'Thi thử IELTS' }).focus()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(params().get('series')).toBe('MOCK'))
   })

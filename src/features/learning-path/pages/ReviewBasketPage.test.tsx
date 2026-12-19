@@ -2,13 +2,13 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/toast/ToastProvider'
-import type { BasketOptionalItem, BasketReason, ReviewBasket } from '~types/learningPath'
+import type { BasketOptionalItem, BasketReason, ErrorPattern, ReviewBasket } from '~types/learningPath'
 import { learningApi } from '../api'
 import { ReviewBasketPage } from './ReviewBasketPage'
 
 vi.mock('../api', async () => ({
   ...await import('../api/apiError'),
-  learningApi: { getReviewBasket: vi.fn(), startBasketReview: vi.fn() },
+  learningApi: { getReviewBasket: vi.fn(), startBasketReview: vi.fn(), getErrorPatterns: vi.fn() },
 }))
 
 function item(name: string, reason: BasketReason, patch: Partial<BasketOptionalItem> = {}): BasketOptionalItem {
@@ -33,14 +33,19 @@ beforeEach(() => {
 })
 
 describe('ReviewBasketPage reasons', () => {
-  it('says why a point that is weak, unblocked or decayed is in the basket', async () => {
+  it('says why an unblocked or decayed point is in the basket, but not what the weak heading already says', async () => {
     renderBasket({
-      weak: [item('passive', 'PRIORITY'), item('tense', 'UNBLOCKED', { reviewId: 'rev-1' })],
+      weak: [
+        item('passive', 'PRIORITY', { tier: 'PRIORITY', mastery: 0.47 }),
+        item('tense', 'UNBLOCKED', { reviewId: 'rev-1', tier: 'INSUFFICIENT' }),
+      ],
       due: [item('articles', 'DECAYED', { tier: 'INSUFFICIENT' })],
     })
 
     const weak = await screen.findByRole('region', { name: /Cần ưu tiên/ })
-    expect(within(weak).getByText('Còn yếu')).toBeInTheDocument()
+    expect(within(weak).queryByText('Còn yếu')).not.toBeInTheDocument()
+    // The heading names the PRIORITY tier, so only the other point keeps a tier chip.
+    expect(within(weak).getAllByText('Chưa đủ dữ liệu')).toHaveLength(1)
     expect(within(weak).getByText('Bài ôn chưa đạt')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: /Đến hạn ôn/ })).getByText('Lâu chưa ôn')).toBeInTheDocument()
   })
@@ -64,5 +69,57 @@ describe('ReviewBasketPage reasons', () => {
 
     expect(await screen.findByRole('button', { name: 'Bắt đầu ôn' })).toBeDisabled()
     expect(screen.getByText('Chưa có bộ đề mới')).toBeInTheDocument()
+  })
+})
+
+function pattern(code: string, patch: Partial<ErrorPattern> = {}): ErrorPattern {
+  return {
+    errorCode: code, errorName: `Lỗi ${code}`, fixHint: 'Tìm câu nêu ý chung.', skills: ['READING'],
+    trapKnowledgePointId: `trap-${code}`, parentKnowledgePointId: `kp-${code}`, timesMade: 4,
+    lastMadeAt: '2026-12-18T14:54:39Z', tier: 'PRIORITY', mastery: 0.19, fixed: false, ...patch,
+  }
+}
+
+function renderErrors(patterns: ErrorPattern[], basket: Partial<ReviewBasket> = {}) {
+  vi.mocked(learningApi.getReviewBasket).mockResolvedValue({ required: [], consolidate: [], due: [], weak: [], ...basket })
+  vi.mocked(learningApi.getErrorPatterns).mockResolvedValue(patterns)
+  return render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={['/review-basket?tab=errors']}><ReviewBasketPage /></MemoryRouter>
+    </ToastProvider>,
+  )
+}
+
+describe('ReviewBasketPage error codes tab', () => {
+  it('groups mistakes by the tier of their own point and counts how often each was made', async () => {
+    renderErrors([
+      pattern('DETAIL_AS_MAIN_IDEA'),
+      pattern('TFNG_FALSE_AS_NG', { tier: 'INSUFFICIENT', mastery: 0, timesMade: 2 }),
+      pattern('KEYWORD_MATCH_ONLY', { tier: 'MAINTAIN', mastery: 0.9, fixed: true }),
+    ])
+
+    const priority = await screen.findByRole('region', { name: /Cần ưu tiên/ })
+    expect(within(priority).getByText('Lỗi DETAIL_AS_MAIN_IDEA')).toBeInTheDocument()
+    expect(within(priority).getByText('Mắc 4 lần')).toBeInTheDocument()
+    expect(within(priority).getByRole('button', { name: 'Ôn lỗi này' })).toBeEnabled()
+    expect(within(screen.getByRole('region', { name: /Đang theo dõi/ })).getByText('Mắc 2 lần')).toBeInTheDocument()
+    const fixed = screen.getByRole('region', { name: /Đã khắc phục/ })
+    expect(within(fixed).getByText('Lỗi KEYWORD_MATCH_ONLY')).toBeInTheDocument()
+    expect(within(fixed).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('resumes the review already open on the mistake\'s point, a required one first', async () => {
+    renderErrors([pattern('DETAIL_AS_MAIN_IDEA')], {
+      required: [{ reviewId: 'rev-9', knowledgePointId: 'kp-DETAIL_AS_MAIN_IDEA', code: 'DR', name: 'Ý chính', lessonId: null, skill: 'READING' }],
+    })
+
+    const priority = await screen.findByRole('region', { name: /Cần ưu tiên/ })
+    expect(within(priority).getByRole('link', { name: /Làm bài ôn/ })).toHaveAttribute('href', expect.stringContaining('rev-9'))
+    expect(within(priority).queryByRole('button', { name: 'Ôn lỗi này' })).not.toBeInTheDocument()
+  })
+
+  it('says nothing was recorded yet when the learner has made no counted mistake', async () => {
+    renderErrors([])
+    expect(await screen.findByText('Chưa ghi nhận lỗi nào')).toBeInTheDocument()
   })
 })

@@ -258,32 +258,32 @@ function PracticeView({ catalog, onReload, reviewOrigin, reviews }: {
           <div className="lp-split__work">
             {essays}
             {speaking}
-            <ExerciseBlock
-              allowResubmit={false}
-              block={toExerciseBlock(active)}
-              failedFooter={submission && !submission.passed ? (
-                <div className="lp-review-retry">
-                  <p>Chọn một bộ khác, hoặc làm bài ôn nếu hệ thống đã tạo cho bạn.</p>
-                  <Button className="lp-btn" onClick={() => { setActive(null); setSubmission(null); onReload() }} type="button">
-                    Về danh sách
-                  </Button>
-                </div>
-              ) : null}
-              onSubmit={submit}
-            />
-            <RewardSummary gamification={submission?.gamification ?? null} />
-            {submission ? <PracticeReviewNotice created={submission.reviewsCreated} reviewOrigin={reviewOrigin} /> : null}
-            {submission?.passed ? (
+            <ExerciseBlock allowResubmit={false} block={toExerciseBlock(active)} failedFooter={null} onSubmit={submit} />
+          </div>
+        </section>
+        )}
+        {/* The outcome spans the whole width under the frame: in the answer column it squeezed beside an empty passage column. */}
+        {submission && !essayOnly && !recordedOnly ? (
+          <div className="lp-practice-outcome">
+            <RewardSummary gamification={submission.gamification ?? null} />
+            <PracticeReviewNotice created={submission.reviewsCreated} reviewOrigin={reviewOrigin} />
+            {submission.passed ? (
               <div className="lp-done" role="status">
                 <p>Đã đạt bộ luyện thêm ({percentDisplay}%).</p>
                 <Button className="lp-btn lp-btn--cta" onClick={() => { setActive(null); setSubmission(null); onReload() }} type="button">
                   Tiếp tục luyện / về topic
                 </Button>
               </div>
-            ) : null}
+            ) : (
+              <div className="lp-review-retry">
+                <p>Chọn một bộ khác, hoặc làm bài ôn nếu hệ thống đã tạo cho bạn.</p>
+                <Button className="lp-btn" onClick={() => { setActive(null); setSubmission(null); onReload() }} type="button">
+                  Về danh sách
+                </Button>
+              </div>
+            )}
           </div>
-        </section>
-        )}
+        ) : null}
       </section>
     )
   }

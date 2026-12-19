@@ -79,13 +79,22 @@ export function describeNotification(
     const kind = item.data?.subjectType ?? item.subjectType
     const attemptId = item.data?.attemptId ?? item.attemptId
     // A placement test is announced once every skill is graded; it and a mock exam each open their own report.
+    // A newer notice names its test and band in its body; an older one only knows the kind of test, or nothing.
+    const named = item.body?.trim()
     if (kind === 'PLACEMENT' && attemptId) {
-      return { text: 'Kết quả bài test đầu vào của bạn đã đủ 4 kỹ năng. Xem band và khóa học gợi ý.', to: `/learn/placement/results/${attemptId}` }
+      return {
+        text: named ? `${named} Xem band và khóa học gợi ý.` : 'Kết quả bài test đầu vào của bạn đã đủ 4 kỹ năng. Xem band và khóa học gợi ý.',
+        to: `/learn/placement/results/${attemptId}`,
+      }
     }
-    const text = 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.'
-    if (kind === 'MOCK' && attemptId) return { text, to: `/mock-exams/attempts/${attemptId}/result` }
+    if (kind === 'MOCK' && attemptId) {
+      return {
+        text: named ? `${named} Xem chi tiết kết quả.` : 'Kết quả bài thi thử của bạn đã có. Xem chi tiết kết quả.',
+        to: `/mock-exams/attempts/${attemptId}/result`,
+      }
+    }
     // A notice stored before it carried its test: the mock list of the submission history.
-    return { text, to: '/submission-history?tab=mock' }
+    return { text: 'Kết quả một bài thi thử của bạn đã có. Xem trong lịch sử thi thử.', to: '/submission-history?tab=mock' }
   }
   if (item.eventType === VOCABULARY_REVIEW_DUE) {
     return { text: 'Bạn có từ vựng đến hạn ôn tập. Ôn ngay để nhớ lâu hơn.', to: '/vocabulary/notebook/review' }

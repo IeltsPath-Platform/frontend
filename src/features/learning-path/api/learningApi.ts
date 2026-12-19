@@ -5,6 +5,7 @@ import type {
   AttemptStructure,
   Badge,
   CourseSummary,
+  CourseTestFeedback,
   CourseUnlockTarget,
   DailyQuests,
   Diagnostic,
@@ -36,6 +37,7 @@ import type {
   PracticeSubmissionResult,
   ReviewBasket,
   ReviewBasketSummary,
+  ErrorPattern,
   ReviewDetail,
   ReviewRef,
   ReviewSubmissionRequest,
@@ -123,6 +125,8 @@ export interface LearningApi {
   getReviewBasket(): Promise<ReviewBasket>
   /** How many required reviews and due points wait in the basket; cheap enough for a badge on every page. */
   getReviewBasketSummary(): Promise<ReviewBasketSummary>
+  /** The kinds of mistake the learner made in Reading and Listening: unfixed first, most frequent first. */
+  getErrorPatterns(): Promise<ErrorPattern[]>
   /**
    * Starts (or returns) an optional review of the point and gives its first set; resolves with the review to open.
    * Rejects with `REVIEW_REQUIRED` while a required review is open.
@@ -176,6 +180,7 @@ export interface LearningApi {
   getAttemptStructure(attemptId: string): Promise<AttemptStructure>
   saveItemResponse(attemptId: string, itemId: string, request: SaveItemResponseRequest): Promise<AttemptItemResponse>
   submitAttempt(attemptId: string): Promise<AssessmentAttempt>
+  getCourseTestFeedback(attemptId: string): Promise<CourseTestFeedback>
   getAttemptResult(attemptId: string): Promise<AttemptResult>
 }
 

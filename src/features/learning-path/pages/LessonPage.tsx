@@ -331,7 +331,8 @@ export function LessonView({ lesson, onLessonChanged }: { lesson: LessonDetail; 
             {panel()}
           </section>
 
-          {done && activeReview ? <ReviewNeededPanel review={activeReview} topicPath={topicPath} /> : null}
+          {/* The Practice tab lists the review under its set and says so after a submission, so the panel would repeat it. */}
+          {done && activeReview && tab !== 'practice' ? <ReviewNeededPanel review={activeReview} topicPath={topicPath} /> : null}
         </div>
 
         <aside className="lp-res-rail" aria-label="Nội dung và tiến độ bài học">

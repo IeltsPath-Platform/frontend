@@ -103,7 +103,7 @@ export function PracticeTestPage({ testId = 'snow-makers', mode = 'practice', on
       <div className="screen3-sub-topbar">
         <button type="button" className="subbar-exit-btn" aria-label="Thoát bài làm" onClick={onExit}><ArrowLeft size={16} /><span>Thoát</span></button>
         <div className="practice-workspace-status">
-          <div className="practice-mode-timer"><span className="practice-mode-badge">{mode === 'exam' ? 'Thi thử' : 'Luyện tập'}</span><div className="subbar-timer-pill" aria-label={`Thời gian làm bài ${timer}`}><Clock size={16} /><span className="subbar-timer-digits">{timer}</span></div></div>
+          <div className="practice-mode-timer"><span className="practice-mode-badge">{mode === 'exam' ? 'Tính giờ' : 'Luyện tập'}</span><div className="subbar-timer-pill" aria-label={`Thời gian làm bài ${timer}`}><Clock size={16} /><span className="subbar-timer-digits">{timer}</span></div></div>
           <PracticeProgressBar completed={completedCount} total={QUESTION_NUMBERS.length} />
         </div>
         <div className="subbar-right-controls">

@@ -261,7 +261,7 @@ describe('WritingQueuePage', () => {
 
     const rows = (await screen.findAllByRole('row')).slice(1)
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveTextContent('Thi thử')
+    expect(rows[0]).toHaveTextContent('Thi thử IELTS')
     expect(rows[0]).toHaveTextContent('Chưa hỗ trợ')
     expect(within(rows[0]).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getAllByText(/chưa chấm được trên màn hình này/).length).toBeGreaterThan(0)

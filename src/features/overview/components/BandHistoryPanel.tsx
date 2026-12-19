@@ -7,7 +7,7 @@ import { overviewApi, type BandSkill, type BandStatistics } from '../api/overvie
 import { bandPeriod, bandPeriods, bandPracticeLink, bandRange, hasPlacementReference, selectBandHistory } from '../bandHistoryModel'
 import { useStatisticsResource, type StatisticsResource } from '../hooks/useStatisticsResource'
 import { useChartView } from '../hooks/useChartView'
-import { skillLabels } from '../statisticsFormat'
+import { localMoment, skillLabels } from '../statisticsFormat'
 import { StatisticsCard } from './StatisticsCard'
 import { BandHistoryChart } from './StatisticsCharts'
 
@@ -85,7 +85,7 @@ export function BandHistoryPanel({ targetBand = null }: { targetBand?: number | 
           }}>
             <SelectTrigger aria-label="Loại bài thi"><SelectValue /></SelectTrigger>
             <SelectContent position="popper" collisionPadding={12} className="[&_[data-slot=select-item]]:min-h-11">
-              <SelectItem value="MOCK">Thi thử</SelectItem><SelectItem value="OFFICIAL_PRACTICE">Luyện thi chính thức</SelectItem>
+              <SelectItem value="MOCK">Thi thử IELTS</SelectItem><SelectItem value="OFFICIAL_PRACTICE">Luyện tập 4 kỹ năng</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -108,7 +108,7 @@ export function BandHistoryPanel({ targetBand = null }: { targetBand?: number | 
           <div className="detailed-band-plot"><BandHistoryChart key={chartView?.key} points={data.points} targetBand={targetBand} baseline={data.baseline} placementBand={displayedPlacement} skill={displayedSkill} /></div>
           <aside className="detailed-band-summary" aria-label="Tóm tắt band">
             <div className="detailed-band-latest"><span>Band gần nhất</span><strong>{bandText(data.latest)}<small> / 9.0</small></strong>
-              {lastDate && <small>Lần thi ngày {dateLabel(lastDate)}</small>}</div>
+              {lastDate && <small>Nộp lúc {localMoment(lastDate).time} ngày {localMoment(lastDate).date}</small>}</div>
             <dl>
               {displayedPlacement != null && <div><dt>Bài đầu vào</dt><dd>{bandText(displayedPlacement)}</dd></div>}
               <div><dt>Lần đầu trong khoảng</dt><dd>{bandText(data.baseline)}</dd></div>
