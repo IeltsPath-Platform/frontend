@@ -111,7 +111,7 @@ describe('SuggestionStrip', () => {
 
 describe('ReviewBasketPage', () => {
   const basket: ReviewBasket = {
-    required: [{ reviewId: 'rev-1', knowledgePointId: 'kp-9', code: 'R60_TFNG', name: 'False và Not Given', lessonId: 'l1', skill: 'READING' }],
+    required: [{ reviewId: 'rev-1', knowledgePointId: 'kp-9', code: 'R60_TFNG', name: 'False và Not Given', lessonId: 'l1', skill: 'READING', tier: 'PRIORITY', mastery: 0.25 }],
     consolidate: [
       { knowledgePointId: 'kp-1', code: 'R55_MAIN_IDEA', name: 'Ý chính', skill: 'READING', tier: 'CONSOLIDATE', mastery: 0.72, dueAt: null, reason: 'CONSOLIDATE', hasUnrevealedSet: true, reviewId: null },
       { knowledgePointId: 'kp-2', code: 'R55_DETAIL', name: 'Chi tiết', skill: 'READING', tier: 'PRIORITY', mastery: 0.3, dueAt: null, reason: 'CONSOLIDATE', hasUnrevealedSet: false, reviewId: null },

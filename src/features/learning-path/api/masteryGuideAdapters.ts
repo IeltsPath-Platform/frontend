@@ -35,6 +35,8 @@ export type BasketRequiredDto = {
   name: string
   lessonId?: string | null
   skill?: string | null
+  tier?: MasteryTier | null
+  mastery?: number | null
 }
 
 export type BasketOptionalDto = {
@@ -96,6 +98,8 @@ function mapRequired(item: BasketRequiredDto): BasketRequiredItem {
     name: item.name,
     lessonId: item.lessonId ?? null,
     skill: item.skill ?? null,
+    tier: item.tier ?? null,
+    mastery: item.mastery ?? null,
   }
 }
 

@@ -16,7 +16,7 @@ const EMPTY_BASKET: ReviewBasket = { required: [], consolidate: [], due: [], wea
 
 /** A basket holding one blocking review of the given point, raised by the given lesson. */
 function blockingReviewOf(knowledgePointId: string, lessonId: string | null = null): ReviewBasket {
-  return { ...EMPTY_BASKET, required: [{ reviewId: 'review-1', knowledgePointId, code: 'CODE', name: 'Tên', lessonId, skill: null }] }
+  return { ...EMPTY_BASKET, required: [{ reviewId: 'review-1', knowledgePointId, code: 'CODE', name: 'Tên', lessonId, skill: null, tier: null, mastery: null }] }
 }
 
 const base: TreePoint = {
