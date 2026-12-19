@@ -1,10 +1,14 @@
-import { act, render, screen, waitFor } from '@/test/render'
+import { act, fireEvent, render, screen, waitFor } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TopicTestResultPage } from './TopicTestResultPage'
 import { ApiError } from '../api/apiError'
 
-const api = vi.hoisted(() => ({ getAttemptResult: vi.fn(), listTopics: vi.fn(), listCourses: vi.fn() }))
+const api = vi.hoisted(() => ({ getCourseTestFeedback: vi.fn(), createCourseTestAssignment: vi.fn(), createAttempt: vi.fn(), getAttemptResult: vi.fn(), listTopics: vi.fn(), listCourses: vi.fn() }))
+vi.mock('@/features/practice/writing/examinerReviewsApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/features/practice/writing/examinerReviewsApi')>(),
+  getApprovedErrorTypes: async () => [{ code: 'TFNG_NG_AS_FALSE', name: 'Nhầm thông tin chưa nêu với thông tin sai' }],
+}))
 const grades = vi.hoisted(() => vi.fn())
 vi.mock('../api', () => ({ learningApi: api }))
 vi.mock('../placement/testGradesApi', () => ({ getTestGrades: grades }))
@@ -28,6 +32,7 @@ const result = {
 
 function show(path: string) {
   return render(<MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/learn/tests/:attemptId" element={<p>Đã mở đề thi</p>} />
     <Route path="/learn/tests/:attemptId/result" element={<TopicTestResultPage />} />
   </Routes></MemoryRouter>)
 }
@@ -36,6 +41,9 @@ describe('TopicTestResultPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     api.getAttemptResult.mockResolvedValue(result)
+    api.getCourseTestFeedback.mockResolvedValue({ courseId: 'course-1', topErrorCodes: [], reviewId: null })
+    api.createCourseTestAssignment.mockResolvedValue({ packageVersionId: 'next-package' })
+    api.createAttempt.mockResolvedValue({ id: 'next-attempt' })
     api.listTopics.mockResolvedValue([])
     api.listCourses.mockResolvedValue([])
     grades.mockResolvedValue({ speaking: null, writing: [
@@ -167,14 +175,35 @@ describe('TopicTestResultPage', () => {
     }
   })
 
-  it('says the course is passed when its total passed although the final test is below its mark', async () => {
+  it('keeps the failed attempt score when a course has since been passed', async () => {
     api.getAttemptResult.mockResolvedValue({ ...result, topicId: '', items: [] })
     api.listCourses.mockResolvedValue([{ id: 'course-1', testStatus: 'PASSED' }])
     show('/learn/tests/attempt-1/result?course=course-1')
 
-    expect(await screen.findByRole('heading', { name: 'Đạt khóa học' })).toBeInTheDocument()
-    expect(screen.queryByText('Chưa đạt lần này')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Về khóa để làm lại/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Chưa đạt lần này' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Về khóa đã hoàn thành' })).toHaveAttribute('href', '/learn/courses/course-1')
+    expect(screen.queryByRole('button', { name: 'Thi lại' })).not.toBeInTheDocument()
+  })
+
+  it.each([null, 'review-1'])('starts a new final directly with pending review %s', async (reviewId) => {
+    api.getCourseTestFeedback.mockResolvedValue({ courseId: 'course-1', topErrorCodes: ['TFNG_NG_AS_FALSE'], reviewId })
+    show('/learn/tests/attempt-1/result?course=course-1')
+    expect(await screen.findByText('Nhầm thông tin chưa nêu với thông tin sai')).toBeInTheDocument()
+    expect(api.getCourseTestFeedback).toHaveBeenCalledWith('attempt-1')
+    if (reviewId) expect(screen.getByRole('link', { name: 'Ôn tập' })).toHaveAttribute('href', '/learn/reviews/review-1')
+    else expect(screen.queryByRole('link', { name: 'Ôn tập' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Thi lại' }))
+    expect(await screen.findByText('Đã mở đề thi')).toBeInTheDocument()
+    expect(api.createCourseTestAssignment).toHaveBeenCalledWith('course-1')
+    expect(api.createAttempt).toHaveBeenCalledWith(expect.objectContaining({ attemptType: 'COURSE_TEST', packageVersionId: 'next-package' }))
+  })
+
+  it('opens a failed final from a history link without query parameters', async () => {
+    api.getAttemptResult.mockResolvedValue({ ...result, topicId: '' })
+    show('/learn/tests/attempt-1/result')
+    expect(await screen.findByRole('button', { name: 'Thi lại' })).toBeInTheDocument()
+    expect(api.getCourseTestFeedback).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('heading', { name: 'Lỗi hay gặp' })).not.toBeInTheDocument()
   })
 
   it('shows the teacher criteria and feedback on a course test without the preview grade', async () => {

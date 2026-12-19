@@ -5,6 +5,7 @@ import type {
   AttemptStructure,
   Badge,
   CourseSummary,
+  CourseTestFeedback,
   CourseUnlockTarget,
   DailyQuests,
   Diagnostic,
@@ -176,6 +177,7 @@ export interface LearningApi {
   getAttemptStructure(attemptId: string): Promise<AttemptStructure>
   saveItemResponse(attemptId: string, itemId: string, request: SaveItemResponseRequest): Promise<AttemptItemResponse>
   submitAttempt(attemptId: string): Promise<AssessmentAttempt>
+  getCourseTestFeedback(attemptId: string): Promise<CourseTestFeedback>
   getAttemptResult(attemptId: string): Promise<AttemptResult>
 }
 
