@@ -15,6 +15,7 @@ export type DiagnosticDto = {
   probes?: Array<{
     probeId: string
     knowledgePoint: { knowledgePointId: string; code: string; name: string }
+    parentKnowledgePointId?: string | null
     depth: number
     status: DiagnosticProbeStatus
     correct?: number | null
@@ -55,6 +56,7 @@ function mapProbeSummary(dto: NonNullable<DiagnosticDto['probes']>[number]): Dia
   return {
     probeId: dto.probeId,
     knowledgePoint: dto.knowledgePoint,
+    parentKnowledgePointId: dto.parentKnowledgePointId ?? null,
     depth: dto.depth,
     status: dto.status,
     correct: dto.correct ?? null,

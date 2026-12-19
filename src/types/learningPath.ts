@@ -385,6 +385,8 @@ export type DiagnosticProbeStatus = 'OPEN' | 'ANSWERED' | 'NO_SET' | 'SKIPPED'
 export interface DiagnosticProbeSummary {
   probeId: string
   knowledgePoint: { knowledgePointId: string; code: string; name: string }
+  /** The point this one is a prerequisite of: the point under review, or a probe that failed before it. */
+  parentKnowledgePointId: string | null
   depth: number
   status: DiagnosticProbeStatus
   correct: number | null
@@ -859,6 +861,26 @@ export interface ReviewBasketSummary {
   required: number
   /** Maintained points whose review date has come. */
   due: number
+}
+
+/**
+ * One kind of mistake the learner made in Reading or Listening (`GET /api/learning/error-patterns`), counted from their
+ * answers. `tier` and `mastery` belong to the mistake's own point (null until it has one); `fixed` once that point holds.
+ */
+export interface ErrorPattern {
+  errorCode: string
+  errorName: string
+  fixHint: string | null
+  /** READING and/or LISTENING. */
+  skills: string[]
+  trapKnowledgePointId: string | null
+  /** The point an error-pattern review is opened on. */
+  parentKnowledgePointId: string | null
+  timesMade: number
+  lastMadeAt: string
+  tier: MasteryTier | null
+  mastery: number | null
+  fixed: boolean
 }
 
 export interface ReviewBasket {

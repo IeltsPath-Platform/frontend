@@ -3,7 +3,7 @@ import { aiDraftError } from '../../ai-drafts/lib/aiDraftLabels'
 import type { ContentPackage } from '../types'
 
 export const PACKAGE_TYPE_LABEL: Record<ContentPackage['packageType'], string> = {
-  MOCK_TEST: 'Thi thử', PLACEMENT_TEST: 'Kiểm tra đầu vào', PRACTICE_SET: 'Bộ luyện tập',
+  MOCK_TEST: 'Thi thử IELTS', PLACEMENT_TEST: 'Kiểm tra đầu vào', PRACTICE_SET: 'Bộ luyện tập',
   PRACTICE_TEST: 'Đề luyện tập', LESSON: 'Bài học', TOPIC_TEST: 'Đề cuối chủ đề', COURSE_TEST: 'Đề cuối khóa',
 }
 export const PACKAGE_STATUS_LABEL = { DRAFT: 'Bản nháp', PUBLISHED: 'Đã xuất bản', ARCHIVED: 'Đã lưu trữ' }

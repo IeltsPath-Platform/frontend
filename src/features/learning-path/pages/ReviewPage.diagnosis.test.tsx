@@ -32,7 +32,7 @@ function diagnostic(statuses: Array<'OPEN' | 'ANSWERED'>): Diagnostic {
     probes: statuses.map((status, index) => ({
       probeId: `probe-${index + 1}`,
       knowledgePoint: { knowledgePointId: `kp-${index + 1}`, code: `KP${index + 1}`, name: `Kiến thức nền ${index + 1}` },
-      depth: 1, status,
+      parentKnowledgePointId: 'kp-root', depth: 1, status,
       correct: status === 'ANSWERED' ? 1 : null, total: status === 'ANSWERED' ? 3 : null,
       result: status === 'ANSWERED' ? 'FAILED' : null,
     })),
@@ -68,6 +68,25 @@ describe('ReviewPage prerequisite diagnosis', () => {
     const links = screen.getAllByRole('link', { name: /Làm bài/ })
     expect(links[0]).toHaveAttribute('href', '/learn/reviews/rev-1/diagnostics/session-1/probes/probe-1')
     expect(screen.getByRole('button', { name: 'Bỏ qua kiểm tra' })).toBeDisabled()
+  })
+
+  it('traces back from the point under review, each probe under the point it is a prerequisite of', async () => {
+    const [failed, open] = diagnostic(['ANSWERED', 'OPEN']).probes
+    vi.mocked(learningApi.getDiagnostic).mockResolvedValue({
+      ...diagnostic([]), probes: [failed, { ...open, parentKnowledgePointId: 'kp-1', depth: 2 }],
+    })
+    renderReview(diagnosing)
+
+    const start = (await screen.findByText(/Bắt đầu từ đây/)).closest('div')
+    expect(start).toHaveTextContent('Câu bị động')
+    expect(start).toHaveTextContent('Chưa đạt 2 bộ')
+    const first = screen.getByText('Kiến thức nền 1').closest('li')!
+    expect(within(first).getByText('Lùi 1 bước · cần biết trước “Câu bị động”')).toBeInTheDocument()
+    expect(within(first).getByText('Lùi tiếp một bước')).toBeInTheDocument()
+    const second = within(first).getByText('Kiến thức nền 2').closest('li')!
+    expect(second).not.toBe(first)
+    expect(within(second).getByText('Lùi 2 bước · cần biết trước “Kiến thức nền 1”')).toBeInTheDocument()
+    expect(within(second).getByRole('link', { name: /Làm bài/ })).toBeInTheDocument()
   })
 
   it('skips after one probe is answered, once the learner confirms, and reloads the review', async () => {
@@ -119,6 +138,34 @@ describe('ReviewPage prerequisite diagnosis', () => {
     expect(await screen.findByRole('heading', { name: 'Cần ôn trước' })).toBeInTheDocument()
     expect(await screen.findByText(/Phân từ quá khứ/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Làm bài ôn/ })).toHaveAttribute('href', '/learn/reviews/rev-gap')
+  })
+
+  it('keeps the trace once the diagnosis has concluded and marks the weak point, with its review on it', async () => {
+    const [failed, below] = diagnostic(['ANSWERED', 'ANSWERED']).probes
+    vi.mocked(learningApi.getDiagnostic).mockResolvedValue({
+      ...diagnostic([]), status: 'CONCLUDED', conclusion: [failed.knowledgePoint],
+      probes: [failed, { ...below, parentKnowledgePointId: 'kp-1', depth: 2, correct: 3, result: 'PASSED' }],
+    })
+    renderReview({ ...base, state: 'WAITING_ON_PREREQUISITES', diagnosticSessionId: 'session-1', waitingOnReviewIds: ['rev-gap'] })
+
+    const badge = await screen.findByText('Điểm yếu cần ôn trước')
+    const weak = badge.closest('div')!.parentElement!
+    expect(weak).toHaveTextContent('Kiến thức nền 1')
+    expect(within(weak).getByRole('link', { name: /Làm bài ôn/ })).toHaveAttribute('href', '/learn/reviews/rev-gap')
+    expect(screen.getByText(/Bắt đầu từ đây/)).toBeInTheDocument()
+    expect(screen.getByText('Nền này vững, dừng ở đây')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /Làm bài ôn/ })).toHaveLength(1)
+  })
+
+  it('lists the reviews when more than one is waited for', async () => {
+    const probes = diagnostic(['ANSWERED', 'ANSWERED']).probes
+    vi.mocked(learningApi.getDiagnostic).mockResolvedValue({
+      ...diagnostic([]), status: 'CONCLUDED', probes, conclusion: probes.map((probe) => probe.knowledgePoint),
+    })
+    renderReview({ ...base, state: 'WAITING_ON_PREREQUISITES', diagnosticSessionId: 'session-1', waitingOnReviewIds: ['rev-a', 'rev-b'] })
+
+    expect(await screen.findAllByText('Điểm yếu cần ôn trước')).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: /Làm bài ôn/ })).toHaveLength(2)
   })
 
   it('keeps the probes open as an optional check when the review was skipped for lack of a set', async () => {

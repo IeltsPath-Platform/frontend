@@ -21,7 +21,7 @@ export const OverviewPage: React.FC = () => {
   })
 
   return (
-    <div className={`overview-page-root${activeSidebarTab === 'overview' || activeSidebarTab === 'detailed-stats' || activeSidebarTab === 'achievements' ? ' overview-dashboard-page' : ''}`}>
+    <div className="overview-page-root overview-dashboard-page">
       {/* 1. Unified Royal Navy Header */}
       <PracticeNavbar activeTab="overview" />
 

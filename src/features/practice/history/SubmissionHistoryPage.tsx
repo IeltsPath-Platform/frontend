@@ -20,7 +20,7 @@ const TABS: ReadonlyArray<{ key: HistoryTab; label: string }> = [
   { key: 'practice', label: 'Luyện tập 4 kỹ năng' },
   { key: 'knowledge', label: 'Luyện theo kiến thức' },
   { key: 'placement', label: 'Thi đầu vào' },
-  { key: 'mock', label: 'Thi thử' },
+  { key: 'mock', label: 'Thi thử IELTS' },
   { key: 'ai-reports', label: 'Báo cáo kết quả AI' },
 ]
 const SKILLS: ReadonlyArray<{ key: PracticeSkillKey; label: string }> = [

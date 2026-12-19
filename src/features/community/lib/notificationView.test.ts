@@ -62,12 +62,23 @@ describe('describeNotification', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'PLACEMENT', attemptId: 'a1' } }).to)
       .toBe('/learn/placement/results/a1')
     expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'MOCK', attemptId: 'a2' } }))
-      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/mock-exams/attempts/a2/result' })
+      .toEqual({ text: 'Kết quả bài thi thử của bạn đã có. Xem chi tiết kết quả.', to: '/mock-exams/attempts/a2/result' })
+  })
+
+  it('names the test and band the notice carries', () => {
+    expect(describeNotification({
+      ...base, eventType: 'assessment.result-ready.v1', body: 'Kết quả bài thi thử “IELTS Mock Test 3” đã có: band 6.0.',
+      data: { subjectType: 'MOCK', attemptId: 'a2' },
+    })).toEqual({ text: 'Kết quả bài thi thử “IELTS Mock Test 3” đã có: band 6.0. Xem chi tiết kết quả.', to: '/mock-exams/attempts/a2/result' })
+    expect(describeNotification({
+      ...base, eventType: 'assessment.result-ready.v1', body: 'Kết quả bài test đầu vào “Đề A” đã đủ 4 kỹ năng: band 5.5.',
+      data: { subjectType: 'PLACEMENT', attemptId: 'a1' },
+    }).text).toBe('Kết quả bài test đầu vào “Đề A” đã đủ 4 kỹ năng: band 5.5. Xem band và khóa học gợi ý.')
   })
 
   it('opens the mock list of the submission history for a result notice stored without its test', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1' }))
-      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/submission-history?tab=mock' })
+      .toEqual({ text: 'Kết quả một bài thi thử của bạn đã có. Xem trong lịch sử thi thử.', to: '/submission-history?tab=mock' })
   })
 
   it('reminds the learner that saved words are due and leads straight to the review', () => {
@@ -157,6 +168,6 @@ describe('describeNotification for the answer to a report of an AI result', () =
 
   it('leaves every other notification as it was, even one that carries the same data', () => {
     expect(describeNotification({ ...base, eventType: 'assessment.result-ready.v1', data: { subjectType: 'WRITING_SUBMISSION', subjectId: writing } }))
-      .toEqual({ text: 'Kết quả bài thi của bạn đã sẵn sàng. Xem chi tiết kết quả.', to: '/submission-history?tab=mock' })
+      .toEqual({ text: 'Kết quả một bài thi thử của bạn đã có. Xem trong lịch sử thi thử.', to: '/submission-history?tab=mock' })
   })
 })

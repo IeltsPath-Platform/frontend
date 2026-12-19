@@ -15,7 +15,7 @@ describe('detailed statistics charts', () => {
     const point: BandPoint = { attemptId: 'latest', submittedAt: '2026-11-05T12:00:00Z', band: 6.5, resultVersion: 2, pendingRegrade: true, gradingSource: 'TEACHER', scoringVersion: '2', measurementQuality: 'MEASURED' }
     const { container } = render(<BandHistoryChart points={[point, { ...point, attemptId: 'first', submittedAt: '2026-11-02T12:00:00Z', band: 5.5, resultVersion: 1, pendingRegrade: false }]} />)
     const titles = [...container.querySelectorAll('circle title')].map((element) => element.textContent)
-    expect(titles).toEqual(['2026-11-02: band 5.5', '2026-11-05: band 6.5, đang chấm lại'])
+    expect(titles).toEqual(['19:00 02/11/2026: band 5.5', '19:00 05/11/2026: band 6.5, đang chấm lại'])
     expect(screen.getByText('2 · đang chấm lại')).toBeInTheDocument()
   })
 
@@ -30,7 +30,7 @@ describe('detailed statistics charts', () => {
     expect([...container.querySelectorAll('.band-point-label')].map((e) => e.textContent)).toEqual(['5.0', '5.5'])
     expect(container.querySelector('.band-tip-band')?.textContent).toBe('Band 6.5')
     expect(container.querySelector('.band-tip-change')?.textContent).toBe('+1.0 so với lần trước')
-    expect(screen.getByText('Lần thi 3/3 · 01/11/2026')).toBeInTheDocument()
+    expect(screen.getByText('Lần thi 3/3 · 19:00 01/11/2026')).toBeInTheDocument()
     expect(screen.getByText('Tăng 1.0 so với lần trước')).toBeInTheDocument()
     expect(container.querySelector('[aria-live="polite"]')?.textContent).toContain('AI chấm')
     expect(screen.getAllByRole('cell', { name: 'AI chấm' })).toHaveLength(3)
@@ -41,6 +41,19 @@ describe('detailed statistics charts', () => {
     expect(container.querySelectorAll('.band-point-label')).toHaveLength(3)
     fireEvent.pointerEnter(container.querySelectorAll('circle')[0])
     expect(container.querySelector('.band-tip-band')?.textContent).toBe('Band 5.0')
+  })
+  it('tells attempts of the same local day apart by their submission time', () => {
+    // 18:30Z is already the next day in Vietnam, so it belongs with the 03:36Z attempt of 8 December.
+    const { container } = render(<BandHistoryChart points={[sample('a', '2026-12-07T18:30:00Z', 3.5), sample('b', '2026-12-08T03:36:00Z', 0)]} />)
+    const labels = [...container.querySelectorAll('.band-axis-label')].map((e) => e.textContent)
+    expect(labels.slice(-2)).toEqual(['01:30 08/12', '10:36 08/12'])
+    fireEvent.pointerEnter(container.querySelectorAll('.band-hit')[1])
+    expect(container.querySelector('.band-tip-date')?.textContent).toBe('10:36 08/12/2026 · AI chấm')
+  })
+  it('keeps plain dates on the axis when every attempt is on its own day', () => {
+    const { container } = render(<BandHistoryChart points={[sample('a', '2026-10-01T12:00:00Z', 5), sample('b', '2026-11-01T12:00:00Z', 6)]} />)
+    const labels = [...container.querySelectorAll('.band-axis-label')].map((e) => e.textContent)
+    expect(labels.slice(-2)).toEqual(['01/10', '01/11'])
   })
   it('draws the first-attempt and target reference lines with a legend', () => {
     const { container } = render(<BandHistoryChart points={[sample('a', '2026-10-01T12:00:00Z', 5), sample('b', '2026-11-01T12:00:00Z', 6)]} targetBand={7} />)

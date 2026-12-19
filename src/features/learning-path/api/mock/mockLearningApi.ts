@@ -86,6 +86,8 @@ export function createMockLearningApi({ storage = null, latencyMs = 0, now = () 
       const basket = mockReviewBasket(pendingReviewRefs(s), now())
       return { required: basket.required.length, due: basket.due.length }
     }),
+    // The mock keeps no answer log, so it has no counted mistakes.
+    getErrorPatterns: () => respond(() => []),
     // Only a point with a repeated mistake has a mock review (its error-pattern review); others need the real API.
     startBasketReview: (knowledgePointId) => respond((s) => lessons.startErrorPatternReview(s, knowledgePointId)),
     // The mock has no Practice, so nothing ever costs a heart: the hearts stay full.

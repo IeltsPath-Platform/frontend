@@ -861,3 +861,9 @@
     transition: none;
   }
 }
+
+/* What a submitted Practice set led to, under the passage/answers frame. */
+.lp-practice-outcome {
+  display: grid;
+  gap: 1rem;
+}
