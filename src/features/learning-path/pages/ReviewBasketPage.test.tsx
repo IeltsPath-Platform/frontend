@@ -72,6 +72,34 @@ describe('ReviewBasketPage reasons', () => {
   })
 })
 
+describe('ReviewBasketPage required reviews', () => {
+  const required = { reviewId: 'rev-1', knowledgePointId: 'kp-1', code: 'DR', name: 'Ý chính', lessonId: null, skill: 'READING' }
+
+  it('shows how well the learner holds a required point, like the other groups do', async () => {
+    renderBasket({ required: [{ ...required, tier: 'PRIORITY', mastery: 0.25 }] })
+
+    const section = await screen.findByRole('region', { name: /Bắt buộc/ })
+    expect(within(section).getByRole('img', { name: /Mức thành thạo 25%/ })).toBeInTheDocument()
+    expect(within(section).getByText('Cần làm trước')).toBeInTheDocument()
+  })
+
+  it('keeps the percentage but not the tier chip when a required point has too little data', async () => {
+    renderBasket({ required: [{ ...required, tier: 'INSUFFICIENT', mastery: 0.25 }] })
+
+    const section = await screen.findByRole('region', { name: /Bắt buộc/ })
+    expect(within(section).getByRole('img', { name: /25%/ })).toBeInTheDocument()
+    expect(within(section).queryByText('Chưa đủ dữ liệu')).not.toBeInTheDocument()
+  })
+
+  it('shows no percentage for a required point without any evidence', async () => {
+    renderBasket({ required: [{ ...required, tier: null, mastery: null }] })
+
+    const section = await screen.findByRole('region', { name: /Bắt buộc/ })
+    expect(within(section).queryByRole('img')).not.toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: /Làm bài ôn/ })).toBeInTheDocument()
+  })
+})
+
 function pattern(code: string, patch: Partial<ErrorPattern> = {}): ErrorPattern {
   return {
     errorCode: code, errorName: `Lỗi ${code}`, fixHint: 'Tìm câu nêu ý chung.', skills: ['READING'],
@@ -110,7 +138,7 @@ describe('ReviewBasketPage error codes tab', () => {
 
   it('resumes the review already open on the mistake\'s point, a required one first', async () => {
     renderErrors([pattern('DETAIL_AS_MAIN_IDEA')], {
-      required: [{ reviewId: 'rev-9', knowledgePointId: 'kp-DETAIL_AS_MAIN_IDEA', code: 'DR', name: 'Ý chính', lessonId: null, skill: 'READING' }],
+      required: [{ reviewId: 'rev-9', knowledgePointId: 'kp-DETAIL_AS_MAIN_IDEA', code: 'DR', name: 'Ý chính', lessonId: null, skill: 'READING', tier: null, mastery: null }],
     })
 
     const priority = await screen.findByRole('region', { name: /Cần ưu tiên/ })

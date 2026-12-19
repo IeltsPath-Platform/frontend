@@ -50,9 +50,16 @@ describe('mapReviewBasket', () => {
       }],
       due: [],
     })
-    expect(basket.required[0]).toMatchObject({ reviewId: 'r1', lessonId: null, skill: null })
+    expect(basket.required[0]).toMatchObject({ reviewId: 'r1', lessonId: null, skill: null, tier: null, mastery: null })
     expect(basket.consolidate[0]).toMatchObject({ dueAt: null, reviewId: null, skill: null })
     expect(basket.due).toEqual([])
+  })
+
+  it('keeps the tier and mastery of a required point', () => {
+    const basket = mapReviewBasket({
+      required: [{ reviewId: 'r1', knowledgePointId: 'k1', code: 'C1', name: 'Name 1', tier: 'PRIORITY', mastery: 0 }],
+    })
+    expect(basket.required[0]).toMatchObject({ tier: 'PRIORITY', mastery: 0 })
   })
 
   it('tolerates a missing body', () => {
