@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { BandPoint, BandSkill, SkillCompletion } from '../api/overviewApi'
 import { bandAxis } from '../bandHistoryModel'
-import { skillLabels, percentLabel } from '../statisticsFormat'
+import { localMoment, skillLabels, percentLabel } from '../statisticsFormat'
 import '../chart-transitions.css'
 
 const SKILLS = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'] as const
@@ -23,8 +23,10 @@ export function SkillCompletionChart({ skills }: { skills: SkillCompletion[] }) 
 }
 
 const SOURCE_LABELS: Record<string, string> = { AUTO: 'Chấm tự động', AI: 'AI chấm', HUMAN: 'Giáo viên chấm' }
-const shortDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
-const fullDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
+const submittedLabel = (instant: string) => {
+  const { time, date } = localMoment(instant)
+  return `${time} ${date}`
+}
 const bandText = (band: number) => band.toFixed(1)
 
 // Plot geometry in viewBox units; the SVG scales with its container.
@@ -36,7 +38,8 @@ const TOP = 30
 const BOTTOM = 44
 const PLOT_W = W - LEFT - RIGHT
 const PLOT_H = H - TOP - BOTTOM
-const MIN_LABEL_GAP = 52
+const DATE_LABEL_GAP = 52
+const TIME_LABEL_GAP = 84
 
 function changeInfo(change: number | null) {
   if (change === null) return { text: 'Lần thi đầu tiên trong khoảng này' }
@@ -45,7 +48,7 @@ function changeInfo(change: number | null) {
   return { text: 'Không đổi so với lần trước' }
 }
 
-const TIP_W = 196
+const TIP_W = 240
 const tipChange = (change: number | null) => {
   if (change === null) return { text: 'Lần thi đầu tiên', tone: 'is-flat' }
   if (change > 0) return { text: `+${bandText(change)} so với lần trước`, tone: 'is-up' }
@@ -90,13 +93,17 @@ export function BandHistoryChart({ points, targetBand = null, baseline = null, p
   const change = changeInfo(previous ? Math.round((active.band - previous.band) * 10) / 10 : null)
 
   // Date labels: always first and last, intermediate ones only when they do not crowd their neighbours.
+  // Attempts on the same day would share one date, so their labels also carry the submission time.
   const xs = sorted.map(x)
+  const moments = sorted.map((point) => localMoment(point.submittedAt))
+  const sharesDay = moments.map(({ date }) => moments.filter((other) => other.date === date).length > 1)
+  const minLabelGap = sharesDay.includes(true) ? TIME_LABEL_GAP : DATE_LABEL_GAP
   const labelled: number[] = [0]
   for (let i = 1; i < sorted.length - 1; i += 1) {
-    if (xs[i] - xs[labelled.at(-1)!] >= MIN_LABEL_GAP && xs[sorted.length - 1] - xs[i] >= MIN_LABEL_GAP) labelled.push(i)
+    if (xs[i] - xs[labelled.at(-1)!] >= minLabelGap && xs[sorted.length - 1] - xs[i] >= minLabelGap) labelled.push(i)
   }
   if (sorted.length > 1) {
-    if (xs[sorted.length - 1] - xs[labelled.at(-1)!] < MIN_LABEL_GAP && labelled.length > 1) labelled.pop()
+    if (xs[sorted.length - 1] - xs[labelled.at(-1)!] < minLabelGap && labelled.length > 1) labelled.pop()
     labelled.push(sorted.length - 1)
   }
 
@@ -146,21 +153,21 @@ export function BandHistoryChart({ points, targetBand = null, baseline = null, p
         className={`statistics-actual${point.pendingRegrade ? ' is-pending' : ''}${showTooltip && i === resolvedIndex ? ' is-active' : ''}`}
         onPointerEnter={() => setHoveredId(point.attemptId)} onPointerDown={(event) => event.preventDefault()}
         onFocus={() => setFocusedId(point.attemptId)} onBlur={() => setFocusedId(null)} onKeyDown={(event) => moveFocus(event, i)}>
-        <title>{point.submittedAt.slice(0, 10)}: band {point.band.toFixed(1)}{point.pendingRegrade ? ', đang chấm lại' : ''}</title>
+        <title>{submittedLabel(point.submittedAt)}: band {point.band.toFixed(1)}{point.pendingRegrade ? ', đang chấm lại' : ''}</title>
       </circle>)}
       {sorted.map((point, i) => (labelEveryPoint && (!showTooltip || i !== resolvedIndex)) && <text key={`value-${point.attemptId}`} x={xs[i]} y={y(point.band) - 13} textAnchor="middle"
         className={`band-point-label${i === resolvedIndex ? ' is-active' : ''}`}>{bandText(point.band)}</text>)}
-      {labelled.map((i) => <text key={`date-${sorted[i].attemptId}`} x={xs[i]} y={H - 14} textAnchor="middle" className="band-axis-label">{shortDate(sorted[i].submittedAt)}</text>)}
+      {labelled.map((i) => <text key={`date-${sorted[i].attemptId}`} x={xs[i]} y={H - 14} textAnchor="middle" className="band-axis-label">{sharesDay[i] ? `${moments[i].time} ${moments[i].day}` : moments[i].day}</text>)}
       {showTooltip && <g className="band-tip" aria-hidden="true" transform={`translate(${tipX} ${tipY})`}>
         <rect width={TIP_W} height={tipHeight} rx="12" className="band-tip-box" />
-        <text x="14" y="21" className="band-tip-date">{fullDate(active.submittedAt)} · {SOURCE_LABELS[active.gradingSource] ?? active.gradingSource}</text>
+        <text x="14" y="21" className="band-tip-date">{submittedLabel(active.submittedAt)} · {SOURCE_LABELS[active.gradingSource] ?? active.gradingSource}</text>
         <text x="14" y="45" className="band-tip-band">Band {bandText(active.band)}</text>
         <text x="14" y="62" className={`band-tip-change ${tip.tone}`}>{tip.text}</text>
         {active.pendingRegrade && <text x="14" y="78" className="band-tip-pending">Đang chấm lại</text>}
       </g>}
     </svg>
     <div className="sr-only" aria-live="polite">
-      <span>Lần thi {resolvedIndex + 1}/{sorted.length} · {fullDate(active.submittedAt)}</span>
+      <span>Lần thi {resolvedIndex + 1}/{sorted.length} · {submittedLabel(active.submittedAt)}</span>
       <span>Band {bandText(active.band)}</span>
       <span>{change.text}</span>
       <span>{SOURCE_LABELS[active.gradingSource] ?? active.gradingSource}</span>
@@ -174,6 +181,6 @@ export function BandHistoryChart({ points, targetBand = null, baseline = null, p
       {hasPending && <li><svg width="26" height="10" aria-hidden="true"><rect x="9.5" y="1.5" width="7" height="7" rx="3.5" className="statistics-actual is-pending" /></svg>Đang chấm lại</li>}
       {axis.lo > 0 && <li className="band-axis-note">Trục band hiển thị từ {bandText(axis.lo)} đến {bandText(axis.hi)}</li>}
     </ul>
-    <table className="sr-only"><caption>Kết quả band của từng lần thi</caption><thead><tr><th>Ngày nộp</th><th>Band</th><th>Nguồn</th><th>Phiên bản</th></tr></thead><tbody>{sorted.map((p) => <tr key={p.attemptId}><td>{p.submittedAt.slice(0, 10)}</td><td>{p.band.toFixed(1)}</td><td>{SOURCE_LABELS[p.gradingSource] ?? p.gradingSource}</td><td>{p.resultVersion}{p.pendingRegrade ? ' · đang chấm lại' : ''}</td></tr>)}</tbody></table>
+    <table className="sr-only"><caption>Kết quả band của từng lần thi</caption><thead><tr><th>Nộp lúc</th><th>Band</th><th>Nguồn</th><th>Phiên bản</th></tr></thead><tbody>{sorted.map((p) => <tr key={p.attemptId}><td>{submittedLabel(p.submittedAt)}</td><td>{p.band.toFixed(1)}</td><td>{SOURCE_LABELS[p.gradingSource] ?? p.gradingSource}</td><td>{p.resultVersion}{p.pendingRegrade ? ' · đang chấm lại' : ''}</td></tr>)}</tbody></table>
   </div>
 }
