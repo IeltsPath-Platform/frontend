@@ -13,14 +13,14 @@ describe('diagnostic adapters', () => {
       sessionId: 's1', rootReviewId: 'r1', status: 'PROBING',
       probes: [
         { probeId: 'p1', knowledgePoint: { knowledgePointId: 'k1', code: 'A', name: 'Nền A' }, depth: 1, status: 'ANSWERED', correct: 2, total: 3, result: 'PASSED' },
-        { probeId: 'p2', knowledgePoint: { knowledgePointId: 'k2', code: 'B', name: 'Nền B' }, depth: 1, status: 'SKIPPED' },
+        { probeId: 'p2', knowledgePoint: { knowledgePointId: 'k2', code: 'B', name: 'Nền B' }, parentKnowledgePointId: 'k1', depth: 2, status: 'SKIPPED' },
       ],
     }
 
     const diagnosis = mapDiagnostic(dto)
 
     expect(diagnosis.probes[0]).toMatchObject({ status: 'ANSWERED', correct: 2, total: 3, result: 'PASSED' })
-    expect(diagnosis.probes[1]).toMatchObject({ status: 'SKIPPED', correct: null, total: null, result: null })
+    expect(diagnosis.probes[1]).toMatchObject({ status: 'SKIPPED', parentKnowledgePointId: 'k1', correct: null, total: null, result: null })
     expect(diagnosis.conclusion).toEqual([])
     expect(diagnosis.waitingOnReviewIds).toEqual([])
   })

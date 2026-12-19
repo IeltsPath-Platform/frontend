@@ -3329,17 +3329,24 @@ a.lp-step__row:hover {
   .lp-split {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   }
+  /* The passage is only as tall as its text (at most one screen), so a short text leaves no blank panel; the divider
+     belongs to the answer column, which stretches over the whole row. */
   .lp-split__passage {
     position: sticky;
     top: var(--lp-sticky-top);
-    height: calc(100dvh - var(--lp-sticky-top) - 1rem);
-    max-height: none;
-    border-right: 1px solid var(--lp-line);
+    align-self: start;
+    max-height: calc(100dvh - var(--lp-sticky-top) - 1rem);
     border-bottom: 0;
     border-radius: var(--lp-radius) 0 0 var(--lp-radius);
   }
   .lp-split__work {
+    align-self: stretch;
     padding: 1.5rem 1.75rem 0;
+    border-left: 1px solid var(--lp-line);
+  }
+  .lp-split--solo .lp-split__work,
+  .lp-split--single .lp-split__work {
+    border-left: 0;
   }
 }
 
@@ -3458,7 +3465,7 @@ a.lp-step__row:hover {
   box-shadow: none;
 }
 .lp-split .lp-options {
-  gap: .1rem;
+  gap: .4rem;
   width: calc(100% - 2rem);
   margin-left: 2rem;
 }
@@ -4029,6 +4036,94 @@ a.lp-step__row:hover {
 .lp-diagnosis__note {
   color: var(--lp-muted);
   font-size: .85rem;
+}
+
+/* The way back from the point under review to its prerequisites */
+.lp-trace {
+  --trace-gutter: 2.75rem;
+  --trace-x: 1.85rem;
+  --trace-line: color-mix(in srgb, var(--lp-accent) 55%, var(--lp-line));
+}
+.lp-trace__node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem .85rem;
+  padding: .75rem .9rem;
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
+  background: var(--lp-surface);
+}
+.lp-trace__node.is-root { border-color: var(--lp-primary); background: var(--lp-soft); }
+.lp-trace__node.is-open { border-color: var(--lp-accent); }
+.lp-trace__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--lp-locked-soft);
+  color: var(--lp-muted);
+}
+.is-root > .lp-trace__mark { background: var(--lp-primary); color: var(--lp-surface); }
+.is-open > .lp-trace__mark { background: var(--lp-accent-soft); color: var(--lp-accent-ink); }
+.is-passed > .lp-trace__mark { background: var(--lp-success-soft); color: var(--lp-success); }
+.is-failed > .lp-trace__mark { background: var(--lp-danger-soft); color: var(--lp-danger); }
+.lp-trace__node.is-gap { border: 2px solid var(--lp-danger); background: color-mix(in srgb, var(--lp-danger-soft) 45%, var(--lp-surface)); }
+.is-gap > .lp-trace__mark { background: var(--lp-danger); color: var(--lp-surface); }
+.lp-trace__gap {
+  display: inline-block;
+  margin-left: .5rem;
+  padding: .1rem .55rem;
+  border-radius: 999px;
+  background: var(--lp-danger);
+  color: var(--lp-surface);
+  font-size: .78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lp-diagnosis__gap { color: var(--lp-danger); }
+.lp-trace__body { flex: 1 1 11rem; min-width: 0; }
+.lp-trace__from {
+  display: flex;
+  align-items: flex-start;
+  gap: .3rem;
+  margin: 0 0 .15rem;
+  color: var(--lp-muted);
+  font-size: .82rem;
+}
+.lp-trace__from svg { flex: none; margin-top: .15rem; }
+.is-root .lp-trace__from { color: var(--lp-primary); font-weight: 600; }
+.lp-trace__status { font-weight: 600; }
+.is-root .lp-trace__status,
+.is-failed .lp-trace__status { color: var(--lp-danger); }
+.is-passed .lp-trace__status { color: var(--lp-success); }
+.lp-trace__branch {
+  margin: 0;
+  padding: 0 0 0 var(--trace-gutter);
+  list-style: none;
+}
+.lp-trace__step { position: relative; padding-top: .75rem; }
+/* The elbow from the parent to this node, and the line on to the next sibling. */
+.lp-trace__step::before,
+.lp-trace__step:not(:last-child)::after {
+  position: absolute;
+  top: 0;
+  left: calc(var(--trace-x) - var(--trace-gutter));
+  border-left: 2px solid var(--trace-line);
+  content: "";
+}
+.lp-trace__step::before {
+  width: calc(var(--trace-gutter) - var(--trace-x));
+  height: 2.75rem;
+  border-bottom: 2px solid var(--trace-line);
+  border-bottom-left-radius: 8px;
+}
+.lp-trace__step:not(:last-child)::after { bottom: 0; }
+@media (max-width: 599px) {
+  .lp-trace { --trace-gutter: 1rem; --trace-x: .4rem; }
+  .lp-trace__node { padding: .7rem; }
 }
 
 /* Final test */

@@ -3,28 +3,14 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Loader2, SearchCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useConfirmDialog } from '@/lib/useConfirmDialog'
-import type { DiagnosticProbeSummary, ReviewDetail } from '~types/learningPath'
+import type { ReviewDetail } from '~types/learningPath'
 import { learningApi, toApiError } from '../api'
 import { userMessage } from '../api/apiError'
-import { diagnosticProbePath, reviewPath } from '../lib/masteryGuide'
+import { reviewPath } from '../lib/masteryGuide'
 import { reportApiError } from '../lib/reviewGate'
 import { useApiResource } from '../lib/useApiResource'
 import { ApiErrorState } from './PageState'
-
-function probeStatusText(probe: DiagnosticProbeSummary): string {
-  switch (probe.status) {
-    case 'OPEN':
-      return 'Chưa làm'
-    case 'NO_SET':
-      return 'Chưa có câu hỏi cho điểm này'
-    case 'SKIPPED':
-      return 'Đã bỏ qua'
-    case 'ANSWERED': {
-      const score = probe.total === null ? '' : ` (${probe.correct ?? 0}/${probe.total} câu)`
-      return `${probe.result === 'PASSED' ? 'Đạt' : 'Chưa đạt'}${score}`
-    }
-  }
-}
+import { PrerequisiteTrace } from './PrerequisiteTrace'
 
 /**
  * The probes a review opened on its prerequisites. The learner answers them, or skips the rest once at least one is
@@ -92,33 +78,14 @@ export function DiagnosisPanel({ review, onChanged, rootSkipped = false }: {
         </p>
       ) : (
         <p>
-          Bạn chưa đạt bài ôn này hai lần. Hãy làm các bài kiểm tra ngắn dưới đây để tìm ra kiến thức nền còn hổng; bài ôn
-          sẽ tiếp tục sau đó.
+          Bạn chưa đạt bài ôn này hai lần, nên hệ thống lùi dần về những kiến thức cần biết trước để tìm chỗ hổng. Bài kiểm
+          tra nào chưa đạt thì lùi thêm một bước, đạt thì dừng; bài ôn sẽ tiếp tục sau đó.
         </p>
       )}
-      <ul className="lp-diagnosis__probes">
-        {data.probes.map((probe) => (
-          <li className={`lp-diagnosis__probe is-${probe.status.toLowerCase()}`} key={probe.probeId}>
-            <div>
-              <p className="lp-diagnosis__name">{probe.knowledgePoint.name}</p>
-              <p className="lp-diagnosis__meta">
-                <span className="lp-brow__code">{probe.knowledgePoint.code}</span>
-                <span>{probeStatusText(probe)}</span>
-              </p>
-            </div>
-            {probe.status === 'OPEN' ? (
-              <Button asChild className="lp-btn lp-btn--accent">
-                <Link to={diagnosticProbePath(review.reviewId, sessionId, probe.probeId)}>
-                  Làm bài<ArrowRight aria-hidden="true" size={15} />
-                </Link>
-              </Button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <PrerequisiteTrace probes={data.probes} review={review} sessionId={sessionId} />
       {hasOpenProbe ? (
         <div className="lp-diagnosis__actions">
-          <Button className="lp-btn" disabled={!canSkip || skipping} onClick={() => void skip()} type="button">
+          <Button className="lp-btn lp-btn--quiet" disabled={!canSkip || skipping} onClick={() => void skip()} type="button">
             {skipping ? <Loader2 aria-hidden="true" className="lp-spin" size={15} /> : null}
             Bỏ qua kiểm tra
           </Button>
@@ -135,31 +102,52 @@ export function DiagnosisPanel({ review, onChanged, rootSkipped = false }: {
   )
 }
 
-/** A review that waits for the reviews of the base points the diagnosis found weak. */
+/**
+ * A review that waits for the reviews of the base points the diagnosis found weak. The trace stays on screen with the
+ * weak points marked, so the learner sees why they are sent there first.
+ */
 export function WaitingPanel({ review }: { review: ReviewDetail }) {
   const waitingOn = review.waitingOnReviewIds ?? []
   const sessionId = review.diagnosticSessionId ?? ''
   const diagnosis = useApiResource(`diagnostic:${sessionId}`, async () =>
     sessionId ? learningApi.getDiagnostic(sessionId) : null)
-  const names = diagnosis.data?.conclusion.map((point) => point.name) ?? []
+  const gaps = diagnosis.data?.conclusion ?? []
+  const probes = diagnosis.data?.probes ?? []
+  const gapIds = gaps.map((point) => point.knowledgePointId)
+  // The server does not say which review belongs to which point, so the button goes on the point only when one is left.
+  const gapReviewId = waitingOn.length === 1 && gapIds.length === 1
+    && probes.some((probe) => probe.knowledgePoint.knowledgePointId === gapIds[0]) ? waitingOn[0] : null
 
   return (
     <section aria-labelledby="lp-waiting-title" className="lp-diagnosis">
       <h2 id="lp-waiting-title">Cần ôn trước</h2>
-      <p>
-        Bài ôn này đang chờ bạn ôn xong kiến thức nền
-        {names.length > 0 ? `: ${names.join(', ')}` : ''}. Làm các bài ôn dưới đây trước, rồi quay lại đây.
-      </p>
-      <ul className="lp-diagnosis__probes">
-        {waitingOn.map((id, index) => (
-          <li className="lp-diagnosis__probe" key={id}>
-            <p className="lp-diagnosis__name">Bài ôn kiến thức nền {waitingOn.length > 1 ? index + 1 : ''}</p>
-            <Button asChild className="lp-btn lp-btn--accent">
-              <Link to={reviewPath(id)}>Làm bài ôn<ArrowRight aria-hidden="true" size={15} /></Link>
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {gaps.length > 0 ? (
+        <p>
+          Đã tìm ra điểm yếu: <strong className="lp-diagnosis__gap">{gaps.map((point) => point.name).join(', ')}</strong>.
+          Ôn xong điểm này thì bài ôn “{review.knowledgePoint.title}” sẽ mở lại.
+        </p>
+      ) : (
+        <p>Bài ôn này đang chờ bạn ôn xong kiến thức nền. Làm các bài ôn dưới đây trước, rồi quay lại đây.</p>
+      )}
+      {probes.length > 0 ? (
+        <PrerequisiteTrace gapIds={gapIds} gapReviewId={gapReviewId} probes={probes} review={review} sessionId={sessionId} />
+      ) : null}
+      {diagnosis.status === 'loading' ? (
+        <p className="lp-hint" role="status">
+          <Loader2 aria-hidden="true" className="lp-spin" size={16} /> Đang tải kết quả kiểm tra…
+        </p>
+      ) : gapReviewId ? null : (
+        <ul className="lp-diagnosis__probes">
+          {waitingOn.map((id, index) => (
+            <li className="lp-diagnosis__probe" key={id}>
+              <p className="lp-diagnosis__name">Bài ôn kiến thức nền {waitingOn.length > 1 ? index + 1 : ''}</p>
+              <Button asChild className="lp-btn lp-btn--accent">
+                <Link to={reviewPath(id)}>Làm bài ôn<ArrowRight aria-hidden="true" size={15} /></Link>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
