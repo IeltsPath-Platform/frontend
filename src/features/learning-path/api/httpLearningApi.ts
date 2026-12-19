@@ -1,6 +1,7 @@
 import { awaitWritingGrade, type WritingGradeState } from '@/features/practice/writing/awaitWritingGrade'
 import { WRITING_REQUEST_TIMEOUT_MS } from '@/lib/env'
 import { apiRequest, HttpError } from '@/lib/httpClient'
+import type { ErrorPattern } from '~types/learningPath'
 import type { LearningApi } from './learningApi'
 import { ApiError, heartsDetails, type ApiErrorCode } from './apiError'
 import {
@@ -354,6 +355,11 @@ export function createHttpLearningApi(): LearningApi {
     async getReviewBasketSummary() {
       const dto = await learningRequest<{ required?: number, due?: number }>('/review-basket/summary')
       return { required: dto.required ?? 0, due: dto.due ?? 0 }
+    },
+
+    async getErrorPatterns() {
+      const dto = await learningRequest<{ items?: ErrorPattern[] }>('/error-patterns')
+      return (dto.items ?? []).map((item) => ({ ...item, fixHint: item.fixHint ?? null, skills: item.skills ?? [] }))
     },
 
     async startBasketReview(knowledgePointId: string) {

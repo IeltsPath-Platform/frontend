@@ -245,7 +245,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: .6rem;
-  margin-top: .8rem;
+}
+/* The two tabs share the page's spacing: each holds its own tally and groups. */
+.lp-basket__tabs { max-width: 100%; }
+.lp-basket__panel {
+  display: grid;
+  gap: 2rem;
 }
 
 .lp-tally {

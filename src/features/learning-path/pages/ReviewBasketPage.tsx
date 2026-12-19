@@ -1,9 +1,12 @@
-import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { BasketOptionalItem, BasketReason, BasketRequiredItem } from '~types/learningPath'
 import { learningApi } from '../api'
+import { BasketSection, TallyLink } from '../components/BasketSection'
+import { ErrorPatternBasket } from '../components/ErrorPatternBasket'
 import { MasteryRing } from '../components/guide/MasteryRing'
 import { LearnTrail } from '../components/LearnTrail'
 import { ApiErrorState } from '../components/PageState'
@@ -19,6 +22,8 @@ export function ReviewBasketPage() {
   const { busyId, start } = useStartBasketReview()
   // The due labels are counted from the moment the page opened, so they do not shift while the learner reads.
   const [now] = useState(() => new Date())
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'errors' ? 'errors' : 'points'
 
   const data = basket.data
   const total = data ? data.required.length + data.consolidate.length + data.due.length + data.weak.length : 0
@@ -32,113 +37,94 @@ export function ReviewBasketPage() {
         <h1>Giỏ ôn tập</h1>
         <p className="lp-basket__lead">
           Những điểm kiến thức nên nhắc lại ngay bây giờ. Bài ôn bắt buộc đứng đầu vì nó mở khóa bài học tiếp theo; phần
-          còn lại là tùy bạn.
+          còn lại là tùy bạn. Tab Mã lỗi cho biết bạn hay mắc bẫy nào và ôn riêng từng lỗi.
         </p>
-        {data && total > 0 ? (
-          <nav aria-label="Các nhóm trong giỏ ôn" className="lp-basket__tally">
-            <TallyLink count={data.required.length} href="#lp-basket-required" label="Bắt buộc" tone="danger" />
-            <TallyLink count={data.weak.length} href="#lp-basket-weak" label="Cần ưu tiên" tone="warn" />
-            <TallyLink count={data.consolidate.length} href="#lp-basket-consolidate" label="Nên củng cố" tone="accent" />
-            <TallyLink count={data.due.length} href="#lp-basket-due" label="Đến hạn ôn" tone="primary" />
-          </nav>
-        ) : null}
       </header>
 
-      {basket.status === 'loading' ? <BasketSkeleton /> : null}
-      {basket.status === 'error' && basket.error ? <ApiErrorState error={basket.error} onRetry={basket.reload} /> : null}
-
-      {data && total === 0 ? (
-        <section className="lp-basket__clear" role="status">
-          <CheckCircle2 aria-hidden="true" size={28} />
-          <h2>Giỏ ôn đang trống</h2>
-          <p>Chưa có điểm nào cần củng cố hay đến hạn ôn. Làm thêm bài học và luyện tập, hệ thống sẽ cập nhật ở đây.</p>
-          <Button asChild className="lp-btn"><Link to="/learn">Về lộ trình</Link></Button>
-        </section>
-      ) : null}
-
-      {data && total > 0 ? (
-        <>
-          <BasketSection
-            count={data.required.length}
-            emptyText="Không có bài ôn bắt buộc nào. Bạn đang đi đúng nhịp."
-            hint="Hoàn thành các bài này để mở lại những bài học đang bị khóa."
-            id="lp-basket-required"
-            title="Bắt buộc"
-          >
-            {data.required.map((item) => <RequiredRow item={item} key={item.reviewId} />)}
-          </BasketSection>
-
-          {data.weak.length > 0 ? (
-            <BasketSection
-              count={data.weak.length}
-              emptyText=""
-              hint="Điểm còn yếu: hệ thống đã gợi ý sẵn một bài ôn cho bạn, làm khi bạn sẵn sàng."
-              id="lp-basket-weak"
-              title="Cần ưu tiên"
-            >
-              {data.weak.map((item) => (
-                <OptionalRow busyId={busyId} item={item} key={item.knowledgePointId} now={now} onStart={start} />
-              ))}
-            </BasketSection>
+      <Tabs onValueChange={(value) => setParams(value === 'errors' ? { tab: 'errors' } : {}, { replace: true })} value={tab}>
+        <TabsList aria-label="Nội dung giỏ ôn" className="lp-basket__tabs">
+          <TabsTrigger value="points">Điểm kiến thức</TabsTrigger>
+              <TabsTrigger value="errors">Mã lỗi</TabsTrigger>
+            </TabsList>
+            <TabsContent className="lp-basket__panel" value="points">
+          {data && total > 0 ? (
+            <nav aria-label="Các nhóm trong giỏ ôn" className="lp-basket__tally">
+              <TallyLink count={data.required.length} href="#lp-basket-required" label="Bắt buộc" tone="danger" />
+              <TallyLink count={data.weak.length} href="#lp-basket-weak" label="Cần ưu tiên" tone="warn" />
+              <TallyLink count={data.consolidate.length} href="#lp-basket-consolidate" label="Nên củng cố" tone="accent" />
+              <TallyLink count={data.due.length} href="#lp-basket-due" label="Đến hạn ôn" tone="primary" />
+            </nav>
           ) : null}
 
-          <BasketSection
-            count={data.consolidate.length}
-            emptyText="Chưa có điểm nào cần củng cố thêm."
-            hint="Điểm bạn đang làm dở dang: luyện thêm một bộ sẽ chắc hơn."
-            id="lp-basket-consolidate"
-            title="Nên củng cố"
-          >
-            {data.consolidate.map((item) => (
-              <OptionalRow busyId={busyId} item={item} key={item.knowledgePointId} now={now} onStart={start} />
-            ))}
-          </BasketSection>
+          {basket.status === 'loading' ? <BasketSkeleton /> : null}
+          {basket.status === 'error' && basket.error ? <ApiErrorState error={basket.error} onRetry={basket.reload} /> : null}
 
-          <BasketSection
-            count={data.due.length}
-            emptyText="Chưa có điểm nào đến hạn ôn."
-            hint="Đã đến lúc nhắc lại để bạn không quên."
-            id="lp-basket-due"
-            title="Đến hạn ôn"
-          >
-            {data.due.map((item) => (
-              <OptionalRow busyId={busyId} item={item} key={item.knowledgePointId} now={now} onStart={start} />
-            ))}
-          </BasketSection>
-        </>
-      ) : null}
+          {data && total === 0 ? (
+            <section className="lp-basket__clear" role="status">
+              <CheckCircle2 aria-hidden="true" size={28} />
+              <h2>Giỏ ôn đang trống</h2>
+              <p>Chưa có điểm nào cần củng cố hay đến hạn ôn. Làm thêm bài học và luyện tập, hệ thống sẽ cập nhật ở đây.</p>
+              <Button asChild className="lp-btn"><Link to="/learn">Về lộ trình</Link></Button>
+            </section>
+          ) : null}
+
+          {data && total > 0 ? (
+            <>
+              <BasketSection
+                count={data.required.length}
+                emptyText="Không có bài ôn bắt buộc nào. Bạn đang đi đúng nhịp."
+                hint="Hoàn thành các bài này để mở lại những bài học đang bị khóa."
+                id="lp-basket-required"
+                title="Bắt buộc"
+              >
+                {data.required.map((item) => <RequiredRow item={item} key={item.reviewId} />)}
+              </BasketSection>
+
+              {data.weak.length > 0 ? (
+                <BasketSection
+                  count={data.weak.length}
+                  emptyText=""
+                  hint="Điểm còn yếu: hệ thống đã gợi ý sẵn một bài ôn cho bạn, làm khi bạn sẵn sàng."
+                  id="lp-basket-weak"
+                  title="Cần ưu tiên"
+                >
+                  {data.weak.map((item) => (
+                    <OptionalRow busyId={busyId} groupTier="PRIORITY" item={item} key={item.knowledgePointId} now={now} onStart={start} />
+                  ))}
+                </BasketSection>
+              ) : null}
+
+              <BasketSection
+                count={data.consolidate.length}
+                emptyText="Chưa có điểm nào cần củng cố thêm."
+                hint="Điểm bạn đang làm dở dang: luyện thêm một bộ sẽ chắc hơn."
+                id="lp-basket-consolidate"
+                title="Nên củng cố"
+              >
+                {data.consolidate.map((item) => (
+                  <OptionalRow busyId={busyId} item={item} key={item.knowledgePointId} now={now} onStart={start} />
+                ))}
+              </BasketSection>
+
+              <BasketSection
+                count={data.due.length}
+                emptyText="Chưa có điểm nào đến hạn ôn."
+                hint="Đã đến lúc nhắc lại để bạn không quên."
+                id="lp-basket-due"
+                title="Đến hạn ôn"
+              >
+                {data.due.map((item) => (
+                  <OptionalRow busyId={busyId} item={item} key={item.knowledgePointId} now={now} onStart={start} />
+                ))}
+              </BasketSection>
+            </>
+          ) : null}
+        </TabsContent>
+        <TabsContent className="lp-basket__panel" value="errors">
+          <ErrorPatternBasket basket={data ?? null} busyId={busyId} onStart={start} />
+        </TabsContent>
+      </Tabs>
     </div>
-  )
-}
-
-function TallyLink({ count, label, href, tone }: { count: number; label: string; href: string; tone: 'danger' | 'warn' | 'accent' | 'primary' }) {
-  return (
-    <a className={`lp-tally lp-tally--${tone}${count === 0 ? ' is-empty' : ''}`} href={href}>
-      <b>{count}</b>
-      <span>{label}</span>
-    </a>
-  )
-}
-
-function BasketSection({ id, title, hint, count, emptyText, children }: {
-  id: string
-  title: string
-  hint: string
-  count: number
-  emptyText: string
-  children: ReactNode
-}) {
-  return (
-    <section aria-labelledby={`${id}-title`} className="lp-bsec" id={id}>
-      <header className="lp-bsec__head">
-        <h2 id={`${id}-title`}>
-          {title}
-          <span className="lp-bsec__count">{count}</span>
-        </h2>
-        <p>{hint}</p>
-      </header>
-      {count === 0 ? <p className="lp-bsec__empty">{emptyText}</p> : <ul className="lp-bsec__rows">{children}</ul>}
-    </section>
   )
 }
 
@@ -165,11 +151,9 @@ function RequiredRow({ item }: { item: BasketRequiredItem }) {
   )
 }
 
-/** Why a point is in the basket, when the tier alone does not say it. */
+/** Why a point is in the basket, when the tier alone does not say it: a weak point's reason is its tier, so it gets no chip. */
 function reasonLabel(reason: BasketReason): string | null {
   switch (reason) {
-    case 'PRIORITY':
-      return 'Còn yếu'
     case 'UNBLOCKED':
       return 'Bài ôn chưa đạt'
     case 'DECAYED':
@@ -179,8 +163,10 @@ function reasonLabel(reason: BasketReason): string | null {
   }
 }
 
-function OptionalRow({ item, now, busyId, onStart }: {
+function OptionalRow({ item, now, busyId, onStart, groupTier }: {
   item: BasketOptionalItem
+  /** The tier the section's title already names: its chip would only repeat the heading. */
+  groupTier?: BasketOptionalItem['tier']
   now: Date
   busyId: string | null
   onStart: (knowledgePointId: string) => Promise<unknown>
@@ -200,7 +186,7 @@ function OptionalRow({ item, now, busyId, onStart }: {
         <p className="lp-brow__meta">
           <span className="lp-brow__code">{item.code}</span>
           {skill ? <span>{skill}</span> : null}
-          <span className={`lp-chip lp-chip--${tier.chip}`}>{tier.label}</span>
+          {item.tier === groupTier ? null : <span className={`lp-chip lp-chip--${tier.chip}`}>{tier.label}</span>}
           {reason ? <span className="lp-chip lp-chip--accent">{reason}</span> : null}
         </p>
         {item.errorTrap ? <p className="lp-brow__trap">Lỗi hay gặp: {item.errorTrap.name}</p> : null}
