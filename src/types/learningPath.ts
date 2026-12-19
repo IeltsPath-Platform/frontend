@@ -1232,6 +1232,12 @@ export interface TestExaminerReview {
   feedback?: string | null
 }
 
+export interface CourseTestFeedback {
+  courseId: string
+  topErrorCodes: string[]
+  reviewId: string | null
+}
+
 export interface AttemptResult {
   awaitingExaminer?: boolean
   attemptId: string

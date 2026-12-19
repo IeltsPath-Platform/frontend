@@ -578,6 +578,10 @@ export function createHttpLearningApi(): LearningApi {
       return { ...result, sections: result.sections ?? [] }
     },
 
+    getCourseTestFeedback(attemptId) {
+      return learningRequest(`/course-tests/${encodeURIComponent(attemptId)}/feedback`)
+    },
+
     async getAttemptResult(attemptId: string): Promise<AttemptResult> {
       const dto = await assessmentRequest<LearnerAttemptResultDto>(`/attempts/${attemptId}/result`)
       // Topic id is not on result DTO; UI reads ?topic= from navigation when available.

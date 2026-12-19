@@ -2,9 +2,11 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, ChevronDown, Clock, RotateCcw, Trophy, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { AttemptItemResult, AttemptResult } from '~types/learningPath'
+import type { AttemptItemResult, AttemptResult, CourseTestFeedback } from '~types/learningPath'
 import type { WritingSubmission } from '@/features/practice/writing/writingApi'
 import { WritingResultDetail } from '@/features/practice/writing/WritingResultPage'
+import { getApprovedErrorTypes, errorTypesByCode } from '@/features/practice/writing/examinerReviewsApi'
+import { useStartCourseTest } from '../lib/useStartCourseTest'
 import { getTestGrades } from '../placement/testGradesApi'
 import { learningApi } from '../api'
 import { toApiError } from '../api/apiError'
@@ -16,11 +18,11 @@ export function TopicTestResultPage() {
   const { attemptId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const topicId = searchParams.get('topic') ?? ''
-  const courseId = searchParams.get('course') ?? ''
+  const requestedCourse = searchParams.get('course') ?? ''
   const practice = searchParams.get('practice') === '1'
   // Set by the test page when essays were handed in: their AI grading may still run, and the result appears after it.
   const essaysSent = searchParams.get('essay') === '1'
-  const resource = useApiResource<ResultViewModel | { pendingExaminer: true } | { gradingEssays: true }>(`result:${attemptId}`, async () => {
+  const resource = useApiResource<ResultViewModel | { pendingExaminer: true } | { gradingEssays: true }>(`result:${attemptId}:${topicId}:${requestedCourse}:${practice}:${essaysSent}`, async () => {
     let result: AttemptResult
     try {
       result = await learningApi.getAttemptResult(attemptId)
@@ -33,13 +35,23 @@ export function TopicTestResultPage() {
     }
     const withTopic = topicId && !result.topicId ? { ...result, topicId } : result
 
+    // Notification and history links can carry only the attempt ID.
+    let feedback: CourseTestFeedback | undefined
+    if (!requestedCourse && !withTopic.topicId && !practice) {
+      try {
+        feedback = await learningApi.getCourseTestFeedback(attemptId)
+      } catch (error) {
+        if (toApiError(error).status !== 404) throw error
+      }
+    }
+    const courseId = feedback?.courseId ?? requestedCourse
     // A practice-test milestone changes no status, so there is nothing to wait for.
     if (practice && courseId) return { ...withTopic, nextTopicId: null, courseId, coursePassed: false, practice: true }
 
-    // A course is passed on its weighted total, so the course may be passed although this test is below its own mark.
+    // The course status can arrive after a passing grade.
     if (courseId) {
       let courses = await learningApi.listCourses()
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; result.passed && i < 4; i += 1) {
         const current = courses.find((course) => course.id === courseId)
         if (!current || current.testStatus === 'PASSED') break
         await new Promise((resolve) => setTimeout(resolve, 400))
@@ -50,6 +62,7 @@ export function TopicTestResultPage() {
         nextTopicId: null,
         topicStatus: withTopic.topicStatus,
         courseId,
+        feedback,
         coursePassed: courses.find((course) => course.id === courseId)?.testStatus === 'PASSED',
       }
     }
@@ -74,6 +87,7 @@ export function TopicTestResultPage() {
     }
   })
 
+  const courseId = requestedCourse
   const data = resource.data
   const result = data && !('pendingExaminer' in data) && !('gradingEssays' in data) ? data : null
   const pendingCourse = data !== null && 'pendingExaminer' in data
@@ -132,6 +146,7 @@ type ResultViewModel = AttemptResult & {
   courseId?: string | null
   coursePassed?: boolean
   practice?: boolean
+  feedback?: CourseTestFeedback
 }
 
 function ResultView({ result }: { result: ResultViewModel }) {
@@ -139,9 +154,7 @@ function ResultView({ result }: { result: ResultViewModel }) {
   const essays = useEssayDetails(result.attemptId, !isCourse)
   if (result.awaitingExaminer) return <PendingResultView result={result} essays={essays} />
   if (result.practice) return <PracticeResultView essays={essays} result={result} />
-  // The course total (process, mid and final) passed although this test alone is below its mark.
-  const passedOnTotal = isCourse && !result.passed && result.coursePassed === true
-  const passed = result.passed || passedOnTotal
+  const passed = result.passed
   const retryPath = result.topicId
     ? topicPagePath(result.topicId)
     : result.courseId
@@ -158,17 +171,13 @@ function ResultView({ result }: { result: ResultViewModel }) {
         <div className="lp-score__body">
           <p className="lp-eyebrow">Kết quả · mã đề {result.packageCode}</p>
           <h1 id="lp-result-title">
-            {passedOnTotal
-              ? 'Đạt khóa học'
-              : result.passed
+            {result.passed
                 ? (isCourse ? 'Đạt thi cuối khóa' : 'Đạt bài kiểm tra cuối')
                 : 'Chưa đạt lần này'}
           </h1>
-          <p className="lp-score__line"><strong>{result.score}/{result.maxScore}</strong> câu đúng · {result.percent}%{passedOnTotal ? '' : ' · cần từ 70%'}</p>
+          <p className="lp-score__line"><strong>{result.score}/{result.maxScore}</strong> câu đúng · {result.percent}% · cần từ 70%</p>
           <p>
-            {passedOnTotal
-              ? 'Bài thi cuối dưới 70%, nhưng khóa được tính theo điểm tổng gồm quá trình học, giữa khóa và cuối khóa, và điểm tổng của bạn đã đạt.'
-              : result.passed
+            {result.passed
               ? isCourse
                 ? (result.coursePassed
                   ? 'Bạn đã hoàn thành khóa học. Bạn có thể chọn khóa khác hoặc xem lại lộ trình.'
@@ -177,7 +186,7 @@ function ResultView({ result }: { result: ResultViewModel }) {
                   ? 'Chặng đã đạt. Chặng tiếp theo đã mở.'
                   : 'Chặng đã đạt. Bạn đã hoàn thành toàn bộ lộ trình hiện có trong khóa. Hãy mở bài thi cuối khóa khi đã sẵn sàng.'
               : isCourse
-                ? 'Đáp án được ẩn khi chưa đạt. Ôn lại các chặng rồi làm lại; lần sau bạn sẽ nhận mã đề khác.'
+                ? 'Lần thi này chưa đạt 70%. Đáp án chi tiết được ẩn.'
                 : 'Đáp án được ẩn khi chưa đạt. Ôn lại các bài trong chặng rồi làm lại; lần sau bạn sẽ nhận mã đề khác.'}
           </p>
           <div className="lp-score__actions">
@@ -197,11 +206,13 @@ function ResultView({ result }: { result: ResultViewModel }) {
             ) : null}
             {passed ? (
               <Button asChild className="lp-btn" variant="outline"><Link to="/learn">Xem danh sách khóa</Link></Button>
+            ) : isCourse && result.courseId ? (
+              <CourseRetake courseId={result.courseId} attemptId={result.attemptId} completed={!!result.coursePassed} initialFeedback={result.feedback} />
             ) : (
               <Button asChild className="lp-btn">
                 <Link to={retryPath}>
                   <RotateCcw aria-hidden="true" />
-                  {isCourse ? 'Về khóa để làm lại' : 'Về chặng để làm lại'}
+                  Về chặng để làm lại
                 </Link>
               </Button>
             )}
@@ -216,6 +227,47 @@ function ResultView({ result }: { result: ResultViewModel }) {
         </ol>
       </section>
     </article>
+  )
+}
+
+function CourseRetake({ courseId, attemptId, completed, initialFeedback }: {
+  courseId: string
+  attemptId: string
+  completed: boolean
+  initialFeedback?: CourseTestFeedback
+}) {
+  const { starting, startTest } = useStartCourseTest(courseId)
+  const feedback = useApiResource(`course-feedback:${attemptId}`, async () => {
+    const detail = initialFeedback ?? await learningApi.getCourseTestFeedback(attemptId)
+    const catalogue = detail.topErrorCodes.length ? await getApprovedErrorTypes().catch(() => []) : []
+    const labels = errorTypesByCode(catalogue)
+    return { ...detail, errors: detail.topErrorCodes.map((code) => ({ code, label: labels.get(code)?.name ?? code })) }
+  })
+
+  return (
+    <>
+      {completed ? (
+        <Button asChild className="lp-btn"><Link to={`/learn/courses/${courseId}`}>Về khóa đã hoàn thành</Link></Button>
+      ) : (
+        <Button className="lp-btn" disabled={starting} onClick={startTest} type="button">
+          <RotateCcw aria-hidden="true" />{starting ? 'Đang giao đề…' : 'Thi lại'}
+        </Button>
+      )}
+      {feedback.data?.reviewId ? (
+        <Button asChild className="lp-btn" variant="outline">
+          <Link to={`/learn/reviews/${feedback.data.reviewId}`}>Ôn tập</Link>
+        </Button>
+      ) : null}
+      {feedback.data && feedback.data.errors.length > 0 ? (
+        <section aria-label="Lỗi hay gặp" className="basis-full">
+          <h2 className="lp-section-title">Lỗi hay gặp</h2>
+          <ul>{feedback.data.errors.map(({ code, label }) => <li key={code}>{label}</li>)}</ul>
+        </section>
+      ) : null}
+      {feedback.status === 'error' ? (
+        <Button variant="outline" onClick={feedback.reload}>Tải lại gợi ý ôn tập</Button>
+      ) : null}
+    </>
   )
 }
 
