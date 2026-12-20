@@ -641,3 +641,7 @@
 .lp-split--single .lp-split__passage {
   display: none;
 }
+/* The bar with the submit button then closes the whole frame, so both lower corners are round. */
+.lp-split--single .lp-exercise__foot {
+  border-radius: 0 0 var(--lp-radius) var(--lp-radius);
+}
