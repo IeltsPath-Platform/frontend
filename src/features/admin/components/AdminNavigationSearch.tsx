@@ -25,7 +25,9 @@ const PLACEHOLDERS: Record<string, string> = {
   '/examiner/work-items': 'Tìm mã công việc hoặc mã báo cáo',
   '/point-management/sale-manager/batches': 'Tìm mã hoặc nhãn đợt key',
   '/point-management/sale-manager/overview': 'Tìm sản phẩm, đợt key hoặc nhân viên',
+  '/point-management/sale-manager/issue': 'Tìm mã hoặc tên sản phẩm',
   '/point-management/sale-manager/points': 'Tìm tên hoặc email học viên',
+  '/point-management/sale/issue': 'Tìm sản phẩm hoặc đợt key',
   '/point-management/sale/issued': 'Tìm 4 ký tự cuối của key đã cấp',
 }
 

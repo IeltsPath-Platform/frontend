@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { averageBand, bandComment, groupErrors, learnerIpa, parseSpeakingResult, summaryLine, weakestCriteria, weakestCriterion, withoutCodes } from './speakingResultView'
+import { averageBand, bandComment, groupErrors, learnerIpa, parseSpeakingResult, soleWeakestCriterion, summaryLine, weakestCriteria, weakestCriterion, withoutCodes } from './speakingResultView'
 
 describe('parseSpeakingResult', () => {
   it('reads a partly filled or wrongly typed result without throwing', () => {
@@ -55,7 +55,11 @@ describe('weakestCriterion and averageBand', () => {
     criteria: bands.map((band, index) => ({ code: ['FC', 'LR', 'GRA', 'PR'][index], band })),
   }).criteria
 
-  it('marks every criterion that shares the lowest band, not just the first', () => {
+  it('calls a criterion the weakest only when no other shares its band', () => {
+    expect(soleWeakestCriterion(of(5, 4, 5, 7))?.code).toBe('LR')
+    expect(soleWeakestCriterion(of(5, 6, 5, 7))).toBeNull()
+  })
+  it('finds every criterion that shares the lowest band, not just the first', () => {
     expect(weakestCriteria(of(5, 5, 5, 7)).map((item) => item.code)).toEqual(['FC', 'LR', 'GRA'])
     expect(weakestCriteria(of(5, 6, 5, 7)).map((item) => item.code)).toEqual(['FC', 'GRA'])
   })

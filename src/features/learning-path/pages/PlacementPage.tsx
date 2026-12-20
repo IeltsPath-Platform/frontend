@@ -20,7 +20,7 @@ import type { SectionRunnerProps } from '../placement/PlacementExamShell'
 import { groupSections } from '../placement/placementGroups'
 import { PlacementResultView } from '../placement/PlacementResultView'
 import { PlacementPoolPicker } from '../placement/PlacementPoolPicker'
-import { PLACEMENT_POLL_ATTEMPTS, PLACEMENT_POLL_INTERVAL_MS } from '../placement/placementPolling'
+import { waitForPlacementResult } from '../placement/placementPolling'
 import { PlacementStepper } from '../placement/PlacementStepper'
 import { PlacementSurvey } from '../placement/PlacementSurvey'
 import { SpeakingSectionRunner } from '../placement/SpeakingSectionRunner'
@@ -28,8 +28,6 @@ import { WritingSectionRunner } from '../placement/WritingSectionRunner'
 import type { SectionTiming } from '../placement/placementSkills'
 import { StatusArt } from '@/components/StatusArt'
 import '../placement/placement.css'
-
-const sleep = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
 
 type View = 'survey' | 'pool' | 'resume' | 'test' | 'grading' | 'result'
 
@@ -360,7 +358,6 @@ function PlacementHub({ attempt, data, onProgress, onSubmitted, onRedoSurvey }: 
 
 type GradingPhase = 'grading' | 'slow' | 'failed'
 
-/** After submitting, Learning stores the band asynchronously; courses open once it has. */
 /** Waits for the result: the placement result is not found until every essay is graded and the attempt completes. */
 function PlacementGrading({ attemptId, onGraded }: { attemptId: string; onGraded: () => void }) {
   const [phase, setPhase] = useState<GradingPhase>('grading')
@@ -368,25 +365,14 @@ function PlacementGrading({ attemptId, onGraded }: { attemptId: string; onGraded
   const graded = useEffectEvent(onGraded)
 
   useEffect(() => {
-    if (phase !== 'grading') return
+    if (phase === 'failed') return
     let live = true
-    void (async () => {
-      for (let tries = 0; tries < PLACEMENT_POLL_ATTEMPTS && live; tries += 1) {
-        try {
-          await learningApi.getPlacementResult(attemptId)
-          if (live) graded()
-          return
-        } catch (reason) {
-          const apiError = toApiError(reason)
-          if (apiError.code !== 'NOT_FOUND') {
-            if (live) { setError(apiError.message); setPhase('failed') }
-            return
-          }
-        }
-        await sleep(PLACEMENT_POLL_INTERVAL_MS)
-      }
-      if (live) setPhase('slow')
-    })()
+    void waitForPlacementResult(() => learningApi.getPlacementResult(attemptId), () => live, phase === 'slow').then((wait) => {
+      if (!live) return
+      if (wait.outcome === 'graded') graded()
+      else if (wait.outcome === 'slow') setPhase('slow')
+      else if (wait.outcome === 'failed') { setError(wait.message); setPhase('failed') }
+    })
     return () => { live = false }
   }, [phase, attemptId])
 
@@ -394,7 +380,7 @@ function PlacementGrading({ attemptId, onGraded }: { attemptId: string; onGraded
     phase === 'grading' ? (
       <div className="pl-grading">
         <AiWaitPanel
-          hint="Bài viết và bản ghi Speaking đang được chấm tự động. Kết quả sẽ tự hiện khi hoàn tất; đừng đóng trang này."
+          hint="Bài viết và bản ghi Speaking đang được chấm tự động, kết quả sẽ tự hiện ở đây. Bạn có thể rời trang: bài vẫn được chấm, mở lại Test đầu vào để xem kết quả."
           note={placementWaitNote}
           title="Đang chấm bài của bạn"
         />
@@ -405,7 +391,7 @@ function PlacementGrading({ attemptId, onGraded }: { attemptId: string; onGraded
       <p>
         {phase === 'failed'
           ? error
-          : 'Việc chấm đang lâu hơn bình thường. Bài của bạn đã được nộp, hãy kiểm tra lại sau ít phút.'}
+          : 'Việc chấm đang lâu hơn bình thường. Bài của bạn đã được nộp và vẫn đang được chấm, kết quả sẽ tự hiện ở đây khi xong.'}
       </p>
       <Button className="lp-btn" onClick={() => { setError(null); setPhase('grading') }} type="button">Kiểm tra lại</Button>
     </section>
@@ -414,7 +400,7 @@ function PlacementGrading({ attemptId, onGraded }: { attemptId: string; onGraded
 }
 
 function placementWaitNote(seconds: number): string {
-  if (seconds >= 90) return 'Vẫn đang chấm · bản ghi Speaking có thể cần thêm thời gian · bạn không cần gửi lại'
-  if (seconds >= 30) return 'Bài viết và bản ghi Speaking đang được xử lý · hãy giữ trang này mở'
-  return 'Kết quả sẽ tự hiện khi chấm xong · giữ trang này mở'
+  if (seconds >= 90) return 'Vẫn đang chấm · lúc nhiều người nộp có thể mất vài phút · bạn không cần nộp lại'
+  if (seconds >= 30) return 'Bài viết và bản ghi Speaking đang được xử lý'
+  return 'Kết quả sẽ tự hiện khi chấm xong'
 }

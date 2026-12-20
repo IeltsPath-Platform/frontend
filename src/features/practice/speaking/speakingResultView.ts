@@ -153,6 +153,12 @@ export function weakestCriteria(criteria: ResultCriterion[]): ResultCriterion[] 
   return criteria.filter((item) => item.band === lowest)
 }
 
+/** The one criterion to call the weakest; null when several share the lowest band, since a mark on most of them points nowhere. */
+export function soleWeakestCriterion(criteria: ResultCriterion[]): ResultCriterion | null {
+  const weakest = weakestCriteria(criteria)
+  return weakest.length === 1 ? weakest[0] : null
+}
+
 /** The first of the weakest criteria, or null when none stands out: where the result page opens. */
 export function weakestCriterion(criteria: ResultCriterion[]): ResultCriterion | null {
   return weakestCriteria(criteria)[0] ?? null

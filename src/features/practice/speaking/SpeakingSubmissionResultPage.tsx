@@ -1,11 +1,13 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ExaminerFallbackActions } from '../ExaminerFallbackActions'
-import { AlertTriangle, CheckCircle2, ChevronDown, Info, Lightbulb, Mic, Quote, Target, TrendingUp, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronDown, Mic, X } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
 import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
+import type { Subscription } from '@/features/home/accessApi'
 import type { ActivationProduct } from '@/features/home/pricingData'
 import { BandLimitNotice } from '@/features/practice/components/BandLimitNotice'
+import { hasActivePremium } from '@/features/practice/writing/gradeOptions'
 import { useWritingWallet } from '@/features/practice/writing/useWritingWallet'
 import { PremiumPlansDialog } from '../components/PremiumPlansDialog'
 import { PronunciationBreakdown } from './PronunciationBreakdown'
@@ -18,7 +20,7 @@ import { SpeakingWaitingPanel } from './SpeakingWaitingPanel'
 import { ReportAiResult } from '@/features/ai-result-report/ReportAiResult'
 import { useSpeakingSubmissionResult } from './useSpeakingSubmissionResult'
 import {
-  averageBand, bandComment, groupErrors, parseSpeakingResult, summaryLine, weakestCriteria,
+  averageBand, bandComment, groupErrors, parseSpeakingResult, soleWeakestCriterion, summaryLine, weakestCriterion,
   type ResultCriterion, type SpeakingResultView,
 } from './speakingResultView'
 import './speaking-result.css'
@@ -30,50 +32,52 @@ const WORKING = new Set(['UPLOADING', 'QUEUED', 'ANALYZING', 'GRADING', 'PAYMENT
 
 function formatBand(band: number | null) { return band === null ? '—' : band.toFixed(1) }
 
-/** Words in order: plain words as they are, quoted words as chips (the tone says whether they are the wrong or the corrected ones). */
-function Tokens({ tokens, tone }: { tokens: WeaknessToken[]; tone: 'wrong' | 'fix' | 'plain' }) {
-  return <>{tokens.map((token, index) => token.kind === 'quote'
-    ? <span key={index} className={`sres-chip sres-chip--${tone}`}>{token.text}</span>
-    : <span key={index}>{token.text}</span>)}</>
+/** Words in order: plain words as they are, quoted words in quotation marks and a heavier weight. */
+function Tokens({ tokens }: { tokens: WeaknessToken[] }) {
+  return <>{tokens.map((token, index) => <Fragment key={index}>
+    {index > 0 && (token.kind === 'quote' && tokens[index - 1].kind === 'quote' ? ', ' : ' ')}
+    {token.kind === 'quote' ? <q>{token.text}</q> : token.text}
+  </Fragment>)}</>
+}
+
+/** The wrong words beside their corrections, when both are only quotes and there is one correction for each. */
+function pairsOf(wrong: WeaknessToken[], fix: WeaknessToken[]) {
+  const onlyQuotes = [...wrong, ...fix].every((token) => token.kind === 'quote')
+  if (!onlyQuotes || wrong.length === 0 || wrong.length !== fix.length) return null
+  return wrong.map((token, index) => ({ wrong: token.text, fix: fix[index].text }))
 }
 
 /**
- * One weakness as a card: the kind of mistake as a title, the wrong words and the corrected words as chips, and the rule in a
- * box of its own. A weakness written without the labels (see parseWeakness) still gets the card and shows what it has.
+ * One weakness as a row: closed it shows the kind of mistake and the wrong words, open it shows each wrong phrase next to its
+ * correction, then the rule and the exercise. A weakness written without the labels (see parseWeakness) shows what it has.
  * The grader lists the weaknesses by what they cost the band, so the first one is marked as the one to fix first.
  */
-function WeaknessItem({ text, position, first }: { text: string; position: number; first: boolean }) {
+function WeaknessItem({ text, first }: { text: string; first: boolean }) {
   const view = parseWeakness(text)
   const lead = view.title !== ''
   const hasFix = view.fix.length > 0 || view.rule.length > 0 || view.practice.length > 0
   const head = <>
-    <p className="sres-weak__title">
-      <span className="sres-weak__no" aria-hidden="true">{position}</span>
-      {lead ? <strong>{view.title}</strong> : <span className="sres-weak__lead"><Tokens tokens={view.body} tone="wrong" /></span>}
-      {first && <em className="sres-badge sres-badge--warn">Sửa trước</em>}
-      {hasFix && <ChevronDown className="sres-weak__chevron" size={16} aria-hidden="true" />}
-    </p>
-    {lead && view.body.length > 0 && <p className="sres-weak__body"><Tokens tokens={view.body} tone="wrong" /></p>}
+    <span className="sres-weak__title">{lead ? view.title : <Tokens tokens={view.body} />}</span>
+    {first && <em className="sres-weak__first">Sửa trước</em>}
+    {lead && view.body.length > 0 && <span className="sres-weak__peek"><Tokens tokens={view.body} /></span>}
   </>
-  if (!hasFix) return <li className="sres-weak">{head}</li>
-  // With several weaknesses the page would be long, so each shows its title and the wrong words and opens for the fix, the
-  // rule and the exercise; the first, the one to fix first, is open on arrival.
+  if (!hasFix) return <li className="sres-weak"><div className="sres-weak__head">{head}</div></li>
+  const pairs = lead ? pairsOf(view.body, view.fix) : null
+  // With several weaknesses the page would be long, so each opens for its details; the first, the one to fix first, is open
+  // on arrival.
   return <li className="sres-weak">
     <details open={first || undefined}>
-      <summary>{head}</summary>
+      <summary className="sres-weak__head">{head}<ChevronDown className="sres-weak__chevron" size={18} aria-hidden="true" /></summary>
       <div className="sres-weak__more">
-        {view.fix.length > 0 && <p className="sres-weak__row">
-          <b className="sres-weak__label sres-weak__label--fix"><CheckCircle2 size={13} aria-hidden="true" /> Sửa</b>
-          <Tokens tokens={view.fix} tone="fix" />
-        </p>}
-        {view.rule.length > 0 && <p className="sres-weak__rule">
-          <b className="sres-weak__label"><Lightbulb size={13} aria-hidden="true" /> Quy tắc</b>
-          <Tokens tokens={view.rule} tone="plain" />
-        </p>}
-        {view.practice.length > 0 && <p className="sres-weak__rule sres-weak__rule--practice">
-          <b className="sres-weak__label"><TrendingUp size={13} aria-hidden="true" /> Luyện</b>
-          <Tokens tokens={view.practice} tone="plain" />
-        </p>}
+        {pairs && <ul className="sres-pairs" aria-label="Câu sai và cách sửa">{pairs.map((pair, index) => <li key={index}>
+          <del>{pair.wrong}</del><ArrowRight size={16} aria-hidden="true" /><ins>{pair.fix}</ins>
+        </li>)}</ul>}
+        <dl>
+          {!pairs && lead && view.body.length > 0 && <div><dt>Bạn nói</dt><dd><Tokens tokens={view.body} /></dd></div>}
+          {!pairs && view.fix.length > 0 && <div className="sres-weak__fix"><dt>Nên nói</dt><dd><Tokens tokens={view.fix} /></dd></div>}
+          {view.rule.length > 0 && <div><dt>Quy tắc</dt><dd><Tokens tokens={view.rule} /></dd></div>}
+          {view.practice.length > 0 && <div><dt>Luyện</dt><dd><Tokens tokens={view.practice} /></dd></div>}
+        </dl>
       </div>
     </details>
   </li>
@@ -93,18 +97,43 @@ function FormattedText({ text, className }: { text: string; className: string })
   return <Blocks blocks={commentBlocks(text)} className={className} />
 }
 
-/** What holds the learner at this band, then what to do to reach the next one in a box of its own (see splitComment). */
-function CriterionComment({ comment }: { comment: string }) {
-  const { diagnosis, next } = splitComment(comment)
+/**
+ * The open criterion. Headings, space and hairlines tell its parts apart instead of a box around each: what holds the learner
+ * at this band beside the way to the next one, then the mistakes to fix, and last the quotes, which mostly repeat the mistakes.
+ */
+function CriterionPanel({ item }: { item: ResultCriterion }) {
+  const { diagnosis, next } = splitComment(item.comment)
+  const aside = next !== null || item.strengths.length > 0
+  if (!item.comment && !aside && item.weaknesses.length === 0 && item.evidence.length === 0) {
+    return <p className="sres-muted">Chưa có nhận xét chi tiết cho tiêu chí này.</p>
+  }
   return <>
-    {diagnosis.length > 0 && <section className="sres-diag">
-      <h4><Info size={15} aria-hidden="true" /> Điều đang giữ bạn ở band này</h4>
-      <Blocks blocks={diagnosis} className="sres-acc__comment" />
+    {(diagnosis.length > 0 || aside) && <div className="sres-crit__top">
+      {diagnosis.length > 0 && <section>
+        <h4>Điều đang giữ bạn ở band này</h4>
+        <Blocks blocks={diagnosis} className="sres-crit__text" />
+      </section>}
+      {aside && <div className="sres-crit__aside">
+        {next && <section className="sres-crit__goal">
+          <h4>Để lên band {next.band}</h4>
+          <Blocks blocks={next.blocks} className="sres-crit__text" />
+        </section>}
+        {item.strengths.length > 0 && <section>
+          <h4>Điểm tốt</h4>
+          <ul className="sres-crit__good" aria-label="Điểm tốt">{item.strengths.map((point, index) =>
+            <li key={index}><Check size={16} aria-hidden="true" /><span>{point}</span></li>)}</ul>
+        </section>}
+      </div>}
+    </div>}
+    {item.weaknesses.length > 0 && <section>
+      <h4>Cần cải thiện <small>{item.weaknesses.length}</small></h4>
+      <ul className="sres-weaks" aria-label="Cần cải thiện">{item.weaknesses.map((point, index) =>
+        <WeaknessItem key={index} text={point} first={index === 0 && item.weaknesses.length > 1} />)}</ul>
     </section>}
-    {next && <section className="sres-next">
-      <h4><Target size={15} aria-hidden="true" /> Để lên band {next.band}</h4>
-      <Blocks blocks={next.blocks} className="sres-acc__comment" />
-    </section>}
+    {item.evidence.length > 0 && <details className="sres-quotes" open={item.weaknesses.length === 0 || undefined}>
+      <summary>Trích từ bài của bạn <small>{item.evidence.length}</small><ChevronDown className="sres-weak__chevron" size={18} aria-hidden="true" /></summary>
+      <ul>{item.evidence.map((entry, index) => <li key={index}><q>{entry.quote}</q>{entry.note && <span>{entry.note}</span>}</li>)}</ul>
+    </details>}
   </>
 }
 
@@ -134,11 +163,11 @@ function BandCard({ view }: { view: SpeakingResultView }) {
 }
 
 function CriteriaCard({ view }: { view: SpeakingResultView }) {
-  const worst = weakestCriteria(view.criteria)
+  const worst = soleWeakestCriterion(view.criteria)
   return <section className="sres-card" aria-label="Điểm từng tiêu chí">
     <header><h2>Điểm từng tiêu chí</h2><span>Thang 0–9</span></header>
     {view.criteria.map((item) => <div className="sres-row" key={item.code}>
-      <span>{item.name}{worst.some((weak) => weak.code === item.code) && <em className="sres-badge">Cần cải thiện nhất</em>}</span>
+      <span>{item.name}{worst?.code === item.code && <em className="sres-badge">Cần cải thiện nhất</em>}</span>
       <i className="sres-bar"><u style={{ width: `${((item.band ?? 0) / 9) * 100}%` }} /></i>
       <b>{formatBand(item.band)}</b>
     </div>)}
@@ -167,12 +196,12 @@ function NextSteps({ view }: { view: SpeakingResultView }) {
 type ScoreTile = { label: string; value: string }
 
 /**
- * The four criteria as bars. A closed bar already says the main thing (score, bar, one line); the weakest criterion is
+ * The four criteria as bars. A closed bar already says the main thing (score, one line; the card above draws the scores); the weakest criterion is
  * open on arrival and opening another closes it, so the page stays short and the learner sees first what to fix.
  */
 function CriteriaAccordion({ criteria, tiles }: { criteria: ResultCriterion[]; tiles: ScoreTile[] }) {
-  const worst = weakestCriteria(criteria)
-  const [open, setOpen] = useState<string | null>(worst[0]?.code ?? criteria[0]?.code ?? null)
+  const worst = soleWeakestCriterion(criteria)
+  const [open, setOpen] = useState<string | null>(weakestCriterion(criteria)?.code ?? criteria[0]?.code ?? null)
   const clicked = useRef(false)
   // Opening a criterion closes the one that was open, and that one may be above it and long: the bar the learner pressed
   // jumps up (or down) out of view. After a press the opened bar is brought to the top of the screen so its text is read from the start.
@@ -181,13 +210,12 @@ function CriteriaAccordion({ criteria, tiles }: { criteria: ResultCriterion[]; t
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     document.getElementById(`sres-bar-${open}`)?.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
   }, [open])
-  return <div className="sres-acc">
+  return <>
     <p className="sres-acc__hint">Bấm vào từng tiêu chí để xem chi tiết</p>
-    {criteria.map((item) => {
+    <div className="sres-acc">{criteria.map((item) => {
       const isOpen = open === item.code
-      const isWorst = worst.some((weak) => weak.code === item.code)
+      const isWorst = worst?.code === item.code
       const showTiles = item.code === 'PR' && tiles.length > 0
-      const hasSides = item.strengths.length > 0 || item.weaknesses.length > 0
       return <article key={item.code} className={`sres-acc__item${isWorst ? ' is-worst' : ''}${isOpen ? ' is-open' : ''}`}>
         <h3>
           <button type="button" id={`sres-bar-${item.code}`} aria-expanded={isOpen} aria-controls={`sres-panel-${item.code}`}
@@ -199,36 +227,16 @@ function CriteriaAccordion({ criteria, tiles }: { criteria: ResultCriterion[]; t
                 {item.limited && <em className="sres-badge sres-badge--warn">Đã giới hạn band</em>}</span>
               <span className="sres-acc__line">{summaryLine(item.comment)}</span>
             </span>
-            <i className="sres-bar sres-bar--thin sres-acc__meter" aria-hidden="true"><u style={{ width: `${((item.band ?? 0) / 9) * 100}%` }} /></i>
             {showTiles && <span className="sres-acc__tiles">{tiles.map((tile) => <span key={tile.label}><small>{tile.label}</small><b>{tile.value}</b></span>)}</span>}
             <ChevronDown className="sres-acc__chevron" size={20} aria-hidden="true" />
           </button>
         </h3>
-        {isOpen && <div id={`sres-panel-${item.code}`} role="region" aria-labelledby={`sres-bar-${item.code}`}
-          className={`sres-acc__panel${item.evidence.length === 0 ? ' is-single' : ''}`}>
-          <div className="sres-acc__col">
-            {item.comment && <CriterionComment comment={item.comment} />}
-            {item.strengths.length > 0 && <section className="sres-group sres-group--good">
-              <h4><CheckCircle2 size={15} aria-hidden="true" /> Điểm tốt <span className="sres-count">{item.strengths.length}</span></h4>
-              <ul aria-label="Điểm tốt">{item.strengths.map((point, index) => <li key={index}>{point}</li>)}</ul>
-            </section>}
-            {item.weaknesses.length > 0 && <section className="sres-group sres-group--bad">
-              <h4><TrendingUp size={15} aria-hidden="true" /> Cần cải thiện <span className="sres-count">{item.weaknesses.length}</span></h4>
-              <ul aria-label="Cần cải thiện">{item.weaknesses.map((point, index) =>
-                <WeaknessItem key={index} text={point} position={index + 1} first={index === 0 && item.weaknesses.length > 1} />)}</ul>
-            </section>}
-            {!hasSides && !item.comment && <p className="sres-acc__comment sres-muted">Chưa có nhận xét chi tiết cho tiêu chí này.</p>}
-          </div>
-          {item.evidence.length > 0 && <div className="sres-acc__col">
-            <section className="sres-group sres-group--quote">
-              <h4><Quote size={15} aria-hidden="true" /> Trích từ bài của bạn</h4>
-              {item.evidence.map((entry, index) => <blockquote key={index}><q>{entry.quote}</q>{entry.note && <span>{entry.note}</span>}</blockquote>)}
-            </section>
-          </div>}
+        {isOpen && <div id={`sres-panel-${item.code}`} role="region" aria-labelledby={`sres-bar-${item.code}`} className="sres-acc__panel">
+          <CriterionPanel item={item} />
         </div>}
       </article>
-    })}
-  </div>
+    })}</div>
+  </>
 }
 function scoreOf(value: number | null) { return value === null ? '—' : value.toFixed(0) }
 
@@ -253,17 +261,22 @@ function Metrics({ view }: { view: SpeakingResultView }) {
       <ul>{view.weakWords.map((entry, index) => <li key={index}>{entry.word}</li>)}</ul></div>}
   </section>
 }
-/** AI marks are practice figures: said once, clearly, with the way to a teacher's marking. */
-function ReferenceNote({ lowQuality, onOpenPlans }: { lowQuality: boolean; onOpenPlans: () => void }) {
+/** How this learner can have a teacher grade the next answer: `plans` needs Premium first, `choose` has it already. */
+type TeacherAdvice = 'plans' | 'choose' | null
+
+/** AI marks are practice figures: said once, clearly, with the way to a teacher's marking where there is one. */
+function ReferenceNote({ lowQuality, teacher, onOpenPlans }: { lowQuality: boolean; teacher: TeacherAdvice; onOpenPlans: () => void }) {
   return <AiReferenceNote
     detail={lowQuality ? 'Lần ghi âm này khó nhận dạng nên độ chính xác có thể thấp hơn.' : undefined}
-    advice={<>Muốn nhận xét chính xác và chi tiết hơn, hãy đăng ký gói <strong>Premium</strong> để được giáo viên chấm trực tiếp.</>}
-    action={{ label: 'Xem gói Premium', onClick: onOpenPlans }}
+    advice={teacher === 'plans'
+      ? <>Muốn nhận xét chính xác và chi tiết hơn, hãy đăng ký gói <strong>Premium</strong> để được chọn giáo viên chấm khi gửi bài luyện.</>
+      : teacher === 'choose' ? 'Muốn nhận xét chính xác và chi tiết hơn, lần gửi bài sau hãy chọn giáo viên chấm.' : undefined}
+    action={teacher === 'plans' ? { label: 'Xem gói Premium', onClick: onOpenPlans } : undefined}
   />
 }
-function Result({ view, onOpenPlans }: { view: SpeakingResultView; onOpenPlans: () => void }) {
+function Result({ view, teacher, onOpenPlans }: { view: SpeakingResultView; teacher: TeacherAdvice; onOpenPlans: () => void }) {
   return <>
-    <ReferenceNote lowQuality={view.transcriptWarning !== ''} onOpenPlans={onOpenPlans} />
+    <ReferenceNote lowQuality={view.transcriptWarning !== ''} teacher={teacher} onOpenPlans={onOpenPlans} />
     <BandLimitNotice messages={view.bandLimits} className="sres-alert" />
     <div className="sres-dash">
       <BandCard view={view} />
@@ -300,19 +313,33 @@ function Result({ view, onOpenPlans }: { view: SpeakingResultView; onOpenPlans: 
     </>}
   </>
 }
-/** The graded result with the plans and key dialogs it opens; the page and a lesson both show it. */
-export function SpeakingResultDetail({ view }: { view: SpeakingResultView }) {
+/**
+ * The graded result with the plans and key dialogs it opens; the page, a lesson and a test report all show it. A test
+ * passes `teacherChoice={false}`: its learner cannot choose a teacher, who only grades what the AI failed to.
+ */
+export function SpeakingResultDetail({ view, teacherChoice = true }: { view: SpeakingResultView; teacherChoice?: boolean }) {
   const wallet = useWritingWallet()
+  const { checkAccess } = wallet
+  // Undefined until it is read, or when it cannot be read: nothing is offered then, since it could be wrong.
+  const [subscription, setSubscription] = useState<Subscription | null>()
+  useEffect(() => {
+    if (!teacherChoice) return
+    let live = true
+    void checkAccess().then((access) => { if (live) setSubscription(access.subscription) })
+    return () => { live = false }
+  }, [teacherChoice, checkAccess])
+  const teacher = !teacherChoice || subscription === undefined ? null : hasActivePremium(subscription) ? 'choose' : 'plans'
   const [plansOpen, setPlansOpen] = useState(false)
   const [keyProduct, setKeyProduct] = useState<ActivationProduct | null>(null)
   // The words and sound scores of speech that was not English are guesses of an English recogniser: they are not shown.
   if (view.notEnglish) return <NotEnglishNotice />
   return <>
-    <Result view={view} onOpenPlans={() => setPlansOpen(true)} />
+    <Result view={view} teacher={teacher} onOpenPlans={() => setPlansOpen(true)} />
     <PremiumPlansDialog open={plansOpen} onClose={() => setPlansOpen(false)}
       onChoose={(product) => { setPlansOpen(false); setKeyProduct(product) }} />
     <KeyActivationDialog product={keyProduct} isLoggedIn={wallet.isLoggedIn} client={wallet.client}
-      onClose={() => setKeyProduct(null)} onActivated={wallet.onActivated} returnFocus={() => undefined} />
+      onActivated={(result) => { wallet.onActivated(result); void checkAccess().then((access) => setSubscription(access.subscription)) }}
+      onClose={() => setKeyProduct(null)} returnFocus={() => undefined} />
   </>
 }
 

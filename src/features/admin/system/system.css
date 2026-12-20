@@ -1,5 +1,4 @@
-﻿.sys-instance-list,
-.sys-summary-list {
+﻿.sys-instance-list {
   display: grid;
   gap: 0.35rem;
   margin: 0;
@@ -12,40 +11,25 @@
   font-size: 0.8rem;
 }
 
-.sys-summary-grid,
 .sys-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.sys-summary-block,
 .sys-panel {
   display: grid;
   align-content: start;
   gap: 0.9rem;
 }
 
-.sys-summary-block h2,
 .sys-panel h2 {
   margin: 0;
   font-size: 1.05rem;
 }
 
-.sys-summary-block p,
 .sys-panel p {
   margin: 0;
-}
-
-.sys-mini-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.sys-mini-stats span {
-  display: grid;
-  gap: 0.2rem;
 }
 
 .sys-stat {
@@ -100,7 +84,6 @@
 }
 
 @media (max-width: 760px) {
-  .sys-summary-grid,
   .sys-stat-grid {
     grid-template-columns: minmax(0, 1fr);
   }

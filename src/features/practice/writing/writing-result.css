@@ -18,28 +18,27 @@
 /* The same result inside a narrower report panel, without the page around it. */
 .wr-page.wr-embedded { min-height: 0; background: transparent; }
 .wr-embedded .wr-main { max-width: none; padding: 0; }
-.wr-embedded .wr-hero { grid-template-columns: minmax(0, 1fr); }
 .wr-muted { margin: 0; color: var(--wr-muted); font-size: 0.78rem; }
 
-.wr-hero { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 1.2rem; }
+.wr-hero { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1.1rem; }
 .wr-band { display: grid; align-content: center; justify-items: center; gap: 0.4rem; padding: 1.6rem 1.2rem; border-radius: 14px; background: var(--wr-accent); color: #ffffff; text-align: center; }
 .wr-band p { margin: 0; font-size: 1rem; font-weight: 700; }
 .wr-band strong { font-size: 4.2rem; line-height: 1; }
 .wr-band small { font-size: 0.82rem; }
-.wr-band b { font-size: 0.9rem; }
 .wr-band .wr-band-note { margin-top: 0.8rem; font-size: 0.92rem; font-weight: 500; }
 
 .wr-card { display: grid; gap: 0.7rem; padding: 1.1rem 1.3rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; }
 .wr-card header { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--wr-line); }
-.wr-card h2 { margin: 0; font-size: 1rem; }
+.wr-card h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
 .wr-card header span { color: var(--wr-muted); font-size: 0.8rem; }
-.wr-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 2.2rem 8.2rem; align-items: center; gap: 0.7rem; font-size: 0.86rem; }
-.wr-row > span { font-weight: 700; }
-.wr-row > b { text-align: right; }
+.wr-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 2.6rem; align-items: center; gap: 0.8rem; font-size: 0.95rem; }
+.wr-row > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; font-weight: 600; }
+.wr-row > b { text-align: right; font-size: 1.1rem; }
 .wr-bar { display: block; height: 0.5rem; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 .wr-bar u { display: block; height: 100%; background: var(--wr-accent); text-decoration: none; }
-.wr-badge { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: #334155; color: #ffffff; font-size: 0.66rem; font-style: normal; font-weight: 700; }
-.wr-summary { margin: 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: #f1f5f9; font-size: 0.84rem; line-height: 1.5; }
+.wr-badge { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; background: #fff1e9; color: #a64d17; font-size: 0.75rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+.wr-summary { margin: 0; padding: 0.6rem 0.8rem; border-radius: 8px; background: #f1f5f9; font-size: 0.95rem; line-height: 1.65; }
+.wr-actions [data-slot="button"] { min-height: 2.4rem; font-size: 0.84rem; }
 .wr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .wr-primary,
 .wr-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.4rem; padding: 0.5rem 1.2rem; border-radius: 6px; font: inherit; font-size: 0.84rem; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
@@ -61,43 +60,73 @@
 .wr-metrics small { color: var(--wr-muted); font-size: 0.68rem; }
 
 .wr-h2 { margin: 0.6rem 0 0; font-size: 1.25rem; font-weight: 800; }
-.wr-criteria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.wr-criterion { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.4rem 1rem; padding: 1.1rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; }
-.wr-criterion.is-worst { border: 2px solid var(--wr-accent); }
-.wr-criterion-band { display: grid; place-items: center; width: 4rem; height: 4rem; border: 1px solid var(--wr-accent); border-radius: 50%; background: #eff6ff; color: var(--wr-accent); font-size: 1.15rem; font-weight: 800; }
-.wr-criterion h3 { margin: 0; font-size: 0.95rem; }
-.wr-points { grid-column: 1 / -1; display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; font-size: 0.82rem; line-height: 1.45; }
+/* The four criteria in one card with hairlines between them; one is open at a time. */
+.wr-acc { border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; overflow: hidden; }
+.wr-acc__item + .wr-acc__item { border-top: 1px solid var(--wr-line); }
+.wr-acc__item > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: 0.9rem 1.1rem; list-style: none; cursor: pointer; }
+.wr-acc__item > summary::-webkit-details-marker,
+.wr-kind > summary::-webkit-details-marker { display: none; }
+.wr-acc__item > summary:hover { background: #f8fafc; }
+.wr-acc__item > summary:focus-visible { outline: 3px solid #93c5fd; outline-offset: -3px; }
+.wr-acc__band { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--wr-accent); color: #ffffff; font-size: 1.1rem; font-weight: 700; }
+.wr-acc__item.is-worst .wr-acc__band { background: #a64d17; }
+.wr-acc__head { display: grid; gap: 0.2rem; min-width: 0; }
+.wr-acc__name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; font-size: 1.05rem; font-weight: 700; }
+.wr-acc__name small { color: var(--wr-muted); font-size: 0.85rem; font-weight: 400; }
+.wr-acc__peek { overflow: hidden; color: #55607a; font-size: 0.92rem; text-overflow: ellipsis; white-space: nowrap; }
+.wr-acc__item[open] .wr-acc__peek { display: none; }
+.wr-chevron { flex: none; color: var(--wr-muted); transition: transform 0.18s ease; }
+details[open] > summary > .wr-chevron { transform: rotate(180deg); }
+.wr-acc__panel { display: grid; gap: 1.25rem; padding: 0.4rem 1.5rem 1.6rem 5.1rem; font-size: 0.95rem; line-height: 1.65; }
+.wr-acc__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.5rem 3rem; align-items: start; }
+.wr-acc__panel h4 { margin: 0 0 0.5rem; font-size: 1rem; font-weight: 700; }
+.wr-acc__panel p { margin: 0; max-width: 70ch; }
+.wr-acc__panel section > ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.wr-acc__good li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; }
+.wr-acc__good svg { margin-top: 0.3rem; color: #15803d; }
+.wr-acc__next { padding-left: 1.1rem; border-left: 3px solid var(--wr-accent); }
+.wr-acc__next h4 { color: var(--wr-accent); }
+.wr-cut { margin: 0; color: #92400e; font-size: 0.92rem; line-height: 1.5; }
 
 .wr-essay { padding: 1.2rem 1.4rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; line-height: 1.8; white-space: pre-wrap; }
 .wr-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.8rem; }
 .wr-mark { padding: 0.05rem 0.35rem; border-radius: 4px; font-size: inherit; color: inherit; }
-.wr-legend .wr-mark { font-size: 0.7rem; font-weight: 700; }
+.wr-legend { align-items: center; }
+.wr-legend .wr-mark { font-size: 0.78rem; font-weight: 600; }
+.wr-legend small { margin-left: 0.4rem; color: var(--wr-muted); font-size: 0.85rem; }
 .wr-mark-grammar { background: #fde68a; }
 .wr-mark-vocabulary { background: #dbeafe; }
 .wr-mark-coherence { background: #e2e8f0; }
 .wr-mark-task { background: #fecdd3; }
-/* A mark of the essay is a button: picking it scrolls to its card and lights both. */
-.wr-mark--pick { cursor: pointer; transition: box-shadow 0.15s ease, filter 0.15s ease; }
-.wr-mark--pick:hover { filter: brightness(0.94); }
-.wr-mark--pick:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
-.wr-mark--pick.is-active { box-shadow: 0 0 0 2px var(--wr-ink); }
-/* The number of a mark ties it to its card in "Các lỗi cần sửa". */
-.wr-mark__no { margin-left: 0.15rem; font-size: 0.62rem; font-weight: 800; line-height: 1; color: #374151; user-select: none; }
+/* The marks of the essay have two layers that can lie on the same words: a line under a sentence that is wrong as a whole and
+   a background behind the words that are wrong. Each stretch has no padding, so a line runs on through the words in it. */
+.wr-hl { --line: #e11d48; --fill: #fecdd3; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
+.wr-hl--grammar { --line: #d97706; }
+.wr-hl--vocabulary { --line: #2563eb; }
+.wr-hl--coherence { --line: #64748b; }
+.wr-hl.is-sentence { text-decoration: underline 2px var(--line); text-decoration-skip-ink: none; text-underline-offset: 0.32em; }
+.wr-hl.is-sentence.is-suggestion { text-decoration-style: dotted; }
+.wr-hl--fill-grammar { background: #fde68a; }
+.wr-hl--fill-vocabulary { background: #cfe0fd; }
+.wr-hl--fill-coherence { background: #e2e8f0; }
+.wr-hl--fill-task { background: #fecdd3; }
+/* The stretches of the picked mistake, or of a passage quoted elsewhere on the page, are tinted over their own colour. */
+.wr-essay .is-focus { box-shadow: inset 0 0 0 100vmax rgb(29 78 216 / 0.16); }
+.wr-essay .is-active { box-shadow: inset 0 0 0 100vmax rgb(17 24 39 / 0.12); }
+/* The number of a mistake ties it to its line in "Các lỗi cần sửa", and is the way to it from the keyboard. */
+.wr-hl__no { position: relative; display: inline-block; margin: 0 0.1rem; padding: 0 0.2rem; border: 0; border-radius: 4px; background: none; color: #374151; font: inherit; font-size: 0.68rem; font-weight: 800; line-height: 1.3; vertical-align: super; cursor: pointer; }
+/* A finger needs more room than the small number takes. */
+.wr-hl__no::after { content: ""; position: absolute; inset: -0.5rem -0.2rem; }
+.wr-hl__no:hover,
+.wr-hl__no.is-picked { background: #374151; color: #ffffff; }
+.wr-hl__no:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
 
-
-/* "Các lỗi cần sửa" read like a proofreader's list: one quiet container, hairlines between the lines, and type (not boxes)
-   carrying the hierarchy. A colour appears only as the small dot of a category and as the marker under the correction. */
-.wr-fixlist { display: grid; gap: 1.1rem; padding: 1.4rem 1.6rem 0.9rem; border: 1px solid var(--wr-line); border-radius: 16px; background: #ffffff; }
+/* "Các lỗi cần sửa" read like a proofreader's list: one quiet container, a line per kind of mistake with hairlines between,
+   and type (not boxes) carrying the hierarchy. A colour appears only as the small dot of a category and for wrong and right. */
+.wr-fixlist { display: grid; gap: 0.9rem; padding: 1.4rem 1.6rem 0.6rem; border: 1px solid var(--wr-line); border-radius: 16px; background: #ffffff; }
 .wr-fixlist__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; }
 .wr-fixlist__head h3 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
 .wr-fixlist__head p { font-size: 0.88rem; font-variant-numeric: tabular-nums; }
-
-.wr-fixlist__bar { display: flex; gap: 2px; height: 4px; overflow: hidden; border-radius: 2px; }
-.wr-fixlist__seg { min-width: 4px; background: #cbd5e1; }
-.wr-fixlist__seg--grammar { background: #d97706; }
-.wr-fixlist__seg--vocabulary { background: #2563eb; }
-.wr-fixlist__seg--coherence { background: #64748b; }
-.wr-fixlist__seg--task { background: #e11d48; }
 
 .wr-fixlist__filters { display: flex; flex-wrap: wrap; gap: 0 1.5rem; border-bottom: 1px solid var(--wr-line); }
 .wr-fixlist__filter { position: relative; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 0.92rem; color: var(--wr-muted); cursor: pointer; }
@@ -107,45 +136,40 @@
 .wr-fixlist__filter[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--wr-ink); }
 .wr-fixlist__filter:focus-visible { outline: 3px solid #93c5fd; outline-offset: -3px; border-radius: 4px; }
 
-.wr-fixlist__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr)); column-gap: 2.6rem; margin: 0; padding: 0; list-style: none; }
-.wr-fix { --fix: #64748b; display: grid; align-content: start; gap: 0.4rem; min-width: 0; padding: 1rem 0.5rem 1.1rem; border-bottom: 1px solid #edf0f4; border-radius: 10px; }
-.wr-fix--grammar { --fix: #d97706; }
-.wr-fix--vocabulary { --fix: #2563eb; }
-.wr-fix--coherence { --fix: #64748b; }
-.wr-fix--task { --fix: #e11d48; }
+.wr-kind { --fix: #64748b; }
+.wr-kind--grammar { --fix: #d97706; }
+.wr-kind--vocabulary { --fix: #2563eb; }
+.wr-kind--task { --fix: #e11d48; }
+.wr-kind + .wr-kind { border-top: 1px solid #e6eaf0; }
+.wr-kind > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.15rem 1rem; min-height: 44px; padding: 0.8rem 0 0.8rem 1.4rem; list-style: none; cursor: pointer; }
+.wr-kind > summary:hover .wr-kind__name { color: var(--wr-accent); }
+.wr-kind > summary:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; border-radius: 4px; }
+.wr-kind__name { position: relative; font-size: 0.97rem; font-weight: 600; line-height: 1.5; }
+.wr-kind__name::before { content: ""; position: absolute; inset-block-start: 0.5em; inset-inline-start: -1.4rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--fix); }
+.wr-kind__label { color: var(--wr-muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wr-kind__peek { grid-column: 1; overflow: hidden; color: var(--wr-muted); font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.wr-kind[open] .wr-kind__peek { display: none; }
+.wr-kind__body { display: grid; gap: 0.35rem; padding: 0 0 1.3rem 1.4rem; }
+.wr-kind__rule { max-width: 90ch; margin: 0; color: #4b5563; font-size: 0.92rem; line-height: 1.6; }
+.wr-kind__body ol { display: grid; gap: 0.2rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+
+.wr-fix { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.4rem; margin-inline-start: -0.5rem; padding: 0.45rem 0.5rem; border-radius: 8px; scroll-margin-block: 5rem; }
 .wr-fix:focus { outline: none; }
-.wr-fix { scroll-margin-block: 5rem; }
-
-.wr-fix__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; min-width: 0; }
-.wr-fix__no { flex: none; width: 1.9rem; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #64748b; }
-.wr-fix .wr-fix__head .wr-mark { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0; background: none; font-size: 0.8rem; font-weight: 700; color: var(--wr-ink); }
-.wr-fix .wr-fix__head .wr-mark::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--fix); }
-.wr-fix__name { min-width: 0; font-size: 0.8rem; color: var(--wr-muted); overflow-wrap: anywhere; }
-.wr-fix__name::before { content: "·"; margin-right: 0.5rem; }
-.wr-fix__diff, .wr-fix__why { margin-left: 2.4rem; }
-
-.wr-fix__diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; font-size: 1rem; line-height: 1.55; overflow-wrap: anywhere; }
+.wr-fix__no { padding-top: 0.2rem; color: #64748b; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wr-fix__diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; margin: 0; font-size: 0.97rem; line-height: 1.55; overflow-wrap: anywhere; }
 .wr-fix__diff del { color: #9f1d1d; text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: rgb(159 29 29 / 0.5); }
-.wr-fix__diff ins { font-weight: 600; text-decoration: none; background: linear-gradient(transparent 62%, rgb(34 197 94 / 0.3) 0); }
-.wr-fix__diff ins.is-removed { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 500; color: var(--wr-muted); background: none; }
-.wr-fix__arrow { flex: none; align-self: center; color: #94a3b8; }
-.wr-fix__example { font-size: 0.84rem; color: var(--wr-muted); }
-.wr-fix__practice { margin-left: 2.4rem; margin-top: 0.2rem; }
-.wr-fix__why { margin-top: 0; margin-bottom: 0; font-size: 0.9rem; line-height: 1.6; color: #4b5563; }
+.wr-fix__diff span { display: inline-flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
+.wr-fix__diff svg { flex: none; align-self: center; color: #94a3b8; }
+.wr-fix__diff ins { color: #15803d; font-weight: 600; text-decoration: none; }
+.wr-fix__diff ins.is-removed { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--wr-muted); font-weight: 500; }
+.wr-fix__why { margin: 0.1rem 0 0; color: #55607a; font-size: 0.9rem; line-height: 1.55; }
+/* A long passage does not sit beside its arrow: what was written and what it should be take a line each. */
+.wr-fix.is-long .wr-fix__diff { flex-direction: column; }
 /* A suggestion is text that was right: it is not struck through. */
 .wr-fix.is-suggestion .wr-fix__diff del { color: var(--wr-muted); text-decoration: none; }
-/* A long passage does not sit beside its arrow: what was written and what it should be take a line each. */
-.wr-fix.is-long .wr-fix__diff { display: grid; gap: 0.5rem; }
-.wr-fix.is-long .wr-fix__diff del::before,
-.wr-fix.is-long .wr-fix__diff ins::before { display: block; margin-bottom: 0.1rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-decoration: none; color: var(--wr-muted); background: none; }
-.wr-fix.is-long .wr-fix__diff del::before { content: "Bạn viết"; }
-.wr-fix.is-long .wr-fix__diff ins::before { content: "Nên viết"; }
-.wr-fix.is-long .wr-fix__arrow { display: none; }
-.wr-fix.is-long .wr-fix__diff ins { background: none; }
 /* The line of the mark the learner picked in the essay. */
-.wr-fix.is-active { background: color-mix(in srgb, var(--fix) 9%, #ffffff); box-shadow: inset 3px 0 0 var(--fix); animation: wr-fix-flash 0.9s ease-out 1; }
-@keyframes wr-fix-flash { from { background: color-mix(in srgb, var(--fix) 24%, #ffffff); } to { background: color-mix(in srgb, var(--fix) 9%, #ffffff); } }
-@media (prefers-reduced-motion: reduce) { .wr-fix.is-active { animation: none; } }
+.wr-fix.is-active { background: color-mix(in srgb, var(--fix) 10%, #ffffff); }
+@media (prefers-reduced-motion: reduce) { .wr-chevron { transition: none; } }
 
 /* "Nên học gì tiếp": one list of what to study (a failed point of the question, a weak criterion, the AI's advice), in the
    same quiet container and hairlines as "Các lỗi cần sửa". The numbers say what to do first; nothing else is coloured. */
@@ -209,8 +233,6 @@
 .wr-quote { padding: 0.1rem 0.3rem; border: 0; border-radius: 4px; background: #e2e8f0; color: var(--wr-ink); font: inherit; font-style: italic; text-align: left; cursor: pointer; }
 .wr-quote:hover { background: #cbd5e1; }
 .wr-quote:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-.wr-practice { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
-.wr-error { color: #b91c1c; font-size: 0.78rem; }
 
 /* Compare with the version before. */
 .wr-revision { padding: 0.9rem 1.2rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; }
@@ -218,18 +240,27 @@
 .wr-revision ul { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
 
 /* Checks against the task: Task 1 figures, Task 2 question parts and outline. */
-.wr-checks { display: grid; gap: 0.6rem; padding: 1rem 1.3rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; font-size: 0.86rem; line-height: 1.5; }
-.wr-checks h3 { margin: 0; font-size: 0.95rem; }
+.wr-checks { display: grid; gap: 0.6rem; padding: 1rem 1.3rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; font-size: 0.95rem; line-height: 1.55; }
+.wr-checks h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.wr-checks > * + h3 { margin-top: 0.8rem; }
 .wr-checks p { margin: 0; }
 .wr-table { width: 100%; border-collapse: collapse; }
 .wr-table th,
 .wr-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--wr-line); text-align: left; vertical-align: top; }
-.wr-table th { color: var(--wr-muted); font-size: 0.74rem; font-weight: 700; }
-.wr-checklist,
+.wr-table th { color: var(--wr-muted); font-size: 0.82rem; font-weight: 600; }
+.wr-table th:first-child,
+.wr-table td:first-child { padding-left: 0; }
+.wr-table tbody tr:last-child td { border-bottom: 0; }
 .wr-outline { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
-.wr-checklist .is-ok,
+/* What the task asks for, side by side: only the icon is coloured, so the words stay easy to read. */
+.wr-checklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem 2rem; margin: 0; padding: 0; list-style: none; }
+.wr-checklist li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.7rem; align-items: start; }
+.wr-checklist__icon { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; }
+.wr-checklist .is-ok .wr-checklist__icon { background: #dcfce7; color: #166534; }
+.wr-checklist .is-miss .wr-checklist__icon { background: #fee2e2; color: #b91c1c; }
+.wr-checklist b { font-weight: 600; }
+.wr-checklist p { margin-top: 0.1rem; color: #55607a; font-size: 0.9rem; }
 .wr-revision .is-ok { color: #166534; }
-.wr-checklist .is-miss,
 .wr-revision .is-miss { color: #b91c1c; }
 .wr-coverage { display: inline-block; margin: 0 0.3rem; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
 .wr-coverage-ok { background: #dcfce7; color: #166534; }
@@ -237,23 +268,32 @@
 .wr-coverage-miss { background: #fee2e2; color: #991b1b; }
 
 /* Criterion extras and caps. */
-.wr-limits { grid-column: 1 / -1; display: grid; gap: 0.2rem; margin: 0; padding: 0.5rem 0.7rem; border-radius: 8px; background: #fef3c7; color: #92400e; list-style: none; font-size: 0.8rem; font-weight: 600; }
-.wr-evidence { color: #334155; }
-.wr-next { padding: 0.4rem 0.6rem; border-radius: 8px; background: #eff6ff; }
+.wr-limits { display: grid; gap: 0.2rem; margin: 0; padding: 0.5rem 0.7rem; border-radius: 8px; background: #fef3c7; color: #92400e; list-style: none; font-size: 0.8rem; font-weight: 600; }
 
 /* Corrections: certainty, details, focus. */
 .wr-tag { margin-left: 0.4rem; padding: 0.05rem 0.45rem; border: 1px solid var(--wr-muted); border-radius: 999px; color: #475569; font-size: 0.68rem; font-weight: 700; }
-.wr-mark-suggestion { border-bottom: 2px dotted var(--wr-muted); }
-.wr-essay .is-focus { outline: 3px solid var(--wr-accent); outline-offset: 2px; border-radius: 4px; }
 .wr-corrected { padding: 1rem 1.3rem; border: 1px solid var(--wr-line); border-radius: 14px; background: #ffffff; }
-.wr-corrected summary { cursor: pointer; font-weight: 700; }
-.wr-corrected p { margin: 0.7rem 0 0; line-height: 1.8; white-space: pre-wrap; }
-.wr-corrected ins { background: #dcfce7; text-decoration: none; border-bottom: 2px solid #16a34a; }
+.wr-corrected summary { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; list-style: none; cursor: pointer; font-size: 1.05rem; font-weight: 700; }
+.wr-corrected summary::-webkit-details-marker { display: none; }
+.wr-corrected summary:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; border-radius: 4px; }
+.wr-corrected p { margin: 0.5rem 0 0; }
+.wr-corrected .wr-corrected__note { color: #55607a; font-size: 0.92rem; line-height: 1.55; }
+.wr-corrected .wr-corrected__text { margin-top: 0.9rem; line-height: 1.9; white-space: pre-wrap; }
+.wr-corrected ins { border-radius: 3px; background: #dcfce7; text-decoration: none; }
+.wr-corrected del { color: #64748b; text-decoration-color: #94a3b8; }
 
 @media (max-width: 900px) {
-  .wr-hero,
-  .wr-criteria { grid-template-columns: minmax(0, 1fr); }
+  .wr-hero { grid-template-columns: minmax(0, 1fr); }
+  .wr-acc__panel { padding: 0.3rem 1.1rem 1.4rem; }
   .wr-metrics > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wr-row { grid-template-columns: minmax(0, 1fr) 2.2rem; }
   .wr-row .wr-bar { grid-column: 1 / -1; order: 3; }
+}
+/* With room, the summary stands beside the four bars, as on the Speaking result. */
+@media (min-width: 1200px) {
+  .wr-card:has(> .wr-row):has(> .wr-summary) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.6rem; }
+  .wr-card:has(> .wr-row) > header,
+  .wr-card:has(> .wr-row) > .wr-actions { grid-column: 1 / -1; }
+  .wr-card:has(> .wr-row):has(> .wr-summary) > .wr-row { grid-column: 1; }
+  .wr-card:has(> .wr-row) > .wr-summary { grid-column: 2; grid-row: 2 / span 4; }
 }

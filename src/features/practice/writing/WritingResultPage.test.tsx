@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@/test/render'
+import { fireEvent, render, screen, within } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearAccessToken, setAccessToken } from '@/lib/httpClient'
@@ -129,7 +129,7 @@ describe('the result of an essay graded by the AI', () => {
     expect(screen.queryByRole('button', { name: /^Báo cáo/ })).not.toBeInTheDocument()
   })
 
-  it('puts the problems to work on first right under the band, with a practice button only where there is a set', async () => {
+  it('puts the problems to work on first right under the band', async () => {
     show(task1)
 
     const block = await screen.findByRole('region', { name: '2 vấn đề cần tập trung trước tiên' })
@@ -137,11 +137,6 @@ describe('the result of an essay graded by the AI', () => {
     expect(within(first).getByText('Số liệu sai')).toBeInTheDocument()
     expect(within(first).getByText(/Đọc lại bảng/)).toBeInTheDocument()
     expect(within(second).getByText('Thiếu tổng quan')).toBeInTheDocument()
-    expect(within(block).getAllByRole('button', { name: 'Luyện lỗi này' })).toHaveLength(1)
-
-    fireEvent.click(within(first).getByRole('button', { name: 'Luyện lỗi này' }))
-    await waitFor(() => expect(startStudyPointPractice).toHaveBeenCalledTimes(1))
-    expect(startStudyPointPractice.mock.calls[0][0]).toMatchObject({ practiceKnowledgePointId: kpId, code: 'T1_DATA_MISREPORTED' })
   })
 
   it('marks the essay at the range the server sent and shows a suggestion apart from an error', async () => {
@@ -150,8 +145,23 @@ describe('the result of an essay graded by the AI', () => {
 
     const marks = [...container.querySelectorAll('mark')]
     expect(marks.map((mark) => mark.textContent)).toEqual([`${FELL}1`, 'I think this is sad.2'])
-    expect(marks[0]).not.toHaveClass('wr-mark-suggestion')
-    expect(marks[1]).toHaveClass('wr-mark-suggestion')
+    expect(marks[0]).not.toHaveClass('is-suggestion')
+    expect(marks[1]).toHaveClass('is-suggestion')
+  })
+
+  it('opens the mistake of the words that are picked, also inside a sentence that is wrong as a whole', async () => {
+    show({ ...base, corrections: [
+      { excerpt: FELL, suggestion: 'a', category: 'TASK', start: 49, end: 74 },
+      { excerpt: 'fell to 10', suggestion: 'b', category: 'GRAMMAR', start: 55, end: 65 },
+    ] })
+    await screen.findByLabelText('Bài viết đã đánh dấu')
+
+    fireEvent.click(document.getElementById('wr-seg-55')!)
+    expect(document.getElementById('wr-fix-2')).toHaveClass('is-active')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lỗi 1' }))
+    expect(document.getElementById('wr-fix-1')).toHaveClass('is-active')
+    expect(document.getElementById('wr-fix-2')).not.toHaveClass('is-active')
   })
 
   it('explains each correction: why it is wrong, the rule, a similar example, and that a suggestion is only a suggestion', async () => {
@@ -159,11 +169,11 @@ describe('the result of an essay graded by the AI', () => {
     const list = await screen.findByRole('region', { name: 'Các lỗi cần sửa' })
 
     const [error, suggestion] = within(list).getAllByRole('listitem')
-    expect(within(error).getByText('Tại sao sai?').parentElement).toHaveTextContent('Bảng ghi 15')
-    expect(within(error).getByText('Quy tắc:').parentElement).toHaveTextContent('Đối chiếu bảng')
-    expect(error).toHaveTextContent('Ví dụ tương tự: “fell to 10” → “fell to 15”')
-    expect(within(error).queryByText('Gợi ý')).not.toBeInTheDocument()
-    expect(within(suggestion).getByText('Gợi ý')).toBeInTheDocument()
+    expect(error).toHaveTextContent('Bảng ghi 15')
+    expect(within(list).getByText('Quy tắc:').parentElement).toHaveTextContent('Đối chiếu bảng')
+    expect(list).toHaveTextContent('Ví dụ tương tự: “fell to 10” → “fell to 15”')
+    expect(within(error).getByLabelText('Lỗi 1')).toBeInTheDocument()
+    expect(within(suggestion).getByLabelText('Gợi ý 2')).toBeInTheDocument()
   })
 
   it('shows the figures the essay got wrong against the chart, and the checklist only for the flags the model gave', async () => {
@@ -194,8 +204,29 @@ describe('the result of an essay graded by the AI', () => {
     await screen.findByLabelText('Bài viết đã đánh dấu')
 
     expect(screen.getByText('Thiếu đoạn tổng quan nên TA bị giới hạn ở 5')).toBeInTheDocument()
-    expect(screen.getByText(/Để lên band 6\.0:/).parentElement).toHaveTextContent('Nêu đủ đặc điểm chính')
-    expect(screen.getByText('Dẫn chứng:').parentElement).toHaveTextContent('Sales rose to 40 in 2020.')
+    expect(screen.getByText('Để lên band 6.0').parentElement).toHaveTextContent('Nêu đủ đặc điểm chính')
+    expect(screen.getByText('Dẫn chứng trong bài').parentElement).toHaveTextContent('Sales rose to 40 in 2020.')
+  })
+
+  it('marks the one criterion at the lowest band', async () => {
+    show(task1)
+
+    const card = await screen.findByRole('region', { name: 'Kết quả chấm bài' })
+    expect(within(card).getAllByText('Cần cải thiện nhất')).toHaveLength(1)
+  })
+
+  it('marks none when several share the lowest band, and leaves out a next band that says nothing to do', async () => {
+    show({ ...base, criteria: [criterion('TA', 3, { nextBand: { band: 3.5, descriptor: 'Meets every point of band 3 and some, but not all, points of band 4.' } }), criterion('CC', 3), criterion('LR', 4), criterion('GRA', 3)] })
+
+    const card = await screen.findByRole('region', { name: 'Kết quả chấm bài' })
+    expect(within(card).queryByText('Cần cải thiện nhất')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Để lên band/)).not.toBeInTheDocument()
+  })
+
+  it('says the marks stop at the limit when the essay has that many mistakes', async () => {
+    show({ ...base, corrections: Array.from({ length: 30 }, () => ({ excerpt: FELL, suggestion: 'x', category: 'GRAMMAR' })) })
+
+    expect(await screen.findByText(/chỉ 30 lỗi đầu tiên được đánh dấu/)).toBeInTheDocument()
   })
 
   it('compares an essay sent again with the version before', async () => {
@@ -249,6 +280,5 @@ describe('the result of an essay graded by the AI', () => {
     expect(screen.queryByRole('region', { name: 'So với bài trước' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /Kiểm tra/ })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Các lỗi cần sửa' })).toHaveTextContent('Sales fell to 10 in 2021.')
-    expect(screen.queryByText('Luyện lỗi này')).not.toBeInTheDocument()
   })
 })

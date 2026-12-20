@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ExaminerFallbackActions } from '../ExaminerFallbackActions'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
@@ -7,6 +8,7 @@ import { mapKnowledgeJudgments, mapStudyPoints } from '@/features/learning-path/
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { ApiErrorState, PageSkeleton } from '@/features/learning-path/components/PageState'
 import { HISTORY_PATH, historyTrail, readOrigin } from '@/features/learning-path/lib/resultOrigin'
+import { openPracticeTab } from '@/features/learning-path/lib/practiceTab'
 import { startStudyPointPractice } from '@/features/learning-path/lib/studyPointPractice'
 import { useApiResource } from '@/features/learning-path/lib/useApiResource'
 import '@/features/learning-path/learning-path.css'
@@ -18,12 +20,13 @@ import { getWritingSubmission } from './writingApi'
 import type { WritingBandLimit, WritingCriterion, WritingSubmission } from './writingApi'
 import { DataChecksView, TaskChecksView } from './WritingChecks'
 import { CorrectedEssay, RevisionSummary } from './WritingErrors'
+import { MarkedEssay } from './MarkedEssay'
 import { WritingFixList } from './WritingFixList'
 import { WritingPriorities } from './WritingPriorities'
-import { categoryOf, fixId, type ActiveFix } from './writingFixes'
-import { certaintyOf, errorNames, markEssay, segmentAt } from './writingResultModel'
+import { categoryOf, type ActiveFix } from './writingFixes'
+import { errorNames, markEssay, segmentAt } from './writingResultModel'
 import { WritingNextSteps } from './WritingNextSteps'
-import { formatClock, loadResultContext, lowestIndex, measureEssay, roundBand } from './writingText'
+import { formatClock, loadResultContext, measureEssay, roundBand, weakestBand } from './writingText'
 import { StatusArt } from '@/components/StatusArt'
 import { AiWaitPanel } from '@/components/loading/AiWaitPanel'
 import { stillGrading, WRITING_GRADE_POLL_MS } from './awaitWritingGrade'
@@ -44,29 +47,54 @@ function comment(band: number) {
   if (band >= 7) return 'Bài viết rất tốt! Hãy giữ nhịp luyện tập để chạm band cao hơn.'
   if (band >= 6) return 'Bài viết khá tốt! Hãy sửa các lỗi được đánh dấu để lên band cao hơn.'
   if (band >= 5) return 'Bài viết đạt yêu cầu cơ bản. Tập trung vào tiêu chí thấp nhất để cải thiện nhanh.'
-  return 'Bài viết còn nhiều điểm cần cải thiện. Hãy thử chế độ Hướng dẫn từng bước để luyện nền tảng.'
+  return 'Bài viết còn nhiều điểm cần cải thiện. Hãy sửa từng vấn đề một, đừng cố sửa hết cùng lúc.'
 }
 
-function Criterion({ item, worst, limits }: { item: WritingCriterion; worst: boolean; limits: WritingBandLimit[] }) {
+/** The rubric's text for a half band only says it lies between two bands, which tells the learner nothing to do. */
+const HALF_BAND_DESCRIPTOR = /^Meets every point of band/i
+
+/** Closed, a criterion says its band and the main thing to improve; open, the rest, told apart by headings and space. */
+function Criterion({ item, worst, limits, group, open }: { item: WritingCriterion; worst: boolean; limits: WritingBandLimit[]; group: string; open: boolean }) {
   const info = CRITERIA[item.code] ?? { name: item.code, meaning: '' }
+  const next = item.nextBand && !HALF_BAND_DESCRIPTOR.test(item.nextBand.descriptor) ? item.nextBand : null
+  const evidence = item.evidence ?? []
   return (
-    <article className={`wr-criterion${worst ? ' is-worst' : ''}`}>
-      <div className="wr-criterion-band" aria-label={`Band ${item.band.toFixed(1)}, ước tính`}>{item.band.toFixed(1)}</div>
-      <div>
-        <h3>{info.name}{worst && <span className="wr-badge">Cần cải thiện nhất</span>}</h3>
-        <p className="wr-muted">{info.meaning} · band ước tính</p>
+    <details className={`wr-acc__item${worst ? ' is-worst' : ''}`} name={group} open={open || undefined}>
+      <summary>
+        <span className="wr-acc__band" aria-label={`Band ${item.band.toFixed(1)}, ước tính`}>{item.band.toFixed(1)}</span>
+        <span className="wr-acc__head">
+          <span className="wr-acc__name">{info.name}<small>{info.meaning}</small>{worst && <em className="wr-badge">Cần cải thiện nhất</em>}</span>
+          {item.improvements[0] && <span className="wr-acc__peek">{item.improvements[0]}</span>}
+        </span>
+        <ChevronDown aria-hidden="true" className="wr-chevron" size={20} />
+      </summary>
+      <div className="wr-acc__panel">
+        {limits.length > 0 && <ul className="wr-limits">{limits.map((limit) => <li key={limit.reason}>{limit.message}</li>)}</ul>}
+        <div className="wr-acc__cols">
+          {item.improvements.length > 0 && <section>
+            <h4>Cần cải thiện</h4>
+            {item.improvements.map((text) => <p key={text}>{text}</p>)}
+          </section>}
+          {evidence.length > 0 && <section>
+            <h4>Dẫn chứng trong bài</h4>
+            <ul>{evidence.map((text) => <li key={text}><q>{text}</q></li>)}</ul>
+          </section>}
+          {item.strengths.length > 0 && <section>
+            <h4>Làm tốt</h4>
+            <ul className="wr-acc__good">{item.strengths.map((text) => <li key={text}><Check aria-hidden="true" size={16} /><span>{text}</span></li>)}</ul>
+          </section>}
+          {next && <section className="wr-acc__next">
+            <h4>Để lên band {next.band.toFixed(1)}</h4>
+            <p>{next.descriptor}</p>
+          </section>}
+        </div>
       </div>
-      {limits.length > 0 && <ul className="wr-limits">{limits.map((limit) => <li key={limit.reason}>{limit.message}</li>)}</ul>}
-      <ul className="wr-points">
-        {item.strengths.map((text) => <li key={text}><b>✓ Làm tốt:</b> {text}</li>)}
-        {item.improvements.map((text) => <li key={text}><b>△ Cần cải thiện:</b> {text}</li>)}
-        {item.evidence?.map((text) => <li key={text} className="wr-evidence"><b>Dẫn chứng:</b> “{text}”</li>)}
-        {item.descriptor && <li className="wr-muted"><b>Mô tả band này:</b> {item.descriptor}</li>}
-        {item.nextBand && <li className="wr-next"><b>Để lên band {item.nextBand.band.toFixed(1)}:</b> {item.nextBand.descriptor}</li>}
-      </ul>
-    </article>
+    </details>
   )
 }
+
+/** The server keeps this many mistakes of an essay at most: a list this long may have left the later ones out. */
+const MAX_LISTED_CORRECTIONS = 30
 
 /**
  * Everything the grader found in one essay. Without a {@code submissionId} the essay is not a Writing submission of
@@ -90,7 +118,11 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   const corrections = useMemo(() => submission.corrections ?? [], [submission.corrections])
   const essay = submission.essayText ?? ''
   const bands = criteria.map((item) => item.band)
-  const worst = bands.length ? lowestIndex(bands) : -1
+  const weakest = weakestBand(bands)
+  // Several criteria at the lowest band are not marked: a mark on most of them would not say where to start.
+  const standout = bands.filter((value) => value === weakest).length === 1 ? weakest : null
+  const firstOpen = Math.max(0, bands.findIndex((value) => value === weakest))
+  const criteriaGroup = useId()
   const band = submission.overallBand ?? roundBand(bands)
   const metrics = useMemo(() => measureEssay(essay), [essay])
   const segments = useMemo(() => markEssay(essay, corrections), [essay, corrections])
@@ -99,7 +131,7 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   const taskJudgments = useMemo(() => mapKnowledgeJudgments(submission.taskKnowledgePointJudgments), [submission.taskKnowledgePointJudgments])
   const groups = useMemo(() => submission.errorGroups ?? [], [submission.errorGroups])
   const names = useMemo(() => errorNames(corrections, groups), [corrections, groups])
-  const [focusAt, setFocusAt] = useState<number | null>(null)
+  const [focus, setFocus] = useState<{ start: number; end: number } | null>(null)
   const [active, setActive] = useState<ActiveFix | null>(null)
   /** Picking a mark of the essay scrolls to its card in the list of mistakes and highlights both. */
   const pick = (number: number) => setActive((current) => ({ number, tick: (current?.tick ?? 0) + 1 }))
@@ -116,7 +148,8 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
   function showExcerpt(excerpt: string) {
     const segment = segmentAt(segments, essay, excerpt)
     if (!segment) return
-    setFocusAt(segment.start)
+    const start = essay.indexOf(excerpt)
+    setFocus({ start, end: start + excerpt.length })
     document.getElementById(`wr-seg-${segment.start}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
@@ -124,24 +157,21 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
     <>
         <div className="wr-hero">
           <section className="wr-band" aria-label="Điểm band">
-            <p>Điểm band:</p>
+            <p>Điểm band</p>
             <strong>{band.toFixed(1)}</strong>
-            <small>Trung bình {criteria.length} tiêu chí, làm tròn theo quy tắc IELTS</small>
-            {bands.length > 0 && <b>({bands.map((value) => value.toFixed(1)).join(' + ')}) / {bands.length} = {(bands.reduce((a, c) => a + c, 0) / bands.length).toFixed(2)} → {band.toFixed(1)}</b>}
+            {bands.length > 0 && <small>Trung bình {criteria.length} tiêu chí: {(bands.reduce((a, c) => a + c, 0) / bands.length).toFixed(2)} → {band.toFixed(1)}</small>}
             <p className="wr-band-note">{comment(band)}</p>
           </section>
 
           <section className="wr-card" aria-label="Kết quả chấm bài">
-            <header><h2>Kết quả chấm bài</h2><span>{context?.title ?? 'Writing'}</span></header>
-            {criteria.map((item, index) => (
+            <header><h2>Điểm từng tiêu chí</h2><span>{context?.title ?? 'Thang 0–9'}</span></header>
+            {criteria.map((item) => (
               <div className="wr-row" key={item.code}>
-                <span>{CRITERIA[item.code]?.name ?? item.code}</span>
+                <span>{CRITERIA[item.code]?.name ?? item.code}{item.band === standout && <em className="wr-badge">Cần cải thiện nhất</em>}</span>
                 <i className="wr-bar"><u style={{ width: `${(item.band / 9) * 100}%` }} /></i>
                 <b>{item.band.toFixed(1)}</b>
-                {index === worst && <em className="wr-badge">Cần cải thiện nhất</em>}
               </div>
             ))}
-            <p className="wr-muted">Điểm từng tiêu chí do AI chấm (thang 0–9) theo band descriptor của IELTS.</p>
             {submission.summary && <p className="wr-summary">{submission.summary}</p>}
             <div className="wr-actions">
               <button type="button" className="wr-primary" onClick={showCorrected}>Xem bài đã sửa</button>
@@ -170,9 +200,9 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
         </section>
 
         <h2 className="wr-h2">Chi tiết theo từng tiêu chí</h2>
-        <div className="wr-criteria">
+        <div className="wr-acc">
           {criteria.map((item, index) => (
-            <Criterion key={item.code} item={item} worst={index === worst} limits={(submission.bandLimits ?? []).filter((limit) => limit.criterion === item.code)} />
+            <Criterion key={item.code} group={criteriaGroup} item={item} open={index === firstOpen} worst={item.band === standout} limits={(submission.bandLimits ?? []).filter((limit) => limit.criterion === item.code)} />
           ))}
         </div>
 
@@ -180,37 +210,25 @@ export function WritingResultDetail({ submission, submissionId, reportSubject, g
         {submission.taskChecks && <TaskChecksView checks={submission.taskChecks} onShow={showExcerpt} />}
 
         <h2 className="wr-h2" id="wr-marked">Bài viết của bạn đã được đánh dấu</h2>
+        {corrections.length >= MAX_LISTED_CORRECTIONS && <p className="wr-cut">Bài có nhiều lỗi nên chỉ {corrections.length} lỗi đầu tiên được đánh dấu. Những câu chưa đánh dấu vẫn có thể còn lỗi.</p>}
         <section className="wr-essay" ref={essayRef} aria-label="Bài viết đã đánh dấu">
-          {tones.length > 0 && <p className="wr-legend">{tones.map((tone) => <span key={tone.label} className={`wr-mark wr-mark-${tone.tone}`}>{tone.label}</span>)}</p>}
+          {tones.length > 0 && <p className="wr-legend">{tones.map((tone) => <span key={tone.label} className={`wr-mark wr-mark-${tone.tone}`}>{tone.label}</span>)}<small>Gạch chân: lỗi của cả câu. Tô nền: lỗi ở cụm từ. Bấm vào để xem giải thích.</small></p>}
           {segments.length === 0 && <p className="wr-muted">Không còn bản bài viết để hiển thị.</p>}
-          {essay && segments.map((segment) => {
-            const focus = focusAt === segment.start ? ' is-focus' : ''
-            const { correction } = segment
-            if (!correction) return <span key={segment.start} id={`wr-seg-${segment.start}`} className={focus.trim()}>{segment.text}</span>
-            const number = corrections.indexOf(correction) + 1
-            return (
-              <mark
-                aria-controls={fixId(number)} key={segment.start} id={`wr-seg-${segment.start}`} role="button" tabIndex={0}
-                className={`wr-mark wr-mark-${categoryOf(correction.category).tone} wr-mark--pick${certaintyOf(correction) === 'SUGGESTION' ? ' wr-mark-suggestion' : ''}${active?.number === number ? ' is-active' : ''}${focus}`}
-                onClick={() => pick(number)}
-                onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(number) } }}
-                title="Bấm để xem giải thích lỗi này"
-              >
-                {segment.text}<sup className='wr-mark__no' aria-label={`lỗi ${number}`}>{number}</sup>
-              </mark>
-            )
-          })}
+          <MarkedEssay activeNumber={active?.number} focus={focus} onPick={pick} segments={segments} />
         </section>
 
         {corrections.length > 0 && <WritingFixList active={active} corrections={corrections} errorGroups={groups} />}
-        <CorrectedEssay essay={essay} corrections={corrections} ref={correctedRef} />
+        <CorrectedEssay essay={essay} corrections={corrections} incomplete={corrections.length >= MAX_LISTED_CORRECTIONS} ref={correctedRef} />
 
         <WritingNextSteps
           backTo={`${location.pathname}${location.search}`}
           points={studyPoints}
           judgments={taskJudgments}
           submissionId={submissionId}
-          onPractise={(point) => startStudyPointPractice(point, `${location.pathname}${location.search}`, navigate, 'Kết quả bài viết')}
+          // A new tab keeps this long page where the learner is reading; only a blocked tab opens the set here.
+          onPractise={(point) => startStudyPointPractice(point, `${location.pathname}${location.search}`, (path, options) => {
+            if (!openPracticeTab(path, options.state)) void navigate(path, options)
+          }, 'Kết quả bài viết')}
         />
 
         {submission.sampleAnswer && (

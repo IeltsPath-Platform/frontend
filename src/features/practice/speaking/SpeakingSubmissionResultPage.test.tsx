@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '@/lib/httpClient'
-import { SpeakingSubmissionResultPage } from './SpeakingSubmissionResultPage'
+import { SpeakingResultDetail, SpeakingSubmissionResultPage } from './SpeakingSubmissionResultPage'
+import { parseSpeakingResult } from './speakingResultView'
 import type { SpeakingSubmission } from './speakingPracticeApi'
 
 const api = vi.hoisted(() => ({ getSpeakingSubmission: vi.fn(), settleSpeakingSubmission: vi.fn() }))
+const wallet = vi.hoisted(() => ({ checkAccess: vi.fn() }))
 vi.mock('./speakingPracticeApi', () => api)
 vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
   ReportAiResult: ({ subjectType, subjectId, gradedAt }: { subjectType: string; subjectId: string; gradedAt?: string | null }) => (
@@ -14,7 +16,7 @@ vi.mock('@/features/ai-result-report/ReportAiResult', () => ({
   ),
 }))
 vi.mock('@/features/practice/writing/useWritingWallet', () => ({
-  useWritingWallet: () => ({ client: undefined, isLoggedIn: true, onActivated: vi.fn() }),
+  useWritingWallet: () => ({ client: undefined, isLoggedIn: true, checkAccess: wallet.checkAccess, onActivated: vi.fn() }),
 }))
 
 const display = {
@@ -59,7 +61,10 @@ function renderPage() {
 }
 
 describe('SpeakingSubmissionResultPage', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => {
+    vi.clearAllMocks()
+    wallet.checkAccess.mockResolvedValue({ balance: 0, subscription: null })
+  })
 
   it('shows the band, every criterion, the errors and the transcript of a graded submission', async () => {
     api.getSpeakingSubmission.mockResolvedValue(submission('GRADED', display))
@@ -164,8 +169,26 @@ describe('SpeakingSubmissionResultPage', () => {
 
     const note = await screen.findByRole('note')
     expect(note).toHaveTextContent('Kết quả do AI chấm, chỉ mang tính tham khảo.')
-    expect(note).toHaveTextContent('giáo viên chấm trực tiếp')
-    expect(screen.getByRole('button', { name: 'Xem gói Premium' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Xem gói Premium' })).toBeInTheDocument()
+    expect(note).toHaveTextContent('chọn giáo viên chấm khi gửi bài luyện')
+  })
+
+  it('tells a Premium learner to choose a teacher next time instead of offering the plan they have', async () => {
+    wallet.checkAccess.mockResolvedValue({ balance: 0, subscription: { status: 'ACTIVE', endsAt: null, remainingCredits: 4 } })
+    api.getSpeakingSubmission.mockResolvedValue(submission('GRADED', display))
+    renderPage()
+
+    const note = await screen.findByRole('note')
+    await waitFor(() => expect(note).toHaveTextContent('lần gửi bài sau hãy chọn giáo viên chấm'))
+    expect(screen.queryByRole('button', { name: 'Xem gói Premium' })).not.toBeInTheDocument()
+  })
+
+  it('offers no teacher on a test result, where the learner cannot choose one', () => {
+    render(<MemoryRouter><SpeakingResultDetail teacherChoice={false} view={parseSpeakingResult(display)} /></MemoryRouter>)
+
+    expect(screen.getByRole('note')).toHaveTextContent('Kết quả do AI chấm, chỉ mang tính tham khảo.')
+    expect(screen.getByRole('note')).not.toHaveTextContent(/giáo viên|Premium/)
+    expect(wallet.checkAccess).not.toHaveBeenCalled()
   })
 
   it('opens the Premium plans in a popup on the same page, then the key dialog for the chosen plan', async () => {

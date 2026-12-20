@@ -17,9 +17,11 @@ import { PracticeAttemptReview } from '../components/PracticeAttemptReview'
 import { ApiErrorState, PageSkeleton } from '../components/PageState'
 import { RewardSummary } from '../components/RewardSummary'
 import { newRequestId } from '../lib/requestId'
+import { readPracticeOrigin } from '../lib/practiceTab'
 import { HISTORY_PATH, historyTrail, readOrigin } from '../lib/resultOrigin'
 import type { FreePracticeNavigationState } from '../lib/routes'
 import { reportApiError } from '../lib/reviewGate'
+import { splitClass } from '../lib/setMaterial'
 import { useApiResource } from '../lib/useApiResource'
 
 const FALLBACK_BACK = '/learn'
@@ -48,7 +50,7 @@ function trailOf(origin: FreePracticeNavigationState['freePractice'], backTo: st
 /** One free practice set on a knowledge point, reached from a card of the knowledge tree, an essay's result or the history. */
 export function FreePracticePage() {
   const { attemptId = '' } = useParams()
-  const origin = (useLocation().state as FreePracticeNavigationState | null)?.freePractice
+  const origin = (useLocation().state as FreePracticeNavigationState | null)?.freePractice ?? readPracticeOrigin(attemptId)
   const backTo = origin?.backTo ?? FALLBACK_BACK
   const backLabel = origin?.backLabel ?? 'Cây kiến thức'
   const attempt = useApiResource(`free-practice:${attemptId}`, () => learningApi.getPracticeAttempt(attemptId))
@@ -99,7 +101,7 @@ function PracticeSet({ attempt, origin, backTo, backLabel }: {
   }
 
   return (
-    <section className="lp-split" aria-label="Bộ luyện tự do">
+    <section className={splitClass(attempt)} aria-label="Bộ luyện tự do">
       <div className="lp-split__passage">
         {attempt.audio?.mediaUrl ? <AudioBlock audio={attempt.audio} title="Audio luyện"
         refreshAudioUrl={async () => {

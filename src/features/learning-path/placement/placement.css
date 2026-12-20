@@ -325,7 +325,9 @@ button.pl-qnav__num { cursor: pointer; }
 
 /* Result */
 /* Placement report: bands against the target, feasibility, then one collapsible panel per skill. */
-.pl-report { display: grid; gap: 2rem; width: min(100%, 64rem); margin: 0 auto 2rem; color: var(--lp-ink); }
+/* A report holds side-by-side cards and tables, so its page is wider than the other learning pages. */
+.lp-shell:has(.pl-report) { max-width: 90rem; }
+.pl-report { display: grid; gap: 2rem; width: 100%; margin: 0 auto 2rem; color: var(--lp-ink); }
 .pl-report__intro { display: grid; gap: .35rem; }
 .pl-report__meta { margin: 0; color: var(--lp-muted); font-size: .85rem; }
 .pl-report__intro h1 { margin: 0; font-size: clamp(1.5rem, 3.5vw, 2rem); font-weight: 800; }

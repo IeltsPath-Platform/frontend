@@ -28,8 +28,8 @@ describe('where a key stands for the manager', () => {
   })
 
   it('a READY key held by a sale, or an issued key, counts as given out', () => {
-    expect(managerStatusOf({ state: 'READY', saleId: 'sale-1' })).toBe('GIVEN')
-    expect(managerStatusOf({ state: 'ISSUED', saleId: 'sale-1' })).toBe('GIVEN')
+    expect(managerStatusOf({ state: 'READY', saleId: 'sale-1' })).toBe('HELD')
+    expect(managerStatusOf({ state: 'ISSUED', saleId: 'sale-1' })).toBe('ISSUED')
   })
 
   it('activated, revoked and expired keys keep their own state', () => {

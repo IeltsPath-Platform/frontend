@@ -27,6 +27,7 @@ import { newRequestId } from '../lib/requestId'
 import { startStudyPointPractice } from '../lib/studyPointPractice'
 import { reportApiError, reviewRefsFromSubmission, setPendingReviews } from '../lib/reviewGate'
 import { useNamedReviews } from '../lib/reviewNames'
+import { splitClass } from '../lib/setMaterial'
 import { useApiResource } from '../lib/useApiResource'
 import type { ReviewOrigin } from '../lib/routes'
 import { StatusArt } from '@/components/StatusArt'
@@ -244,7 +245,7 @@ function PracticeView({ catalog, onReload, reviewOrigin, reviews }: {
             <RewardSummary gamification={submission?.gamification ?? null} />
           </>
         ) : (
-        <section className={`lp-split${active.attempt.passage || active.attempt.audio ? '' : ' lp-split--single'}`} aria-label="Bài luyện thêm">
+        <section className={splitClass(active.attempt)} aria-label="Bài luyện thêm">
           <div className="lp-split__passage">
             {active.attempt.audio?.mediaUrl ? <AudioBlock audio={active.attempt.audio} title="Audio luyện"
         refreshAudioUrl={async () => {

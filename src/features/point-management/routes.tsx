@@ -3,10 +3,8 @@ import { RequireAuth, RequireRole } from '@/features/auth/AuthGuards'
 import { useAuthSession } from '@/features/auth/authSession'
 import { signInDestination } from '@/features/auth/staffRoles'
 import { AdjustPointsPage } from './sale-manager/AdjustPointsPage'
-import { BatchCreatedPage } from './sale-manager/BatchCreatedPage'
 import { BatchDetailPage } from './sale-manager/BatchDetailPage'
 import { BatchListPage } from './sale-manager/BatchListPage'
-import { CreateBatchPage } from './sale-manager/CreateBatchPage'
 import { IssueDirectPage } from './sale-manager/IssueDirectPage'
 import { OverviewPage } from './sale-manager/OverviewPage'
 import { IssuedKeysPage } from './sale/IssuedKeysPage'
@@ -32,9 +30,9 @@ export function PointManagementRoutes() {
           <Route element={<Navigate replace to={`${MANAGER_BASE}/overview`} />} index />
           <Route element={<OverviewPage />} path="overview" />
           <Route element={<BatchListPage />} path="batches" />
-          <Route element={<CreateBatchPage />} path="batches/new" />
+          {/* The form used to be a page of its own; an old link opens it over the list. */}
+          <Route element={<Navigate replace to={`${MANAGER_BASE}/batches?create=1`} />} path="batches/new" />
           <Route element={<BatchDetailPage />} path="batches/:code" />
-          <Route element={<BatchCreatedPage />} path="batches/:code/created" />
           <Route element={<IssueDirectPage />} path="issue" />
           <Route element={<AdjustPointsPage />} path="points" />
         </Route>
