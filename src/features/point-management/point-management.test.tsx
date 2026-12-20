@@ -228,11 +228,11 @@ describe('manager batch detail', () => {
     renderAt('/point-management/sale-manager/batches/B-2611-001')
 
     expect(await screen.findByText('IP-****-****-ABCD')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Thu hồi key chưa dùng…' })).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Thu hồi…' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Thu hồi key chưa dùng' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Thu hồi' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Chọn key IP-****-****-ABCD' }))
-    expect(screen.getByRole('button', { name: 'Thu hồi…' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Thu hồi' })).toBeEnabled()
   })
 
   it('revokes the unused keys with the note typed in the confirmation', async () => {
@@ -242,7 +242,7 @@ describe('manager batch detail', () => {
     api.manager.revokeUnused.mockResolvedValue({ changed: 8, skipped: 2 })
     renderAt('/point-management/sale-manager/batches/B-2611-001')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Thu hồi key chưa dùng…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Thu hồi key chưa dùng' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByRole('textbox', { name: /Ghi chú/ }), 'Đợt bị hủy')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Thu hồi 8 key' }))
@@ -258,7 +258,7 @@ describe('manager batch detail', () => {
     api.manager.reveal.mockResolvedValue({ code: 'IP-KKKK-LLLL-MMMM' })
     renderAt('/point-management/sale-manager/batches/B-2611-001')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Xem' }))
+    await chooseAction('Hành động của key IP-****-****-ABCD', 'Xem chi tiết')
     const dialog = await screen.findByRole('dialog')
     expect(api.manager.reveal).not.toHaveBeenCalled()
 
@@ -288,12 +288,29 @@ async function agree(label: 'Phát hành' | 'Phát key') {
   await userEvent.click(await screen.findByRole('button', { name: label }))
 }
 
+/** Opens the "..." menu of a row and picks one of its actions. */
+async function chooseAction(row: string, action: string) {
+  await userEvent.click(await screen.findByRole('button', { name: row }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: action }))
+}
+
 async function chooseProduct() {
-  const list = await screen.findByRole('group', { name: 'Sản phẩm' })
-  await userEvent.click(within(list).getByRole('button', { name: pointsProduct.name }))
+  const form = await screen.findByRole('dialog', { name: 'Đợt key mới' })
+  await userEvent.click(within(form).getByRole('button', { name: 'Sản phẩm: Chọn sản phẩm' }))
+  await userEvent.click(await within(form).findByRole('button', { name: pointsProduct.name }))
 }
 
 describe('creating a batch', () => {
+  it('asks for a product under its field before it shows the review', async () => {
+    signedIn(['STAFF_MANAGER'])
+    renderAt('/point-management/sale-manager/batches?create=1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem lại & tạo' }))
+
+    expect(await screen.findByText('Chọn sản phẩm.')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Tôi đã kiểm tra/ })).not.toBeInTheDocument()
+  })
+
   it('refuses a quantity above the limit before it sends anything', async () => {
     signedIn(['STAFF_MANAGER'])
     renderAt('/point-management/sale-manager/batches/new')
@@ -323,6 +340,7 @@ describe('creating a batch', () => {
     const sent = api.manager.createBatch.mock.calls[0][0]
     expect(sent).toMatchObject({ productId: pointsProduct.id, quantity: 1000 })
     expect(sent.expiresOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(await screen.findByRole('button', { name: 'Phân bổ cho sale' })).toBeInTheDocument()
   })
 })
 
@@ -337,7 +355,7 @@ describe('the sales manager adjusts points', () => {
     api.manager.adjustPoints.mockResolvedValue({ id: 'ledger-1', delta: -20, balanceAfter: 80 })
     renderAt('/point-management/sale-manager/points')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Điều chỉnh điểm của hoc@example.com' }))
+    await chooseAction('Hành động của hoc@example.com', 'Điều chỉnh điểm')
     const dialog = await screen.findByRole('dialog', { name: 'Điều chỉnh điểm' })
     await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '-20')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Điều chỉnh điểm' }))
@@ -356,7 +374,7 @@ describe('the sales manager adjusts points', () => {
     api.manager.adjustPoints.mockRejectedValue(new HttpError(400, 'Ví chỉ giữ tối đa 1000 point.'))
     renderAt('/point-management/sale-manager/points')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Điều chỉnh điểm của hoc@example.com' }))
+    await chooseAction('Hành động của hoc@example.com', 'Điều chỉnh điểm')
     const dialog = await screen.findByRole('dialog', { name: 'Điều chỉnh điểm' })
     await userEvent.type(within(dialog).getByLabelText('Số điểm (âm để trừ)'), '5000')
     await userEvent.type(within(dialog).getByLabelText('Lý do'), 'Tặng điểm')

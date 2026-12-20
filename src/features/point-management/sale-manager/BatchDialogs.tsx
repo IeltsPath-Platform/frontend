@@ -1,134 +1,140 @@
-import { useState } from 'react'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useState, type FormEvent } from 'react'
+import { Check } from 'lucide-react'
+import { AdminField } from '@/features/admin/components/AdminField'
+import { AdminDrawer, AdminModal } from '@/features/admin/components/AdminLayer'
+import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
-import { usePointCursor } from '../shared/usePointCursor'
-import { CursorFooter } from '../shared/CursorFooter'
 import { managerApi, pointSearch } from '../api/pointApi'
 import { splitEvenly } from '../data/selectors'
 import type { BatchDto, SaleDto } from '../data/types'
+import { CursorListState } from '../shared/CursorListState'
 import { formatNumber } from '../shared/format'
+import { usePointCursor } from '../shared/usePointCursor'
 
 function digitsOf(text: string): number {
   return Number(text.replace(/\D/g, ''))
 }
 
-/** What a refused action says: the server's own Vietnamese sentence. */
-function messageOf(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback
+/** The sales who can be given keys, and the search box that narrows them. */
+function useActiveSales(scope: string) {
+  const [q, setQ] = useState('')
+  const list = usePointCursor(`${scope}:${q}`, (cursor, signal) => pointSearch.sales({ q, active: true }, cursor, signal))
+  const search = (
+    <AdminField label="Tìm nhân viên sale">
+      <input
+        className="adm-input"
+        onChange={(event) => setQ(event.target.value)}
+        onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }}
+        placeholder="Tên hoặc email"
+        type="search"
+        value={q}
+      />
+    </AdminField>
+  )
+  return { q, list, search }
 }
 
-function AllocateBody({ batch, onClose, onDone }: {
-  batch: BatchDto
-  onClose: () => void
-  onDone: (message: string) => void
-}) {
-  const [q, setQ] = useState('')
-  const sales = usePointCursor(`allocate-sales:${q}`, (cursor, signal) => pointSearch.sales({ q, active: true }, cursor, signal))
+function AllocateForm({ batch, onCancel, onDone }: { batch: BatchDto; onCancel: () => void; onDone: (message: string) => void }) {
+  const sales = useActiveSales('allocate-sales')
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
-  const active = sales.items
   const pool = batch.pool
-  const added = active.map((sale) => digitsOf(amounts[sale.id] ?? ''))
   const total = Object.values(amounts).reduce((sum, value) => sum + digitsOf(value), 0)
   const over = total > pool
 
   function splitAll() {
-    const parts = splitEvenly(pool, active.length)
-    setAmounts(Object.fromEntries(active.map((sale, index) => [sale.id, String(parts[index])])))
+    const shown = sales.list.items
+    const parts = splitEvenly(pool, shown.length)
+    setAmounts(Object.fromEntries(shown.map((sale, index) => [sale.id, String(parts[index])])))
   }
 
-  async function save() {
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (total === 0 || over || saving) return
     setSaving(true)
     try {
       await managerApi.allocate(batch.code, Object.entries(amounts)
         .map(([saleId, amount]) => ({ saleId, quantity: digitsOf(amount) }))
         .filter((line) => line.quantity > 0))
       onDone(`Đã phân bổ ${formatNumber(total)} key cho sale.`)
-      onClose()
     } catch (cause) {
-      notifyError(messageOf(cause, 'Chưa phân bổ được key. Vui lòng thử lại.'))
+      notifyError(adminErrorMessage(cause))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="adm-theme pm-dialog">
-      <DialogHeader>
-        <DialogTitle>Phân bổ key cho sale</DialogTitle>
-        <DialogDescription>
-          Đợt {batch.code} · còn <strong>{formatNumber(pool)} key</strong> chưa phân bổ
-        </DialogDescription>
-      </DialogHeader>
-      <input aria-label="Tìm nhân viên nhận phân bổ" className="adm-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Tên hoặc email nhân viên" />
-      {sales.status === 'loading' ? <p role="status">Đang tải danh sách sale…</p> : null}
-      {sales.status === 'error' ? <p className="adm-field__error" role="alert">{sales.error} <button type="button" className="adm-btn" onClick={sales.reload}>Thử lại</button></p> : null}
-      {sales.status === 'success' ? (
-        <div style={{ maxHeight: 320, overflowY: 'auto' }}>
-        <div className="adm-table-wrap">
-          <table className="adm-table pm-table">
-            <thead>
-              <tr><th scope="col">Nhân viên sale</th><th scope="col">Đang giữ</th><th scope="col">Thêm</th><th scope="col">Sau phân bổ</th></tr>
-            </thead>
-            <tbody>
-              {active.map((sale: SaleDto, index) => (
-                <tr key={sale.id}>
-                  <td className="pm-strong">{sale.displayName}</td>
-                  <td>{formatNumber(sale.held)}</td>
-                  <td>
-                    <input
-                      aria-label={`Thêm cho ${sale.displayName}`}
-                      className="adm-input pm-qty"
-                      inputMode="numeric"
-                      onChange={(event) => setAmounts({ ...amounts, [sale.id]: event.target.value.replace(/\D/g, '') })}
-                      value={amounts[sale.id] ?? ''}
-                    />
-                  </td>
-                  <td className="pm-strong">{formatNumber(sale.held + added[index])}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <CursorFooter list={sales} resetKey={q} noun="nhân viên" />
-        </div>
-      ) : null}
-      <p className={`pm-total${over ? ' is-over' : ''}`} role="status">
-        Đã chọn {formatNumber(total)} / {formatNumber(pool)} key chưa phân bổ ·{' '}
-        {over ? `Vượt ${formatNumber(total - pool)} key` : `Còn lại ${formatNumber(pool - total)}`}
-      </p>
-      <div className="pm-dialog__actions pm-dialog__actions--split">
-        <button className="adm-btn" disabled={pool === 0 || active.length === 0} onClick={splitAll} type="button">Chia đều các sale đang hiển thị</button>
-        <span className="pm-inline">
-          <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
-          <button className="adm-btn adm-btn--primary" disabled={total === 0 || over || saving} onClick={() => void save()} type="button">
-            {saving ? 'Đang lưu…' : 'Lưu phân bổ'}
-          </button>
-        </span>
+    <form aria-label="Phân bổ key cho sale" noValidate onSubmit={(event) => void submit(event)}>
+      {sales.search}
+      <div className="pm-head">
+        <p className={over ? 'adm-field__error' : 'adm-muted'} role="status">
+          Đã chọn {formatNumber(total)} / {formatNumber(pool)} key · {over ? `Vượt ${formatNumber(total - pool)} key` : `Còn lại ${formatNumber(pool - total)} key`}
+        </p>
+        <button className="adm-btn adm-btn--small" disabled={pool === 0 || sales.list.items.length === 0} onClick={splitAll} type="button">Chia đều các sale đang hiện</button>
       </div>
-    </div>
+      <CursorListState label="Đang tải nhân viên sale" list={sales.list} noun="nhân viên" resetKey={sales.q}>
+        {(rows) => (
+          <div className="adm-table-wrap">
+            <table className="adm-table pm-table">
+              <caption className="adm-sr-only">Số key phân bổ cho từng nhân viên sale</caption>
+              <thead>
+                <tr>
+                  <th className="adm-stt" scope="col">STT</th>
+                  <th scope="col">Nhân viên sale</th>
+                  <th scope="col">Đang giữ</th>
+                  <th scope="col">Thêm</th>
+                  <th scope="col">Sau phân bổ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((sale, index) => (
+                  <tr key={sale.id}>
+                    <td className="adm-stt">{index + 1}</td>
+                    <td>{sale.displayName}</td>
+                    <td>{formatNumber(sale.held)}</td>
+                    <td>
+                      <input
+                        aria-label={`Thêm cho ${sale.displayName}`}
+                        className="adm-input pm-qty"
+                        inputMode="numeric"
+                        onChange={(event) => setAmounts({ ...amounts, [sale.id]: event.target.value.replace(/\D/g, '') })}
+                        value={amounts[sale.id] ?? ''}
+                      />
+                    </td>
+                    <td>{formatNumber(sale.held + digitsOf(amounts[sale.id] ?? ''))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CursorListState>
+      <div className="adm-form-footer">
+        <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Hủy</button>
+        <button className="adm-btn adm-btn--primary" disabled={total === 0 || over || saving} type="submit">{saving ? 'Đang lưu…' : 'Lưu phân bổ'}</button>
+      </div>
+    </form>
   )
 }
 
-export function AllocateDialog({ batch, open, onClose, onDone }: {
+export function AllocateDrawer({ batch, onClose, onDone }: {
   batch: BatchDto
-  open: boolean
   onClose: () => void
   onDone: (message: string) => void
 }) {
   return (
-    <Dialog onOpenChange={(next) => { if (!next) onClose() }} open={open}>
-      <DialogContent className="max-w-2xl">
-        {open ? <AllocateBody batch={batch} onClose={onClose} onDone={onDone} /> : null}
-      </DialogContent>
-    </Dialog>
+    <AdminDrawer description={`Đợt ${batch.code}`} onClose={onClose} title="Phân bổ key cho sale">
+      {(close) => <AllocateForm batch={batch} onCancel={close} onDone={(message) => { onDone(message); close() }} />}
+    </AdminDrawer>
   )
 }
 
 const REVOKE_NOTE_MAX = 500
 
-function RevokeBody({ count, onConfirm, onClose }: {
+/** Asks before keys are taken back, with an optional note for the audit log; a key already activated is never touched. */
+export function RevokeModal({ count, onConfirm, onClose }: {
   count: number
   onConfirm: (note: string) => Promise<void>
   onClose: () => void
@@ -137,121 +143,100 @@ function RevokeBody({ count, onConfirm, onClose }: {
   const [saving, setSaving] = useState(false)
   const [note, setNote] = useState('')
 
-  async function confirm() {
+  async function submit(event: FormEvent) {
+    event.preventDefault()
     setSaving(true)
     try {
       await onConfirm(note.trim())
     } catch (cause) {
-      notifyError(messageOf(cause, 'Chưa thu hồi được key. Vui lòng thử lại.'))
+      notifyError(adminErrorMessage(cause))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="adm-theme pm-dialog">
-      <DialogHeader>
-        <DialogTitle>Thu hồi {formatNumber(count)} key?</DialogTitle>
-        <DialogDescription>
-          Key đã kích hoạt không bị ảnh hưởng. Key đã thu hồi không dùng lại được và việc này ghi vào nhật ký.
-        </DialogDescription>
-      </DialogHeader>
-      <label className="adm-field">
-        <span>Ghi chú (không bắt buộc)</span>
-        <textarea
-          className="adm-input"
-          maxLength={REVOKE_NOTE_MAX}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Lý do thu hồi, ví dụ: đợt phát hành bị hủy"
-          rows={3}
-          value={note}
-        />
-      </label>
-      <div className="pm-dialog__actions">
-        <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
-        <button className="adm-btn adm-btn--destructive" disabled={count === 0 || saving} onClick={() => void confirm()} type="button">
-          Thu hồi {formatNumber(count)} key
-        </button>
-      </div>
-    </div>
+    <AdminModal onClose={onClose} title={`Thu hồi ${formatNumber(count)} key?`}>
+      {(close) => (
+        <form noValidate onSubmit={(event) => void submit(event)}>
+          <p className="pm-warning">Key đã thu hồi không dùng lại được. Key đã kích hoạt không bị ảnh hưởng.</p>
+          <AdminField label="Ghi chú (không bắt buộc)">
+            <textarea
+              className="adm-textarea"
+              maxLength={REVOKE_NOTE_MAX}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Lý do thu hồi, ví dụ: đợt phát hành bị hủy"
+              rows={3}
+              value={note}
+            />
+          </AdminField>
+          <div className="adm-form-footer">
+            {/* Plain, so the only red button is the one that revokes. */}
+            <button className="adm-btn adm-btn--noicon" disabled={saving} onClick={close} type="button">Hủy</button>
+            <button className="adm-btn adm-btn--destructive" disabled={count === 0 || saving} type="submit">Thu hồi {formatNumber(count)} key</button>
+          </div>
+        </form>
+      )}
+    </AdminModal>
   )
 }
 
-/** Asks before keys are taken back, with an optional note for the audit log; a key already activated is never touched. */
-export function ConfirmRevokeDialog({ count, open, onConfirm, onClose }: {
-  count: number
-  open: boolean
-  onConfirm: (note: string) => Promise<void>
-  onClose: () => void
-}) {
-  return (
-    <Dialog onOpenChange={(next) => { if (!next) onClose() }} open={open}>
-      <DialogContent>
-        {open ? <RevokeBody count={count} onConfirm={onConfirm} onClose={onClose} /> : null}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function ReassignBody({ count, onConfirm, onClose }: {
+function ReassignForm({ count, onConfirm, onCancel }: {
   count: number
   onConfirm: (saleId: string) => Promise<void>
-  onClose: () => void
+  onCancel: () => void
 }) {
-  const [q, setQ] = useState('')
-  const sales = usePointCursor(`reassign-sales:${q}`, (cursor, signal) => pointSearch.sales({ q, active: true }, cursor, signal))
-  const active = sales.items
-  const [selectedSale, setSelectedSale] = useState<SaleDto | null>(null)
-  const chosen = selectedSale?.id ?? ''
+  const sales = useActiveSales('reassign-sales')
+  const [chosen, setChosen] = useState<SaleDto | null>(null)
   const notifyError = useAdminErrorToast()
   const [saving, setSaving] = useState(false)
 
-  async function confirm() {
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!chosen) return
     setSaving(true)
     try {
-      await onConfirm(chosen)
+      await onConfirm(chosen.id)
     } catch (cause) {
-      notifyError(messageOf(cause, 'Chưa chuyển được key. Vui lòng thử lại.'))
+      notifyError(adminErrorMessage(cause))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="adm-theme pm-dialog">
-      <DialogHeader>
-        <DialogTitle>Chuyển key sang sale khác</DialogTitle>
-        <DialogDescription>Chỉ {formatNumber(count)} key chưa cấp cho học viên được chuyển.</DialogDescription>
-      </DialogHeader>
-      <input aria-label="Tìm nhân viên nhận key" className="adm-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Tên hoặc email nhân viên" />
-      {sales.status === 'loading' ? <p role="status">Đang tải nhân viên…</p> : null}
-      {sales.status === 'error' ? <p role="alert">{sales.error} <button className="adm-btn" onClick={sales.reload} type="button">Thử lại</button></p> : null}
-      <p>Chuyển cho: <strong>{selectedSale?.displayName || 'Chưa chọn nhân viên'}</strong></p>
-      <div className="pm-picker__list" style={{ maxHeight: 240, overflowY: 'auto' }} role="group" aria-label="Chọn nhân viên nhận key">
-        {active.map((sale) => <button className={`pm-option${chosen === sale.id ? ' is-selected' : ''}`} key={sale.id} type="button" aria-pressed={chosen === sale.id} onClick={() => setSelectedSale(sale)}>{sale.displayName}</button>)}
-        <CursorFooter list={sales} resetKey={q} noun="nhân viên" />
+    <form aria-label="Chuyển key sang sale khác" noValidate onSubmit={(event) => void submit(event)}>
+      {sales.search}
+      <p className="adm-muted" role="status">Chuyển cho: <strong>{chosen?.displayName ?? 'Chưa chọn nhân viên'}</strong></p>
+      <CursorListState label="Đang tải nhân viên sale" list={sales.list} noun="nhân viên" resetKey={sales.q}>
+        {(rows) => (
+          <div aria-label="Chọn nhân viên nhận key" className="pm-choices" role="group">
+            {rows.map((sale) => (
+              <button aria-pressed={chosen?.id === sale.id} className="adm-topic-picker__option" key={sale.id} onClick={() => setChosen(sale)} type="button">
+                <span className="adm-topic-picker__option-label">{sale.displayName}</span>
+                {chosen?.id === sale.id ? <Check aria-hidden="true" size={16} /> : null}
+              </button>
+            ))}
+          </div>
+        )}
+      </CursorListState>
+      <div className="adm-form-footer">
+        <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Hủy</button>
+        <button className="adm-btn adm-btn--primary" disabled={count === 0 || !chosen || saving} type="submit">{saving ? 'Đang lưu…' : `Chuyển ${formatNumber(count)} key`}</button>
       </div>
-      <div className="pm-dialog__actions">
-        <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
-        <button className="adm-btn adm-btn--primary" disabled={count === 0 || !chosen || saving} onClick={() => void confirm()} type="button">
-          Chuyển key
-        </button>
-      </div>
-    </div>
+    </form>
   )
 }
 
-export function ReassignDialog({ count, open, onConfirm, onClose }: {
+/** Only keys no student has been given can change hands; `count` is how many of the picked ones that is. */
+export function ReassignDrawer({ count, onConfirm, onClose }: {
   count: number
-  open: boolean
   onConfirm: (saleId: string) => Promise<void>
   onClose: () => void
 }) {
   return (
-    <Dialog onOpenChange={(next) => { if (!next) onClose() }} open={open}>
-      <DialogContent>
-        {open ? <ReassignBody count={count} onClose={onClose} onConfirm={onConfirm} /> : null}
-      </DialogContent>
-    </Dialog>
+    <AdminDrawer description={`${formatNumber(count)} key chưa cấp cho học viên`} onClose={onClose} title="Chuyển key sang sale khác">
+      {(close) => <ReassignForm count={count} onCancel={close} onConfirm={onConfirm} />}
+    </AdminDrawer>
   )
 }

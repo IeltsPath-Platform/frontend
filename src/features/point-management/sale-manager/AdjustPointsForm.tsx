@@ -53,12 +53,12 @@ export function AdjustPointsForm({ user, onCancel, onDone }: FormProps) {
   }
 
   return (
-    <form className="um-form" noValidate onSubmit={submit}>
+    <form aria-label={`Điều chỉnh điểm của ${user.email}`} noValidate onSubmit={submit}>
       <AdminField label="Số điểm (âm để trừ)" {...form.field('delta')}>
         <input className="adm-input" inputMode="numeric" onChange={(event) => setDelta(event.target.value)} placeholder="Ví dụ: 50 hoặc -20" value={delta} />
       </AdminField>
       <AdminField label="Lý do" {...form.field('reason')}>
-        <textarea className="adm-input" maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} placeholder="Ví dụ: Hoàn điểm do lỗi chấm bài ngày 25/11" rows={3} value={reason} />
+        <textarea className="adm-textarea" maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} placeholder="Ví dụ: Hoàn điểm do lỗi chấm bài ngày 25/11" rows={3} value={reason} />
       </AdminField>
       <div className="adm-form-footer">
         <button className="adm-btn" disabled={saving} onClick={onCancel} type="button">Hủy</button>

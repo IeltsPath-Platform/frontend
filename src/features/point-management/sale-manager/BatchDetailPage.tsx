@@ -1,31 +1,35 @@
-import { useAdminConfirm } from '@/features/admin/lib/useAdminConfirm'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Download, Eye, Undo2, Users } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
 import { useToast } from '@/components/toast/toastContext'
-import { useAdminSearch } from '@/features/admin/adminSearch'
+import { useDebouncedAdminSearch } from '@/features/admin/adminSearch'
+import { AdminRowMenu } from '@/features/admin/components/AdminRowMenu'
+import { AdminError, AdminLoading } from '@/features/admin/components/AdminState'
+import { adminErrorMessage } from '@/features/admin/lib/adminErrors'
+import { useAdminConfirm } from '@/features/admin/lib/useAdminConfirm'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useAdminResource } from '@/features/admin/lib/useAdminResource'
+import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { managerApi, pointSearch } from '../api/pointApi'
 import { managerStatusOf, unusedCount } from '../data/selectors'
-import type { KeyDto, KeyState } from '../data/types'
-import { formatDate, formatDateTime, formatNumber, formatShortDateTime } from '../shared/format'
+import type { ActionDto, BatchDto, KeyDto, KeyState, SaleDto } from '../data/types'
+import { CursorListState } from '../shared/CursorListState'
+import { formatDate, formatDateTime, formatNumber } from '../shared/format'
 import { KeyDetailDialog } from '../shared/KeyDetailDialog'
-import { usePointCursor } from '../shared/usePointCursor'
-import { CursorFooter } from '../shared/CursorFooter'
 import { MANAGER_BASE } from '../shared/point-menu'
 import { ManagerStatusBadge } from '../shared/StatusBadge'
-import { AsyncBlock } from '../shared/AsyncBlock'
-import { AllocateDialog, ConfirmRevokeDialog, ReassignDialog } from './BatchDialogs'
+import { usePointCursor } from '../shared/usePointCursor'
+import { AllocateDrawer, ReassignDrawer, RevokeModal } from './BatchDialogs'
 
 /**
- * The chips of the key list. Each maps to what the server can filter by; POOL and HELD split READY keys by whether a
- * sale holds them.
+ * The choices of the status filter. Each maps to what the server can filter by; POOL and HELD split READY keys by
+ * whether a sale holds them.
  */
 type Filter = 'ALL' | 'POOL' | 'HELD' | 'ISSUED' | 'ACTIVATED' | 'REVOKED' | 'EXPIRED'
 type DialogName = 'allocate' | 'revoke-selected' | 'revoke-unused' | 'reassign'
 
 const FILTER_LABEL: Record<Filter, string> = {
-  ALL: 'Tất cả',
+  ALL: 'Tất cả trạng thái',
   POOL: 'Còn trong kho',
   HELD: 'Sale đang giữ',
   ISSUED: 'Chờ kích hoạt',
@@ -33,6 +37,7 @@ const FILTER_LABEL: Record<Filter, string> = {
   REVOKED: 'Thu hồi',
   EXPIRED: 'Hết hạn',
 }
+const FILTERS = Object.keys(FILTER_LABEL) as Filter[]
 
 function filterQuery(filter: Filter): { state?: KeyState; pool?: boolean; held?: boolean } {
   switch (filter) {
@@ -41,6 +46,10 @@ function filterQuery(filter: Filter): { state?: KeyState; pool?: boolean; held?:
     case 'HELD': return { state: 'READY', held: true }
     default: return { state: filter }
   }
+}
+
+function revokedMessage(result: ActionDto): string {
+  return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt, hết hạn hoặc đã thu hồi.`
 }
 
 /** Downloads a blob the way a link would: a temporary object URL, clicked once, then released. */
@@ -53,26 +62,47 @@ function saveBlob(fileName: string, blob: Blob) {
   URL.revokeObjectURL(url)
 }
 
+/** Where the keys of the batch are, as one bar and its figures. */
+function BatchProgress({ batch }: { batch: BatchDto }) {
+  const { byState, pool } = batch
+  const parts = [
+    { tone: 'ready', label: 'Còn trong kho', value: pool },
+    { tone: 'given', label: 'Sale đang giữ hoặc đã cấp', value: byState.READY - pool + byState.ISSUED },
+    { tone: 'activated', label: 'Đã kích hoạt', value: byState.ACTIVATED },
+    ...(byState.REVOKED > 0 ? [{ tone: 'revoked', label: 'Thu hồi', value: byState.REVOKED }] : []),
+    ...(byState.EXPIRED > 0 ? [{ tone: 'expired', label: 'Hết hạn', value: byState.EXPIRED }] : []),
+  ]
+  return (
+    <section aria-label="Tình trạng của đợt" className="adm-block">
+      <header className="pm-head"><h2>Tình trạng của {formatNumber(batch.quantity)} key</h2></header>
+      <div aria-hidden="true" className="pm-stack">
+        {parts.map((part) => part.value > 0 ? <span className={`pm-seg--${part.tone}`} key={part.tone} style={{ flex: `${part.value} 1 0` }} /> : null)}
+      </div>
+      <ul aria-label="Số key theo trạng thái" className="pm-legend">
+        {parts.map((part) => <li key={part.tone}><i className={`pm-seg--${part.tone}`} />{part.label}: {formatNumber(part.value)}</li>)}
+      </ul>
+    </section>
+  )
+}
+
 export function BatchDetailPage() {
   const { code = '' } = useParams()
-  const [searchParams] = useSearchParams()
-  const { query } = useAdminSearch()
-  const batch = useAdminResource(`point-batch:${code}`, (signal) => managerApi.batch(code, signal))
+  const q = useDebouncedAdminSearch()
+  const resource = useAdminResource(`point-batch:${code}`, (signal) => managerApi.batch(code, signal))
+  const batch = resource.data
   const [filter, setFilter] = useState<Filter>('ALL')
   const [selected, setSelected] = useState<ReadonlyMap<string, KeyDto>>(new Map())
-  const [dialog, setDialog] = useState<DialogName | null>(() => (searchParams.get('allocate') === '1' ? 'allocate' : null))
+  const [dialog, setDialog] = useState<DialogName | null>(null)
   const [detail, setDetail] = useState<KeyDto | null>(null)
   const { toast } = useToast()
   const notifyError = useAdminErrorToast()
   const { confirm, confirmDialog } = useAdminConfirm()
-  const scope = `${filter}|${query}`
-  const keys = usePointCursor(`point-keys:${code}:${scope}`, (cursor, signal) => pointSearch.keys(code, {
-    ...filterQuery(filter), q: query.trim() || undefined,
-  }, cursor, signal))
+  const scope = `${code}:${filter}:${q}`
+  const keys = usePointCursor(`point-keys:${scope}`, (cursor, signal) => pointSearch.keys(code, { ...filterQuery(filter), q: q || undefined }, cursor, signal))
 
   const saleIds = [...new Set(keys.items.map((key) => key.saleId).filter((id): id is string => id !== null))].sort()
   const sales = useAdminResource(`batch-sales:${saleIds.join(',')}`, async (signal) => {
-    const rows: Pick<import('../data/types').SaleDto, 'id' | 'displayName' | 'active'>[] = []
+    const rows: Pick<SaleDto, 'id' | 'displayName' | 'active'>[] = []
     for (let index = 0; index < saleIds.length; index += 50) rows.push(...await pointSearch.salesByIds(saleIds.slice(index, index + 50), signal))
     return rows
   })
@@ -81,11 +111,17 @@ export function BatchDetailPage() {
   const movable = selectedKeys.filter((key) => key.state === 'READY').length
   const revocable = selectedKeys.filter((key) => key.state === 'READY' || key.state === 'ISSUED').length
   const withdrawable = selectedKeys.filter((key) => key.state === 'READY' && key.saleId !== null).length
+  const unused = batch ? unusedCount(batch.byState) : 0
 
-  function changeFilter(next: Filter) {
-    setFilter(next)
-    setSelected(new Map())
-  }
+  const counts: Record<Filter, number> | null = batch ? {
+    ALL: batch.quantity,
+    POOL: batch.pool,
+    HELD: batch.byState.READY - batch.pool,
+    ISSUED: batch.byState.ISSUED,
+    ACTIVATED: batch.byState.ACTIVATED,
+    REVOKED: batch.byState.REVOKED,
+    EXPIRED: batch.byState.EXPIRED,
+  } : null
 
   function toggle(key: KeyDto) {
     const next = new Map(selected)
@@ -94,7 +130,7 @@ export function BatchDetailPage() {
     setSelected(next)
   }
 
-  function togglePage(rows: readonly KeyDto[]) {
+  function toggleAll(rows: readonly KeyDto[]) {
     const everyOn = rows.length > 0 && rows.every((key) => selected.has(key.id))
     const next = new Map(selected)
     for (const key of rows) {
@@ -108,7 +144,7 @@ export function BatchDetailPage() {
   function done(message: string) {
     setSelected(new Map())
     toast({ title: 'Thành công', description: message, tone: 'success' })
-    batch.refresh()
+    resource.refresh()
     keys.refresh()
   }
 
@@ -122,15 +158,15 @@ export function BatchDetailPage() {
     try {
       saveBlob(`${code}.csv`, await managerApi.exportBatch(code))
     } catch (cause) {
-      notifyError(cause instanceof Error ? cause.message : 'Chưa xuất được file. Vui lòng thử lại.')
+      notifyError(adminErrorMessage(cause))
     }
   }
 
-  async function withdraw(keys: readonly KeyDto[]) {
-    const held = keys.filter((key) => key.saleId !== null)
+  async function withdraw() {
+    const held = selectedKeys.filter((key) => key.saleId !== null)
     const answer = await confirm({
       title: 'Rút key về kho?',
-      message: `${formatNumber(held.filter((key) => key.state === 'READY').length)} key sale đang giữ sẽ trở lại kho chung.`,
+      message: `${formatNumber(withdrawable)} key sale đang giữ sẽ trở lại kho chung.`,
       confirmLabel: 'Rút key',
     })
     if (!answer) return
@@ -140,189 +176,136 @@ export function BatchDetailPage() {
         return `Đã rút ${formatNumber(result.changed)} key về kho; bỏ qua ${formatNumber(result.skipped)} key đã cấp cho học viên.`
       })
     } catch (cause) {
-      notifyError(cause instanceof Error ? cause.message : 'Chưa rút được key. Vui lòng thử lại.')
+      notifyError(adminErrorMessage(cause))
     }
   }
 
-  const close = () => setDialog(null)
-
   return (
-    <AsyncBlock resource={batch} label="Đang tải đợt key">
-      {(item) => {
-        const byState = item.byState
-        const unused = unusedCount(byState)
-        const counts: Record<Filter, number> = {
-          ALL: item.quantity,
-          POOL: item.pool,
-          HELD: byState.READY - item.pool,
-          ISSUED: byState.ISSUED,
-          ACTIVATED: byState.ACTIVATED,
-          REVOKED: byState.REVOKED,
-          EXPIRED: byState.EXPIRED,
-        }
-        const visibleFilters = (Object.keys(FILTER_LABEL) as Filter[])
-          .filter((value) => value === 'ALL' || value === filter || counts[value] > 0)
-        const productName = item.productName
+    <AdminPage
+      actions={
+        <>
+          <Link className="adm-btn" to={`${MANAGER_BASE}/batches`}><ArrowLeft aria-hidden="true" size={14} /> Đợt key</Link>
+          {batch ? (
+            <>
+              <button className="adm-btn" onClick={() => void exportCsv()} type="button"><Download aria-hidden="true" size={16} /> Xuất CSV</button>
+              <button className="adm-btn adm-btn--danger" disabled={unused === 0} onClick={() => setDialog('revoke-unused')} type="button"><Undo2 aria-hidden="true" size={16} /> Thu hồi key chưa dùng</button>
+              <button className="adm-btn adm-btn--primary" onClick={() => setDialog('allocate')} type="button"><Users aria-hidden="true" size={16} /> Phân bổ cho sale</button>
+            </>
+          ) : null}
+        </>
+      }
+      plain
+      subtitle={batch ? `${batch.productName} · ${batch.expiresOn ? `Hạn dùng ${formatDate(batch.expiresOn)}` : 'Không giới hạn hạn dùng'} · Tạo lúc ${formatDateTime(batch.createdAt)}` : undefined}
+      title={batch ? `${batch.code} · ${batch.label}` : `Đợt ${code}`}
+    >
+      {batch ? <BatchProgress batch={batch} /> : (
+        <section className="adm-block">
+          {resource.status === 'error' ? <AdminError message={resource.error ?? 'Không tải được đợt key.'} onRetry={resource.reload} /> : <AdminLoading label="Đang tải đợt key" />}
+        </section>
+      )}
 
-        return (
-          <>
-            <section className="adm-titlebar">
-              <div>
-                <p className="pm-crumb"><Link to={`${MANAGER_BASE}/batches`}>Đợt key</Link> › {item.code}</p>
-                <h1>{item.code} · {item.label}</h1>
-                <p>
-                  {productName} · {formatNumber(item.quantity)} key · {item.expiresOn ? `hạn ${formatDate(item.expiresOn)}` : 'không giới hạn hạn dùng'}
-                  {' '}· tạo lúc {formatDateTime(item.createdAt)}
-                </p>
-              </div>
-              <div className="adm-titlebar__actions">
-                <button className="adm-btn adm-btn--primary" onClick={() => setDialog('allocate')} type="button">Phân bổ cho sale</button>
-                <button className="adm-btn" onClick={() => void exportCsv()} type="button">Xuất CSV</button>
-                <button className="adm-btn" disabled={unused === 0} onClick={() => setDialog('revoke-unused')} type="button">Thu hồi key chưa dùng…</button>
-              </div>
-            </section>
-
-            <section aria-label="Tình trạng của đợt" className="adm-card">
-              <h2>Tình trạng của {formatNumber(item.quantity)} key</h2>
-              <div aria-hidden="true" className="pm-stack">
-                {([['ready', item.pool], ['given', counts.HELD + byState.ISSUED], ['activated', byState.ACTIVATED], ['revoked', byState.REVOKED], ['expired', byState.EXPIRED]] as const)
-                  .map(([tone, value]) => value > 0 ? <span className={`pm-seg--${tone}`} key={tone} style={{ flex: `${value} 1 0` }} /> : null)}
-              </div>
-              <ul aria-label="Số key theo trạng thái" className="pm-legend">
-                <li><i className="pm-seg--ready" />Còn trong kho: {formatNumber(item.pool)}</li>
-                <li><i className="pm-seg--given" />Sale đang giữ hoặc đã cấp: {formatNumber(counts.HELD + byState.ISSUED)}</li>
-                <li><i className="pm-seg--activated" />Đã kích hoạt: {formatNumber(byState.ACTIVATED)}</li>
-                {byState.REVOKED > 0 ? <li><i className="pm-seg--revoked" />Thu hồi: {formatNumber(byState.REVOKED)}</li> : null}
-                {byState.EXPIRED > 0 ? <li><i className="pm-seg--expired" />Hết hạn: {formatNumber(byState.EXPIRED)}</li> : null}
-              </ul>
-            </section>
-
-            <section aria-label={`Danh sách key (${formatNumber(item.quantity)})`} className="adm-card">
-              <div className="pm-chips" role="group" aria-label="Lọc theo trạng thái">
-                {visibleFilters.map((value) => (
-                  <button
-                    aria-pressed={filter === value}
-                    className={`pm-chip${filter === value ? ' is-active' : ''}`}
-                    key={value}
-                    onClick={() => changeFilter(value)}
-                    type="button"
-                  >
-                    {FILTER_LABEL[value]}{query.trim() ? '' : ` (${formatNumber(counts[value])})`}
-                  </button>
+      {batch && counts ? (
+        <section aria-label="Danh sách key" className="adm-block">
+          <div className="adm-filters">
+            <label className="adm-field">
+              <span>Trạng thái</span>
+              <select className="adm-select" onChange={(event) => { setFilter(event.target.value as Filter); setSelected(new Map()) }} value={filter}>
+                {FILTERS.filter((value) => value === 'ALL' || value === filter || counts[value] > 0).map((value) => (
+                  <option key={value} value={value}>{FILTER_LABEL[value]}{q ? '' : ` (${formatNumber(counts[value])})`}</option>
                 ))}
-              </div>
+              </select>
+            </label>
+          </div>
 
-              <AsyncBlock resource={keys} label="Đang tải key">
-                {(page) => (
-                  page.items.length === 0 ? (
-                    <div className="adm-state"><p>Không có key nào khớp bộ lọc.</p></div>
-                  ) : (
-                    <div className="adm-table-wrap">
-                      <table className="adm-table pm-table">
-                        <thead>
-                          <tr>
-                            <th className="pm-col-check" scope="col">
-                              <input
-                                aria-label="Chọn tất cả key trên trang này"
-                                checked={page.items.every((key) => selected.has(key.id))}
-                                onChange={() => togglePage(page.items)}
-                                type="checkbox"
-                              />
-                            </th>
-                            <th scope="col">Mã key</th>
-                            <th scope="col">Trạng thái</th>
-                            <th scope="col">Sale</th>
-                            <th scope="col">Cấp lúc</th>
-                            <th scope="col">Kích hoạt lúc</th>
-                            <th scope="col"><span className="adm-sr-only">Thao tác</span></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {page.items.map((key) => (
-                            <tr key={key.id}>
-                              <td className="pm-col-check">
-                                <input aria-label={`Chọn key ${key.maskedCode}`} checked={selected.has(key.id)} onChange={() => toggle(key)} type="checkbox" />
-                              </td>
-                              <td className="pm-code">{key.maskedCode}</td>
-                              <td><ManagerStatusBadge status={managerStatusOf(key)} /></td>
-                              <td>{saleName(key.saleId)}</td>
-                              <td>{formatShortDateTime(key.issuedAt)}</td>
-                              <td>{formatShortDateTime(key.activatedAt)}</td>
-                              <td className="pm-col-action">
-                                <button className="adm-btn adm-btn--small" onClick={() => setDetail(key)} type="button">Xem</button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )
-                )}
-              </AsyncBlock>
-
-              {selected.size > 0 ? (
-                <div className="pm-bulk" role="status">
-                  <span>
-                    <strong>{formatNumber(selected.size)} key đã chọn</strong>
-                    {selected.size > revocable ? ` · ${formatNumber(selected.size - revocable)} key đã kích hoạt hoặc đã thu hồi sẽ bị bỏ qua khi thu hồi` : ''}
-                  </span>
-                  <span className="pm-bulk__actions">
-                    <button className="adm-btn adm-btn--small" disabled={movable === 0} onClick={() => setDialog('reassign')} type="button">Chuyển sale</button>
-                    <button
-                      className="adm-btn adm-btn--small"
-                      disabled={withdrawable === 0}
-                      onClick={() => void withdraw(selectedKeys)}
-                      type="button"
-                    >
-                      Rút về kho
-                    </button>
-                    <button className="adm-btn adm-btn--small" disabled={revocable === 0} onClick={() => setDialog('revoke-selected')} type="button">Thu hồi…</button>
-                    <button className="adm-btn adm-btn--small" onClick={() => setSelected(new Map())} type="button">Bỏ chọn</button>
-                  </span>
-                </div>
-              ) : null}
-
-              <CursorFooter list={keys} resetKey={`${code}:${scope}`} noun="key" />
-            </section>
-
-            <div className="pm-rules">
-              <strong>Quy tắc:</strong> key đã kích hoạt không thu hồi được · mọi lần chuyển sale, thu hồi hoặc xuất CSV ghi vào nhật ký.
+          {selected.size > 0 ? (
+            <div className="pm-bulk" role="status">
+              <span>
+                <strong>{formatNumber(selected.size)} key đã chọn</strong>
+                {selected.size > revocable ? ` · ${formatNumber(selected.size - revocable)} key không thu hồi được` : ''}
+              </span>
+              <span className="pm-bulk__actions">
+                <button className="adm-btn adm-btn--small" disabled={movable === 0} onClick={() => setDialog('reassign')} type="button">Chuyển sale</button>
+                <button className="adm-btn adm-btn--small" disabled={withdrawable === 0} onClick={() => void withdraw()} type="button">Rút về kho</button>
+                <button className="adm-btn adm-btn--small adm-btn--danger" disabled={revocable === 0} onClick={() => setDialog('revoke-selected')} type="button">Thu hồi</button>
+                <button className="adm-btn adm-btn--small" onClick={() => setSelected(new Map())} type="button">Bỏ chọn</button>
+              </span>
             </div>
+          ) : null}
 
-            {confirmDialog}
-            <AllocateDialog batch={item} onClose={close} onDone={(message) => done(message)} open={dialog === 'allocate'} />
-            <ConfirmRevokeDialog
-              count={dialog === 'revoke-unused' ? unused : revocable}
-              onClose={close}
-              onConfirm={(note) => run(async () => {
-                if (dialog === 'revoke-unused') {
-                  const result = await managerApi.revokeUnused(item.code, note || undefined)
-                  return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt, hết hạn hoặc đã thu hồi.`
-                }
-                const result = await managerApi.revoke(selectedKeys.map((key) => key.id), note || undefined)
-                return `Đã thu hồi ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã kích hoạt, hết hạn hoặc đã thu hồi.`
-              })}
-              open={dialog === 'revoke-selected' || dialog === 'revoke-unused'}
-            />
-            <ReassignDialog
-              count={movable}
-              onClose={close}
-              onConfirm={(saleId) => run(async () => {
-                const result = await managerApi.reassign(selectedKeys.map((key) => key.id), saleId)
-                return `Đã chuyển ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã cấp cho học viên.`
-              })}
-              open={dialog === 'reassign'}
-            />
-            <KeyDetailDialog
-              badge={detail ? <ManagerStatusBadge status={managerStatusOf(detail)} /> : undefined}
-              keyRecord={detail}
-              onClose={() => setDetail(null)}
-              reveal={async (keyId) => (await managerApi.reveal(keyId)).code}
-              saleName={detail?.saleId ? saleName(detail.saleId) : null}
-            />
-          </>
-        )
-      }}
-    </AsyncBlock>
+          <CursorListState label="Đang tải key" list={keys} noun="key" resetKey={scope}>
+            {(rows) => (
+              <div className="adm-table-wrap">
+                <table className="adm-table">
+                  <caption className="adm-sr-only">Danh sách key của đợt</caption>
+                  <thead>
+                    <tr>
+                      <th className="pm-col-check" scope="col">
+                        <input aria-label="Chọn tất cả key đang hiện" checked={rows.every((key) => selected.has(key.id))} onChange={() => toggleAll(rows)} type="checkbox" />
+                      </th>
+                      <th className="adm-stt" scope="col">STT</th>
+                      <th scope="col">Mã key</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col">Nhân viên sale</th>
+                      <th scope="col">Cấp lúc</th>
+                      <th scope="col">Kích hoạt lúc</th>
+                      <th className="adm-col-actions" scope="col">Hành động</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((key, index) => (
+                      <tr key={key.id}>
+                        <td className="pm-col-check">
+                          <input aria-label={`Chọn key ${key.maskedCode}`} checked={selected.has(key.id)} onChange={() => toggle(key)} type="checkbox" />
+                        </td>
+                        <td className="adm-stt">{index + 1}</td>
+                        <td><code>{key.maskedCode}</code></td>
+                        <td><ManagerStatusBadge status={managerStatusOf(key)} /></td>
+                        <td>{saleName(key.saleId)}</td>
+                        <td>{formatDateTime(key.issuedAt)}</td>
+                        <td>{formatDateTime(key.activatedAt)}</td>
+                        <td className="adm-col-actions">
+                          <AdminRowMenu
+                            items={[{ key: 'view', label: 'Xem chi tiết', icon: <Eye aria-hidden="true" size={16} />, onSelect: () => setDetail(key) }]}
+                            label={`Hành động của key ${key.maskedCode}`}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CursorListState>
+        </section>
+      ) : null}
+
+      {confirmDialog}
+      {batch && dialog === 'allocate' ? <AllocateDrawer batch={batch} onClose={() => setDialog(null)} onDone={done} /> : null}
+      {dialog === 'revoke-unused' ? (
+        <RevokeModal count={unused} onClose={() => setDialog(null)} onConfirm={(note) => run(async () => revokedMessage(await managerApi.revokeUnused(code, note || undefined)))} />
+      ) : null}
+      {dialog === 'revoke-selected' ? (
+        <RevokeModal count={revocable} onClose={() => setDialog(null)} onConfirm={(note) => run(async () => revokedMessage(await managerApi.revoke(selectedKeys.map((key) => key.id), note || undefined)))} />
+      ) : null}
+      {dialog === 'reassign' ? (
+        <ReassignDrawer
+          count={movable}
+          onClose={() => setDialog(null)}
+          onConfirm={(saleId) => run(async () => {
+            const result = await managerApi.reassign(selectedKeys.map((key) => key.id), saleId)
+            return `Đã chuyển ${formatNumber(result.changed)} key; bỏ qua ${formatNumber(result.skipped)} key đã cấp cho học viên.`
+          })}
+        />
+      ) : null}
+      {detail ? (
+        <KeyDetailDialog
+          badge={<ManagerStatusBadge status={managerStatusOf(detail)} />}
+          keyRecord={detail}
+          onClose={() => setDetail(null)}
+          reveal={async (keyId) => (await managerApi.reveal(keyId)).code}
+          saleName={detail.saleId ? saleName(detail.saleId) : null}
+        />
+      ) : null}
+    </AdminPage>
   )
 }
