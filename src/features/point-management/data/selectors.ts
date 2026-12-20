@@ -1,14 +1,12 @@
 import type { BatchDto, ChartRow, KeyDto, KeyProductDto, KeyState, Product, ProductKind } from './types'
 
-/**
- * The manager sees where a key is, not only its own state: still in the shared pool, or already given out.
- * GIVEN covers a READY key a sale holds and a key a sale has handed to a student but nobody activated yet.
- */
-export type ManagerStatus = 'READY' | 'GIVEN' | 'ACTIVATED' | 'REVOKED' | 'EXPIRED'
+/** The manager sees where a key is, not only its own state: still in the shared pool, or held by a sale. */
+export type ManagerStatus = 'READY' | 'HELD' | 'ISSUED' | 'ACTIVATED' | 'REVOKED' | 'EXPIRED'
 
 export const MANAGER_STATUS_LABEL: Record<ManagerStatus, string> = {
-  READY: 'Sẵn sàng',
-  GIVEN: 'Đã cấp',
+  READY: 'Còn trong kho',
+  HELD: 'Sale đang giữ',
+  ISSUED: 'Chờ kích hoạt',
   ACTIVATED: 'Đã kích hoạt',
   REVOKED: 'Thu hồi',
   EXPIRED: 'Hết hạn',
@@ -29,7 +27,7 @@ export const KIND_LABEL: Record<ProductKind, string> = {
 }
 
 /** Series of the manager's chart, in the order a key travels: shared pool, out with a sale or student, activated. */
-export const MANAGER_CHART_SERIES = ['Còn trong kho', 'Đã cấp, chờ kích hoạt', 'Đã kích hoạt'] as const
+export const MANAGER_CHART_SERIES = ['Còn trong kho', 'Sale đang giữ hoặc đã cấp', 'Đã kích hoạt'] as const
 /** Series of a sale's chart: not yet handed to a student, waiting for the student, activated. */
 export const SALE_CHART_SERIES = ['Chưa cấp', 'Chờ kích hoạt', 'Đã kích hoạt'] as const
 
@@ -47,10 +45,9 @@ export function productFromCatalog(item: KeyProductDto): Product {
   }
 }
 
-/** Where a key stands for the manager: READY with no sale is the pool; READY with a sale, or ISSUED, is given out. */
+/** Where a key stands for the manager: READY with no sale is the pool, READY with a sale is held by that sale. */
 export function managerStatusOf(key: Pick<KeyDto, 'state' | 'saleId'>): ManagerStatus {
-  if (key.state === 'ISSUED') return 'GIVEN'
-  if (key.state === 'READY') return key.saleId === null ? 'READY' : 'GIVEN'
+  if (key.state === 'READY') return key.saleId === null ? 'READY' : 'HELD'
   return key.state
 }
 

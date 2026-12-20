@@ -1,7 +1,7 @@
 import type { KeyState } from '../data/types'
 import { MANAGER_STATUS_LABEL, SALE_STATUS_LABEL, type ManagerStatus } from '../data/selectors'
 
-type Tone = 'ready' | 'given' | 'activated' | 'revoked' | 'expired'
+type Tone = 'ready' | 'held' | 'given' | 'activated' | 'revoked' | 'expired'
 
 const SALE_TONE: Record<KeyState, Tone> = {
   READY: 'ready',
@@ -13,7 +13,8 @@ const SALE_TONE: Record<KeyState, Tone> = {
 
 const MANAGER_TONE: Record<ManagerStatus, Tone> = {
   READY: 'ready',
-  GIVEN: 'given',
+  HELD: 'held',
+  ISSUED: 'given',
   ACTIVATED: 'activated',
   REVOKED: 'revoked',
   EXPIRED: 'expired',

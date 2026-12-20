@@ -169,7 +169,7 @@ function RevokeBody({ count, onConfirm, onClose }: {
       </label>
       <div className="pm-dialog__actions">
         <button className="adm-btn" disabled={saving} onClick={onClose} type="button">Hủy</button>
-        <button className="adm-btn adm-btn--primary" disabled={count === 0 || saving} onClick={() => void confirm()} type="button">
+        <button className="adm-btn adm-btn--destructive" disabled={count === 0 || saving} onClick={() => void confirm()} type="button">
           Thu hồi {formatNumber(count)} key
         </button>
       </div>
@@ -220,15 +220,15 @@ function ReassignBody({ count, onConfirm, onClose }: {
   return (
     <div className="adm-theme pm-dialog">
       <DialogHeader>
-        <DialogTitle>Cân lại sale</DialogTitle>
-        <DialogDescription>Chuyển {formatNumber(count)} key Sẵn sàng đã chọn sang một sale khác.</DialogDescription>
+        <DialogTitle>Chuyển key sang sale khác</DialogTitle>
+        <DialogDescription>Chỉ {formatNumber(count)} key chưa cấp cho học viên được chuyển.</DialogDescription>
       </DialogHeader>
       <input aria-label="Tìm nhân viên nhận key" className="adm-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Tên hoặc email nhân viên" />
       {sales.status === 'loading' ? <p role="status">Đang tải nhân viên…</p> : null}
       {sales.status === 'error' ? <p role="alert">{sales.error} <button className="adm-btn" onClick={sales.reload} type="button">Thử lại</button></p> : null}
       <p>Chuyển cho: <strong>{selectedSale?.displayName || 'Chưa chọn nhân viên'}</strong></p>
-      <div style={{ maxHeight: 240, overflowY: 'auto' }} role="group" aria-label="Chọn nhân viên nhận key">
-        {active.map((sale) => <button className="adm-btn" key={sale.id} type="button" style={{ display: 'block', minHeight: 40, width: '100%' }} aria-pressed={chosen === sale.id} onClick={() => setSelectedSale(sale)}>{sale.displayName}</button>)}
+      <div className="pm-picker__list" style={{ maxHeight: 240, overflowY: 'auto' }} role="group" aria-label="Chọn nhân viên nhận key">
+        {active.map((sale) => <button className={`pm-option${chosen === sale.id ? ' is-selected' : ''}`} key={sale.id} type="button" aria-pressed={chosen === sale.id} onClick={() => setSelectedSale(sale)}>{sale.displayName}</button>)}
         <CursorFooter list={sales} resetKey={q} noun="nhân viên" />
       </div>
       <div className="pm-dialog__actions">

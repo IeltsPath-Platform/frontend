@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
@@ -6,8 +7,9 @@ import { copyText } from './copy-text'
 import { formatDate, formatDateTime } from './format'
 import { SaleStatusBadge } from './StatusBadge'
 
-function Body({ keyRecord, saleName, reveal }: {
+function Body({ keyRecord, saleName, reveal, badge }: {
   keyRecord: KeyDto
+  badge?: ReactNode
   saleName: string | null
   reveal: (keyId: string) => Promise<string>
 }) {
@@ -59,7 +61,7 @@ function Body({ keyRecord, saleName, reveal }: {
             </button>
           </>
         )}
-        <SaleStatusBadge status={keyRecord.state} />
+        {badge ?? <SaleStatusBadge status={keyRecord.state} />}
       </div>
       <dl className="pm-dl">
         {rows.filter(([, value]) => value).map(([label, value]) => (
@@ -71,8 +73,10 @@ function Body({ keyRecord, saleName, reveal }: {
 }
 
 /** A key's details. The full code is fetched only when someone asks for it, and each fetch is logged on the server. */
-export function KeyDetailDialog({ keyRecord, saleName, reveal, onClose }: {
+export function KeyDetailDialog({ keyRecord, saleName, reveal, onClose, badge }: {
   keyRecord: KeyDto | null
+  /** The status in the words of the screen that opened the key; a sale's words when left out. */
+  badge?: ReactNode
   saleName: string | null
   reveal: (keyId: string) => Promise<string>
   onClose: () => void
@@ -80,7 +84,7 @@ export function KeyDetailDialog({ keyRecord, saleName, reveal, onClose }: {
   return (
     <Dialog onOpenChange={(open) => { if (!open) onClose() }} open={keyRecord !== null}>
       <DialogContent>
-        {keyRecord ? <Body key={keyRecord.id} keyRecord={keyRecord} saleName={saleName} reveal={reveal} /> : null}
+        {keyRecord ? <Body badge={badge} key={keyRecord.id} keyRecord={keyRecord} saleName={saleName} reveal={reveal} /> : null}
       </DialogContent>
     </Dialog>
   )

@@ -17,8 +17,10 @@ export function BatchListPage() {
   const batches = usePointCursor(key, (cursor, signal) => pointSearch.batches({ productId: product?.id, month: month || undefined, q }, cursor, signal), { getId: (row) => row.code })
   return <>
     <section className="adm-titlebar"><div><h1>Đợt key</h1><p>Mỗi đợt gồm các key cùng một sản phẩm và cùng hạn dùng, tạo trong một lần.</p></div><Link className="adm-btn adm-btn--primary" to={`${MANAGER_BASE}/batches/new`}>+ Tạo đợt key mới</Link></section>
-    <ProductSearch value={product} onChange={setProduct} allowAll />
-    <label className="adm-field"><span>Tháng tạo</span><input type="month" className="adm-input" value={month} onChange={(event) => setMonth(event.target.value)} /></label>
+    <div className="pm-filterrow">
+      <ProductSearch value={product} onChange={setProduct} allowAll />
+      <label className="pm-filterbar">Tháng tạo<input type="month" className="adm-input" value={month} onChange={(event) => setMonth(event.target.value)} /></label>
+    </div>
     <section aria-label="Danh sách đợt key" className="adm-card"><CursorListState list={batches} label="Đang tải đợt key" noun="đợt" resetKey={key}>{(rows) => rows.length ? <BatchTable batches={rows} /> : <p>Không có đợt key khớp bộ lọc.</p>}</CursorListState></section>
   </>
 }
