@@ -232,7 +232,7 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
               // One block per skill however many parts the test split it into; its band comes from the skill list.
               const sections = result.sections.filter((section) => section.skill === skill)
               const pendingExaminer = result.pendingExaminerSkills?.includes(skill) ?? false
-              if (!bySkill.has(skill) && !(skill === 'WRITING' && sections.some((section) => section.essays.length))) return <NotGradedReport key={skill} pendingExaminer={pendingExaminer} skill={skill} />
+              if (!bySkill.has(skill) && !(skill === 'WRITING' && sections.some((section) => section.essays.length))) return <NotGradedReport key={skill} noSpeech={skill === 'SPEAKING' && grades?.speaking?.failureCode === 'NO_SPEECH'} pendingExaminer={pendingExaminer} skill={skill} />
               const band = bySkill.get(skill)?.band ?? null
               if (skill === 'READING' || skill === 'LISTENING') {
                 const parts = sections.map((section, index) => ({
