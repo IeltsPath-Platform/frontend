@@ -130,14 +130,19 @@ export function ReviewBasketPage() {
 
 function RequiredRow({ item }: { item: BasketRequiredItem }) {
   const skill = skillLabel(item.skill)
+  // The review is required because the gap is already found, so "not enough data" beside it would read as a contradiction.
+  const tier = item.tier !== null && item.tier !== 'INSUFFICIENT' && item.mastery !== null ? pointTierMeta(item) : null
   return (
     <li className="lp-brow lp-brow--required">
-      <span aria-hidden="true" className="lp-brow__badge"><ShieldAlert size={22} /></span>
+      {item.tier !== null && item.mastery !== null
+        ? <MasteryRing mastery={item.mastery} skill={item.skill} tier={item.tier} />
+        : <span aria-hidden="true" className="lp-brow__badge"><ShieldAlert size={22} /></span>}
       <div className="lp-brow__main">
         <p className="lp-brow__name">{item.name}</p>
         <p className="lp-brow__meta">
           <span className="lp-brow__code">{item.code}</span>
           {skill ? <span>{skill}</span> : null}
+          {tier ? <span className={`lp-chip lp-chip--${tier.chip}`}>{tier.label}</span> : null}
         </p>
       </div>
       <span className="lp-brow__due is-urgent">Cần làm trước</span>

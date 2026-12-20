@@ -55,6 +55,7 @@ export function mockReviewBasket(pending: ReviewRef[], now: Date): ReviewBasket 
     hasUnrevealedSet: point.practiceAvailable,
     reviewId: null,
   })
+  const pointOf = (code: string) => MOCK_TREE_POINTS.find((point) => point.code === code)
   return {
     required: pending.map((review) => ({
       reviewId: review.reviewId,
@@ -63,6 +64,8 @@ export function mockReviewBasket(pending: ReviewRef[], now: Date): ReviewBasket 
       name: review.knowledgePointTitle,
       lessonId: review.lessonId ?? null,
       skill: 'READING',
+      tier: pointOf(review.knowledgePointCode)?.tier ?? null,
+      mastery: pointOf(review.knowledgePointCode)?.mastery ?? null,
     })),
     // A point with a repeated mistake sits in "weak" with its error-pattern review, never twice in the basket.
     consolidate: MOCK_TREE_POINTS.filter((point) => (point.tier === 'CONSOLIDATE' || point.tier === 'PRIORITY') && !weakestTrap(point))

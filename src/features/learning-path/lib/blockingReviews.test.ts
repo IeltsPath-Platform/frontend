@@ -25,7 +25,7 @@ describe('blockingReviewsOf', () => {
 
   it('fills in a pending blocking review from the basket when the tree does not carry it', () => {
     const reviews = blockingReviewsOf(tree(point('a')), basket({
-      required: [{ reviewId: 'r2', knowledgePointId: 'a', code: 'a', name: 'a', lessonId: 'l1', skill: 'READING' }],
+      required: [{ reviewId: 'r2', knowledgePointId: 'a', code: 'a', name: 'a', lessonId: 'l1', skill: 'READING', tier: null, mastery: null }],
     }))
     expect(reviews.get('a')).toMatchObject({ reviewId: 'r2', status: 'PENDING', blocking: true, lessonId: 'l1' })
   })

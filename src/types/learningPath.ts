@@ -817,6 +817,10 @@ export interface BasketRequiredItem {
   name: string
   lessonId: string | null
   skill: string | null
+  /** Null, like `mastery`, when the learner has no evidence of the point yet. */
+  tier: MasteryTier | null
+  /** 0–1. */
+  mastery: number | null
 }
 
 /**
