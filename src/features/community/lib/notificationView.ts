@@ -9,6 +9,7 @@ export const GRADING_COMPLETED = 'assessment.grading-completed.v1'
 export const SUBSCRIPTION_GRANTED = 'access.subscription-granted.v1'
 export const SUBSCRIPTION_EXPIRY_NOTICE = 'access.subscription-expiry-notice.v1'
 export const RESULT_READY = 'assessment.result-ready.v1'
+export const RESULT_AWAITING_EXAMINER = 'assessment.result-awaiting-examiner.v1'
 export const VOCABULARY_REVIEW_DUE = 'library.vocabulary-review-due.v1'
 
 /**
@@ -74,6 +75,13 @@ export function describeNotification(
   }
   if (item.eventType === SUBSCRIPTION_EXPIRY_NOTICE) {
     return { text: 'Gói Premium của bạn sắp hết hạn hoặc đã hết hạn. Xem thông tin gói.', to: '/overview' }
+  }
+  if (item.eventType === RESULT_AWAITING_EXAMINER) {
+    const attemptId = item.data?.attemptId ?? item.attemptId
+    return {
+      text: item.body?.trim() || 'Một phần bài test đầu vào đã được chuyển cho giáo viên chấm. Bạn sẽ được báo khi có đủ kết quả.',
+      to: attemptId ? `/learn/placement/results/${attemptId}` : '/learn/placement',
+    }
   }
   if (item.eventType === RESULT_READY) {
     const kind = item.data?.subjectType ?? item.subjectType
