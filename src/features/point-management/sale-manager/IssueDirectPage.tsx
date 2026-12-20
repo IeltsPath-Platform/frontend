@@ -1,20 +1,20 @@
-import { useAdminConfirm } from '@/features/admin/lib/useAdminConfirm'
 import { useRef, useState } from 'react'
+import { useDebouncedAdminSearch } from '@/features/admin/adminSearch'
+import { useAdminConfirm } from '@/features/admin/lib/useAdminConfirm'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useCursorList } from '@/features/admin/lib/useCursorList'
-import { useAdminSearch, useDebouncedAdminSearch } from '@/features/admin/adminSearch'
+import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { HttpError } from '@/lib/httpClient'
-import { searchProducts, managerApi } from '../api/pointApi'
+import { managerApi, searchProducts } from '../api/pointApi'
 import { IssuedKeyDialog, type IssuedCode } from '../sale/IssuedKeyDialog'
-import { productGrant } from '../shared/product-text'
 import { CursorListState } from '../shared/CursorListState'
+import { productGrant } from '../shared/product-text'
 
 /**
  * The manager hands out one key from the shared pool, for a student who has no sale to ask. Same rules as a sale: one key per
  * press, and a press whose answer was lost is retried with the same request key.
  */
 export function IssueDirectPage() {
-  const { query, setQuery, submitQuery } = useAdminSearch()
   const q = useDebouncedAdminSearch()
   const products = useCursorList(`direct-products:${q}`, (cursor, signal) => searchProducts({ q }, cursor, signal))
   const [issued, setIssued] = useState<IssuedCode | null>(null)
@@ -47,39 +47,39 @@ export function IssueDirectPage() {
   }
 
   return (
-    <>
-      <section className="adm-titlebar">
-        <div>
-          <h1>Phát key trực tiếp</h1>
-          <p>Phát một key từ kho chung cho học viên không qua nhân viên sale. Key được ghi nhật ký như khi sale phát.</p>
-        </div>
-      </section>
-
-      <div className="pm-filterbar"><label className="adm-field"><span>Tìm sản phẩm</span>
-        <input className="adm-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submitQuery?.() }} placeholder="Mã hoặc tên sản phẩm" />
-      </label></div>
-      <CursorListState quiet list={products} label="Đang tải sản phẩm" noun="sản phẩm" resetKey={q}>
-        {(list) => (
-          <section aria-label="Phát key trực tiếp" className="adm-card">
-            <div className="pm-packs">
-              {list.map((product) => (
-                <div aria-label={product.name} className="pm-pack" key={product.id} role="group">
-                  <div>
-                    <strong>{product.name}</strong>
-                    <small>{productGrant(product)}</small>
-                  </div>
-                  <button className="adm-btn adm-btn--primary" disabled={sending} onClick={() => void issue(product.id, product.name)} type="button">
-                    Phát một key
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
+    <AdminPage title="Phát key trực tiếp">
+      <CursorListState label="Đang tải sản phẩm" list={products} noun="sản phẩm" resetKey={q}>
+        {(rows) => (
+          <div className="adm-table-wrap">
+            <table className="adm-table pm-table">
+              <caption className="adm-sr-only">Sản phẩm phát được từ kho chung</caption>
+              <thead>
+                <tr>
+                  <th className="adm-stt" scope="col">STT</th>
+                  <th scope="col">Sản phẩm</th>
+                  <th scope="col">Mỗi key cấp</th>
+                  <th className="adm-col-actions" scope="col">Hành động</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((product, index) => (
+                  <tr key={product.id}>
+                    <td className="adm-stt">{index + 1}</td>
+                    <td>{product.name}</td>
+                    <td>{productGrant(product)}</td>
+                    <td className="adm-col-actions">
+                      <button className="adm-btn adm-btn--primary adm-btn--small" disabled={sending} onClick={() => void issue(product.id, product.name)} type="button">Phát một key</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </CursorListState>
 
       {confirmDialog}
-      <IssuedKeyDialog issued={issued} onClose={() => setIssued(null)} />
-    </>
+      {issued ? <IssuedKeyDialog issued={issued} key={issued.code} onClose={() => setIssued(null)} /> : null}
+    </AdminPage>
   )
 }

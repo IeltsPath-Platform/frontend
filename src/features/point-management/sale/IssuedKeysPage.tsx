@@ -1,31 +1,83 @@
 import { useState } from 'react'
+import { Eye } from 'lucide-react'
 import { useDebouncedAdminSearch } from '@/features/admin/adminSearch'
+import { AdminField } from '@/features/admin/components/AdminField'
+import { AdminRowMenu } from '@/features/admin/components/AdminRowMenu'
+import { AdminPage } from '@/features/admin/pages/AdminPage'
 import { pointSearch, saleApi } from '../api/pointApi'
 import { SALE_STATUS_LABEL } from '../data/selectors'
 import type { KeyDto, KeyState, Product } from '../data/types'
-import { formatShortDateTime } from '../shared/format'
+import { CursorListState } from '../shared/CursorListState'
+import { formatDateTime } from '../shared/format'
 import { KeyDetailDialog } from '../shared/KeyDetailDialog'
-import { ProductSearch } from '../shared/ProductSearch'
+import { ProductSelect } from '../shared/ProductSelect'
 import { SaleStatusBadge } from '../shared/StatusBadge'
 import { usePointCursor } from '../shared/usePointCursor'
-import { CursorListState } from '../shared/CursorListState'
 
-type Filter = 'ALL' | 'ISSUED' | 'ACTIVATED' | 'REVOKED' | 'EXPIRED'
-const FILTERS: readonly Filter[] = ['ALL', 'ISSUED', 'ACTIVATED', 'REVOKED', 'EXPIRED']
+/** A key on this page has left the sale's stock, so "not yet issued" is not one of the choices. */
+const STATES: readonly KeyState[] = ['ISSUED', 'ACTIVATED', 'REVOKED', 'EXPIRED']
+
 export function IssuedKeysPage() {
   const q = useDebouncedAdminSearch()
   const [product, setProduct] = useState<Product | null>(null)
-  const [filter, setFilter] = useState<Filter>('ALL')
+  const [state, setState] = useState<KeyState | ''>('')
   const [detail, setDetail] = useState<KeyDto | null>(null)
-  const key = `issued:${product?.id ?? ''}:${filter}:${q}`
-  const state: KeyState | undefined = filter === 'ALL' ? undefined : filter
-  const keys = usePointCursor(key, (cursor, signal) => pointSearch.issued({ productId: product?.id, state, q }, cursor, signal))
-  return <>
-    <section className="adm-titlebar"><div><h1>Key đã phát hành</h1><p>Theo dõi key bạn đã phát hành, theo sản phẩm và trạng thái.</p></div></section>
-    <ProductSearch value={product} onChange={setProduct} allowAll />
-    <section aria-label="Key đã phát hành" className="adm-card"><div className="pm-chips">{FILTERS.map((value) => <button aria-pressed={filter === value} className={`pm-chip${filter === value ? ' is-active' : ''}`} key={value} onClick={() => setFilter(value)} type="button">{value === 'ALL' ? 'Tất cả' : SALE_STATUS_LABEL[value]}</button>)}</div>
-      <CursorListState list={keys} label="Đang tải key" noun="key" resetKey={key}>{(rows) => rows.length ? <div className="adm-table-wrap"><table className="adm-table pm-table"><thead><tr><th>Mã key</th><th>Trạng thái</th><th>Sản phẩm</th><th>Ngày cấp</th><th>Thao tác</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id}><td className="pm-code">{row.maskedCode}</td><td><SaleStatusBadge status={row.state} /></td><td>{row.productName}</td><td>{formatShortDateTime(row.issuedAt)}</td><td><button className="adm-btn adm-btn--small" onClick={() => setDetail(row)} type="button">Xem chi tiết</button></td></tr>)}</tbody></table></div> : <p>Không có key khớp bộ lọc.</p>}</CursorListState>
-    </section>
-    <KeyDetailDialog keyRecord={detail} onClose={() => setDetail(null)} reveal={async (id) => (await saleApi.reveal(id)).code} saleName={null} />
-  </>
+  const filterKey = `issued:${product?.id ?? ''}:${state}:${q}`
+  const keys = usePointCursor(filterKey, (cursor, signal) => pointSearch.issued({ productId: product?.id, state: state || undefined, q }, cursor, signal))
+
+  return (
+    <AdminPage title="Key đã phát hành">
+      <div className="adm-filters">
+        <AdminField className="pm-filter-product" label="Sản phẩm">
+          <ProductSelect emptyLabel="Tất cả sản phẩm" onChange={setProduct} value={product} />
+        </AdminField>
+        <label className="adm-field">
+          <span>Trạng thái</span>
+          <select className="adm-select" onChange={(event) => setState(event.target.value as KeyState | '')} value={state}>
+            <option value="">Tất cả trạng thái</option>
+            {STATES.map((value) => <option key={value} value={value}>{SALE_STATUS_LABEL[value]}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <CursorListState label="Đang tải key" list={keys} noun="key" resetKey={filterKey}>
+        {(rows) => (
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <caption className="adm-sr-only">Danh sách key đã phát hành</caption>
+              <thead>
+                <tr>
+                  <th className="adm-stt" scope="col">STT</th>
+                  <th scope="col">Mã key</th>
+                  <th scope="col">Sản phẩm</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Ngày cấp</th>
+                  <th className="adm-col-actions" scope="col">Hành động</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr key={row.id}>
+                    <td className="adm-stt">{index + 1}</td>
+                    <td><code>{row.maskedCode}</code></td>
+                    <td>{row.productName}</td>
+                    <td><SaleStatusBadge status={row.state} /></td>
+                    <td>{formatDateTime(row.issuedAt)}</td>
+                    <td className="adm-col-actions">
+                      <AdminRowMenu
+                        items={[{ key: 'view', label: 'Xem chi tiết', icon: <Eye aria-hidden="true" size={16} />, onSelect: () => setDetail(row) }]}
+                        label={`Hành động của key ${row.maskedCode}`}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CursorListState>
+
+      {detail ? <KeyDetailDialog keyRecord={detail} onClose={() => setDetail(null)} reveal={async (id) => (await saleApi.reveal(id)).code} saleName={null} /> : null}
+    </AdminPage>
+  )
 }

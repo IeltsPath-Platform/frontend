@@ -24,10 +24,3 @@ export function formatDateTime(value: string | null): string {
   if (!value) return '—'
   return `${formatDate(value)} ${clock(new Date(value))}`
 }
-
-/** 28/10 09:14, for dense lists. */
-export function formatShortDateTime(value: string | null): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${clock(date)}`
-}

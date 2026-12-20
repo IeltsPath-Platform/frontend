@@ -27,43 +27,33 @@ function groupRows(rows: readonly ChartRow[]): { group: string; rows: ChartRow[]
 }
 
 /**
- * Stacked column chart, one column per batch. Each column's segments are ordered stages (one blue, darker the
- * further along). Rows are split into one panel per group, each with its own scale, because the groups are different
- * products and are not compared by size. The column total sits on the tip; every value is also in the tooltip and
- * the table.
+ * Stacked column chart, one column per batch or product. Each column's segments are ordered stages. Rows are split into
+ * one panel per group, each with its own scale, because the groups are different products and are not compared by size.
+ * The column total sits on the tip; every value is also in the tooltip and the table. The block around the chart prints
+ * its heading, so `title` is only the chart's accessible name.
  */
-export function StackedBarChart({ title, series, rows, expandedTable = false, hideTitle = false, rowHeading = 'Đợt' }: {
+export function StackedBarChart({ title, series, rows, rowHeading = 'Đợt' }: {
   title: string
   series: readonly string[]
   rows: readonly ChartRow[]
-  expandedTable?: boolean
-  /** The card already shows the title; the chart keeps it only as its accessible name. */
-  hideTitle?: boolean
   rowHeading?: string
 }) {
-  const TableContainer = expandedTable ? 'div' : 'details'
+  const groups = groupRows(rows)
   return (
     <figure aria-label={title} className="pm-chart">
-      <figcaption className="pm-chart__head">
-        {hideTitle ? null : <h2>{title}</h2>}
-        <ul aria-label="Chú giải" className="pm-chart__legend">
-          {series.map((name, index) => (
-            <li key={name}><i className={`pm-chart__key pm-chart__seg--${index + 1}`} />{name}</li>
-          ))}
-        </ul>
-      </figcaption>
-
-      {rows.length === 0 ? (
-        <div className="adm-state"><p>Không có đợt nào trong khoảng thời gian này.</p></div>
-      ) : null}
+      <ul aria-label="Chú giải" className="pm-chart__legend">
+        {series.map((name, index) => (
+          <li key={name}><i className={`pm-chart__key pm-chart__seg--${index + 1}`} />{name}</li>
+        ))}
+      </ul>
 
       {/* Panels share the width in proportion to their columns, so a batch is as wide in every panel. */}
-      <div className="pm-chart__panels" style={{ '--pm-panel-cols': groupRows(rows).map((entry) => `minmax(0, ${entry.rows.length}fr)`).join(' ') } as CSSProperties}>
-        {groupRows(rows).map(({ group, rows: groupRowsList }) => {
+      <div className="pm-chart__panels" style={{ '--pm-panel-cols': groups.map((entry) => `minmax(0, ${entry.rows.length}fr)`).join(' ') } as CSSProperties}>
+        {groups.map(({ group, rows: groupRowsList }) => {
           const { top, ticks } = niceScale(Math.max(...groupRowsList.map((row) => sum(row.values))))
           return (
-            <section aria-label={group} className="pm-panel" key={group}>
-              <p className="pm-panel__title">{group}</p>
+            <section aria-label={group || title} className="pm-panel" key={group}>
+              {group ? <p className="pm-panel__title">{group}</p> : null}
               <div className="pm-panel__plot">
                 <div aria-hidden="true" className="pm-panel__axis">
                   {ticks.map((tick) => (
@@ -113,8 +103,8 @@ export function StackedBarChart({ title, series, rows, expandedTable = false, hi
         })}
       </div>
 
-      <TableContainer className="pm-chart__table">
-        {expandedTable ? <h3>Dữ liệu từng dòng</h3> : <summary>Xem dạng bảng</summary>}
+      <details className="pm-chart__table">
+        <summary>Xem dạng bảng</summary>
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead>
@@ -135,7 +125,7 @@ export function StackedBarChart({ title, series, rows, expandedTable = false, hi
             </tbody>
           </table>
         </div>
-      </TableContainer>
+      </details>
     </figure>
   )
 }
