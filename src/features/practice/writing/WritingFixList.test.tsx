@@ -16,7 +16,8 @@ const corrections: WritingCorrection[] = [
   fix({ excerpt: 'the number of people', suggestion: 'the number of visitors', certainty: 'SUGGESTION', category: 'VOCABULARY', reason: undefined }),
 ]
 
-const cards = () => within(screen.getByRole('list')).getAllByRole('listitem')
+const cards = () => screen.getAllByRole('listitem')
+const kinds = () => [...document.querySelectorAll('details')]
 
 describe('the list of mistakes to fix', () => {
   it('counts mistakes apart from suggestions and shows every card with what was written, what it should be and why', () => {
@@ -27,15 +28,34 @@ describe('the list of mistakes to fix', () => {
     expect(cards()[0]).toHaveTextContent('It have')
     expect(cards()[0]).toHaveTextContent('It has')
     expect(cards()[0]).toHaveTextContent('Chủ ngữ số ít nên động từ phải là has.')
-    expect(cards()[0]).toHaveTextContent('Sai hòa hợp chủ ngữ và động từ')
+    expect(kinds()[0]).toHaveTextContent('Sai hòa hợp chủ ngữ và động từ')
   })
 
   it('says a passage is to be removed, and calls a suggestion by its name instead of an error', () => {
     render(<MemoryRouter><WritingFixList corrections={corrections} /></MemoryRouter>)
 
     expect(cards()[3]).toHaveTextContent('Bỏ đoạn này')
-    expect(cards()[4]).toHaveTextContent('Gợi ý')
-    expect(cards()[4]).toHaveTextContent('Câu vẫn đúng')
+    expect(within(cards()[4]).getByLabelText('Gợi ý 5')).toBeInTheDocument()
+    expect(kinds().at(-1)).toHaveTextContent('Câu vẫn đúng')
+  })
+
+  it('says the rule of a kind once above its places, the most frequent kind first, and opens only that one in a long list', () => {
+    const many = [
+      fix({ excerpt: 'a', errorCode: 'ARTICLE', errorName: 'Sai mạo từ', fixHint: 'Dùng the.' }),
+      ...['b', 'c', 'd', 'e', 'f', 'g'].map((excerpt) => fix({ excerpt, errorCode: 'AGREEMENT', fixHint: 'Tìm chủ ngữ.' })),
+    ]
+    const { rerender } = render(<MemoryRouter><WritingFixList corrections={many} /></MemoryRouter>)
+
+    expect(kinds().map((kind) => kind.open)).toEqual([true, false])
+    expect(kinds()[0]).toHaveTextContent('6 chỗ')
+    expect(screen.getAllByText(/Tìm chủ ngữ/)).toHaveLength(1)
+
+    Element.prototype.scrollIntoView = vi.fn()
+    rerender(<MemoryRouter><WritingFixList active={{ number: 1, tick: 1 }} corrections={many} /></MemoryRouter>)
+    expect(kinds()[1]?.open).toBe(true)
+
+    fireEvent.click(screen.getByText('Sai mạo từ'))
+    expect(kinds()[1]?.open).toBe(false)
   })
 
   it('narrows the cards to one category and keeps each card its number in the essay', () => {

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
 import type { OutlineRole, QuestionPartCoverage, WritingDataChecks, WritingTaskChecks } from './writingApi'
 
 const COVERAGE: Record<QuestionPartCoverage, { label: string; tone: 'ok' | 'part' | 'miss' }> = {
@@ -8,10 +10,20 @@ const COVERAGE: Record<QuestionPartCoverage, { label: string; tone: 'ok' | 'part
 
 const ROLE: Record<OutlineRole, string> = { INTRODUCTION: 'Mở bài', BODY: 'Thân bài', CONCLUSION: 'Kết bài' }
 
-/** A yes/no line of a checklist. A flag the model did not give is not shown: absence is not an answer. */
-function Check({ ok, yes, no }: { ok: boolean | undefined; yes: string; no: string }) {
+/** One requirement of the task: the icon alone carries the colour and says whether it is met. `children` is what to know about it. */
+function Requirement({ ok, text, children }: { ok: boolean; text: string; children?: ReactNode }) {
+  return (
+    <li className={ok ? 'is-ok' : 'is-miss'}>
+      <span aria-label={ok ? 'Đạt' : 'Chưa đạt'} className="wr-checklist__icon" role="img">{ok ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}</span>
+      <div><b>{text}</b>{children}</div>
+    </li>
+  )
+}
+
+/** A yes/no requirement. A flag the model did not give is not shown: absence is not an answer. */
+function FlagRequirement({ ok, yes, no, hint }: { ok: boolean | undefined; yes: string; no: string; hint: string }) {
   if (ok === undefined) return null
-  return <li className={ok ? 'is-ok' : 'is-miss'}><span aria-hidden="true">{ok ? '✓' : '✗'}</span> {ok ? yes : no}</li>
+  return <Requirement ok={ok} text={ok ? yes : no}>{ok ? null : <p>{hint}</p>}</Requirement>
 }
 
 function Quote({ text, onShow }: { text: string; onShow: (excerpt: string) => void }) {
@@ -40,11 +52,14 @@ export function DataChecksView({ checks, onShow }: { checks: WritingDataChecks; 
         </table>
       )}
       {hasChecklist && (
-        <ul className="wr-checklist">
-          <Check ok={checks.hasOverview} yes="Có đoạn tổng quan" no="Chưa có đoạn tổng quan" />
-          {checks.hasOverview !== false && <Check ok={checks.overviewAccurate} yes="Tổng quan nêu đúng xu hướng chính" no="Tổng quan chưa nêu đúng xu hướng chính" />}
-          <Check ok={checks.hasPersonalOpinion === undefined ? undefined : !checks.hasPersonalOpinion} yes="Không có ý kiến cá nhân" no="Có ý kiến cá nhân (Task 1 chỉ mô tả số liệu)" />
-        </ul>
+        <>
+          <h3>Yêu cầu của Task 1</h3>
+          <ul className="wr-checklist">
+            <FlagRequirement ok={checks.hasOverview} yes="Có đoạn tổng quan" no="Chưa có đoạn tổng quan" hint="Thêm 1–2 câu tóm tắt đặc điểm nổi bật nhất." />
+            {checks.hasOverview !== false && <FlagRequirement ok={checks.overviewAccurate} yes="Tổng quan nêu đúng xu hướng chính" no="Tổng quan chưa nêu đúng xu hướng chính" hint="Nêu điều tăng, giảm hoặc cao nhất, thấp nhất trong biểu đồ." />}
+            <FlagRequirement ok={checks.hasPersonalOpinion === undefined ? undefined : !checks.hasPersonalOpinion} yes="Không có ý kiến cá nhân" no="Có ý kiến cá nhân" hint="Task 1 chỉ mô tả số liệu, không nêu nhận định riêng." />
+          </ul>
+        </>
       )}
     </section>
   )
@@ -84,19 +99,16 @@ export function TaskChecksView({ checks, onShow }: { checks: WritingTaskChecks; 
       {(showsPosition || checks.noConclusion) && (
         <ul className="wr-checklist">
           {showsPosition && (
-            <li className={position.stated ? 'is-ok' : 'is-miss'}>
-              <span aria-hidden="true">{position.stated ? '✓' : '✗'}</span>{' '}
-              {position.stated ? 'Có nêu quan điểm' : 'Đề hỏi ý kiến nhưng bài chưa nêu quan điểm rõ ràng'}
-              {position.stated && position.excerpt && <> <Quote text={position.excerpt} onShow={onShow} /></>}
-            </li>
+            <Requirement ok={position.stated} text={position.stated ? 'Có nêu quan điểm' : 'Đề hỏi ý kiến nhưng bài chưa nêu quan điểm rõ ràng'}>
+              {position.stated && position.excerpt && <p><Quote text={position.excerpt} onShow={onShow} /></p>}
+            </Requirement>
           )}
           {checks.inconsistentPosition && (
-            <li className="is-miss">
-              <span aria-hidden="true">✗</span> Quan điểm chưa nhất quán giữa các đoạn
-              {position?.conflictExcerpt && <> <Quote text={position.conflictExcerpt} onShow={onShow} /></>}
-            </li>
+            <Requirement ok={false} text="Quan điểm chưa nhất quán giữa các đoạn">
+              {position?.conflictExcerpt && <p><Quote text={position.conflictExcerpt} onShow={onShow} /></p>}
+            </Requirement>
           )}
-          {checks.noConclusion && <li className="is-miss"><span aria-hidden="true">✗</span> Chưa có đoạn kết bài</li>}
+          {checks.noConclusion && <Requirement ok={false} text="Chưa có đoạn kết bài" />}
         </ul>
       )}
       {outline.length > 0 && (

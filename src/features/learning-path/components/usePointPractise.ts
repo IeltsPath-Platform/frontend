@@ -6,8 +6,7 @@ export type Practise = (point: EssayStudyPoint) => Promise<void>
 
 /**
  * Starts practice on a study point once at a time. While it opens the button stays disabled; a refusal is kept as a
- * message for that point alone and the button works again, so the learner can retry. Success leaves the page, so the
- * state is not reset then.
+ * message for that point alone. The button works again afterwards: to retry, or because the set opened in another tab.
  */
 export function usePointPractise(point: EssayStudyPoint, onPractise?: Practise) {
   const [opening, setOpening] = useState(false)
@@ -27,11 +26,10 @@ export function usePointPractise(point: EssayStudyPoint, onPractise?: Practise) 
     try {
       await onPractise(point)
     } catch (reason) {
+      if (mounted.current) setError(userMessage(toApiError(reason)))
+    } finally {
       inFlight.current = false
-      if (mounted.current) {
-        setOpening(false)
-        setError(userMessage(toApiError(reason)))
-      }
+      if (mounted.current) setOpening(false)
     }
   }
 

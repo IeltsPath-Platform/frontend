@@ -1,4 +1,3 @@
-import type { NavigateFunction } from 'react-router-dom'
 import type { EssayStudyPoint } from '~types/learningPath'
 import { learningApi, toApiError } from '../api'
 import { reportApiError } from './reviewGate'
@@ -6,15 +5,20 @@ import { practiceTargetOf } from '../components/essayCriteria'
 import { freePracticePath, type FreePracticeNavigationState } from './routes'
 
 /**
- * Starts free practice on a study point's knowledge point; a refusal is reported and rethrown. `backLabel` names the screen
- * `backTo` leads to, for the way back from the practice page.
+ * Starts free practice on a study point's knowledge point; a refusal is reported and rethrown. `open` shows the set: the
+ * router's navigate, or a new tab. `backLabel` names the screen `backTo` leads to, for the way back from the practice page.
  */
-export async function startStudyPointPractice(point: EssayStudyPoint, backTo: string, navigate: NavigateFunction, backLabel?: string) {
+export async function startStudyPointPractice(
+  point: EssayStudyPoint,
+  backTo: string,
+  open: (path: string, options: { state: FreePracticeNavigationState }) => unknown,
+  backLabel?: string,
+) {
   const target = practiceTargetOf(point)
   if (!target) return
   try {
     const attempt = await learningApi.startFreePractice(target)
-    navigate(freePracticePath(attempt.attemptId), {
+    void open(freePracticePath(attempt.attemptId), {
       state: {
         freePractice: {
           pointName: point.name ?? point.title ?? 'Bộ luyện tự do',
@@ -22,7 +26,7 @@ export async function startStudyPointPractice(point: EssayStudyPoint, backTo: st
           backTo,
           ...(backLabel ? { backLabel } : {}),
         },
-      } satisfies FreePracticeNavigationState,
+      },
     })
   } catch (reason) {
     const error = toApiError(reason)

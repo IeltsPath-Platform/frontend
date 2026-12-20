@@ -48,8 +48,6 @@ export interface FixItem {
   rule: string | null
   /** A similar wrong and right sentence for the error kind. */
   example: { wrong: string; right: string } | null
-  /** The free practice set the error kind maps to, when it has one. */
-  practiceKnowledgePointId: string | undefined
   code: string | undefined
 }
 
@@ -73,7 +71,6 @@ export function buildFixes(corrections: readonly WritingCorrection[], groups: re
       long: item.excerpt.length > LONG_FIX_LENGTH || suggestion.length > LONG_FIX_LENGTH,
       rule: item.fixHint?.trim() || group?.fixHint?.trim() || null,
       example: group?.example ? { wrong: group.example.wrong, right: group.example.right } : null,
-      practiceKnowledgePointId: item.practiceKnowledgePointId ?? group?.practiceKnowledgePointId ?? undefined,
       code: item.errorCode ?? undefined,
     }
   })
@@ -100,4 +97,41 @@ export function groupFixes(items: readonly FixItem[]): FixGroup[] {
 export function countFixes(items: readonly FixItem[]) {
   const suggestions = items.filter((item) => item.suggestionOnly).length
   return { errors: items.length - suggestions, suggestions }
+}
+
+/** The mistakes of one kind, so its rule and example are said once above them. */
+export interface FixKind {
+  key: string
+  name: string
+  label: string
+  tone: string
+  suggestionOnly: boolean
+  rule: string | null
+  example: FixItem['example']
+  items: FixItem[]
+}
+
+export function kindKey(item: FixItem) {
+  return `${item.suggestionOnly ? 'suggestion' : 'error'}:${item.code ?? item.name ?? item.label}`
+}
+
+/** Puts the mistakes of one kind together: the most frequent kind first, suggestions (text that is already right) last. */
+export function groupByKind(items: readonly FixItem[]): FixKind[] {
+  const kinds = new Map<string, FixKind>()
+  for (const item of items) {
+    const key = kindKey(item)
+    const kind = kinds.get(key)
+    if (!kind) {
+      kinds.set(key, {
+        key, name: item.name ?? (item.suggestionOnly ? 'Cách diễn đạt hay hơn' : `Lỗi ${item.label.toLowerCase()}`), label: item.label, tone: item.tone,
+        suggestionOnly: item.suggestionOnly, rule: item.rule, example: item.example,
+        items: [item],
+      })
+      continue
+    }
+    kind.items.push(item)
+    kind.rule ??= item.rule
+  }
+  // The sort is stable, so kinds met equally often stay in the order the essay meets them.
+  return [...kinds.values()].sort((a, b) => Number(a.suggestionOnly) - Number(b.suggestionOnly) || b.items.length - a.items.length)
 }

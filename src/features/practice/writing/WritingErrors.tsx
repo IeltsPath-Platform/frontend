@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import type { Ref } from 'react'
 import type { WritingCorrection, WritingRevision } from './writingApi'
 import { correctedEssay } from './writingResultModel'
@@ -19,15 +20,24 @@ export function RevisionSummary({ revision, names }: { revision: WritingRevision
   )
 }
 
-/** The essay with the grader's suggestions in place; what changed is underlined. It sits beside the original, never instead of it. */
-export function CorrectedEssay({ essay, corrections, ref }: { essay: string; corrections: WritingCorrection[]; ref?: Ref<HTMLDetailsElement> }) {
+/**
+ * The essay with the grader's suggestions in place: what was replaced is coloured, what should go is struck through. It sits
+ * beside the original, never instead of it. `incomplete` says the list of mistakes stopped early, so the rest is as written.
+ */
+export function CorrectedEssay({ essay, corrections, incomplete = false, ref }: { essay: string; corrections: WritingCorrection[]; incomplete?: boolean; ref?: Ref<HTMLDetailsElement> }) {
   const segments = correctedEssay(essay, corrections)
   if (!segments.some((segment) => segment.changed)) return null
   return (
     <details className="wr-corrected" ref={ref}>
-      <summary>Đọc bản đã sửa</summary>
-      <p>
-        {segments.map((segment, index) => segment.changed
+      <summary>Đọc bản đã sửa<ChevronDown aria-hidden="true" className="wr-chevron" size={18} /></summary>
+      <p className="wr-corrected__note">
+        AI sửa trực tiếp trên bài của bạn: nền xanh là phần đã thay{segments.some((segment) => segment.removed) ? ', gạch ngang là phần nên bỏ' : ''}.
+        {incomplete ? ' Bài có nhiều lỗi nên AI chưa sửa hết: những câu không có màu vẫn có thể còn sai.' : ''}
+      </p>
+      <p className="wr-corrected__text">
+        {segments.map((segment, index) => segment.removed
+          ? <del key={index}>{segment.text}</del>
+          : segment.changed
           ? <ins key={index}>{segment.text}</ins>
           : <span key={index}>{segment.text}</span>)}
       </p>
