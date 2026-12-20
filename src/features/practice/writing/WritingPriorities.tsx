@@ -1,8 +1,7 @@
 import { useId } from 'react'
 import type { WritingPriority } from './writingApi'
-import { PracticeErrorButton } from './PracticeErrorButton'
 
-/** The problems to work on first, at most three. Each has an example from the essay, what to do, and a way to practise it. */
+/** The problems to work on first, at most three. Each has an example from the essay and what to do. */
 export function WritingPriorities({ priorities, onShow }: {
   priorities: WritingPriority[]
   /** Scrolls the marked essay to the excerpt. */
@@ -24,7 +23,6 @@ export function WritingPriorities({ priorities, onShow }: {
               </p>
             )}
             {priority.action && <p className="wr-priority-action"><b>Cách sửa:</b> {priority.action}</p>}
-            <PracticeErrorButton knowledgePointId={priority.practiceKnowledgePointId} name={priority.title} code={priority.errorCodes?.[0]} />
           </li>
         ))}
       </ol>

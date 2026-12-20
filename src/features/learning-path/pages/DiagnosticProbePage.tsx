@@ -12,6 +12,7 @@ import { ApiErrorState, PageSkeleton } from '../components/PageState'
 import { reviewPath } from '../lib/masteryGuide'
 import { newRequestId } from '../lib/requestId'
 import { reportApiError } from '../lib/reviewGate'
+import { splitClass } from '../lib/setMaterial'
 import { useApiResource } from '../lib/useApiResource'
 
 function toExerciseBlock(probe: DiagnosticProbe): ExerciseBlockData {
@@ -90,7 +91,7 @@ export function DiagnosticProbePage() {
           </div>
         </section>
       ) : (
-        <section className="lp-split" aria-label="Câu hỏi kiểm tra">
+        <section className={splitClass(probe)} aria-label="Câu hỏi kiểm tra">
           <div className="lp-split__passage">
             {probe.audio?.mediaUrl ? <AudioBlock audio={probe.audio} title="Audio kiểm tra"
         refreshAudioUrl={async () => (await learningApi.getDiagnosticProbe(sessionId, probeId)).audio?.mediaUrl ?? null} /> : null}

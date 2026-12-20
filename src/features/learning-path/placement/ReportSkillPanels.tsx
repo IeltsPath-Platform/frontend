@@ -27,8 +27,12 @@ function ReportPanel({ skill, title, band, children }: { skill: PlacementSkill; 
   )
 }
 
-export function NotGradedReport({ skill, pendingExaminer = false }: { skill: PlacementSkill; pendingExaminer?: boolean }) {
-  return <p className="pl-report-not-graded"><Info aria-hidden="true" size={16} />{SKILL_META[skill].label}: {pendingExaminer ? 'Đang chờ giáo viên chấm.' : 'Chưa chấm. Kỹ năng này chưa có band trong kết quả.'}</p>
+/** {@code noSpeech}: the recordings hold no voice, which the learner can only fix by checking the microphone. */
+export function NotGradedReport({ skill, pendingExaminer = false, noSpeech = false }: { skill: PlacementSkill; pendingExaminer?: boolean; noSpeech?: boolean }) {
+  const reason = pendingExaminer ? 'Đang chờ giáo viên chấm.'
+    : noSpeech ? 'Chưa chấm. Không nghe thấy giọng nói trong bản ghi của bạn, hãy kiểm tra micro và làm lại bài test.'
+      : 'Chưa chấm. Kỹ năng này chưa có band trong kết quả.'
+  return <p className="pl-report-not-graded"><Info aria-hidden="true" size={16} />{SKILL_META[skill].label}: {reason}</p>
 }
 
 /** One part of a Listening / Reading test as the report shows it; question numbers restart in every part. */
@@ -116,7 +120,8 @@ export function WritingReport({ band, tasks, partial = false, pendingExaminer = 
       ) : null}
       {shown.map(({ title, essay, detail, reportItemId, gradedAt }) => (
         <section key={title}>
-          <h4 className="pl-report-label">{title}{essay.band !== null ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
+          {/* The detailed result opens with the band, so it is not said twice in a row. */}
+          <h4 className="pl-report-label">{title}{essay.band !== null && !(detail && essay.gradedBy !== 'EXAMINER') ? <span className="pl-report-band">{essay.band.toFixed(1)}</span> : null}</h4>
           {examinerMarks(essay) ? <PlacementExaminerWriting essay={essay} marks={examinerMarks(essay)!} />
             : detail && essay.gradedBy !== 'EXAMINER' ? (
             <div className="wr-page wr-embedded"><div className="wr-main">
@@ -189,7 +194,7 @@ export function SpeakingReport({ attemptId, resultKind, band, feedback, detail, 
     <ReportPanel band={band} skill="SPEAKING" title="Speaking">
       {pendingExaminer ? <NotGradedReport pendingExaminer skill="SPEAKING" /> : detail && feedback?.gradedBy !== 'EXAMINER' ? (
         <>
-          <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail view={detail} /></div></div>
+          <div className="sres-page sres-embedded"><div className="sres-main"><SpeakingResultDetail teacherChoice={false} view={detail} /></div></div>
           {reportAttemptId ? <div className="sres-report"><ReportAiResult gradedAt={gradedAt} subjectId={reportAttemptId} subjectType="PLACEMENT_SPEAKING" /></div> : null}
         </>
       ) : feedback ? (

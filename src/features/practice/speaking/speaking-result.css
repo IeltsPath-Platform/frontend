@@ -112,15 +112,17 @@
 .sres-badge--warn { background: var(--sres-accent-soft); }
 .sres-summary { margin: 0; padding: 0.75rem 1rem; border-left: 3px solid var(--sres-primary); border-radius: 0 8px 8px 0; background: var(--sres-primary-soft); font-size: 0.95rem; line-height: 1.65; }
 
-.sres-next { counter-reset: sres-step; }
+/* The card spans the page; its text keeps a length that is easy to read. */
+.sres-next > .sres-summary { padding: 0; border: 0; background: none; }
+.sres-next > .sres-summary > * { max-width: 100ch; }
 /* The focus list and the study plan sit side by side when there is room, one under the other when there is not. */
-.sres-steps__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1.1rem 1.5rem; align-items: start; }
+.sres-steps__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1.5rem 3rem; margin-top: 0.5rem; align-items: start; }
 .sres-steps__group { display: grid; align-content: start; gap: 0.55rem; }
-.sres-steps { display: grid; align-content: start; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.sres-steps { display: grid; align-content: start; margin: 0; padding: 0; list-style: none; counter-reset: sres-step; }
 .sres-steps__label { margin: 0.2rem 0 0; color: var(--sres-primary-strong); font-size: 0.9rem; font-weight: 700; }
 .sres-steps__label--plan { color: var(--sres-good); }
-.sres-steps li { position: relative; padding: 0.6rem 0.85rem 0.6rem 2.6rem; border: 1px solid var(--sres-line); border-radius: 10px; background: var(--sres-surface); font-size: 0.92rem; line-height: 1.55; counter-increment: sres-step; }
-.sres-steps li::before { content: counter(sres-step); position: absolute; inset-block-start: 0.6rem; inset-inline-start: 0.7rem; display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--sres-primary-soft); color: var(--sres-primary); font-size: 0.78rem; font-weight: 700; }
+.sres-steps li { position: relative; padding: 0.7rem 0 0.7rem 2.1rem; border-top: 1px solid var(--sres-line); font-size: 0.95rem; line-height: 1.55; counter-increment: sres-step; }
+.sres-steps li::before { content: counter(sres-step); position: absolute; inset-block-start: 0.72rem; inset-inline-start: 0; display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--sres-primary-soft); color: var(--sres-primary); font-size: 0.78rem; font-weight: 700; }
 .sres-steps--plan li::before { background: var(--sres-good-soft); color: var(--sres-good); }
 
 /* B: one slim strip of speech measures. */
@@ -135,14 +137,12 @@
 .sres-words li { padding: 0.15rem 0.7rem; border-radius: 999px; background: var(--sres-accent-soft); color: var(--sres-accent-strong); font-size: 0.88rem; font-weight: 600; }
 
 /* C: the four criteria as bars; a closed bar says the main thing, the open one gives the detail. */
-.sres-acc { display: grid; gap: 0.7rem; }
+.sres-acc { border: 1px solid var(--sres-line); border-radius: 14px; background: var(--sres-surface); box-shadow: var(--sres-shadow); overflow: hidden; }
 .sres-acc__hint { margin: 0; color: var(--sres-muted); font-size: 0.88rem; }
-.sres-acc__item { border: 1px solid var(--sres-line); border-radius: 14px; background: var(--sres-surface); box-shadow: var(--sres-shadow); overflow: hidden; transition: border-color 0.15s; }
-.sres-acc__item:hover { border-color: color-mix(in srgb, var(--sres-primary) 35%, var(--sres-line)); }
-.sres-acc__item.is-worst { border-color: var(--sres-accent-line); border-left: 4px solid var(--sres-accent); }
+.sres-acc__item + .sres-acc__item { border-top: 1px solid var(--sres-line); }
 .sres-acc__item > h3 { margin: 0; font-weight: 400; }
-.sres-acc__item > h3 > button { display: grid; grid-template-columns: auto minmax(0, 1.6fr) minmax(8rem, 0.7fr) auto; align-items: center; gap: 1rem; width: 100%; padding: 0.9rem 1.1rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.sres-acc__item > h3 > button:has(.sres-acc__tiles) { grid-template-columns: auto minmax(0, 1.6fr) minmax(8rem, 0.7fr) auto auto; }
+.sres-acc__item > h3 > button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; width: 100%; padding: 0.9rem 1.1rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sres-acc__item > h3 > button:has(.sres-acc__tiles) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .sres-acc__item > h3 > button:hover { background: var(--sres-canvas); }
 .sres-acc__item > h3 > button:focus-visible { outline: 3px solid var(--sres-focus); outline-offset: -3px; }
 .sres-acc__band { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--sres-primary); color: #ffffff; font-size: 1.1rem; font-weight: 700; }
@@ -152,9 +152,6 @@
 .sres-acc__name small { color: var(--sres-muted); font-size: 0.78rem; font-weight: 600; }
 .sres-acc__line { overflow: hidden; color: var(--sres-muted); font-size: 0.92rem; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 .sres-acc__item.is-open .sres-acc__line { display: none; }
-.sres-acc__meter { align-self: center; }
-.sres-bar--thin { height: 0.45rem; }
-.sres-acc__item.is-worst .sres-bar--thin u { background: var(--sres-accent); }
 .sres-acc__tiles { display: flex; gap: 0.45rem; }
 .sres-acc__tiles > span { display: grid; gap: 0.05rem; min-width: 4rem; padding: 0.3rem 0.55rem; border-radius: 8px; background: var(--sres-primary-soft); text-align: center; }
 .sres-acc__tiles small { color: var(--sres-muted); font-size: 0.72rem; }
@@ -162,53 +159,67 @@
 .sres-acc__chevron { color: var(--sres-muted); transition: transform 0.15s; }
 .sres-acc__item.is-open .sres-acc__chevron { transform: rotate(180deg); }
 
-.sres-acc__panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.2rem; padding: 0.3rem 1.3rem 1.3rem 5.1rem; }
-.sres-acc__panel.is-single { grid-template-columns: minmax(0, 1fr); }
-.sres-acc__col { display: grid; align-content: start; gap: 0.8rem; min-width: 0; }
-.sres-acc__comment { margin: 0; max-width: 68ch; font-size: 0.98rem; line-height: 1.7; }
-
-/* A weakness as a card: the kind of mistake, the wrong words and the corrected words as chips, and the rule in a box of its own. */
-.sres-group li.sres-weak { display: grid; gap: 0.55rem; padding: 0.75rem 0.9rem; border: 1px solid var(--sres-accent-line); border-radius: 10px; background: var(--sres-surface); }
-.sres-group li.sres-weak::before { content: none; }
-.sres-weak p { margin: 0; }
-.sres-weak__title { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.95rem; font-weight: 700; line-height: 1.4; color: var(--sres-ink); }
-.sres-weak__no { flex: none; display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--sres-accent-soft); color: var(--sres-accent-strong); font-size: 0.76rem; font-weight: 700; }
-.sres-weak__body,
-.sres-weak__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.4rem; font-size: 0.9rem; line-height: 1.55; }
-.sres-weak__label { display: inline-flex; align-items: center; gap: 0.25rem; flex: none; margin-right: 0.2rem; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--sres-muted); }
-.sres-weak__label--fix { color: var(--sres-good); }
-.sres-weak__rule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.4rem; padding: 0.5rem 0.7rem; border-left: 3px solid var(--sres-primary); border-radius: 0 8px 8px 0; background: var(--sres-primary-soft); font-size: 0.9rem; line-height: 1.55; }
-.sres-weak__rule .sres-weak__label { color: var(--sres-primary); }
-.sres-weak__rule--practice { border-left-color: var(--sres-good); background: var(--sres-good-soft); }
-.sres-weak__rule--practice .sres-weak__label { color: var(--sres-good); }
 .sres-acc__item h3 button { scroll-margin-top: 5rem; }
-/* A weakness with a fix opens and closes: the summary keeps the title and the wrong words, the rest opens under it. */
-.sres-weak details { display: grid; gap: 0; }
-.sres-weak summary { display: grid; gap: 0.55rem; list-style: none; cursor: pointer; border-radius: 6px; }
-.sres-weak summary::-webkit-details-marker { display: none; }
-.sres-weak summary:focus-visible { outline: 2px solid var(--sres-focus); outline-offset: 3px; }
-.sres-weak__chevron { flex: none; margin-left: auto; color: var(--sres-muted); transition: transform 0.18s ease; }
-.sres-weak__title .sres-badge + .sres-weak__chevron { margin-left: 0.4rem; }
-.sres-weak details[open] .sres-weak__chevron { transform: rotate(180deg); }
-.sres-weak__more { display: grid; gap: 0.55rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed var(--sres-accent-line); }
-@media (prefers-reduced-motion: reduce) { .sres-weak__chevron { transition: none; } }
-.sres-weak__title strong { font-weight: 700; }
-.sres-weak__title .sres-badge { margin-left: auto; flex: none; }
-.sres-weak__lead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; font-weight: 500; font-size: 0.92rem; }
-.sres-count { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, #ffffff); font-size: 0.74rem; font-weight: 700; line-height: 1; }
 
-/* The two halves of a criterion's comment: what holds the learner at this band, and the way to the next one in a box of its own. */
-.sres-diag,
-.sres-next { display: grid; gap: 0.5rem; }
-.sres-diag h4,
-.sres-next h4 { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sres-muted); }
-.sres-next { padding: 0.85rem 1rem 0.95rem; border: 1px solid color-mix(in srgb, var(--sres-primary) 28%, #ffffff); border-left: 4px solid var(--sres-primary); border-radius: 10px; background: var(--sres-primary-soft); }
-.sres-next h4 { color: var(--sres-primary); }
-.sres-next .sres-acc__comment { max-width: none; }
-.sres-chip { display: inline-block; padding: 0.1rem 0.55rem; border: 1px solid transparent; border-radius: 6px; font-size: 0.88rem; font-weight: 600; line-height: 1.45; }
-.sres-chip--wrong { border-color: var(--sres-bad-line); background: var(--sres-bad-soft); color: var(--sres-bad); }
-.sres-chip--fix { border-color: color-mix(in srgb, var(--sres-good) 30%, #ffffff); background: var(--sres-good-soft); color: var(--sres-good); }
-.sres-chip--plain { border-color: var(--sres-line); background: var(--sres-surface); color: var(--sres-primary-strong); }
+/* The open criterion is one white surface: headings, space and hairlines separate its parts, not boxes inside boxes. Colour is
+   kept for meaning only: green for what is right, red for the learner's wrong words, orange for the one to fix first. */
+.sres-acc__panel { display: grid; gap: 2rem; padding: 0.5rem 1.5rem 1.75rem 5.1rem; }
+.sres-acc__panel h4 { margin: 0 0 0.6rem; color: var(--sres-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.sres-acc__panel h4 small,
+.sres-quotes summary small { margin-left: 0.25rem; color: var(--sres-muted); font-size: 0.88rem; font-weight: 500; }
+.sres-acc__panel q { font-weight: 600; }
+.sres-crit__top { display: grid; gap: 1.75rem 3rem; align-items: start; }
+.sres-crit__aside { display: grid; gap: 1.5rem; }
+.sres-crit__text { max-width: 68ch; font-size: 0.97rem; line-height: 1.7; }
+.sres-crit__goal { padding-left: 1.1rem; border-left: 3px solid var(--sres-primary); }
+.sres-crit__goal h4 { color: var(--sres-primary); }
+.sres-crit__goal .sres-text ol { padding-left: 1.2rem; }
+.sres-crit__good { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.sres-crit__good li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; font-size: 0.95rem; line-height: 1.6; }
+.sres-crit__good svg { margin-top: 0.25rem; color: var(--sres-good); }
+
+.sres-weaks { margin: 0; padding: 0; border-top: 1px solid var(--sres-line); list-style: none; }
+.sres-weak { border-bottom: 1px solid var(--sres-line); }
+.sres-weak__head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.15rem 0.9rem; min-height: 2.75rem; padding: 0.8rem 0; list-style: none; }
+summary.sres-weak__head,
+.sres-quotes summary { cursor: pointer; }
+.sres-weak__head::-webkit-details-marker,
+.sres-quotes summary::-webkit-details-marker { display: none; }
+summary.sres-weak__head:hover .sres-weak__title,
+.sres-quotes summary:hover { color: var(--sres-primary); }
+.sres-weak__head:focus-visible,
+.sres-quotes summary:focus-visible { outline: 2px solid var(--sres-focus); outline-offset: 2px; border-radius: 4px; }
+.sres-weak__title { grid-column: 1; font-size: 0.97rem; font-weight: 600; line-height: 1.5; }
+.sres-weak__first { grid-column: 2; color: var(--sres-accent-strong); font-size: 0.82rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+.sres-weak__peek { grid-column: 1; grid-row: 2; overflow: hidden; color: var(--sres-muted); font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+.sres-weak__peek q { font-weight: 400; }
+/* Without details to open, or once open, the wrong words are shown in full. */
+div.sres-weak__head .sres-weak__peek { white-space: normal; }
+.sres-weak details[open] .sres-weak__peek { display: none; }
+.sres-weak__chevron { grid-column: 3; grid-row: 1; flex: none; color: var(--sres-muted); transition: transform 0.18s ease; }
+details[open] > summary > .sres-weak__chevron { transform: rotate(180deg); }
+.sres-weak__more { display: grid; gap: 0.9rem; padding: 0.1rem 0 1.25rem; }
+/* The rows share their columns, so the corrections line up right after the longest wrong phrase. */
+.sres-pairs { display: grid; grid-template-columns: fit-content(30rem) auto minmax(0, 1fr); gap: 0.5rem 0.9rem; margin: 0; padding: 0; list-style: none; }
+.sres-pairs li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; font-size: 0.95rem; line-height: 1.55; }
+.sres-pairs svg { align-self: center; color: var(--sres-muted); }
+.sres-pairs del { color: var(--sres-bad); text-decoration-color: color-mix(in srgb, var(--sres-bad) 45%, #ffffff); }
+.sres-pairs ins { color: var(--sres-good); font-weight: 600; text-decoration: none; }
+.sres-weak dl { display: grid; gap: 0.45rem; margin: 0; }
+.sres-weak dl div { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.9rem; max-width: 62rem; font-size: 0.95rem; line-height: 1.6; }
+.sres-weak dt { color: var(--sres-muted); }
+.sres-weak dd { margin: 0; }
+.sres-weak__fix dd { color: var(--sres-good); }
+
+.sres-quotes summary { display: flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; font-size: 1rem; font-weight: 700; list-style: none; }
+.sres-quotes summary .sres-weak__chevron { margin-left: auto; }
+.sres-quotes ul { display: grid; gap: 1rem 3rem; margin: 0.4rem 0 0; padding: 0; list-style: none; }
+.sres-quotes li { display: grid; align-content: start; gap: 0.15rem; font-size: 0.95rem; line-height: 1.55; }
+.sres-quotes li span { color: var(--sres-muted); font-size: 0.9rem; }
+@media (min-width: 1000px) {
+  .sres-crit__top:has(> .sres-crit__aside):has(> section) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sres-quotes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* Feedback text in paragraphs and numbered lists (a comment, the summary, the note): space between the blocks, not one wall. */
 .sres-text { display: grid; gap: 0.75rem; }
@@ -216,23 +227,6 @@
 .sres-text ol { display: grid; gap: 0.45rem; margin: 0; padding-left: 1.5rem; list-style: decimal outside; }
 .sres-text ol li { padding-left: 0.2rem; }
 .sres-text ol li::marker { color: var(--sres-primary); font-weight: 700; }
-
-.sres-group { display: grid; gap: 0.45rem; padding: 0.75rem 0.95rem 0.85rem; border: 1px solid var(--sres-line); border-radius: 10px; }
-.sres-group h4 { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.88rem; font-weight: 700; letter-spacing: 0.01em; }
-.sres-group ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.sres-group li { position: relative; padding-left: 1.3rem; font-size: 0.93rem; line-height: 1.6; }
-.sres-group li::before { position: absolute; inset-block-start: 0; inset-inline-start: 0; font-weight: 700; }
-.sres-group--good { border-color: color-mix(in srgb, var(--sres-good) 25%, #ffffff); background: var(--sres-good-soft); }
-.sres-group--good h4 { color: var(--sres-good); }
-.sres-group--good li::before { content: "✓"; color: var(--sres-good); }
-.sres-group--bad { border-color: var(--sres-accent-line); background: var(--sres-accent-soft); }
-.sres-group--bad h4 { color: var(--sres-accent-strong); }
-.sres-group--bad li::before { content: "→"; color: var(--sres-accent-strong); }
-.sres-group--quote { background: var(--sres-surface); }
-.sres-group--quote h4 { color: var(--sres-primary); }
-.sres-group--quote blockquote { display: grid; gap: 0.2rem; margin: 0; padding: 0.5rem 0.8rem; border-left: 3px solid color-mix(in srgb, var(--sres-primary) 45%, #ffffff); border-radius: 0 8px 8px 0; background: var(--sres-primary-soft); font-size: 0.93rem; line-height: 1.55; }
-.sres-group--quote blockquote q { font-weight: 600; }
-.sres-group--quote blockquote span { color: var(--sres-muted); font-size: 0.86rem; }
 
 .sres-part { display: flex; align-items: baseline; gap: 0.8rem; margin: 0; font-size: 0.95rem; line-height: 1.65; }
 .sres-part b { flex: none; padding: 0.1rem 0.65rem; border-radius: 999px; background: var(--sres-primary-soft); color: var(--sres-primary); font-size: 0.8rem; font-weight: 600; }
@@ -285,6 +279,14 @@
 .sres-plans__note { margin: 0; color: #55607a; font-size: 0.82rem; line-height: 1.5; }
 @media (max-width: 520px) { .sres-plans__options { grid-template-columns: minmax(0, 1fr); } }
 
+/* With room, the summary stands beside the four bars instead of under them in very long lines. */
+@media (min-width: 1200px) {
+  .sres-card:has(> .sres-row):has(> .sres-summary) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.6rem; }
+  .sres-card:has(> .sres-row) > header { grid-column: 1 / -1; }
+  .sres-card:has(> .sres-row):has(> .sres-summary) > .sres-row { grid-column: 1; }
+  .sres-card:has(> .sres-row) > .sres-summary { grid-column: 2; grid-row: 2 / span 4; }
+}
+
 @media (max-width: 1150px) {
   .sres-dash { grid-template-columns: 16rem minmax(0, 1fr); }
 }
@@ -292,9 +294,10 @@
 @media (max-width: 900px) {
   .sres-acc__item > h3 > button,
   .sres-acc__item > h3 > button:has(.sres-acc__tiles) { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .sres-acc__meter, .sres-acc__tiles { grid-column: 2 / 3; }
+  .sres-acc__tiles { grid-column: 2 / 3; grid-row: 2; }
+  .sres-acc__chevron { grid-column: 3; grid-row: 1; }
   .sres-acc__line { white-space: normal; }
-  .sres-acc__panel { grid-template-columns: minmax(0, 1fr); padding: 0.3rem 1.1rem 1.1rem; }
+  .sres-acc__panel { grid-template-columns: minmax(0, 1fr); padding: 0.3rem 1.1rem 1.4rem; }
 }
 
 @media (max-width: 760px) {
@@ -304,12 +307,17 @@
   .sres-row { grid-template-columns: minmax(0, 1fr) 5rem 2.2rem; }
   .sres-transcripts { grid-template-columns: minmax(0, 1fr); }
   .sres-words { margin-left: 0; }
+  /* The correction goes under the wrong words when there is no room beside them. */
+  .sres-pairs { grid-template-columns: minmax(0, 1fr); }
+  .sres-pairs li { grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.5rem; }
+  .sres-pairs del { grid-column: 1 / -1; }
+  .sres-weak dl div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sres-spin { animation: none; }
   .sres-acc__chevron,
-  .sres-acc__item,
+  .sres-weak__chevron,
   .sres-exit,
   .sres-back { transition: none; }
 }

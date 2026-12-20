@@ -78,9 +78,10 @@ export function measureEssay(text: string): EssayMetrics {
   }
 }
 
-/** The band of the lowest criterion, so the result can point at what to improve first. */
-export function lowestIndex(bands: number[]) {
-  return bands.reduce((best, band, index) => (band < bands[best]! ? index : best), 0)
+/** The lowest band of the criteria, which every criterion at that band shares; null when none is below the others. */
+export function weakestBand(bands: number[]): number | null {
+  const lowest = Math.min(...bands)
+  return bands.length > 1 && lowest < Math.max(...bands) ? lowest : null
 }
 
 /** IELTS rounding of the mean of the criteria, as the server computes it: .25 up to .5 and .75 up to the next band. */

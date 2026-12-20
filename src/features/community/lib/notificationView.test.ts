@@ -65,6 +65,13 @@ describe('describeNotification', () => {
       .toEqual({ text: 'Kết quả bài thi thử của bạn đã có. Xem chi tiết kết quả.', to: '/mock-exams/attempts/a2/result' })
   })
 
+  it('tells the learner that an examiner has part of the placement test, without promising a band', () => {
+    const body = 'AI chưa chấm được một phần bài test đầu vào “Đề A” nên phần đó đã được chuyển cho giáo viên. Bạn sẽ được báo khi có đủ kết quả.'
+    expect(describeNotification({
+      ...base, eventType: 'assessment.result-awaiting-examiner.v1', body, data: { subjectType: 'PLACEMENT', attemptId: 'a1' },
+    })).toEqual({ text: body, to: '/learn/placement/results/a1' })
+  })
+
   it('names the test and band the notice carries', () => {
     expect(describeNotification({
       ...base, eventType: 'assessment.result-ready.v1', body: 'Kết quả bài thi thử “IELTS Mock Test 3” đã có: band 6.0.',

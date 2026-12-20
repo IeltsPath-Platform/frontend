@@ -1,46 +1,63 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronDown, Trash2 } from 'lucide-react'
 import type { WritingCorrection, WritingErrorGroup } from './writingApi'
-import { PracticeErrorButton } from './PracticeErrorButton'
-import { buildFixes, countFixes, fixId, groupFixes, type ActiveFix, type FixItem } from './writingFixes'
+import { buildFixes, countFixes, fixId, groupByKind, groupFixes, kindKey, type ActiveFix, type FixItem, type FixKind } from './writingFixes'
 
 function Fix({ item, active }: { item: FixItem; active: boolean }) {
   return (
-    <li
-      className={`wr-fix wr-fix--${item.tone}${item.suggestionOnly ? ' is-suggestion' : ''}${item.long ? ' is-long' : ''}${active ? ' is-active' : ''}`}
-      id={fixId(item.number)} tabIndex={-1}
-    >
-      <header className="wr-fix__head">
-        <span className="wr-fix__no" aria-label={`Lỗi ${item.number}`}>{item.number}</span>
-        <span className={`wr-mark wr-mark-${item.tone}`}>{item.suggestionOnly ? 'Gợi ý' : item.label}</span>
-        {item.name ? <span className="wr-fix__name">{item.name}</span> : null}
-      </header>
-      <div className="wr-fix__diff">
-        <del>{item.excerpt}</del>
-        <ArrowRight aria-label="sửa thành" className="wr-fix__arrow" size={14} />
-        {item.suggestion
-          ? <ins>{item.suggestion}</ins>
-          : <ins className="is-removed"><Trash2 aria-hidden="true" size={13} />Bỏ đoạn này</ins>}
+    <li className={`wr-fix${item.suggestionOnly ? ' is-suggestion' : ''}${item.long ? ' is-long' : ''}${active ? ' is-active' : ''}`} id={fixId(item.number)} tabIndex={-1}>
+      <span className="wr-fix__no" aria-label={`${item.suggestionOnly ? 'Gợi ý' : 'Lỗi'} ${item.number}`}>{item.number}</span>
+      <div>
+        <p className="wr-fix__diff">
+          <del>{item.excerpt}</del>
+          <span>
+            <ArrowRight aria-label="sửa thành" size={14} />
+            {item.suggestion
+              ? <ins>{item.suggestion}</ins>
+              : <ins className="is-removed"><Trash2 aria-hidden="true" size={13} />Bỏ đoạn này</ins>}
+          </span>
+        </p>
+        {item.reason ? <p className="wr-fix__why">{item.reason}</p> : null}
       </div>
-      {item.reason ? <p className="wr-fix__why"><b>Tại sao sai?</b> {item.reason}</p> : null}
-      {item.rule ? <p className="wr-fix__why"><b>Quy tắc:</b> {item.rule}</p> : null}
-      {item.example ? <p className="wr-fix__why wr-fix__example">Ví dụ tương tự: “{item.example.wrong}” → “{item.example.right}”</p> : null}
-      {item.suggestionOnly ? <p className="wr-fix__why">Câu vẫn đúng; đây chỉ là cách diễn đạt hay hơn.</p> : null}
-      <div className="wr-fix__practice"><PracticeErrorButton code={item.code} knowledgePointId={item.practiceKnowledgePointId} name={item.name ?? item.label} /></div>
     </li>
   )
 }
 
+/** One kind of mistake: closed it shows its name, how often and the wrong words; open, the rule once and every place. */
+function Kind({ kind, open, activeNumber, onToggle }: { kind: FixKind; open: boolean; activeNumber?: number; onToggle: () => void }) {
+  return (
+    <details className={`wr-kind wr-kind--${kind.tone}`} open={open}>
+      {/* The list decides what is open, since picking a mark in the essay opens the kind it belongs to. */}
+      <summary onClick={(event) => { event.preventDefault(); onToggle() }}>
+        <span className="wr-kind__name">{kind.name}</span>
+        <span className="wr-kind__label">{kind.suggestionOnly ? 'Gợi ý' : kind.label} · {kind.items.length} chỗ</span>
+        <ChevronDown aria-hidden="true" className="wr-chevron" size={18} />
+        <span className="wr-kind__peek">{kind.items.map((item) => `“${item.excerpt}”`).join(', ')}</span>
+      </summary>
+      <div className="wr-kind__body">
+        {kind.suggestionOnly ? <p className="wr-kind__rule">Câu vẫn đúng; đây chỉ là cách diễn đạt hay hơn.</p> : null}
+        {kind.rule ? <p className="wr-kind__rule"><b>Quy tắc:</b> {kind.rule}</p> : null}
+        {kind.example ? <p className="wr-kind__rule">Ví dụ tương tự: “{kind.example.wrong}” → “{kind.example.right}”</p> : null}
+        <ol>{kind.items.map((item) => <Fix active={activeNumber === item.number} item={item} key={item.key} />)}</ol>
+      </div>
+    </details>
+  )
+}
+
+/** A list this short is read at a glance, so every kind is open. */
+const SHORT_LIST = 6
+
 const prefersReducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * The mistakes of the essay as numbered cards in the order they appear in it: what was written, what it should be and why.
- * A bar shows how the mistakes split by category, and its buttons narrow the list to one category. When the learner picks a
- * mark in the essay ({@code active}) the list scrolls to its card, which stays highlighted until another mark is picked.
+ * The mistakes of the essay by kind, the most frequent first: what was written, what it should be and why, under one rule per
+ * kind. Only the first kind is open in a long list. The buttons narrow the list to one category. When the learner picks a
+ * mark in the essay ({@code active}) its kind opens and the list scrolls to its line, which stays highlighted until another
+ * mark is picked. Each line keeps its number in the essay.
  */
 export function WritingFixList({ corrections, errorGroups = [], active = null }: {
   corrections: readonly WritingCorrection[]
-  /** The error kinds of the whole essay: their rule, a similar example and the practice set. */
+  /** The error kinds of the whole essay: their rule and a similar example. */
   errorGroups?: readonly WritingErrorGroup[]
   active?: ActiveFix | null
 }) {
@@ -49,12 +66,17 @@ export function WritingFixList({ corrections, errorGroups = [], active = null }:
   const { errors, suggestions } = countFixes(items)
   const [filter, setFilter] = useState<string | null>(null)
   const [seenTick, setSeenTick] = useState(0)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => {
+    const kinds = groupByKind(items)
+    return new Set((items.length <= SHORT_LIST ? kinds : kinds.slice(0, 1)).map((kind) => kind.key))
+  })
 
-  // A card the category filter hides cannot be scrolled to: picking its mark clears the filter first, in the same render.
+  // A line that is filtered out or folded cannot be scrolled to: picking its mark shows it first, in the same render.
   if (active && active.tick !== seenTick) {
     setSeenTick(active.tick)
     const target = items.find((item) => item.number === active.number)
     if (filter !== null && target && target.label !== filter) setFilter(null)
+    if (target && !opened.has(kindKey(target))) setOpened(new Set(opened).add(kindKey(target)))
   }
 
   const activeTick = active?.tick
@@ -67,6 +89,11 @@ export function WritingFixList({ corrections, errorGroups = [], active = null }:
   }, [activeTick, activeNumber])
 
   const shown = filter ? items.filter((item) => item.label === filter) : items
+  const toggle = (key: string) => setOpened((current) => {
+    const next = new Set(current)
+    if (!next.delete(key)) next.add(key)
+    return next
+  })
 
   return (
     <section className="wr-fixlist" aria-label="Các lỗi cần sửa">
@@ -75,18 +102,13 @@ export function WritingFixList({ corrections, errorGroups = [], active = null }:
         <p className="wr-muted">{errors} lỗi{suggestions > 0 ? ` · ${suggestions} gợi ý diễn đạt` : ''}</p>
       </header>
 
-      {groups.length > 1 ? (
-        <div className="wr-fixlist__bar" aria-hidden="true">
-          {groups.map((group) => <span className={`wr-fixlist__seg wr-fixlist__seg--${group.tone}`} key={group.label} style={{ flexGrow: group.count }} />)}
-        </div>
-      ) : null}
       <div className="wr-fixlist__filters" role="group" aria-label="Lọc lỗi theo loại">
         <button aria-pressed={filter === null} className="wr-fixlist__filter" onClick={() => setFilter(null)} type="button">
           Tất cả <span>{items.length}</span>
         </button>
         {groups.map((group) => (
           <button
-            aria-pressed={filter === group.label} className={`wr-fixlist__filter wr-fixlist__filter--${group.tone}`} key={group.label}
+            aria-pressed={filter === group.label} className="wr-fixlist__filter" key={group.label}
             onClick={() => setFilter(filter === group.label ? null : group.label)} type="button"
           >
             {group.label} <span>{group.count}</span>
@@ -94,7 +116,9 @@ export function WritingFixList({ corrections, errorGroups = [], active = null }:
         ))}
       </div>
 
-      <ol className="wr-fixlist__cards">{shown.map((item) => <Fix active={activeNumber === item.number} item={item} key={item.key} />)}</ol>
+      <div>{groupByKind(shown).map((kind) => (
+        <Kind activeNumber={activeNumber} key={kind.key} kind={kind} onToggle={() => toggle(kind.key)} open={opened.has(kind.key)} />
+      ))}</div>
     </section>
   )
 }

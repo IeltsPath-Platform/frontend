@@ -47,6 +47,13 @@ describe('PlacementResultView', () => {
     expect(screen.getByRole('button', { name: 'Report this result' })).toBeInTheDocument()
   })
 
+  it('tells the learner to check the microphone when the recordings are silent', async () => {
+    api.getPlacementResult.mockResolvedValue({ ...baseResult, sections: [{ skill: 'SPEAKING', questions: [], essays: [] }] })
+    grades.mockResolvedValue({ writing: [], speaking: { status: 'FAILED', result: null, failureCode: 'NO_SPEECH' } })
+    show()
+    expect(await screen.findByText(/Không nghe thấy giọng nói trong bản ghi của bạn, hãy kiểm tra micro/)).toBeInTheDocument()
+  })
+
   it('uses the writing source even when the summaries differ', async () => {
     api.getPlacementResult.mockResolvedValue({
       ...baseResult, skills: [{ skill: 'WRITING', band: 6 }],

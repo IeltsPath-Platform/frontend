@@ -1,5 +1,5 @@
 ﻿import { Link } from 'react-router-dom'
-import { CheckCircle2, Circle, Loader2 } from 'lucide-react'
+import { CheckCircle2, Circle, ExternalLink, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { usePointPractise, type Practise } from '@/features/learning-path/components/usePointPractise'
 import { freePracticePath, type FreePracticeNavigationState } from '@/features/learning-path/lib/routes'
@@ -60,11 +60,12 @@ function Step({ step, practised, known, backTo, onPractise }: {
       </div>
       {canPractise ? (
         <Button
-          aria-label={`${practised ? 'Luyện lại' : 'Luyện tập'} ${step.title}`} className="wr-next__go" disabled={opening}
+          aria-label={`${practised ? 'Luyện lại' : 'Luyện tập'} ${step.title}`} className="wr-next__go" disabled={opening} title="Mở trong thẻ mới"
           onClick={() => void practise()} type="button" variant="outline"
         >
           {opening ? <Loader2 aria-hidden="true" className="lp-spin" /> : null}
           {opening ? 'Đang mở…' : practised ? 'Luyện lại' : 'Luyện tập'}
+          {opening ? null : <ExternalLink aria-hidden="true" size={14} />}
         </Button>
       ) : null}
     </li>

@@ -1,6 +1,7 @@
-.ai-reference { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; margin: 0; padding: 0.85rem 1.2rem; border: 1px solid var(--classroom-border); border-left: 4px solid var(--classroom-primary); border-radius: 12px; background: var(--classroom-surface); }
-.ai-reference__icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--classroom-soft); color: var(--classroom-primary); }
-.ai-reference p { flex: 1 1 24rem; margin: 0; color: var(--classroom-text-muted); font-size: 0.95rem; line-height: 1.55; }
+/* Amber: a caution to read the band with, set apart from the stronger orange of a band that was lowered. */
+.ai-reference { --note: color-mix(in srgb, var(--classroom-warning) 45%, #ffc21a); display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; margin: 0; padding: 0.85rem 1.2rem; border: 1px solid color-mix(in srgb, var(--note) 45%, #ffffff); border-left: 4px solid var(--note); border-radius: 12px; background: color-mix(in srgb, var(--note) 12%, #ffffff); }
+.ai-reference__icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: color-mix(in srgb, var(--note) 28%, #ffffff); color: color-mix(in srgb, var(--note) 55%, #000000); }
+.ai-reference p { flex: 1 1 24rem; margin: 0; color: color-mix(in srgb, var(--note) 25%, var(--classroom-text)); font-size: 0.95rem; line-height: 1.55; }
 .ai-reference b,
 .ai-reference strong { color: var(--classroom-text); font-weight: 700; }
 .ai-reference__cta { flex: none; padding: 0.55rem 1.15rem; border: 1px solid var(--classroom-primary); border-radius: 8px; background: var(--classroom-primary); color: #ffffff; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
