@@ -6,20 +6,11 @@ import { useCursorList } from '../../lib/useCursorList'
 import { InfiniteCount, InfiniteSentinel } from '../../components/InfiniteSentinel'
 import { AdminPage } from '../../pages/AdminPage'
 import { searchServices } from '../api/systemAdminApi'
+import { fastestResponse, serviceLabel } from '../lib/serviceLabels'
 import type { ServiceSnapshot } from '../types'
 import '../system.css'
 
 const REFRESH_INTERVAL_MS = 30_000
-
-function serviceLabel(serviceId: string) {
-  const label = serviceId.replace(/-SERVICE$/, '').replace(/-/g, ' ').toLowerCase()
-  return label.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase())
-}
-
-function fastestResponse(snapshot: ServiceSnapshot['services'][number]) {
-  const durations = snapshot.instances.map((instance) => instance.responseMs).filter((value): value is number => value != null)
-  return durations.length ? `${Math.min(...durations)} ms` : '—'
-}
 
 function checkedTime(value: string) {
   const date = new Date(value)

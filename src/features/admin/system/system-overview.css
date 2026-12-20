@@ -1,0 +1,98 @@
+/* System overview dashboard: a row of headline numbers over a grid of chart panels. */
+.sov-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 4px; }
+.sov-head h1 { margin: 0; font-size: 1.6rem; font-weight: 700; line-height: 1.25; }
+
+@keyframes sov-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes sov-grow-x { from { transform: scaleX(0); } }
+@keyframes sov-grow-y { from { transform: scaleY(0); } }
+@keyframes sov-reveal { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px 0 -10px 0); } }
+@keyframes sov-pop { from { opacity: 0; } }
+
+.sov-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.sov-kpi { position: relative; display: grid; align-content: start; gap: 6px; min-width: 0; min-height: 144px; padding: 18px; overflow: hidden; background: var(--adm-surface); border: 1px solid var(--adm-border); border-radius: 18px; color: var(--adm-text); text-decoration: none; animation: sov-rise .4s ease-out backwards; transition: transform .18s ease, border-color .18s ease; }
+.sov-kpi:nth-child(2), .sov-panel:nth-child(2) { animation-delay: .06s; }
+.sov-kpi:nth-child(3), .sov-panel:nth-child(3) { animation-delay: .12s; }
+.sov-kpi:nth-child(4), .sov-panel:nth-child(4) { animation-delay: .18s; }
+.sov-panel:nth-child(5) { animation-delay: .24s; }
+.sov-kpi:hover { transform: translateY(-3px); border-color: var(--adm-accent); }
+.sov-kpi:focus-visible { outline: 2px solid var(--adm-focus); outline-offset: 2px; }
+.sov-kpi__label { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: .88rem; font-weight: 600; line-height: 1.3; }
+.sov-kpi__icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--adm-accent-strong); color: #fff; }
+.sov-kpi__value { font-size: 2.1rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sov-kpi__value small { color: var(--adm-muted); font-size: 1.1rem; font-weight: 600; }
+.sov-kpi__detail { color: var(--adm-muted); font-size: .82rem; }
+.sov-kpi.is-alert .sov-kpi__icon { background: var(--adm-danger); }
+.sov-kpi.is-alert .sov-kpi__detail { color: var(--adm-danger); font-weight: 600; }
+/* The one filled tile: learners active today is what the platform is for. */
+.sov-kpi:nth-child(3) { background: var(--adm-topbar); border-color: transparent; color: #fff; }
+.sov-kpi:nth-child(3) .sov-kpi__icon { background: rgb(255 255 255 / 16%); }
+.sov-kpi:nth-child(3) .sov-kpi__detail { color: rgb(255 255 255 / 82%); }
+.sov-spark { position: absolute; right: 18px; bottom: 18px; display: flex; align-items: end; gap: 3px; width: 38%; max-width: 110px; height: 42px; }
+.sov-spark i { flex: 1; border-radius: 2px 2px 0 0; background: rgb(255 255 255 / 38%); transform-origin: bottom; animation: sov-grow-y .5s ease-out backwards; }
+.sov-spark i:last-child { background: var(--adm-brand); }
+
+.sov-panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.sov-panel { display: flex; flex-direction: column; grid-column: span 3; gap: 14px; min-width: 0; padding: 18px; background: var(--adm-surface); border: 1px solid var(--adm-border); border-radius: 18px; animation: sov-rise .4s ease-out backwards; }
+.sov-panel--trend { grid-column: span 8; }
+.sov-panel--status { grid-column: span 4; }
+.sov-panel--services { grid-column: span 6; }
+/* Every service is listed, so two columns keep this panel as short as its neighbours. */
+.sov-panel--services .sov-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.sov-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sov-panel h2 { margin: 0; font-size: 1.02rem; font-weight: 700; }
+.sov-panel__more { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--adm-accent-strong); transition: background-color .16s ease; }
+.sov-panel__more:hover { background: var(--adm-accent-soft); }
+.sov-panel__more:focus-visible { outline: 2px solid var(--adm-focus); outline-offset: 2px; }
+.sov-panel .adm-state { margin: auto; }
+.sov-panel .ov-donut { flex: 1; justify-content: center; }
+.sov-panel .ov-donut__svg { width: min(100%, 200px); }
+
+.sov-trend { display: flex; flex-direction: column; flex: 1; gap: 18px; }
+.sov-tabs { display: inline-flex; align-self: start; gap: 2px; padding: 3px; border-radius: 10px; background: var(--adm-surface-2); }
+.sov-tabs button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--adm-muted); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; transition: background-color .16s ease, color .16s ease; }
+.sov-tabs button:hover { color: var(--adm-text); }
+.sov-tabs button:focus-visible { outline: 2px solid var(--adm-focus); }
+.sov-tabs button[aria-pressed="true"] { background: var(--adm-accent-strong); color: #fff; }
+
+.sov-plot { position: relative; flex: 1; min-height: 230px; margin: 0 14px 26px 44px; }
+.sov-plot__grid { position: absolute; right: 0; left: 0; border-top: 1px solid var(--adm-border); }
+.sov-plot__grid small { position: absolute; right: 100%; margin-right: 10px; transform: translateY(-50%); }
+.sov-plot small { color: var(--adm-muted); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sov-plot__area { position: absolute; inset: 0; touch-action: pan-y; }
+.sov-plot__area svg { display: block; width: 100%; height: 100%; overflow: visible; animation: sov-reveal 1.1s ease-out; }
+.sov-plot__area polyline { fill: none; stroke: var(--adm-accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.sov-plot__hair { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--adm-muted); pointer-events: none; }
+.sov-plot__dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--adm-surface); border-radius: 50%; background: var(--adm-accent); pointer-events: none; animation: sov-pop .25s ease-out 1s backwards; }
+.sov-plot__days { position: absolute; top: 100%; right: 0; left: 0; }
+.sov-plot__days small { position: absolute; top: 8px; transform: translateX(-50%); }
+.sov-tip { position: absolute; top: 0; z-index: 1; display: grid; gap: 2px; margin-left: 12px; padding: 10px 12px; border: 1px solid var(--adm-border); border-radius: 10px; background: var(--adm-surface); box-shadow: 0 8px 24px rgb(13 43 141 / 14%); font-size: .82rem; white-space: nowrap; pointer-events: none; }
+.sov-tip.is-left { margin-left: -12px; transform: translateX(-100%); }
+
+.sov-meters { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: .86rem; }
+.sov-meters li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; }
+.sov-meters strong { font-variant-numeric: tabular-nums; }
+.sov-meters__track { grid-column: 1 / -1; height: 8px; overflow: hidden; border-radius: 4px; background: var(--adm-surface-2); }
+.sov-meters__track i { display: block; height: 100%; border-radius: 4px; background: var(--adm-accent); transform-origin: left; animation: sov-grow-x .7s ease-out backwards; transition: width .4s ease; }
+.sov-meters .is-alert strong { color: var(--adm-danger); }
+.sov-meters .is-alert i { background: var(--adm-danger); }
+
+@media (max-width: 1080px) {
+  .sov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sov-panel { grid-column: span 6; }
+  .sov-panel--trend, .sov-panel--services { grid-column: 1 / -1; }
+  .sov-panel--failed { order: 1; }
+  .sov-panel--services { order: 2; }
+  .sov-panel--status { grid-row: span 2; }
+}
+@media (max-width: 720px) {
+  .sov-panel, .sov-panel--status { grid-column: 1 / -1; grid-row: auto; }
+  .sov-panel--services .sov-meters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .sov-kpis { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sov-kpi, .sov-panel, .sov-spark i, .sov-plot__area svg, .sov-plot__dot, .sov-meters__track i { animation: none; }
+  .sov-kpi, .sov-panel__more, .sov-tabs button, .sov-meters__track i { transition: none; }
+  .sov-kpi:hover { transform: none; }
+}
