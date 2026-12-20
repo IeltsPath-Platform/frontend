@@ -159,6 +159,7 @@ describe('sale issuing keys', () => {
     renderAt('/point-management/sale/issue')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Phát hành key' }))
+    await agree('Phát hành')
 
     expect(await screen.findByText('IP-ABCD-2345-WXYZ')).toBeInTheDocument()
     expect(api.sale.issue).toHaveBeenCalledTimes(1)
@@ -174,6 +175,7 @@ describe('sale issuing keys', () => {
     const button = await screen.findByRole('button', { name: 'Phát hành key' })
     fireEvent.click(button)
     fireEvent.click(button)
+    await agree('Phát hành')
 
     expect(api.sale.issue).toHaveBeenCalledTimes(1)
     answer({ keyId: 'k-1', code: 'IP-AAAA-BBBB-CCCC', batchCode: 'B-2611-001', key: key() })
@@ -189,8 +191,10 @@ describe('sale issuing keys', () => {
 
     const button = await screen.findByRole('button', { name: 'Phát hành key' })
     await userEvent.click(button)
+    await agree('Phát hành')
     await screen.findByText('Không kết nối được máy chủ.')
     await userEvent.click(button)
+    await agree('Phát hành')
     await screen.findByText('IP-DDDD-EEEE-FFFF')
 
     expect(api.sale.issue).toHaveBeenCalledTimes(2)
@@ -206,8 +210,10 @@ describe('sale issuing keys', () => {
 
     const button = await screen.findByRole('button', { name: 'Phát hành key' })
     await userEvent.click(button)
+    await agree('Phát hành')
     await screen.findByText('Hết key của gói này.')
     await userEvent.click(button)
+    await agree('Phát hành')
     await screen.findByText('IP-GGGG-HHHH-JJJJ')
 
     expect(api.sale.issue.mock.calls[1][1]).not.toBe(api.sale.issue.mock.calls[0][1])
@@ -269,12 +275,18 @@ describe('manager issuing a key directly', () => {
     renderAt('/point-management/sale-manager/issue')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Phát một key' }))
+    await agree('Phát key')
 
     expect(await screen.findByText('IP-QQQQ-RRRR-SSSS')).toBeInTheDocument()
     expect(api.manager.issueDirect).toHaveBeenCalledTimes(1)
     expect(api.manager.issueDirect.mock.calls[0][0]).toBe(pointsProduct.id)
   })
 })
+
+/** Answers the question asked before a key is handed out. */
+async function agree(label: 'Phát hành' | 'Phát key') {
+  await userEvent.click(await screen.findByRole('button', { name: label }))
+}
 
 async function chooseProduct() {
   const list = await screen.findByRole('group', { name: 'Sản phẩm' })

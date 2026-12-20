@@ -10,8 +10,8 @@ import { SaleStatusBadge } from '../shared/StatusBadge'
 import { usePointCursor } from '../shared/usePointCursor'
 import { CursorListState } from '../shared/CursorListState'
 
-type Filter = 'ALL' | 'ISSUED' | 'ACTIVATED' | 'EXPIRED'
-const FILTERS: readonly Filter[] = ['ALL', 'ISSUED', 'ACTIVATED', 'EXPIRED']
+type Filter = 'ALL' | 'ISSUED' | 'ACTIVATED' | 'REVOKED' | 'EXPIRED'
+const FILTERS: readonly Filter[] = ['ALL', 'ISSUED', 'ACTIVATED', 'REVOKED', 'EXPIRED']
 export function IssuedKeysPage() {
   const q = useDebouncedAdminSearch()
   const [product, setProduct] = useState<Product | null>(null)

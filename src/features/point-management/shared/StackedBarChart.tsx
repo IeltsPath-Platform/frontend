@@ -32,17 +32,20 @@ function groupRows(rows: readonly ChartRow[]): { group: string; rows: ChartRow[]
  * products and are not compared by size. The column total sits on the tip; every value is also in the tooltip and
  * the table.
  */
-export function StackedBarChart({ title, series, rows, expandedTable = false }: {
+export function StackedBarChart({ title, series, rows, expandedTable = false, hideTitle = false, rowHeading = 'Đợt' }: {
   title: string
   series: readonly string[]
   rows: readonly ChartRow[]
   expandedTable?: boolean
+  /** The card already shows the title; the chart keeps it only as its accessible name. */
+  hideTitle?: boolean
+  rowHeading?: string
 }) {
   const TableContainer = expandedTable ? 'div' : 'details'
   return (
     <figure aria-label={title} className="pm-chart">
       <figcaption className="pm-chart__head">
-        <h2>{title}</h2>
+        {hideTitle ? null : <h2>{title}</h2>}
         <ul aria-label="Chú giải" className="pm-chart__legend">
           {series.map((name, index) => (
             <li key={name}><i className={`pm-chart__key pm-chart__seg--${index + 1}`} />{name}</li>
@@ -116,7 +119,7 @@ export function StackedBarChart({ title, series, rows, expandedTable = false }: 
           <table className="adm-table">
             <thead>
               <tr>
-                <th scope="col">Đợt</th>
+                <th scope="col">{rowHeading}</th>
                 {series.map((name) => <th key={name} scope="col">{name}</th>)}
                 <th scope="col">Tổng</th>
               </tr>

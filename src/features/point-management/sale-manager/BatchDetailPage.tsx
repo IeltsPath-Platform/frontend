@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/features/admin/lib/useAdminConfirm'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useToast } from '@/components/toast/toastContext'
@@ -27,7 +28,7 @@ const FILTER_LABEL: Record<Filter, string> = {
   ALL: 'Tất cả',
   POOL: 'Còn trong kho',
   HELD: 'Sale đang giữ',
-  ISSUED: 'Đã cấp, chờ kích hoạt',
+  ISSUED: 'Chờ kích hoạt',
   ACTIVATED: 'Đã kích hoạt',
   REVOKED: 'Thu hồi',
   EXPIRED: 'Hết hạn',
@@ -63,6 +64,7 @@ export function BatchDetailPage() {
   const [detail, setDetail] = useState<KeyDto | null>(null)
   const { toast } = useToast()
   const notifyError = useAdminErrorToast()
+  const { confirm, confirmDialog } = useAdminConfirm()
   const scope = `${filter}|${query}`
   const keys = usePointCursor(`point-keys:${code}:${scope}`, (cursor, signal) => pointSearch.keys(code, {
     ...filterQuery(filter), q: query.trim() || undefined,
@@ -124,6 +126,24 @@ export function BatchDetailPage() {
     }
   }
 
+  async function withdraw(keys: readonly KeyDto[]) {
+    const held = keys.filter((key) => key.saleId !== null)
+    const answer = await confirm({
+      title: 'Rút key về kho?',
+      message: `${formatNumber(held.filter((key) => key.state === 'READY').length)} key sale đang giữ sẽ trở lại kho chung.`,
+      confirmLabel: 'Rút key',
+    })
+    if (!answer) return
+    try {
+      await run(async () => {
+        const result = await managerApi.withdraw(held.map((key) => key.id))
+        return `Đã rút ${formatNumber(result.changed)} key về kho; bỏ qua ${formatNumber(result.skipped)} key đã cấp cho học viên.`
+      })
+    } catch (cause) {
+      notifyError(cause instanceof Error ? cause.message : 'Chưa rút được key. Vui lòng thử lại.')
+    }
+  }
+
   const close = () => setDialog(null)
 
   return (
@@ -164,6 +184,10 @@ export function BatchDetailPage() {
 
             <section aria-label="Tình trạng của đợt" className="adm-card">
               <h2>Tình trạng của {formatNumber(item.quantity)} key</h2>
+              <div aria-hidden="true" className="pm-stack">
+                {([['ready', item.pool], ['given', counts.HELD + byState.ISSUED], ['activated', byState.ACTIVATED], ['revoked', byState.REVOKED], ['expired', byState.EXPIRED]] as const)
+                  .map(([tone, value]) => value > 0 ? <span className={`pm-seg--${tone}`} key={tone} style={{ flex: `${value} 1 0` }} /> : null)}
+              </div>
               <ul aria-label="Số key theo trạng thái" className="pm-legend">
                 <li><i className="pm-seg--ready" />Còn trong kho: {formatNumber(item.pool)}</li>
                 <li><i className="pm-seg--given" />Sale đang giữ hoặc đã cấp: {formatNumber(counts.HELD + byState.ISSUED)}</li>
@@ -243,14 +267,11 @@ export function BatchDetailPage() {
                     {selected.size > revocable ? ` · ${formatNumber(selected.size - revocable)} key đã kích hoạt hoặc đã thu hồi sẽ bị bỏ qua khi thu hồi` : ''}
                   </span>
                   <span className="pm-bulk__actions">
-                    <button className="adm-btn adm-btn--small" disabled={movable === 0} onClick={() => setDialog('reassign')} type="button">Cân lại sale</button>
+                    <button className="adm-btn adm-btn--small" disabled={movable === 0} onClick={() => setDialog('reassign')} type="button">Chuyển sale</button>
                     <button
                       className="adm-btn adm-btn--small"
                       disabled={withdrawable === 0}
-                      onClick={() => void run(async () => {
-                        const result = await managerApi.withdraw(selectedKeys.filter((key) => key.saleId !== null).map((key) => key.id))
-                        return `Đã rút ${formatNumber(result.changed)} key về kho; bỏ qua ${formatNumber(result.skipped)} key đã cấp cho học viên.`
-                      }).catch((cause: unknown) => notifyError(cause instanceof Error ? cause.message : 'Chưa rút được key. Vui lòng thử lại.'))}
+                      onClick={() => void withdraw(selectedKeys)}
                       type="button"
                     >
                       Rút về kho
@@ -265,9 +286,10 @@ export function BatchDetailPage() {
             </section>
 
             <div className="pm-rules">
-              <strong>Quy tắc:</strong> key đã kích hoạt không thu hồi được · mọi lần cân lại, thu hồi hoặc xuất CSV ghi vào nhật ký.
+              <strong>Quy tắc:</strong> key đã kích hoạt không thu hồi được · mọi lần chuyển sale, thu hồi hoặc xuất CSV ghi vào nhật ký.
             </div>
 
+            {confirmDialog}
             <AllocateDialog batch={item} onClose={close} onDone={(message) => done(message)} open={dialog === 'allocate'} />
             <ConfirmRevokeDialog
               count={dialog === 'revoke-unused' ? unused : revocable}
@@ -292,6 +314,7 @@ export function BatchDetailPage() {
               open={dialog === 'reassign'}
             />
             <KeyDetailDialog
+              badge={detail ? <ManagerStatusBadge status={managerStatusOf(detail)} /> : undefined}
               keyRecord={detail}
               onClose={() => setDetail(null)}
               reveal={async (keyId) => (await managerApi.reveal(keyId)).code}

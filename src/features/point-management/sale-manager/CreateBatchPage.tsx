@@ -48,6 +48,7 @@ function CreateBatchForm() {
   const [expiresAt, setExpiresAt] = useState(defaultExpiry)
   const [noExpiry, setNoExpiry] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [reviewed, setReviewed] = useState(false)
   const [checked, setChecked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const notifyError = useAdminErrorToast()
@@ -60,8 +61,9 @@ function CreateBatchForm() {
   const expiryText = noExpiry ? 'Không giới hạn' : formatDate(expiresAt || null)
 
   function review() {
-    if (!product) { notifyError('Vui lòng chọn sản phẩm key.'); return }
-    if (!form.validate()) return
+    setReviewed(true)
+    const valid = form.validate()
+    if (!product || !valid) return
     setChecked(false)
     setConfirming(true)
   }
@@ -95,6 +97,7 @@ function CreateBatchForm() {
           <div className="pm-step">
             <h2><span className="pm-step__no">1</span>Chọn sản phẩm key</h2>
             <ProductSearch value={product} onChange={setProduct} />
+            {reviewed && !product ? <p className="adm-field__error" role="alert">Vui lòng chọn sản phẩm key.</p> : null}
           </div>
 
           <div className="pm-step">

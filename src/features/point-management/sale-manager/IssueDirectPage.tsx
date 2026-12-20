@@ -1,3 +1,4 @@
+import { useAdminConfirm } from '@/features/admin/lib/useAdminConfirm'
 import { useRef, useState } from 'react'
 import { useAdminErrorToast } from '@/features/admin/lib/useAdminError'
 import { useCursorList } from '@/features/admin/lib/useCursorList'
@@ -19,11 +20,16 @@ export function IssueDirectPage() {
   const [issued, setIssued] = useState<IssuedCode | null>(null)
   const notifyError = useAdminErrorToast()
   const inFlight = useRef(false)
+  const [sending, setSending] = useState(false)
+  const { confirm, confirmDialog } = useAdminConfirm()
   const unanswered = useRef<{ productId: string; key: string } | null>(null)
 
   async function issue(productId: string, productName: string) {
     if (inFlight.current) return
     inFlight.current = true
+    const answer = await confirm({ title: 'Phát một key?', message: `Phát một key ${productName} từ kho chung cho học viên.`, confirmLabel: 'Phát key' })
+    if (!answer) { inFlight.current = false; return }
+    setSending(true)
     const key = unanswered.current?.productId === productId ? unanswered.current.key : crypto.randomUUID()
     unanswered.current = { productId, key }
     try {
@@ -36,6 +42,7 @@ export function IssueDirectPage() {
       notifyError(cause instanceof Error ? cause.message : 'Chưa phát được key. Vui lòng thử lại.')
     } finally {
       inFlight.current = false
+      setSending(false)
     }
   }
 
@@ -51,7 +58,7 @@ export function IssueDirectPage() {
       <div className="pm-filterbar"><label className="adm-field"><span>Tìm sản phẩm</span>
         <input className="adm-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submitQuery?.() }} placeholder="Mã hoặc tên sản phẩm" />
       </label></div>
-      <CursorListState list={products} label="Đang tải sản phẩm" noun="sản phẩm" resetKey={q}>
+      <CursorListState quiet list={products} label="Đang tải sản phẩm" noun="sản phẩm" resetKey={q}>
         {(list) => (
           <section aria-label="Phát key trực tiếp" className="adm-card">
             <div className="pm-packs">
@@ -61,7 +68,7 @@ export function IssueDirectPage() {
                     <strong>{product.name}</strong>
                     <small>{productGrant(product)}</small>
                   </div>
-                  <button className="adm-btn adm-btn--primary" onClick={() => void issue(product.id, product.name)} type="button">
+                  <button className="adm-btn adm-btn--primary" disabled={sending} onClick={() => void issue(product.id, product.name)} type="button">
                     Phát một key
                   </button>
                 </div>
@@ -71,6 +78,7 @@ export function IssueDirectPage() {
         )}
       </CursorListState>
 
+      {confirmDialog}
       <IssuedKeyDialog issued={issued} onClose={() => setIssued(null)} />
     </>
   )
