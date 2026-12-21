@@ -3,6 +3,7 @@ import { ExaminerFallbackActions } from '../ExaminerFallbackActions'
 import { AlertTriangle, ArrowRight, Check, CheckCircle2, ChevronDown, Mic, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { AiReferenceNote } from '@/components/AiReferenceNote'
+import { reloadSessionPoints } from '@/features/auth/authSession'
 import { KeyActivationDialog } from '@/features/home/components/KeyActivationDialog'
 import type { Subscription } from '@/features/home/accessApi'
 import type { ActivationProduct } from '@/features/home/pricingData'
@@ -360,6 +361,10 @@ export function SpeakingResultScreen({ submissionId, justSent = false, onRetryAn
   const status = submission?.status
   const view = status === 'GRADED' && submission?.result ? parseSpeakingResult(submission.result) : null
   const working = status !== undefined && WORKING.has(status)
+  // The points of an AI grade are taken when it is done: the balance in the page header is read again then.
+  useEffect(() => {
+    if (status === 'GRADED') void reloadSessionPoints()
+  }, [status])
   const retryAnswer = onRetryAnswer ?? (() => {
     if (submission) navigate(`/practice/speaking/review/${submission.packageVersionId}?parts=${[...new Set(submission.recordings.map((recording) => recording.sectionId))].join(',')}`)
   })

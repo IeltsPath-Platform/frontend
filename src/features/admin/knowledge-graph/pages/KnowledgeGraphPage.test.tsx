@@ -7,7 +7,8 @@ import { AdminSearchContext } from '../../adminSearch'
 import type { KnowledgeTree } from '../types'
 import { KnowledgeGraphPage } from './KnowledgeGraphPage'
 
-const { content, points, settings, auth } = vi.hoisted(() => ({
+const { content, graph, points, settings, auth } = vi.hoisted(() => ({
+  graph: { fetchKnowledgeTree: vi.fn() },
   content: { searchContent: vi.fn() },
   points: {
     createKnowledgePoint: vi.fn(), updateKnowledgePoint: vi.fn(),
@@ -17,6 +18,7 @@ const { content, points, settings, auth } = vi.hoisted(() => ({
   auth: vi.fn(),
 }))
 vi.mock('../../course-drafts/api/contentSearchApi', () => content)
+vi.mock('../api/knowledgeGraphApi', () => graph)
 vi.mock('../api/knowledgePointApi', () => points)
 vi.mock('../../code-settings/api/codeSettingsApi', () => settings)
 vi.mock('@/features/auth/authSession', () => ({ useAuthSession: auth }))
@@ -40,7 +42,6 @@ let editPrerequisites: typeof allPoints = []
 async function searchFixture(resource: string, _schema: unknown, filters: ContentFilters, _cursor: string | null, _signal?: AbortSignal, size?: number) {
   if (resource === 'courses') return cursorPage([{ id: 'c1', code: 'IELTS_5_5', name: 'IELTS 5.5' }])
   if (resource === 'topics') return cursorPage([{ id: 't1', code: 'READING_1', name: 'Reading basics' }])
-  if (resource === 'knowledge-points/context') return cursorPage([{ id: 'a-b', from: 'a', to: 'b', fromNode: tree.nodes[0]!, toNode: tree.nodes[1]! }])
   if (resource.endsWith('/relations')) {
     if (size === 50) return cursorPage(editPrerequisites)
     const related = resource.includes('/a/') && filters.direction === 'DEPENDENTS' ? [tree.nodes[1]!]
@@ -57,8 +58,7 @@ async function searchFixture(resource: string, _schema: unknown, filters: Conten
 }
 const pointTable = () => screen.getByRole('table', { name: 'Danh sách knowledge point' })
 async function openChart() {
-  await screen.findByText('Đã hiện tất cả 1 quan hệ.')
-  fireEvent.click(screen.getByRole('button', { name: 'Sơ đồ Reading' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Sơ đồ Reading' }))
   return screen.findByRole('dialog', { name: 'Sơ đồ Reading' })
 }
 
@@ -77,6 +77,7 @@ describe('KnowledgeGraphPage', () => {
     vi.clearAllMocks()
     auth.mockReturnValue({ userId: 'author-1', roles: ['CONTENT_AUTHOR'] })
     content.searchContent.mockReset().mockImplementation(searchFixture)
+    graph.fetchKnowledgeTree.mockResolvedValue(tree)
     settings.fetchCodeSettings.mockResolvedValue([])
     editPrerequisites = []
     tree.nodes[2]!.status = 'ACTIVE'
@@ -87,15 +88,15 @@ describe('KnowledgeGraphPage', () => {
     points.activateKnowledgePoint.mockResolvedValue(undefined)
   })
 
-  it('loads bounded points and relation context with per-row warnings', async () => {
+  it('loads bounded points with per-row warnings, and no separate list of relations', async () => {
     renderPage()
     await screen.findByText('Đã hiện tất cả 3 điểm kiến thức.')
-    await screen.findByText('Đã hiện tất cả 1 quan hệ.')
     const row = within(pointTable()).getByText('S60_PART2').closest('tr')!
     expect(row).toHaveTextContent('Chưa nối')
     expect(within(pointTable()).queryByText('Tiên quyết vượt cấp')).not.toBeInTheDocument()
-    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points', expect.anything(), { q: '', skill: '', courseId: '', includeInactive: false, flagged: false }, null, expect.any(AbortSignal), undefined)
-    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points/context', expect.anything(), { knowledgePointIds: ['a', 'b', 'c'], includeInactive: false }, null, expect.any(AbortSignal), undefined)
+    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points', expect.anything(), { q: '', skill: '', courseId: '', includeInactive: false, flagged: false, issue: '' }, null, expect.any(AbortSignal), undefined)
+    expect(content.searchContent).not.toHaveBeenCalledWith('knowledge-points/context', expect.anything(), expect.anything(), expect.anything(), expect.anything(), undefined)
+    expect(screen.queryByRole('heading', { name: /Quan hệ/ })).not.toBeInTheDocument()
   })
 
   it('preserves server point order and displays skill, CEFR and status in the search table', async () => {
@@ -120,15 +121,14 @@ describe('KnowledgeGraphPage', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Xem chi tiết R55_SCANNING' }))
 
     // Details of a row open in a dialog in the middle of the screen, not in a panel on the page.
-    expect(await screen.findByRole('dialog', { name: 'Chi tiết R55_SCANNING' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Scanning' })).toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
-  it('keeps result rows apart from filters and the relation context', async () => {
+  it('keeps result rows apart from filters', async () => {
     renderPage()
-    await screen.findByText('Đã hiện tất cả 1 quan hệ.')
+    await screen.findByText('Đã hiện tất cả 3 điểm kiến thức.')
     expect(pointTable().contains(screen.getByLabelText('Kỹ năng'))).toBe(false)
-    expect(pointTable().contains(screen.getByRole('heading', { name: 'Quan hệ đã tải' }))).toBe(false)
     expect(within(pointTable()).getAllByRole('row')).toHaveLength(4)
   })
 
@@ -137,6 +137,20 @@ describe('KnowledgeGraphPage', () => {
     await screen.findByText('Đã hiện tất cả 3 điểm kiến thức.')
     expect(within(pointTable()).getByText('S60_PART2').closest('tr')).toHaveTextContent('Chưa nối')
     expect(within(pointTable()).getByText('R55_SCANNING').closest('tr')).not.toHaveTextContent('Chưa nối')
+  })
+
+  it('draws the chart from the whole tree, whatever part of the list is loaded', async () => {
+    renderPage('skim')
+    const popup = await openChart()
+
+    expect(within(popup).getByText('2 điểm kiến thức')).toBeInTheDocument()
+    expect(graph.fetchKnowledgeTree).toHaveBeenCalledWith({ courseId: '', includeInactive: false }, expect.any(AbortSignal))
+  })
+
+  it('offers only the chart of the chosen skill', async () => {
+    renderPage('', '/?skill=SPEAKING')
+    await screen.findByText('Đã hiện tất cả 1 điểm kiến thức.')
+    expect(screen.queryByRole('button', { name: 'Sơ đồ Reading' })).not.toBeInTheDocument()
   })
 
   it('folds related points in the context chart without removing search rows', async () => {
@@ -159,7 +173,7 @@ describe('KnowledgeGraphPage', () => {
     expect(within(popup).getByRole('list', { name: 'Màu theo kỹ năng' })).toHaveTextContent('Reading')
 
     fireEvent.click(within(popup).getByRole('button', { name: 'R60_SKIMMING: Skimming' }))
-    expect(await screen.findByRole('dialog', { name: 'Chi tiết R60_SKIMMING' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Skimming' })).toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
@@ -184,18 +198,18 @@ describe('KnowledgeGraphPage', () => {
     await openChart()
     const popup = await screen.findByRole('dialog', { name: 'Sơ đồ Reading' })
     fireEvent.click(within(popup).getByRole('button', { name: 'R55_SCANNING: Scanning' }))
-    const detail = await screen.findByRole('dialog', { name: 'Chi tiết R55_SCANNING' })
+    const detail = await screen.findByRole('dialog', { name: 'Scanning' })
 
     fireEvent.click(within(detail).getByRole('button', { name: 'Đóng' }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chi tiết R55_SCANNING' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scanning' })).not.toBeInTheDocument())
     expect(screen.getByRole('dialog', { name: 'Sơ đồ Reading' })).toBeInTheDocument()
   })
 
   it('opens the point named by the kp query, as a work item link does', async () => {
     renderPage('', '/content-author/knowledge-graph?kp=a')
 
-    expect(await screen.findByRole('dialog', { name: 'Chi tiết R55_SCANNING' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Scanning' })).toBeInTheDocument()
   })
 
   it('opens no dialog for a kp that is not in the tree', async () => {
@@ -210,20 +224,43 @@ describe('KnowledgeGraphPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Hành động của R55_SCANNING' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Xem chi tiết R55_SCANNING' }))
 
-    const panel = await screen.findByRole('dialog', { name: 'Chi tiết R55_SCANNING' })
+    const panel = await screen.findByRole('dialog', { name: 'Scanning' })
     expect(within(panel).getByText('Scan for dates.')).toBeInTheDocument()
     expect(within(panel).getByText('IELTS 5.5')).toBeInTheDocument()
     expect(within(panel).getByText('2 bài học liên kết')).toBeInTheDocument()
-    const dependents = within(panel).getByRole('heading', { name: 'Mở ra' }).closest('section') as HTMLElement
-    expect(await within(dependents).findByRole('button', { name: 'R60_SKIMMING' })).toBeInTheDocument()
+    const dependents = within(panel).getByRole('heading', { name: /^Học tiếp sau đó/ }).closest('section') as HTMLElement
+    expect(await within(dependents).findByRole('button', { name: /Skimming/ })).toBeInTheDocument()
 
-    fireEvent.click(within(dependents).getByRole('button', { name: 'R60_SKIMMING' }))
-    const next = await screen.findByRole('dialog', { name: 'Chi tiết R60_SKIMMING' })
-    const before = within(next).getByRole('heading', { name: 'Cần học trước' }).closest('section') as HTMLElement
-    expect(await within(before).findByRole('button', { name: 'R55_SCANNING' })).toBeInTheDocument()
+    fireEvent.click(within(dependents).getByRole('button', { name: /Skimming/ }))
+    const next = await screen.findByRole('dialog', { name: 'Skimming' })
+    const before = within(next).getByRole('heading', { name: /^Cần học trước/ }).closest('section') as HTMLElement
+    expect(await within(before).findByRole('button', { name: /Scanning/ })).toBeInTheDocument()
   })
 
-  it('fetches relation context for search matches outside the loaded result rows', async () => {
+  it('marks the point that is taught first but sits at a higher level, from both sides of the link', async () => {
+    const harder = { ...tree.nodes[0]!, cefrLevel: 'C1' as const }
+    const easier = tree.nodes[1]!
+    content.searchContent.mockImplementation(async (...args: Parameters<typeof searchFixture>) => {
+      const [resource, , filters] = args
+      if (resource === 'knowledge-points/b/relations') return cursorPage(filters.direction === 'PREREQUISITES' ? [harder] : [])
+      if (resource === 'knowledge-points/a/relations') return cursorPage(filters.direction === 'DEPENDENTS' ? [easier] : [])
+      if (resource === 'knowledge-points' && filters.ids === 'a') return cursorPage([harder])
+      if (resource === 'knowledge-points' && filters.ids === 'b') return cursorPage([easier])
+      return searchFixture(...args)
+    })
+    renderPage('', '/?kp=b')
+
+    const panel = await screen.findByRole('dialog', { name: 'Skimming' })
+    const first = await within(panel).findByRole('button', { name: /Scanning/ })
+    expect(first).toHaveClass('is-wrong')
+    expect(first).toHaveTextContent('Vượt cấp: cao hơn B2')
+
+    fireEvent.click(first)
+    const other = await screen.findByRole('dialog', { name: 'Scanning' })
+    expect(await within(other).findByRole('button', { name: /Skimming/ })).toHaveTextContent('Vượt cấp: thấp hơn C1')
+  })
+
+  it('draws the points around a search match that are outside the result rows', async () => {
     renderPage('scan')
     await screen.findByText('Đã hiện tất cả 1 điểm kiến thức.')
     expect(within(pointTable()).getByText('R55_SCANNING')).toBeInTheDocument()
@@ -234,18 +271,17 @@ describe('KnowledgeGraphPage', () => {
     expect(content.searchContent).toHaveBeenCalledWith('knowledge-points', expect.anything(), expect.objectContaining({ q: 'scan' }), null, expect.any(AbortSignal), undefined)
   })
 
-  it('leaves nonmatches out of search rows while retaining separately loaded context', async () => {
+  it('leaves nonmatches out of search rows', async () => {
     renderPage('skim')
     await screen.findByText('Đã hiện tất cả 1 điểm kiến thức.')
     expect(within(pointTable()).getByText('R60_SKIMMING')).toBeInTheDocument()
     expect(within(pointTable()).queryByText('R55_SCANNING')).not.toBeInTheDocument()
     expect(within(pointTable()).queryByText('S60_PART2')).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'R55_SCANNING' })).toBeInTheDocument()
   })
 
   it('requests flagged points remotely and displays only the returned rows', async () => {
     renderPage()
-    fireEvent.click(await screen.findByLabelText('Chỉ KP có cảnh báo'))
+    fireEvent.change(await screen.findByLabelText('Cảnh báo'), { target: { value: 'ANY' } })
     await screen.findByText('Đã hiện tất cả 1 điểm kiến thức.')
     expect(within(pointTable()).getByText('S60_PART2')).toBeInTheDocument()
     expect(within(pointTable()).queryByText('R55_SCANNING')).not.toBeInTheDocument()
@@ -255,9 +291,16 @@ describe('KnowledgeGraphPage', () => {
   it('opens with the warning filter and the skill chosen in the link from the overview', async () => {
     renderPage('', '/?flagged=1&skill=READING')
 
-    expect(await screen.findByLabelText('Chỉ KP có cảnh báo')).toBeChecked()
+    expect(await screen.findByLabelText('Cảnh báo')).toHaveValue('ANY')
     expect(screen.getByLabelText('Kỹ năng')).toHaveValue('READING')
-    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points', expect.anything(), { q: '', skill: 'READING', courseId: '', includeInactive: false, flagged: true }, null, expect.any(AbortSignal), undefined)
+    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points', expect.anything(), { q: '', skill: 'READING', courseId: '', includeInactive: false, flagged: true, issue: '' }, null, expect.any(AbortSignal), undefined)
+  })
+
+  it.each(['MISSING_METADATA', 'ISOLATED', 'LEVEL_VIOLATION', 'NO_QUESTION'])('opens on the points with the one problem the overview linked to: %s', async (issue) => {
+    renderPage('', `/?issue=${issue}`)
+
+    expect(await screen.findByLabelText('Cảnh báo')).toHaveValue(issue)
+    expect(content.searchContent).toHaveBeenCalledWith('knowledge-points', expect.anything(), expect.objectContaining({ flagged: false, issue }), null, expect.any(AbortSignal), undefined)
   })
 
   it('says so when the search matches no point', async () => {
@@ -308,15 +351,12 @@ describe('KnowledgeGraphPage', () => {
     expect(await screen.findByText('Đã hiện tất cả 3 điểm kiến thức.')).toBeInTheDocument()
   })
 
-  it('keeps point rows and their warnings when relation context fails', async () => {
-    content.searchContent.mockImplementation(async (...args: Parameters<typeof searchFixture>) => {
-      if (args[0] === 'knowledge-points/context') throw new Error('down')
-      return searchFixture(...args)
-    })
+  it('keeps point rows and their warnings when the tree for the charts fails', async () => {
+    graph.fetchKnowledgeTree.mockRejectedValue(new Error('down'))
     renderPage()
     await screen.findByText('Đã hiện tất cả 3 điểm kiến thức.')
     expect(await screen.findByRole('alert')).toHaveTextContent('Có lỗi xảy ra')
-    expect(within(pointTable()).getByText('R55_SCANNING')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sơ đồ Reading' })).not.toBeInTheDocument()
     expect(within(pointTable()).getByText('S60_PART2').closest('tr')).toHaveTextContent('Chưa nối')
   })
 

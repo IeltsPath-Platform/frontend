@@ -38,4 +38,3 @@ export const contentOverviewSchema = z.object({
 })
 
 export type ContentOverview = z.infer<typeof contentOverviewSchema>
-export type CoverageCell = z.infer<typeof coverageCellSchema>

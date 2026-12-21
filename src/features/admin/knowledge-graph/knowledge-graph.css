@@ -59,14 +59,37 @@
 .kg-chart .kg-box__nolevel { color: var(--adm-danger); font-size: .7rem; font-weight: 700; white-space: nowrap; }
 .kg-chart .kg-box__warn { position: absolute; right: 8px; bottom: 6px; display: inline-flex; color: var(--adm-warn); }
 
-.kg-panel__badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
-.kg-panel__facts { margin: 0 0 12px; display: grid; gap: 2px; }
-.kg-panel__facts dt { margin-top: 10px; font-size: .78rem; font-weight: 700; color: var(--adm-muted); text-transform: uppercase; letter-spacing: .03em; }
-.kg-panel__facts dd { margin: 0; }
-.kg-panel__section h3 { margin: 14px 0 6px; font-size: .9rem; }
-.kg-related { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.kg-link { background: transparent; border: 0; padding: 0; color: var(--adm-accent); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.kg-link[aria-pressed="true"] { color: var(--adm-warn); }
+/* The details of one point: its tags, what it teaches, where it is used, then the points before and after it side by side. */
+.kg-detail, .kg-point { --accent: var(--adm-skill-all); }
+.kg-detail--listening, .kg-point--listening { --accent: var(--adm-skill-listening); }
+.kg-detail--reading, .kg-point--reading { --accent: var(--adm-skill-reading); }
+.kg-detail--writing, .kg-point--writing { --accent: var(--adm-skill-writing); }
+.kg-detail--speaking, .kg-point--speaking { --accent: var(--adm-skill-speaking); }
+.kg-detail { display: grid; gap: 16px; }
+.kg-detail h3 { margin: 0; font-size: .82rem; font-weight: 700; color: var(--adm-muted); }
+.kg-detail__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.kg-detail__skill { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, var(--adm-surface)); color: color-mix(in srgb, var(--accent) 55%, var(--adm-text)); font-size: .75rem; font-weight: 700; }
+.kg-detail__goal { display: grid; gap: 4px; padding: 12px 16px; background: color-mix(in srgb, var(--accent) 7%, var(--adm-surface)); border-radius: 10px; }
+.kg-detail__goal p { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.kg-detail__place { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: .88rem; color: var(--adm-muted); }
+.kg-detail__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-top: 16px; border-top: 1px solid var(--adm-border); }
+.kg-related { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.kg-related h3 { display: flex; align-items: center; gap: 8px; }
+.kg-related__count { padding: 0 7px; border-radius: 999px; background: var(--adm-surface-2); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.kg-related ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kg-related__empty { margin: 0; padding: 12px; border: 1px dashed var(--adm-border); border-radius: 8px; font-size: .85rem; color: var(--adm-muted); }
+.kg-point { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 10px 8px 12px; background: var(--adm-surface); border: 1px solid var(--adm-border); border-left: 4px solid var(--accent); border-radius: 8px; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .12s ease; }
+.kg-point:hover { background: var(--adm-surface-2); }
+.kg-point:focus-visible { outline: 2px solid var(--adm-focus); outline-offset: 2px; }
+.kg-point.is-wrong { background: color-mix(in srgb, var(--adm-danger) 7%, var(--adm-surface)); border-color: var(--adm-danger); }
+.kg-point.is-wrong:hover { background: color-mix(in srgb, var(--adm-danger) 12%, var(--adm-surface)); }
+.kg-point__problem { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: .78rem; font-weight: 700; color: var(--adm-danger); }
+.kg-point > svg { flex: none; color: var(--adm-muted); }
+.kg-point__text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.kg-point__text strong { font-size: .9rem; font-weight: 600; line-height: 1.3; }
+.kg-point__text code { overflow: hidden; font-size: .72rem; color: var(--adm-muted); text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .kg-detail__links { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .kg-point { transition: none; } }
 
 /* The drawer that creates or edits a point: choices as chips, long text in boxes, the points it needs as a ticked list. */
 .kg-grow { flex: 1 1 260px; }
@@ -88,3 +111,5 @@
 .kg-prereq__empty { padding: 8px; }
 @media (prefers-reduced-motion: reduce) { .kg-choice__chip span { transition: none; } }
 
+/* The charts of the skills on screen, opened from the top of the page. */
+.kg-open-charts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

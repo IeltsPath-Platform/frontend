@@ -41,7 +41,7 @@
 
 .triggerCopy { display: grid; min-inline-size: 0; gap: .05rem; text-align: start; }
 .triggerCopy strong { max-inline-size: 8rem; overflow: hidden; font-size: .75rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.tierStatus { color: var(--tier-trigger-muted, var(--tier-muted)); font-size: .62rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tierStatus { color: var(--tier-trigger-muted, var(--tier-muted)); font-size: .62rem; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .chevron { flex: 0 0 auto; inline-size: .45rem; block-size: .45rem; margin-inline-start: .1rem; border-block-end: 2px solid var(--tier-trigger-muted, var(--tier-muted)); border-inline-end: 2px solid var(--tier-trigger-muted, var(--tier-muted)); transform: rotate(45deg) translateY(-2px); transition: transform 180ms ease-out; }
 .root[open] .chevron { transform: rotate(225deg) translateY(-1px); }
 

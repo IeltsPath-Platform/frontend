@@ -15,6 +15,8 @@
 /* React Flow draws every line in an svg of its own inside a layer that has no width; the page's reset caps an svg at the width
    of its container, which would make each of these zero wide, and an svg of no width is not drawn at all. */
 .adm-kp-chart .react-flow__edges svg { max-inline-size: none; }
+/* The ends of the lines: React Flow looks for them in each box, nobody else needs to see them. */
+.adm-kp-chart .adm-kp-chart__end { inline-size: 1px; block-size: 1px; min-inline-size: 1px; min-block-size: 1px; border: 0; opacity: 0; pointer-events: none; }
 /* The arrowheads are defined once and used by every cross link; a zero-size box, not display:none, or the markers would not draw. */
 .adm-kp-chart__defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 .adm-kp-chart__arrow { fill: var(--adm-accent); }

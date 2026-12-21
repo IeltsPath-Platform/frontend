@@ -130,10 +130,9 @@ describe('PlacementResultView', () => {
     api.getActiveLearningGoal.mockResolvedValue(null)
   })
 
-  it('shows the pool ceiling, partial grading, missing skill, replacement note, and remaining retakes', async () => {
+  it('shows partial grading, missing skill, replacement note, and remaining retakes', async () => {
     const onRetake = show()
-    expect(await screen.findByText(/Bạn đạt mức tối đa của kho Band 0–3/i)).toBeInTheDocument()
-    expect(screen.getByText(/Kết quả bài làm này cập nhật band hiện tại của bạn/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Kết quả bài làm này cập nhật band hiện tại của bạn/i)).toBeInTheDocument()
     expect(screen.getByText(/Một phần bài thi chưa thể chấm/i)).toBeInTheDocument()
     expect(screen.getByText('Chưa chấm')).toBeInTheDocument()
     const retakeButton = await screen.findByRole('button', { name: /Làm lại bài test đầu vào.*còn 2 lượt/i })
@@ -181,11 +180,12 @@ describe('PlacementResultView', () => {
     expect(screen.queryByText(/Chọn kho thấp hơn/)).not.toBeInTheDocument()
   })
 
-  it('does not suggest a higher pool for the highest pool', async () => {
-    api.getPlacementResult.mockResolvedValue({ ...baseResult, pool: 'BAND_5_9', ceiling: 9, reachedCeiling: false })
+  it('does not suggest a higher pool when the result reached the ceiling of the pool', async () => {
+    api.getPlacementResult.mockResolvedValue({ ...baseResult, pool: 'BAND_3_5', ceiling: 5, reachedCeiling: true })
     await show()
     expect(await screen.findByRole('heading', { name: 'Báo cáo kết quả bài test' })).toBeInTheDocument()
     expect(screen.queryByText(/Bạn đạt mức tối đa của kho/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Chọn kho cao hơn/ })).not.toBeInTheDocument()
   })
 
   it('renders the Speaking grade and feedback returned by the placement result API', async () => {

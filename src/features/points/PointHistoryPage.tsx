@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { SiteNavbar } from '@/components/SiteNavbar'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { accessApi } from '@/features/auth/api/accessApi'
+import { reloadSessionPoints } from '@/features/auth/authSession'
 import { toApiError } from '@/features/learning-path/api/apiError'
 import { LearnTrail } from '@/features/learning-path/components/LearnTrail'
 import { ApiErrorState, EmptyState, PageSkeleton } from '@/features/learning-path/components/PageState'
@@ -47,6 +48,8 @@ function Entry({ entry }: { entry: PointEntry }) {
 
 function Balance() {
   const wallet = useApiResource('points:balance', () => accessApi.getMyPoints())
+  // The header shows the balance read at sign-in; opening the history brings it in line with the one shown here.
+  useEffect(() => { void reloadSessionPoints() }, [])
   if (!wallet.data) return null
   return <p className="ph-balance">Số dư hiện tại <strong>{number.format(wallet.data.balance)} point</strong></p>
 }
