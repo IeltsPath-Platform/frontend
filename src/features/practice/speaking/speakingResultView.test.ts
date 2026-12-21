@@ -40,6 +40,22 @@ describe('parseSpeakingResult', () => {
     expect(parseSpeakingResult({}).notEnglish).toBe(false)
   })
 
+  it.each([[7, 1], [8, 2], [11, 1], [12, 2], [13, 3]])('shows part %i of an exam as Speaking part %i', (stored, part) => {
+    const view = parseSpeakingResult({
+      partNotes: [{ partNo: stored, note: 'Ngắn' }], errors: [{ code: 'SPK_X', excerpt: 'hello', partNo: stored }],
+      transcripts: [{ partNo: stored, questionNo: 2, transcript: 'x' }],
+    })
+
+    expect(view.partNotes[0].partNo).toBe(part)
+    expect(view.errors[0].partNo).toBe(part)
+    expect(view.transcripts[0]).toMatchObject({ partNo: part, questionNo: 1 })
+  })
+
+  it('keeps the part and question numbers of a result already numbered within Speaking', () => {
+    const view = parseSpeakingResult({ transcripts: [{ partNo: 3, questionNo: 2, transcript: 'x' }] })
+    expect(view.transcripts[0]).toMatchObject({ partNo: 3, questionNo: 2 })
+  })
+
   it('tolerates a missing result altogether', () => {
     expect(parseSpeakingResult(null).criteria).toEqual([])
     expect(parseSpeakingResult(undefined).transcripts).toEqual([])

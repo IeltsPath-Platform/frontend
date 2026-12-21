@@ -90,6 +90,16 @@ function words(value: unknown): ResultWord[] {
   }))
 }
 
+const LAST_PART = 3
+/**
+ * Placement results stored earlier numbered a part by its place in the whole exam (7 and 8, or 11 to 13 on the longest
+ * exam) and its questions from 2. Speaking has three parts, so a higher number is one of those and is put back.
+ */
+function speakingPart(stored: number): number {
+  if (stored <= LAST_PART) return stored
+  return stored > 10 ? stored - 10 : stored - 6
+}
+
 export function parseSpeakingResult(display: unknown): SpeakingResultView {
   const root = obj(display)
   const pronunciation = obj(root.pronunciation)
@@ -113,16 +123,20 @@ export function parseSpeakingResult(display: unknown): SpeakingResultView {
     summary: prose(root.summary),
     focus: texts(root.focus),
     partNotes: list(root.partNotes).map(obj).filter((item) => num(item.partNo) !== null && text(item.note) !== '')
-      .map((item) => ({ partNo: num(item.partNo) as number, note: prose(item.note) })),
+      .map((item) => ({ partNo: speakingPart(num(item.partNo) as number), note: prose(item.note) })),
     bandLimits: list(root.bandLimits).map(obj).map((item) => text(item.message)).filter((item) => item !== ''),
     notEnglish: list(root.bandLimits).map(obj).some((item) => text(item.reason) === 'NOT_ENGLISH'),
-    transcripts: list(root.transcripts).map(obj).map((item) => ({
-      partNo: num(item.partNo) ?? 0, questionNo: num(item.questionNo) ?? 0,
-      question: text(item.question), transcript: text(item.transcript), words: words(item.words),
-    })),
+    transcripts: list(root.transcripts).map(obj).map((item) => {
+      const partNo = num(item.partNo) ?? 0
+      const questionNo = num(item.questionNo) ?? 0
+      return {
+        partNo: speakingPart(partNo), questionNo: partNo > LAST_PART ? Math.max(1, questionNo - 1) : questionNo,
+        question: text(item.question), transcript: text(item.transcript), words: words(item.words),
+      }
+    }),
     transcriptWarning: quality.warning === true ? text(quality.message) : '',
     errors: list(root.errors).map(obj).filter((item) => text(item.excerpt) !== '').map((item) => ({
-      name: text(item.name) || text(item.code), partNo: num(item.partNo),
+      name: text(item.name) || text(item.code), partNo: num(item.partNo) === null ? null : speakingPart(num(item.partNo) as number),
       excerpt: text(item.excerpt), suggestion: prose(item.suggestion),
     })),
     personalNote: prose(personal.note),
