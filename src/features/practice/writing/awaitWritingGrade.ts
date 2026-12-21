@@ -1,3 +1,4 @@
+import { reloadSessionPoints } from '@/features/auth/authSession'
 import { HttpError } from '@/lib/httpClient'
 
 /** What every Writing submission read says about where its grading stands. */
@@ -27,7 +28,7 @@ function refused(status: number, code: string, message: string, submissionId?: s
  * The server grades an essay in the background: sending it answers GRADING at once. This reads it until it is graded,
  * and turns an essay that could not be graded or paid for into the error the sending screens already explain.
  */
-export async function awaitWritingGrade<T extends WritingGradeState>(sent: T, read: (submissionId: string) => Promise<T>,
+async function readUntilGraded<T extends WritingGradeState>(sent: T, read: (submissionId: string) => Promise<T>,
                                                                      wait: (ms: number) => Promise<void> = sleep): Promise<T> {
   let current = sent
   let waited = 0
@@ -50,4 +51,17 @@ export async function awaitWritingGrade<T extends WritingGradeState>(sent: T, re
       : refused(503, 'PAYMENT_UNAVAILABLE', 'Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.')
   }
   return current
+}
+
+/**
+ * Waits for the grade (see above). The grade is paid for, or the payment refunded, while the essay is graded, so the balance
+ * in the page header is read again whichever way this ends; the header otherwise keeps the balance read at sign-in.
+ */
+export async function awaitWritingGrade<T extends WritingGradeState>(sent: T, read: (submissionId: string) => Promise<T>,
+                                                                     wait: (ms: number) => Promise<void> = sleep): Promise<T> {
+  try {
+    return await readUntilGraded(sent, read, wait)
+  } finally {
+    void reloadSessionPoints()
+  }
 }
