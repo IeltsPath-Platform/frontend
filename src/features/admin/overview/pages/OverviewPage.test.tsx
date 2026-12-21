@@ -58,7 +58,8 @@ describe('OverviewPage', () => {
     const attention = await screen.findByRole('region', { name: 'Cần xử lý ngay' })
     const isolated = await within(attention).findByText('KP cô lập, chưa nối với KP nào')
     expect(isolated.closest('a')).toHaveTextContent('2')
-    expect(isolated.closest('a')).toHaveAttribute('href', '/content-author/knowledge-graph?flagged=1')
+    expect(isolated.closest('a')).toHaveAttribute('href', '/content-author/knowledge-graph?issue=ISOLATED')
+    expect(within(attention).getByText('KP chưa có câu hỏi đã xuất bản').closest('a')).toHaveAttribute('href', '/content-author/knowledge-graph?issue=NO_QUESTION')
     expect(within(attention).getByText('KP chưa có câu hỏi đã xuất bản').closest('a')).toHaveTextContent('12')
     expect(within(attention).getByText('Phiên bản câu hỏi chờ xuất bản').closest('a')).toHaveAttribute('href', '/content-author/questions?status=DRAFT')
     // No KP without CEFR or can-do, and no level violation: those two rows are not shown at all.
@@ -142,19 +143,6 @@ describe('OverviewPage', () => {
     expect(await within(attention).findByText(/Mọi thứ ổn/)).toBeInTheDocument()
     expect(screen.queryByText('Chưa có gì cần xử lý')).not.toBeInTheDocument()
   })
-  it('shows where the content is thin, skill by CEFR level, each cell opening the graph on its skill', async () => {
-    renderPage()
-
-    const matrix = await screen.findByRole('table', { name: /theo kỹ năng và cấp CEFR/ })
-    expect(within(matrix).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Chưa gán'])
-    const cell = within(matrix).getByRole('link', { name: 'Đọc B1: 12 trên 20 KP chưa có câu hỏi, 3 KP chỉ có một câu' })
-    expect(cell).toHaveTextContent('12/20')
-    expect(cell).toHaveAttribute('href', '/content-author/knowledge-graph?skill=READING')
-    expect(cell.closest('td')).toHaveClass('ov-cell--high')
-    expect(within(matrix).getByRole('link', { name: /^Đọc B2: 0 trên 17/ }).closest('td')).toHaveClass('ov-cell--ok')
-    expect(within(matrix).getByRole('link', { name: /^Viết Chưa gán: 3 trên 10/ })).toBeInTheDocument()
-    expect(within(matrix).getByLabelText('Nghe A1: không có KP')).toHaveTextContent('·')
-  })
 
   it('lists the drafts left too long among the things to do', async () => {
     renderPage()
@@ -172,16 +160,10 @@ describe('OverviewPage', () => {
     expect(screen.queryByRole('region', { name: 'Dòng chảy nội dung' })).not.toBeInTheDocument()
   })
 
-  it('leaves the coverage block out while the server does not send its numbers', async () => {
-    api.fetchContentOverview.mockResolvedValue({
-      knowledgePoints: { total: 70, byStatus: { ACTIVE: 57, INACTIVE: 13 } },
-      activeKnowledgePointsWithoutPublishedQuestion: 12,
-      draftQuestionVersions: 4,
-    })
+  it('does not draw a table of the points by skill and CEFR level', async () => {
     renderPage()
 
     await screen.findByRole('region', { name: 'Nội dung' })
-    expect(await screen.findByText('57 KP đang hoạt động')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })

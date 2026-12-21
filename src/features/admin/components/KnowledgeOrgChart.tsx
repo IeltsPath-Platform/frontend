@@ -1,6 +1,6 @@
 import { createContext, memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Controls, Position, ReactFlow, getSmoothStepPath, useReactFlow, useStore, useStoreApi,
+  Controls, Handle, Position, ReactFlow, getSmoothStepPath, useReactFlow, useStore, useStoreApi,
   type Edge, type EdgeProps, type FitViewOptions, type Node, type NodeMouseHandler, type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -26,7 +26,7 @@ type LinkEdge = Edge<{ tone: number; state: LinkState; markerId: string }, 'link
 
 /** Cross links take turns among this many colours, so lines that meet or cross can still be told apart. */
 const LINK_TONES = 3
-/** Where a line meets a box. A handle is given to React Flow up front (a box that already has its size is not measured). */
+/** Where a line meets a box, given to React Flow up front so the lines are there from the first frame; {@link Ends} draws the same ones. */
 const end = (id: string, type: 'source' | 'target', position: Position, x: number, y: number) => ({ id, type, position, x, y, width: 1, height: 1 }) as const
 const POINT_ENDS = [
   end('up', 'target', Position.Top, BOX_WIDTH / 2 - 0.5, 0),
@@ -55,6 +55,14 @@ interface OrgChartContext {
 }
 const OrgChartScope = createContext<OrgChartContext>({ root: null, renderBox: () => null, hover: () => undefined })
 
+/**
+ * The line ends of a box as elements of their own, unseen. React Flow measures every box that appears (when a branch is opened,
+ * say) and reads its line ends from the page: a box without them would lose its lines, whatever `handles` said.
+ */
+function Ends({ of }: { of: ReadonlyArray<{ id: string; type: 'source' | 'target'; position: Position }> }) {
+  return <>{of.map(({ id, type, position }) => <Handle className="adm-kp-chart__end" id={id} isConnectable={false} key={id} position={position} type={type} />)}</>
+}
+
 /** One point, drawn by the caller. The box props light the point's links; the size is the layout's, so the box must match it. */
 const PointView = memo(function PointView({ data }: NodeProps<PointNode>) {
   const { renderBox, hover } = useContext(OrgChartScope)
@@ -63,12 +71,12 @@ const PointView = memo(function PointView({ data }: NodeProps<PointNode>) {
     className: 'adm-kp-chart__box',
     onMouseEnter: () => hover(id), onMouseLeave: () => hover(null), onFocus: () => hover(id), onBlur: () => hover(null),
   }
-  return renderBox(data.row, box)
+  return <>{renderBox(data.row, box)}<Ends of={POINT_ENDS} /></>
 })
 
 const RootView = memo(function RootView() {
   const { root } = useContext(OrgChartScope)
-  return <div className="adm-kp-chart__root">{root}</div>
+  return <><div className="adm-kp-chart__root">{root}</div><Ends of={ROOT_ENDS} /></>
 })
 
 const nodeTypes = { point: PointView, root: RootView }

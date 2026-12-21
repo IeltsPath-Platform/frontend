@@ -19,6 +19,18 @@
   .ov-panel { padding: 4px 18px 6px; border-left: 1px solid var(--adm-border); }
   .ov-panel:first-child { padding-left: 0; border-left: 0; }
 }
+/* The author's overview: two by two on a wide screen, so the charts fill the page instead of queueing in one row. */
+@media (min-width: 1180px) {
+  .ov-panels--square { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-panels--square .ov-panel { padding: 4px 32px 22px; gap: 14px; }
+  .ov-panels--square .ov-panel:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .ov-panels--square .ov-panel:nth-child(even) { padding-right: 0; }
+  .ov-panels--square .ov-panel:nth-child(n + 3) { padding-top: 20px; padding-bottom: 4px; border-top: 1px solid var(--adm-border); }
+  .ov-panels--square .ov-donut { flex: 1; flex-direction: row; gap: 40px; }
+  .ov-panels--square .ov-donut__svg { flex: none; width: 190px; }
+  .ov-panels--square .ov-donut > .ov-legend { flex: 1; align-self: center; margin: 0; gap: 10px; }
+  .ov-panels--square .ov-columns { max-height: 220px; }
+}
 .ov-block .ov-panel h3 { margin: 0; color: var(--adm-text); font-size: .85rem; }
 .ov-note { margin: auto 0 0; font-size: .8rem; color: var(--adm-muted); }
 .ov-note a { color: inherit; }
@@ -98,22 +110,9 @@
 .ov-kpi--ok strong { color: var(--adm-ok); }
 
 /* Everything that needs doing, in one list; two columns when there is room. */
-.ov-attention { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px 28px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.ov-attention { list-style: none; margin: 0; padding: 0; display: grid; align-items: start; gap: 12px 28px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 .ov-attention .ov-check a { align-items: baseline; }
 .ov-attention__go { margin-left: auto; font-size: .8rem; color: var(--adm-accent); }
 .ov-ok { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .88rem; color: var(--adm-ok); }
-
-/* Coverage by skill and CEFR level: one cell per pair, tinted by how much of it has no question. */
-.ov-matrix { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: .85rem; }
-.ov-matrix caption { text-align: left; padding-bottom: 6px; font-size: .82rem; color: var(--adm-muted); }
-.ov-matrix thead th { font-weight: 600; font-size: .8rem; color: var(--adm-muted); }
-.ov-matrix tbody th { width: 6.5em; text-align: left; font-weight: 600; color: var(--adm-text); }
-.ov-cell { padding: 0; text-align: center; border-radius: 6px; font-variant-numeric: tabular-nums; }
-.ov-cell a { display: block; padding: 9px 4px; color: inherit; text-decoration: none; }
-.ov-cell a:hover { text-decoration: underline; }
-.ov-cell--empty { padding: 9px 4px; color: var(--adm-muted); background: var(--adm-bar); opacity: .6; }
-.ov-cell--ok { background: color-mix(in srgb, var(--adm-ok) 14%, transparent); color: var(--adm-ok); }
-.ov-cell--low { background: color-mix(in srgb, var(--adm-warn) 18%, transparent); }
-.ov-cell--high { background: color-mix(in srgb, var(--adm-danger) 22%, transparent); font-weight: 600; }
 
 .ov-source-error { margin: 10px 0 0; font-size: .85rem; color: var(--adm-danger); }

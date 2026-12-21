@@ -7,7 +7,6 @@ import { fetchKnowledgeTreeHealth } from '../../knowledge-graph/api/knowledgeGra
 import { AdminPage } from '../../pages/AdminPage'
 import { fetchContentOverview } from '../api/overviewApi'
 import { AttentionBlock, type AttentionSource } from '../components/AttentionBlock'
-import { CoverageMatrix } from '../components/CoverageMatrix'
 import { BarList, ColumnChart, DonutChart, StackedBar } from '../components/OverviewCharts'
 import { OverviewKpis, type Kpi } from '../components/OverviewKpis'
 import { CEFR_LEVELS, SKILL_ROWS, formatCount, percent } from '../lib/overviewLabels'
@@ -15,8 +14,8 @@ import type { ContentOverview } from '../types'
 import '../overview.css'
 
 const GRAPH = '/content-author/knowledge-graph'
-/** The graph with only the points that carry a warning (no link, or no CEFR level or can-do). */
-const GRAPH_FLAGGED = `${GRAPH}?flagged=1`
+/** The graph with only the points that have one kind of problem. */
+const graphWith = (issue: string) => `${GRAPH}?issue=${issue}`
 const QUESTIONS = '/content-author/questions'
 const QUESTIONS_DRAFT = `${QUESTIONS}?status=DRAFT`
 const COURSES = '/content-author/courses'
@@ -59,7 +58,7 @@ function Panel({ title, note, children }: { title: string; note?: ReactNode; chi
 /** Shown in place of a chart whose numbers the server did not send. */
 const unknown = <p className="adm-muted ov-unknown">Chưa có số liệu.</p>
 
-/** The four charts that come from the content overview, laid out as columns of one card. */
+/** The four charts that come from the content overview, two by two: the tall ones share the first row, the short ones the second. */
 function ContentCharts({ data }: { data: ContentOverview }) {
   const activeKnowledgePoints = data.knowledgePoints?.byStatus?.ACTIVE ?? data.knowledgePoints?.total ?? null
   const withoutQuestion = data.activeKnowledgePointsWithoutPublishedQuestion ?? null
@@ -101,7 +100,7 @@ function ContentCharts({ data }: { data: ContentOverview }) {
   ]
 
   return (
-    <div className="ov-panels">
+    <div className="ov-panels ov-panels--square">
       <Panel
         note={activeKnowledgePoints !== null ? <Link to={GRAPH}>{formatCount(activeKnowledgePoints)} KP đang hoạt động</Link> : undefined}
         title="Độ phủ câu hỏi"
@@ -119,12 +118,12 @@ function ContentCharts({ data }: { data: ContentOverview }) {
         ) : unknown}
       </Panel>
 
-      <Panel title="KP theo kỹ năng">
-        {skillRows ? <BarList rows={skillRows} summary="Số KP đang hoạt động theo kỹ năng" /> : unknown}
+      <Panel title="KP theo cấp CEFR">
+        {cefrColumns ? <ColumnChart wide columns={cefrColumns} summary="Số KP đang hoạt động theo cấp CEFR, từ A1 đến C2" /> : unknown}
       </Panel>
 
-      <Panel title="KP theo cấp CEFR">
-        {cefrColumns ? <ColumnChart columns={cefrColumns} summary="Số KP đang hoạt động theo cấp CEFR, từ A1 đến C2" /> : unknown}
+      <Panel title="KP theo kỹ năng">
+        {skillRows ? <BarList rows={skillRows} summary="Số KP đang hoạt động theo kỹ năng" /> : unknown}
       </Panel>
 
       <Panel
@@ -165,16 +164,16 @@ export function OverviewPage() {
       name: 'kết quả kiểm tra cây tri thức',
       resource: health,
       rows: health.data ? [
-        { key: 'missing', count: health.data.missingMetadataIds.length, label: 'KP thiếu CEFR hoặc khả năng đạt được', to: GRAPH_FLAGGED, total: activeTotal },
-        { key: 'isolated', count: health.data.isolatedIds.length, label: 'KP cô lập, chưa nối với KP nào', to: GRAPH_FLAGGED, total: activeTotal },
-        { key: 'violations', count: health.data.levelViolations.length, label: 'Cạnh tiên quyết sai cấp độ', to: GRAPH },
+        { key: 'missing', count: health.data.missingMetadataIds.length, label: 'KP thiếu CEFR hoặc khả năng đạt được', to: graphWith('MISSING_METADATA'), total: activeTotal },
+        { key: 'isolated', count: health.data.isolatedIds.length, label: 'KP cô lập, chưa nối với KP nào', to: graphWith('ISOLATED'), total: activeTotal },
+        { key: 'violations', count: health.data.levelViolations.length, label: 'Cạnh tiên quyết sai cấp độ', to: graphWith('LEVEL_VIOLATION') },
       ] : [],
     },
     {
       name: 'số liệu nội dung',
       resource: overview,
       rows: overview.data ? [
-        { key: 'no-question', count: withoutQuestion ?? 0, label: 'KP chưa có câu hỏi đã xuất bản', to: GRAPH, total: activeTotal },
+        { key: 'no-question', count: withoutQuestion ?? 0, label: 'KP chưa có câu hỏi đã xuất bản', to: graphWith('NO_QUESTION'), total: activeTotal },
         { key: 'drafts', count: drafts ?? 0, label: 'Phiên bản câu hỏi chờ xuất bản', to: QUESTIONS_DRAFT },
         { key: 'stale-drafts', count: overview.data.staleDraftQuestionVersions ?? 0, label: `Bản nháp để quá ${overview.data.staleDraftAfterDays ?? 14} ngày chưa xuất bản`, to: QUESTIONS_DRAFT },
       ] : [],
@@ -190,14 +189,6 @@ export function OverviewPage() {
       <Block resource={overview} title="Nội dung" to={GRAPH} toLabel="Mở cây tri thức">
         {(data) => <ContentCharts data={data} />}
       </Block>
-
-      {/* Both blocks need numbers an older server does not send, so they stay out of the page until it does. */}
-      {overview.data?.coverage && overview.data.coverage.length > 0 ? (
-        <section aria-label="Phủ nội dung theo kỹ năng và cấp CEFR" className="adm-card ov-block">
-          <header className="ov-block__head"><h2>Phủ nội dung theo kỹ năng và cấp CEFR</h2></header>
-          <CoverageMatrix cells={overview.data.coverage} graphPath={GRAPH} />
-        </section>
-      ) : null}
     </AdminPage>
   )
 }
