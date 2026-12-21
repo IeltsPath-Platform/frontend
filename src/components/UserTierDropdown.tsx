@@ -87,7 +87,9 @@ export function UserTierDropdown({
   const isPremium = tier === 'PREMIUM'
   const safeUserName = userName.trim() || 'Học viên'
   const initials = getInitials(safeUserName)
+  // The balance belongs to every plan: a Premium learner also pays points to unlock a course.
   const formattedPoints = new Intl.NumberFormat('vi-VN').format(normalizePoints(points))
+  const status = isPremium ? `Premium · ${formattedPoints} point` : `${formattedPoints} point`
 
   function closeMenu() {
     if (dropdownRef.current) dropdownRef.current.open = false
@@ -106,7 +108,7 @@ export function UserTierDropdown({
         }
       }}
     >
-      <summary className={styles.trigger} aria-label={`Mở menu tài khoản của ${safeUserName}, ${isPremium ? 'Premium' : `${formattedPoints} point`}`}>
+      <summary className={styles.trigger} aria-label={`Mở menu tài khoản của ${safeUserName}, ${status}`}>
         <span className={styles.avatarTierWrap} aria-hidden="true">
           {isPremium && <>
             <span className={styles.premiumHaloRing} />
@@ -118,7 +120,7 @@ export function UserTierDropdown({
         </span>
         <span className={styles.triggerCopy}>
           <strong>{safeUserName}</strong>
-          <span className={styles.tierStatus}>{isPremium ? 'Premium' : `${formattedPoints} point`}</span>
+          <span className={styles.tierStatus}>{status}</span>
         </span>
         <span className={styles.chevron} aria-hidden="true" />
       </summary>

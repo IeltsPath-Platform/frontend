@@ -37,6 +37,11 @@ describe('UserTierDropdown', () => {
     expect(screen.getAllByText(/1\.250 point/).length).toBeGreaterThan(0)
   })
 
+  it.each([['FREE', '1.000 point'], ['PREMIUM', 'Premium · 1.000 point']] as const)('shows the balance under the name on the %s plan', (tier, status) => {
+    const { container } = renderDropdown({ tier, points: 1000 })
+    expect(container.querySelector('summary')).toHaveTextContent(status)
+  })
+
   it('shows the avatar photo in the trigger and the menu, and falls back to initials when it fails to load', () => {
     const { container } = renderDropdown({ avatarUrl: 'https://cdn.example.test/me.png' })
     const images = container.querySelectorAll('img')

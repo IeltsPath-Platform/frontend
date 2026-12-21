@@ -183,12 +183,6 @@ export function PlacementResultView({ attemptId, onRetake, past = false }: { att
 
       {result.pendingExaminerSkills?.length ? <p className="pl-report__partial" role="status">Phần {result.pendingExaminerSkills.map((skill) => SKILL_META[skill].label).join(', ')} đang chờ giáo viên chấm. Band và khóa gợi ý sẽ cập nhật khi chấm xong.</p>
         : result.partial ? <p className="pl-report__partial" role="status">Một phần bài thi chưa thể chấm tự động. Kết quả chỉ tính các kỹ năng đã có band; kỹ năng chưa chấm không bị tính là 0.</p> : null}
-      {!past && result.reachedCeiling && result.pool && result.pool !== 'BAND_5_9' ? (
-        <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề cao hơn">
-          <div><h2>Bạn đạt mức tối đa của kho {placementPoolLabel(result.pool)}</h2><p>Thử kho cao hơn để kết quả phản ánh đầy đủ hơn trình độ của bạn.</p></div>
-          <Button className="pl-btn pl-btn--accent" onClick={onRetake} type="button">Chọn kho cao hơn<ArrowRight aria-hidden="true" size={18} /></Button>
-        </section>
-      ) : null}
       {!past && !result.reachedCeiling && easierPool && result.pool ? (
         <section className="pl-report__higher-pool" aria-label="Gợi ý kho đề thấp hơn">
           <div>

@@ -93,14 +93,17 @@ export function BarList({ rows, summary, unit }: {
   )
 }
 
-/** Vertical columns for an ordered scale such as CEFR levels; each column carries its own value above it. */
-export function ColumnChart({ columns, summary }: { columns: readonly (Slice & { muted?: boolean })[]; summary: string }) {
+/**
+ * Vertical columns for an ordered scale such as CEFR levels; each column carries its own value above it. `wide` spreads
+ * them for a panel that takes half of the page.
+ */
+export function ColumnChart({ columns, summary, wide = false }: { columns: readonly (Slice & { muted?: boolean })[]; summary: string; wide?: boolean }) {
   const max = Math.max(1, ...columns.map((column) => column.value))
-  const width = 300
+  const width = wide ? 400 : 300
   const height = 150
   const base = 122
   const slot = width / columns.length
-  const barWidth = Math.min(30, slot - 12)
+  const barWidth = Math.min(wide ? 38 : 30, slot - 12)
   return (
     <svg aria-label={summary} className="ov-columns" role="img" viewBox={`0 0 ${width} ${height}`}>
       <line className="ov-columns__base" x1="0" x2={width} y1={base} y2={base} />
